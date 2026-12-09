@@ -1,5 +1,6 @@
-//! Vectores del Treasury: sus errores. El ejemplo de su evento (`execution_v2`, 4.4) va en
-//! `events()`, con el mismo formato que los del Pool (ver `pool::events`).
+//! Vectores del Treasury: sus errores. El ejemplo de su evento (`execution_v2`, 4.4) sale del
+//! ciclo de vida de una propuesta, en `governance::events`: solo lo emite la ejecución de una
+//! propuesta aprobada. Aquí no queda ninguno más.
 
 use crate::json::{self, Json};
 

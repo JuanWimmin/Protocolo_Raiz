@@ -45,9 +45,9 @@ fn events_json() {
                 "notes",
                 strings(&[
                     "Generado por el test `vectors` de contracts/vectors con los contratos de verdad. No se edita a mano: UPDATE_VECTORS=1 cargo test -p raiz-vectors.",
-                    "Un ejemplo de cada evento del Pool, con la llamada que lo emite, en el orden en que salen de un mismo despliegue.",
+                    "Un ejemplo de cada evento del Pool, de Governance y del Treasury, con la llamada que lo emite. Los del Pool salen de un despliegue; los de Governance y el del Treasury, de otro con el ciclo de vida de una propuesta (credenciales, propuesta, voto, recuento, ejecución y revocación). Dentro de cada uno, en el orden en que salen.",
                     "Cada evento va como lo entrega getEvents del RPC: cada tema y los datos en XDR base64 de un ScVal. topics y data.fields son lo mismo ya decodificado; el primer tema es el nombre del evento.",
-                    "Los i128 y u64 van como cadenas; las direcciones como G… o C…; los BytesN<32>, en hexadecimal.",
+                    "Los i128 y u64 van como cadenas; las direcciones como G… o C…; los BytesN<32>, en hexadecimal; un enum sin datos (el status de proposal_tallied, un ProposalStatus), como el nombre de su variante: en XDR es un vector con ese símbolo.",
                     "El activo es el USDC de Blend en testnet, con su dirección real. Las demás direcciones salen de SHA-256(\"raiz/vectors/<rol>\") como clave pública (G…) o ID de contrato (C…): nadie tiene su clave privada. El territorio es SHA-256(\"raiz/territory/la-candelaria\") (4.6).",
                 ]),
             ),
