@@ -78,6 +78,10 @@
         "code": 203
       },
       {
+        "name": "NotEligible",
+        "code": 204
+      },
+      {
         "name": "ProposalNotFound",
         "code": 205
       },

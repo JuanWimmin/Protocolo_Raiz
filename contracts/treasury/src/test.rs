@@ -703,6 +703,37 @@ fn test_execute_proposal_end_to_end() {
 }
 
 #[test]
+fn the_treasury_copy_of_a_proposal_reads_every_field_of_governance() {
+    // El Treasury lee las propuestas con su propia copia del struct de Governance
+    // (`governance_client::Proposal`), y el SDK decodifica los structs de forma dispersa: si a
+    // la copia le faltara un campo, se saltaría sin error y nada más lo notaría. Este test lee
+    // una propuesta por la copia y la compara campo a campo con la de Governance.
+    let env = Env::default();
+    let s = build_stack(&env);
+    let (bid, residents) = setup_territory(&env, &s, 10);
+    let recipient = Address::generate(&env);
+    let id = create_and_vote(&env, &s, &bid, &residents, &recipient, 10_000_000, 4, 1);
+
+    let copy =
+        governance_client::GovernanceClient::new(&env, &s.governance.address).get_proposal(&id);
+    let original = s.governance.get_proposal(&id);
+    assert_eq!(copy.id, original.id);
+    assert_eq!(copy.territory_id, original.territory_id);
+    assert_eq!(copy.proposer, original.proposer);
+    assert_eq!(copy.description, original.description);
+    assert_eq!(copy.amount, original.amount);
+    assert_eq!(copy.recipient, original.recipient);
+    assert_eq!((copy.votes_for, copy.votes_against), (4, 1));
+    assert_eq!((original.votes_for, original.votes_against), (4, 1));
+    assert_eq!(copy.created_at, original.created_at);
+    assert_eq!(copy.closes_at, original.closes_at);
+    assert_eq!(copy.status, governance_client::ProposalStatus::Active);
+    assert_eq!(original.status, governance::ProposalStatus::Active);
+    assert_eq!(copy.census, 10);
+    assert_eq!(original.census, 10);
+}
+
+#[test]
 fn test_execute_rejects_unpassed_proposal() {
     let env = Env::default();
     let s = build_stack(&env);

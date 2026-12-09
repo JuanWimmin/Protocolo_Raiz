@@ -72,7 +72,7 @@ const CASES: [Case; 5] = [
 ];
 
 /// Un comercio de los vectores: nombre inventado y una celda de La Candelaria.
-struct Shop {
+pub(crate) struct Shop {
     role: &'static str,
     name: &'static str,
     category: &'static str,
@@ -80,7 +80,7 @@ struct Shop {
     lng_e3: i32,
 }
 
-const SHOP: Shop = Shop {
+pub(crate) const SHOP: Shop = Shop {
     role: "merchant",
     name: "Café de prueba",
     category: "cafe",
@@ -154,22 +154,24 @@ impl FixedRateAdapter {
 // El escenario
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// El Pool desplegado con sus vecinos, y las direcciones de los roles.
-struct Stage {
-    env: Env,
-    pool: PoolContractClient<'static>,
-    asset: Address,
-    admin: Address,
-    operator: Address,
-    payer: Address,
-    merchant: Address,
-    rewards: Address,
-    treasury: Address,
-    adapter: Address,
-    territory: BytesN<32>,
+/// El Pool desplegado con sus vecinos, y las direcciones de los roles. El escenario de
+/// Governance parte de este.
+pub(crate) struct Stage {
+    pub(crate) env: Env,
+    pub(crate) pool: PoolContractClient<'static>,
+    pub(crate) asset: Address,
+    pub(crate) asset_xdr: xdr::Asset,
+    pub(crate) admin: Address,
+    pub(crate) operator: Address,
+    pub(crate) payer: Address,
+    pub(crate) merchant: Address,
+    pub(crate) rewards: Address,
+    pub(crate) treasury: Address,
+    pub(crate) adapter: Address,
+    pub(crate) territory: BytesN<32>,
 }
 
-fn deploy() -> Stage {
+pub(crate) fn deploy() -> Stage {
     let env = stage::env();
     let (asset, asset_xdr) = stage::usdc(&env);
     let admin = stage::account(&env, "admin");
@@ -182,7 +184,8 @@ fn deploy() -> Stage {
     stage::open_trustline(&env, &merchant, &asset_xdr);
     let pool = stage::contract(&env, "pool");
     let rewards = stage::contract(&env, "rewards");
-    // Del Treasury basta la dirección: ningún vector lo ejercita.
+    // Aquí el Treasury es solo una dirección: lo despliega el escenario de Governance, el único
+    // que lo ejercita.
     let treasury = stage::contract(&env, "treasury");
     let adapter = stage::contract(&env, "yield_adapter");
     env.register_at(&rewards, RewardsContract, (&admin, &operator, &pool));
@@ -198,6 +201,7 @@ fn deploy() -> Stage {
         env,
         pool: client,
         asset,
+        asset_xdr,
         admin,
         operator,
         payer,
@@ -210,12 +214,12 @@ fn deploy() -> Stage {
 }
 
 impl Stage {
-    fn register_territory(&self) {
+    pub(crate) fn register_territory(&self) {
         let name = soroban_sdk::String::from_str(&self.env, stage::TERRITORY_NAME);
         self.pool.register_territory(&self.territory, &name);
     }
 
-    fn register_merchant(&self, merchant: &Address, shop: &Shop) {
+    pub(crate) fn register_merchant(&self, merchant: &Address, shop: &Shop) {
         let env = &self.env;
         self.pool.register_merchant(
             merchant,
@@ -228,7 +232,7 @@ impl Stage {
         );
     }
 
-    fn fund_payer(&self) {
+    pub(crate) fn fund_payer(&self) {
         token::StellarAssetClient::new(&self.env, &self.asset).mint(&self.payer, &PAYER_FUNDS);
     }
 
@@ -285,7 +289,7 @@ fn scval(env: &Env, value: &impl IntoVal<Env, Val>) -> ScVal {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// Los datos de un evento: un mapa de símbolo a valor.
-fn data(env: &Env, fields: &[(&str, Val)]) -> Map<Symbol, Val> {
+pub(crate) fn data(env: &Env, fields: &[(&str, Val)]) -> Map<Symbol, Val> {
     let mut map = Map::new(env);
     for (key, value) in fields {
         map.set(Symbol::new(env, key), *value);
@@ -376,7 +380,7 @@ fn vault(st: &Stage, name: &str, amount: i128, shares: i128) -> WireEvent {
     )
 }
 
-fn operator_set(st: &Stage, operator: &Address) -> WireEvent {
+pub(crate) fn operator_set(st: &Stage, operator: &Address) -> WireEvent {
     let env = &st.env;
     wire_event(
         env,
@@ -636,27 +640,43 @@ pub fn payment_v2() -> Json {
 /// Un ejemplo de `events.json`: lo que emitió el Pool en la última llamada, que tiene que ser
 /// exactamente `expected`.
 fn example(st: &Stage, function: &str, topics: &[&str], expected: WireEvent) -> Json {
-    let emitted = events_of(&st.env, &st.pool.address);
-    assert_eq!(emitted, std::vec![expected], "{function}");
+    example_of(&st.env, "pool", &st.pool.address, function, topics, expected)
+}
+
+/// Lo mismo para cualquier contrato: lo que emitió `address` (el contrato `contract` de los
+/// vectores) en la última llamada, que tiene que ser exactamente `expected`.
+pub(crate) fn example_of(
+    env: &Env,
+    contract: &str,
+    address: &Address,
+    function: &str,
+    topics: &[&str],
+    expected: WireEvent,
+) -> Json {
+    let emitted = events_of(env, address);
+    assert_eq!(emitted, std::vec![expected], "{contract}.{function}");
     obj([
-        ("contract", string("pool")),
+        ("contract", string(contract)),
         ("function", string(function)),
-        ("event", event(&st.pool.address, topics, &emitted[0])),
+        ("event", event(address, topics, &emitted[0])),
     ])
 }
 
 /// Los roles de `events.json` que no salen en los pagos.
-fn event_roles(env: &Env) -> [(&'static str, Address); 2] {
+pub(crate) fn event_roles(env: &Env) -> [(&'static str, Address); 2] {
     [
         ("other_merchant", stage::account(env, OTHER_SHOP.role)),
         ("new_operator", stage::account(env, "new-operator")),
     ]
 }
 
-/// Las direcciones y el territorio de `events.json`.
+/// Las direcciones y el territorio de `events.json`: los roles del Pool y los del escenario
+/// de Governance.
 pub fn events_header() -> (Json, Json) {
     let st = deploy();
-    (st.addresses(&event_roles(&st.env)), st.territory())
+    let mut roles = event_roles(&st.env).to_vec();
+    roles.extend(crate::governance::roles(&st.env));
+    (st.addresses(&roles), st.territory())
 }
 
 /// Un ejemplo de cada evento que emite el Pool (4.2), en un mismo despliegue y en este orden.

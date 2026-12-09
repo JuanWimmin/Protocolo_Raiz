@@ -119,7 +119,8 @@ pub fn strkey(address: &soroban_sdk::Address) -> String {
 
 /// El tipo de un `ScVal`, con los nombres de la sección 4 del plan, y su valor decodificado.
 /// Los enteros de 64 bits o más van como cadenas (no caben en un número de JavaScript); las
-/// direcciones, como `G…` o `C…`; los bytes, en hexadecimal.
+/// direcciones, como `G…` o `C…`; los bytes, en hexadecimal; un enum sin datos, como el nombre
+/// de su variante (su tipo lo pone `field`).
 pub fn decode(value: &ScVal) -> (&'static str, Json) {
     match value {
         ScVal::Bool(value) => ("bool", Json::Bool(*value)),
@@ -131,8 +132,31 @@ pub fn decode(value: &ScVal) -> (&'static str, Json) {
         ScVal::String(value) => ("String", string(value.to_utf8_string().unwrap())),
         ScVal::Bytes(value) if value.len() == 32 => ("BytesN<32>", string(hex(value))),
         ScVal::Address(value) => ("Address", string(value.to_string())),
+        // Un enum de variantes sin datos viaja como un vector con el nombre de la variante.
+        ScVal::Vec(Some(items)) if matches!(items.as_slice(), [ScVal::Symbol(_)]) => {
+            let [ScVal::Symbol(variant)] = items.as_slice() else {
+                unreachable!();
+            };
+            ("enum", string(variant.to_utf8_string().unwrap()))
+        }
         other => panic!("los vectores no tienen forma para {other:?}"),
     }
+}
+
+/// Los campos que llevan un enum sin datos, con el nombre de su tipo: el valor solo trae la
+/// variante. Un campo enum que no esté aquí hace fallar el test hasta que se añada.
+const ENUM_FIELDS: [(&str, &str); 1] = [("status", "ProposalStatus")];
+
+/// El tipo de un campo: el de su valor o, si es un enum, el de `ENUM_FIELDS`.
+fn type_of(name: &str, kind: &'static str) -> &'static str {
+    if kind != "enum" {
+        return kind;
+    }
+    ENUM_FIELDS
+        .iter()
+        .find(|(field, _)| *field == name)
+        .map(|(_, enum_type)| *enum_type)
+        .unwrap_or_else(|| panic!("{name}: falta el tipo de este enum en ENUM_FIELDS"))
 }
 
 /// Un valor con nombre: su tipo y su valor decodificado.
@@ -140,7 +164,7 @@ pub fn field(name: &str, value: &ScVal) -> Json {
     let (kind, decoded) = decode(value);
     obj([
         ("name", string(name)),
-        ("type", string(kind)),
+        ("type", string(type_of(name, kind))),
         ("value", decoded),
     ])
 }
@@ -150,7 +174,7 @@ pub fn field_with_xdr(name: &str, value: &ScVal) -> Json {
     let (kind, decoded) = decode(value);
     obj([
         ("name", string(name)),
-        ("type", string(kind)),
+        ("type", string(type_of(name, kind))),
         ("value", decoded),
         ("xdr", string(base64(value))),
     ])
