@@ -7,6 +7,7 @@ members = [
     "treasury",
     "rewards",
     "yield_adapter",
+    "vectors",
 ]
 
 [workspace.package]

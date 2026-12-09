@@ -1216,6 +1216,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "raiz-vectors"
+version = "0.1.0"
+dependencies = [
+ "governance",
+ "pool",
+ "raiz-common",
+ "rewards",
+ "soroban-sdk",
+ "treasury",
+ "yield_adapter",
+]
+
+[[package]]
 name = "rand"
 version = "0.8.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"

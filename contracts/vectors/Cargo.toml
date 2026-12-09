@@ -1,0 +1,24 @@
+[package]
+name = "raiz-vectors"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "RAÍZ · Vectores de los contratos (pagos, eventos y errores) para el relayer y la app"
+publish = false
+
+# Biblioteca vacía, no un contrato: no se despliega ni produce Wasm. El trabajo lo hace el test
+# `vectors` (tests/vectors/), que ejercita los contratos de verdad y compara lo que emiten con
+# los JSON versionados de esta carpeta.
+[lib]
+doctest = false
+test = false
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+raiz-common = { path = "../raiz-common", features = ["testutils"] }
+pool = { path = "../pool" }
+governance = { path = "../governance" }
+treasury = { path = "../treasury" }
+rewards = { path = "../rewards" }
+yield_adapter = { path = "../yield_adapter" }

@@ -1,0 +1,176 @@
+{
+  "schema": "raiz-vectors/errors/1",
+  "notes": [
+    "Generado por el test `vectors` de contracts/vectors. No se edita a mano: UPDATE_VECTORS=1 cargo test -p raiz-vectors.",
+    "Nombre y número de cada error de los cinco contratos, sacados de la especificación que viaja en su Wasm. En cadena, un error llega como Error(Contract, #número), y el número se lee según el contrato que lo devolvió.",
+    "Una variante nueva hace fallar el test hasta que se regenera este archivo."
+  ],
+  "contracts": {
+    "pool": [
+      {
+        "name": "Unauthorized",
+        "code": 101
+      },
+      {
+        "name": "TerritoryNotFound",
+        "code": 102
+      },
+      {
+        "name": "TerritoryExists",
+        "code": 103
+      },
+      {
+        "name": "MerchantNotFound",
+        "code": 104
+      },
+      {
+        "name": "MerchantExists",
+        "code": 105
+      },
+      {
+        "name": "InvalidAmount",
+        "code": 106
+      },
+      {
+        "name": "InvalidName",
+        "code": 107
+      },
+      {
+        "name": "InvalidCoordinates",
+        "code": 108
+      },
+      {
+        "name": "ConsentRequired",
+        "code": 109
+      },
+      {
+        "name": "InsufficientLiquidity",
+        "code": 110
+      },
+      {
+        "name": "InvalidBps",
+        "code": 111
+      },
+      {
+        "name": "InvalidPage",
+        "code": 112
+      },
+      {
+        "name": "InvalidOperator",
+        "code": 113
+      },
+      {
+        "name": "NotAContract",
+        "code": 114
+      }
+    ],
+    "governance": [
+      {
+        "name": "Unauthorized",
+        "code": 201
+      },
+      {
+        "name": "AlreadyResident",
+        "code": 202
+      },
+      {
+        "name": "NotAResident",
+        "code": 203
+      },
+      {
+        "name": "ProposalNotFound",
+        "code": 205
+      },
+      {
+        "name": "InvalidDuration",
+        "code": 206
+      },
+      {
+        "name": "InvalidAmount",
+        "code": 207
+      },
+      {
+        "name": "AlreadyVoted",
+        "code": 208
+      },
+      {
+        "name": "ProposalClosed",
+        "code": 209
+      },
+      {
+        "name": "ProposalNotActive",
+        "code": 210
+      },
+      {
+        "name": "InvalidOperator",
+        "code": 211
+      },
+      {
+        "name": "NotAContract",
+        "code": 212
+      }
+    ],
+    "treasury": [
+      {
+        "name": "ProposalNotPassed",
+        "code": 301
+      },
+      {
+        "name": "NotAContract",
+        "code": 302
+      }
+    ],
+    "rewards": [
+      {
+        "name": "Unauthorized",
+        "code": 401
+      },
+      {
+        "name": "RewardNotFound",
+        "code": 402
+      },
+      {
+        "name": "InsufficientPoints",
+        "code": 403
+      },
+      {
+        "name": "OutOfStock",
+        "code": 404
+      },
+      {
+        "name": "RedemptionNotFound",
+        "code": 405
+      },
+      {
+        "name": "AlreadyClaimed",
+        "code": 406
+      },
+      {
+        "name": "InvalidParams",
+        "code": 407
+      },
+      {
+        "name": "InvalidOperator",
+        "code": 408
+      },
+      {
+        "name": "NotAContract",
+        "code": 409
+      }
+    ],
+    "yield_adapter": [
+      {
+        "name": "InvalidAmount",
+        "code": 501
+      },
+      {
+        "name": "InsufficientShares",
+        "code": 502
+      },
+      {
+        "name": "NotAContract",
+        "code": 503
+      }
+    ]
+  }
+}

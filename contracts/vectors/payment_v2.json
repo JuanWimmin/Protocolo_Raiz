@@ -1,0 +1,828 @@
+{
+  "schema": "raiz-vectors/payment_v2/1",
+  "notes": [
+    "Generado por el test `vectors` de contracts/vectors con los contratos de verdad. No se edita a mano: UPDATE_VECTORS=1 cargo test -p raiz-vectors.",
+    "Cada caso es un despliegue nuevo con el territorio y el comercio registrados y 100 USDC en la cuenta del pagador.",
+    "invocation: la llamada a pay_merchant con sus argumentos. authorization: lo que firma el pagador (la raíz es pay_merchant, con la bandera contribute; dentro, las transferencias del token); authorization_xdr es ese SorobanAuthorizedInvocation en XDR.",
+    "event: el evento payment_v2 como lo entrega getEvents del RPC (cada tema y los datos en XDR base64 de un ScVal) y lo mismo ya decodificado. No lleva la dirección del pagador.",
+    "balance_changes: lo que varía el saldo de pagador, comercio y Pool en el activo.",
+    "Los i128 van como cadenas; las direcciones como G… o C…; los BytesN<32>, en hexadecimal."
+  ],
+  "network_passphrase": "Test SDF Network ; September 2015",
+  "contribution_bps": 200,
+  "addresses": {
+    "pool": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+    "asset": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+    "asset_issuer": "GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56",
+    "rewards": "CBMO657JGRE7VZOR2QR6MRQCNA32RBRFSOTRC4UO4J2QIRYD6QZS3RIF",
+    "treasury": "CD6JQWUH4MVDBS3C7ZOZHYCIIWKYPPTHHL4RL5TB22R2MMCS7KAZI3ZC",
+    "yield_adapter": "CDZHNWFXT3MD6URNJ44WJUXV7Y2SDUPW6IIBS4YCRHKK2FOKYBHSIDIY",
+    "admin": "GATSYNE6DX6CTU66KT5B27QCQ3RVR6YTH4Q7KW2D63FAYCKW7W6UCHQW",
+    "operator": "GBOJPYJDNPBGGQWLYVKOFB4VB2D3ULNUGHBTGBYARZTFC53L6IKLQ6ZR",
+    "payer": "CDVOCVEMS2KEGX7YFGV4G7XB3YAQ3PI3KGFFSI2GQD44BG6B64AXP2GS",
+    "merchant": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY"
+  },
+  "territory": {
+    "slug": "la-candelaria",
+    "name": "La Candelaria",
+    "id": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+  },
+  "cases": [
+    {
+      "name": "contribution-off",
+      "test": "CT-PAY-01",
+      "description": "Aporte apagado: c = 0. El comercio recibe P, el pagador pierde P y el Pool no recibe nada.",
+      "invocation": {
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "function": "pay_merchant",
+        "args": [
+          {
+            "name": "payer",
+            "type": "Address",
+            "value": "CDVOCVEMS2KEGX7YFGV4G7XB3YAQ3PI3KGFFSI2GQD44BG6B64AXP2GS",
+            "xdr": "AAAAEgAAAAHq4VSMlpRDX/gpq8N+4d4BDb0bUYpZI0aA+cCbwfcBdw=="
+          },
+          {
+            "name": "merchant",
+            "type": "Address",
+            "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY",
+            "xdr": "AAAAEgAAAAAAAAAAXeiQ3knSdahLEjBt41RPHczsQ/YvaosgrUZFoCwyLj4="
+          },
+          {
+            "name": "price",
+            "type": "i128",
+            "value": "42000000",
+            "xdr": "AAAACgAAAAAAAAAAAAAAAAKA3oA="
+          },
+          {
+            "name": "contribute",
+            "type": "bool",
+            "value": false,
+            "xdr": "AAAAAAAAAAA="
+          }
+        ]
+      },
+      "authorization": {
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "function": "pay_merchant",
+        "args": [
+          {
+            "name": "payer",
+            "type": "Address",
+            "value": "CDVOCVEMS2KEGX7YFGV4G7XB3YAQ3PI3KGFFSI2GQD44BG6B64AXP2GS"
+          },
+          {
+            "name": "merchant",
+            "type": "Address",
+            "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY"
+          },
+          {
+            "name": "price",
+            "type": "i128",
+            "value": "42000000"
+          },
+          {
+            "name": "contribute",
+            "type": "bool",
+            "value": false
+          }
+        ],
+        "sub_invocations": [
+          {
+            "contract_id": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+            "function": "transfer",
+            "args": [
+              {
+                "name": "from",
+                "type": "Address",
+                "value": "CDVOCVEMS2KEGX7YFGV4G7XB3YAQ3PI3KGFFSI2GQD44BG6B64AXP2GS"
+              },
+              {
+                "name": "to",
+                "type": "Address",
+                "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY"
+              },
+              {
+                "name": "amount",
+                "type": "i128",
+                "value": "42000000"
+              }
+            ],
+            "sub_invocations": []
+          }
+        ]
+      },
+      "authorization_xdr": "AAAAAAAAAAGWVkOGA9hFAImm9aR+6+mrDgb9Zr4xrYoejV2SP0dd1gAAAAxwYXlfbWVyY2hhbnQAAAAEAAAAEgAAAAHq4VSMlpRDX/gpq8N+4d4BDb0bUYpZI0aA+cCbwfcBdwAAABIAAAAAAAAAAF3okN5J0nWoSxIwbeNUTx3M7EP2L2qLIK1GRaAsMi4+AAAACgAAAAAAAAAAAAAAAAKA3oAAAAAAAAAAAAAAAAEAAAAAAAAAASAi1W4KumRRb25iYE0pYjK+hk/9+4TVhhPnQjys4CsoAAAACHRyYW5zZmVyAAAAAwAAABIAAAAB6uFUjJaUQ1/4KavDfuHeAQ29G1GKWSNGgPnAm8H3AXcAAAASAAAAAAAAAABd6JDeSdJ1qEsSMG3jVE8dzOxD9i9qiyCtRkWgLDIuPgAAAAoAAAAAAAAAAAAAAAACgN6AAAAAAA==",
+      "returns": {
+        "name": "contribution",
+        "type": "i128",
+        "value": "0",
+        "xdr": "AAAACgAAAAAAAAAAAAAAAAAAAAA="
+      },
+      "balance_changes": {
+        "payer": "-42000000",
+        "merchant": "42000000",
+        "pool": "0"
+      },
+      "event": {
+        "name": "payment_v2",
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "topics": [
+          {
+            "name": "event",
+            "type": "Symbol",
+            "value": "payment_v2",
+            "xdr": "AAAADwAAAApwYXltZW50X3YyAAA="
+          },
+          {
+            "name": "territory",
+            "type": "BytesN<32>",
+            "value": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8",
+            "xdr": "AAAADQAAACAyNxuEXB3812MUr0krOsNpC4bwaXjzVHCIkZgvvBVxyA=="
+          },
+          {
+            "name": "merchant",
+            "type": "Address",
+            "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY",
+            "xdr": "AAAAEgAAAAAAAAAAXeiQ3knSdahLEjBt41RPHczsQ/YvaosgrUZFoCwyLj4="
+          }
+        ],
+        "data": {
+          "xdr": "AAAAEQAAAAEAAAAEAAAADwAAAAVhc3NldAAAAAAAABIAAAABICLVbgq6ZFFvbmJgTSliMr6GT/37hNWGE+dCPKzgKygAAAAPAAAACmNvbnRyaWJ1dGUAAAAAAAAAAAAAAAAADwAAAAxjb250cmlidXRpb24AAAAKAAAAAAAAAAAAAAAAAAAAAAAAAA8AAAAFcHJpY2UAAAAAAAAKAAAAAAAAAAAAAAAAAoDegA==",
+          "fields": [
+            {
+              "name": "asset",
+              "type": "Address",
+              "value": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+            },
+            {
+              "name": "contribute",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "contribution",
+              "type": "i128",
+              "value": "0"
+            },
+            {
+              "name": "price",
+              "type": "i128",
+              "value": "42000000"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "contribution-on",
+      "test": "CT-PAY-02",
+      "description": "Aporte encendido: c = piso(P × 200 / 10 000). El comercio recibe P, el Pool recibe c y el pagador pierde P + c.",
+      "invocation": {
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "function": "pay_merchant",
+        "args": [
+          {
+            "name": "payer",
+            "type": "Address",
+            "value": "CDVOCVEMS2KEGX7YFGV4G7XB3YAQ3PI3KGFFSI2GQD44BG6B64AXP2GS",
+            "xdr": "AAAAEgAAAAHq4VSMlpRDX/gpq8N+4d4BDb0bUYpZI0aA+cCbwfcBdw=="
+          },
+          {
+            "name": "merchant",
+            "type": "Address",
+            "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY",
+            "xdr": "AAAAEgAAAAAAAAAAXeiQ3knSdahLEjBt41RPHczsQ/YvaosgrUZFoCwyLj4="
+          },
+          {
+            "name": "price",
+            "type": "i128",
+            "value": "42000000",
+            "xdr": "AAAACgAAAAAAAAAAAAAAAAKA3oA="
+          },
+          {
+            "name": "contribute",
+            "type": "bool",
+            "value": true,
+            "xdr": "AAAAAAAAAAE="
+          }
+        ]
+      },
+      "authorization": {
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "function": "pay_merchant",
+        "args": [
+          {
+            "name": "payer",
+            "type": "Address",
+            "value": "CDVOCVEMS2KEGX7YFGV4G7XB3YAQ3PI3KGFFSI2GQD44BG6B64AXP2GS"
+          },
+          {
+            "name": "merchant",
+            "type": "Address",
+            "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY"
+          },
+          {
+            "name": "price",
+            "type": "i128",
+            "value": "42000000"
+          },
+          {
+            "name": "contribute",
+            "type": "bool",
+            "value": true
+          }
+        ],
+        "sub_invocations": [
+          {
+            "contract_id": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+            "function": "transfer",
+            "args": [
+              {
+                "name": "from",
+                "type": "Address",
+                "value": "CDVOCVEMS2KEGX7YFGV4G7XB3YAQ3PI3KGFFSI2GQD44BG6B64AXP2GS"
+              },
+              {
+                "name": "to",
+                "type": "Address",
+                "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY"
+              },
+              {
+                "name": "amount",
+                "type": "i128",
+                "value": "42000000"
+              }
+            ],
+            "sub_invocations": []
+          },
+          {
+            "contract_id": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+            "function": "transfer",
+            "args": [
+              {
+                "name": "from",
+                "type": "Address",
+                "value": "CDVOCVEMS2KEGX7YFGV4G7XB3YAQ3PI3KGFFSI2GQD44BG6B64AXP2GS"
+              },
+              {
+                "name": "to",
+                "type": "Address",
+                "value": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5"
+              },
+              {
+                "name": "amount",
+                "type": "i128",
+                "value": "840000"
+              }
+            ],
+            "sub_invocations": []
+          }
+        ]
+      },
+      "authorization_xdr": "AAAAAAAAAAGWVkOGA9hFAImm9aR+6+mrDgb9Zr4xrYoejV2SP0dd1gAAAAxwYXlfbWVyY2hhbnQAAAAEAAAAEgAAAAHq4VSMlpRDX/gpq8N+4d4BDb0bUYpZI0aA+cCbwfcBdwAAABIAAAAAAAAAAF3okN5J0nWoSxIwbeNUTx3M7EP2L2qLIK1GRaAsMi4+AAAACgAAAAAAAAAAAAAAAAKA3oAAAAAAAAAAAQAAAAIAAAAAAAAAASAi1W4KumRRb25iYE0pYjK+hk/9+4TVhhPnQjys4CsoAAAACHRyYW5zZmVyAAAAAwAAABIAAAAB6uFUjJaUQ1/4KavDfuHeAQ29G1GKWSNGgPnAm8H3AXcAAAASAAAAAAAAAABd6JDeSdJ1qEsSMG3jVE8dzOxD9i9qiyCtRkWgLDIuPgAAAAoAAAAAAAAAAAAAAAACgN6AAAAAAAAAAAAAAAABICLVbgq6ZFFvbmJgTSliMr6GT/37hNWGE+dCPKzgKygAAAAIdHJhbnNmZXIAAAADAAAAEgAAAAHq4VSMlpRDX/gpq8N+4d4BDb0bUYpZI0aA+cCbwfcBdwAAABIAAAABllZDhgPYRQCJpvWkfuvpqw4G/Wa+Ma2KHo1dkj9HXdYAAAAKAAAAAAAAAAAAAAAAAAzRQAAAAAA=",
+      "returns": {
+        "name": "contribution",
+        "type": "i128",
+        "value": "840000",
+        "xdr": "AAAACgAAAAAAAAAAAAAAAAAM0UA="
+      },
+      "balance_changes": {
+        "payer": "-42840000",
+        "merchant": "42000000",
+        "pool": "840000"
+      },
+      "event": {
+        "name": "payment_v2",
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "topics": [
+          {
+            "name": "event",
+            "type": "Symbol",
+            "value": "payment_v2",
+            "xdr": "AAAADwAAAApwYXltZW50X3YyAAA="
+          },
+          {
+            "name": "territory",
+            "type": "BytesN<32>",
+            "value": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8",
+            "xdr": "AAAADQAAACAyNxuEXB3812MUr0krOsNpC4bwaXjzVHCIkZgvvBVxyA=="
+          },
+          {
+            "name": "merchant",
+            "type": "Address",
+            "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY",
+            "xdr": "AAAAEgAAAAAAAAAAXeiQ3knSdahLEjBt41RPHczsQ/YvaosgrUZFoCwyLj4="
+          }
+        ],
+        "data": {
+          "xdr": "AAAAEQAAAAEAAAAEAAAADwAAAAVhc3NldAAAAAAAABIAAAABICLVbgq6ZFFvbmJgTSliMr6GT/37hNWGE+dCPKzgKygAAAAPAAAACmNvbnRyaWJ1dGUAAAAAAAAAAAABAAAADwAAAAxjb250cmlidXRpb24AAAAKAAAAAAAAAAAAAAAAAAzRQAAAAA8AAAAFcHJpY2UAAAAAAAAKAAAAAAAAAAAAAAAAAoDegA==",
+          "fields": [
+            {
+              "name": "asset",
+              "type": "Address",
+              "value": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+            },
+            {
+              "name": "contribute",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "contribution",
+              "type": "i128",
+              "value": "840000"
+            },
+            {
+              "name": "price",
+              "type": "i128",
+              "value": "42000000"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "rounds-to-zero",
+      "test": "CT-PAY-03",
+      "description": "Borde: con P de 1 a 49 stroops y el aporte encendido, c = 0. El evento dice contribute: true y contribution: 0, y no hay segunda transferencia.",
+      "invocation": {
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "function": "pay_merchant",
+        "args": [
+          {
+            "name": "payer",
+            "type": "Address",
+            "value": "CDVOCVEMS2KEGX7YFGV4G7XB3YAQ3PI3KGFFSI2GQD44BG6B64AXP2GS",
+            "xdr": "AAAAEgAAAAHq4VSMlpRDX/gpq8N+4d4BDb0bUYpZI0aA+cCbwfcBdw=="
+          },
+          {
+            "name": "merchant",
+            "type": "Address",
+            "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY",
+            "xdr": "AAAAEgAAAAAAAAAAXeiQ3knSdahLEjBt41RPHczsQ/YvaosgrUZFoCwyLj4="
+          },
+          {
+            "name": "price",
+            "type": "i128",
+            "value": "49",
+            "xdr": "AAAACgAAAAAAAAAAAAAAAAAAADE="
+          },
+          {
+            "name": "contribute",
+            "type": "bool",
+            "value": true,
+            "xdr": "AAAAAAAAAAE="
+          }
+        ]
+      },
+      "authorization": {
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "function": "pay_merchant",
+        "args": [
+          {
+            "name": "payer",
+            "type": "Address",
+            "value": "CDVOCVEMS2KEGX7YFGV4G7XB3YAQ3PI3KGFFSI2GQD44BG6B64AXP2GS"
+          },
+          {
+            "name": "merchant",
+            "type": "Address",
+            "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY"
+          },
+          {
+            "name": "price",
+            "type": "i128",
+            "value": "49"
+          },
+          {
+            "name": "contribute",
+            "type": "bool",
+            "value": true
+          }
+        ],
+        "sub_invocations": [
+          {
+            "contract_id": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+            "function": "transfer",
+            "args": [
+              {
+                "name": "from",
+                "type": "Address",
+                "value": "CDVOCVEMS2KEGX7YFGV4G7XB3YAQ3PI3KGFFSI2GQD44BG6B64AXP2GS"
+              },
+              {
+                "name": "to",
+                "type": "Address",
+                "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY"
+              },
+              {
+                "name": "amount",
+                "type": "i128",
+                "value": "49"
+              }
+            ],
+            "sub_invocations": []
+          }
+        ]
+      },
+      "authorization_xdr": "AAAAAAAAAAGWVkOGA9hFAImm9aR+6+mrDgb9Zr4xrYoejV2SP0dd1gAAAAxwYXlfbWVyY2hhbnQAAAAEAAAAEgAAAAHq4VSMlpRDX/gpq8N+4d4BDb0bUYpZI0aA+cCbwfcBdwAAABIAAAAAAAAAAF3okN5J0nWoSxIwbeNUTx3M7EP2L2qLIK1GRaAsMi4+AAAACgAAAAAAAAAAAAAAAAAAADEAAAAAAAAAAQAAAAEAAAAAAAAAASAi1W4KumRRb25iYE0pYjK+hk/9+4TVhhPnQjys4CsoAAAACHRyYW5zZmVyAAAAAwAAABIAAAAB6uFUjJaUQ1/4KavDfuHeAQ29G1GKWSNGgPnAm8H3AXcAAAASAAAAAAAAAABd6JDeSdJ1qEsSMG3jVE8dzOxD9i9qiyCtRkWgLDIuPgAAAAoAAAAAAAAAAAAAAAAAAAAxAAAAAA==",
+      "returns": {
+        "name": "contribution",
+        "type": "i128",
+        "value": "0",
+        "xdr": "AAAACgAAAAAAAAAAAAAAAAAAAAA="
+      },
+      "balance_changes": {
+        "payer": "-49",
+        "merchant": "49",
+        "pool": "0"
+      },
+      "event": {
+        "name": "payment_v2",
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "topics": [
+          {
+            "name": "event",
+            "type": "Symbol",
+            "value": "payment_v2",
+            "xdr": "AAAADwAAAApwYXltZW50X3YyAAA="
+          },
+          {
+            "name": "territory",
+            "type": "BytesN<32>",
+            "value": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8",
+            "xdr": "AAAADQAAACAyNxuEXB3812MUr0krOsNpC4bwaXjzVHCIkZgvvBVxyA=="
+          },
+          {
+            "name": "merchant",
+            "type": "Address",
+            "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY",
+            "xdr": "AAAAEgAAAAAAAAAAXeiQ3knSdahLEjBt41RPHczsQ/YvaosgrUZFoCwyLj4="
+          }
+        ],
+        "data": {
+          "xdr": "AAAAEQAAAAEAAAAEAAAADwAAAAVhc3NldAAAAAAAABIAAAABICLVbgq6ZFFvbmJgTSliMr6GT/37hNWGE+dCPKzgKygAAAAPAAAACmNvbnRyaWJ1dGUAAAAAAAAAAAABAAAADwAAAAxjb250cmlidXRpb24AAAAKAAAAAAAAAAAAAAAAAAAAAAAAAA8AAAAFcHJpY2UAAAAAAAAKAAAAAAAAAAAAAAAAAAAAMQ==",
+          "fields": [
+            {
+              "name": "asset",
+              "type": "Address",
+              "value": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+            },
+            {
+              "name": "contribute",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "contribution",
+              "type": "i128",
+              "value": "0"
+            },
+            {
+              "name": "price",
+              "type": "i128",
+              "value": "49"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "first-contribution",
+      "test": "CT-PAY-03",
+      "description": "El otro lado del borde: con P = 50 y el aporte encendido, c = 1.",
+      "invocation": {
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "function": "pay_merchant",
+        "args": [
+          {
+            "name": "payer",
+            "type": "Address",
+            "value": "CDVOCVEMS2KEGX7YFGV4G7XB3YAQ3PI3KGFFSI2GQD44BG6B64AXP2GS",
+            "xdr": "AAAAEgAAAAHq4VSMlpRDX/gpq8N+4d4BDb0bUYpZI0aA+cCbwfcBdw=="
+          },
+          {
+            "name": "merchant",
+            "type": "Address",
+            "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY",
+            "xdr": "AAAAEgAAAAAAAAAAXeiQ3knSdahLEjBt41RPHczsQ/YvaosgrUZFoCwyLj4="
+          },
+          {
+            "name": "price",
+            "type": "i128",
+            "value": "50",
+            "xdr": "AAAACgAAAAAAAAAAAAAAAAAAADI="
+          },
+          {
+            "name": "contribute",
+            "type": "bool",
+            "value": true,
+            "xdr": "AAAAAAAAAAE="
+          }
+        ]
+      },
+      "authorization": {
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "function": "pay_merchant",
+        "args": [
+          {
+            "name": "payer",
+            "type": "Address",
+            "value": "CDVOCVEMS2KEGX7YFGV4G7XB3YAQ3PI3KGFFSI2GQD44BG6B64AXP2GS"
+          },
+          {
+            "name": "merchant",
+            "type": "Address",
+            "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY"
+          },
+          {
+            "name": "price",
+            "type": "i128",
+            "value": "50"
+          },
+          {
+            "name": "contribute",
+            "type": "bool",
+            "value": true
+          }
+        ],
+        "sub_invocations": [
+          {
+            "contract_id": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+            "function": "transfer",
+            "args": [
+              {
+                "name": "from",
+                "type": "Address",
+                "value": "CDVOCVEMS2KEGX7YFGV4G7XB3YAQ3PI3KGFFSI2GQD44BG6B64AXP2GS"
+              },
+              {
+                "name": "to",
+                "type": "Address",
+                "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY"
+              },
+              {
+                "name": "amount",
+                "type": "i128",
+                "value": "50"
+              }
+            ],
+            "sub_invocations": []
+          },
+          {
+            "contract_id": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+            "function": "transfer",
+            "args": [
+              {
+                "name": "from",
+                "type": "Address",
+                "value": "CDVOCVEMS2KEGX7YFGV4G7XB3YAQ3PI3KGFFSI2GQD44BG6B64AXP2GS"
+              },
+              {
+                "name": "to",
+                "type": "Address",
+                "value": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5"
+              },
+              {
+                "name": "amount",
+                "type": "i128",
+                "value": "1"
+              }
+            ],
+            "sub_invocations": []
+          }
+        ]
+      },
+      "authorization_xdr": "AAAAAAAAAAGWVkOGA9hFAImm9aR+6+mrDgb9Zr4xrYoejV2SP0dd1gAAAAxwYXlfbWVyY2hhbnQAAAAEAAAAEgAAAAHq4VSMlpRDX/gpq8N+4d4BDb0bUYpZI0aA+cCbwfcBdwAAABIAAAAAAAAAAF3okN5J0nWoSxIwbeNUTx3M7EP2L2qLIK1GRaAsMi4+AAAACgAAAAAAAAAAAAAAAAAAADIAAAAAAAAAAQAAAAIAAAAAAAAAASAi1W4KumRRb25iYE0pYjK+hk/9+4TVhhPnQjys4CsoAAAACHRyYW5zZmVyAAAAAwAAABIAAAAB6uFUjJaUQ1/4KavDfuHeAQ29G1GKWSNGgPnAm8H3AXcAAAASAAAAAAAAAABd6JDeSdJ1qEsSMG3jVE8dzOxD9i9qiyCtRkWgLDIuPgAAAAoAAAAAAAAAAAAAAAAAAAAyAAAAAAAAAAAAAAABICLVbgq6ZFFvbmJgTSliMr6GT/37hNWGE+dCPKzgKygAAAAIdHJhbnNmZXIAAAADAAAAEgAAAAHq4VSMlpRDX/gpq8N+4d4BDb0bUYpZI0aA+cCbwfcBdwAAABIAAAABllZDhgPYRQCJpvWkfuvpqw4G/Wa+Ma2KHo1dkj9HXdYAAAAKAAAAAAAAAAAAAAAAAAAAAQAAAAA=",
+      "returns": {
+        "name": "contribution",
+        "type": "i128",
+        "value": "1",
+        "xdr": "AAAACgAAAAAAAAAAAAAAAAAAAAE="
+      },
+      "balance_changes": {
+        "payer": "-51",
+        "merchant": "50",
+        "pool": "1"
+      },
+      "event": {
+        "name": "payment_v2",
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "topics": [
+          {
+            "name": "event",
+            "type": "Symbol",
+            "value": "payment_v2",
+            "xdr": "AAAADwAAAApwYXltZW50X3YyAAA="
+          },
+          {
+            "name": "territory",
+            "type": "BytesN<32>",
+            "value": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8",
+            "xdr": "AAAADQAAACAyNxuEXB3812MUr0krOsNpC4bwaXjzVHCIkZgvvBVxyA=="
+          },
+          {
+            "name": "merchant",
+            "type": "Address",
+            "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY",
+            "xdr": "AAAAEgAAAAAAAAAAXeiQ3knSdahLEjBt41RPHczsQ/YvaosgrUZFoCwyLj4="
+          }
+        ],
+        "data": {
+          "xdr": "AAAAEQAAAAEAAAAEAAAADwAAAAVhc3NldAAAAAAAABIAAAABICLVbgq6ZFFvbmJgTSliMr6GT/37hNWGE+dCPKzgKygAAAAPAAAACmNvbnRyaWJ1dGUAAAAAAAAAAAABAAAADwAAAAxjb250cmlidXRpb24AAAAKAAAAAAAAAAAAAAAAAAAAAQAAAA8AAAAFcHJpY2UAAAAAAAAKAAAAAAAAAAAAAAAAAAAAMg==",
+          "fields": [
+            {
+              "name": "asset",
+              "type": "Address",
+              "value": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+            },
+            {
+              "name": "contribute",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "contribution",
+              "type": "i128",
+              "value": "1"
+            },
+            {
+              "name": "price",
+              "type": "i128",
+              "value": "50"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "default",
+      "test": "CT-PAY-05",
+      "description": "Estado por defecto: aporte encendido. Lo elige el pagador, y la bandera viaja en la invocación que firma (authorization).",
+      "invocation": {
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "function": "pay_merchant",
+        "args": [
+          {
+            "name": "payer",
+            "type": "Address",
+            "value": "CDVOCVEMS2KEGX7YFGV4G7XB3YAQ3PI3KGFFSI2GQD44BG6B64AXP2GS",
+            "xdr": "AAAAEgAAAAHq4VSMlpRDX/gpq8N+4d4BDb0bUYpZI0aA+cCbwfcBdw=="
+          },
+          {
+            "name": "merchant",
+            "type": "Address",
+            "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY",
+            "xdr": "AAAAEgAAAAAAAAAAXeiQ3knSdahLEjBt41RPHczsQ/YvaosgrUZFoCwyLj4="
+          },
+          {
+            "name": "price",
+            "type": "i128",
+            "value": "100000000",
+            "xdr": "AAAACgAAAAAAAAAAAAAAAAX14QA="
+          },
+          {
+            "name": "contribute",
+            "type": "bool",
+            "value": true,
+            "xdr": "AAAAAAAAAAE="
+          }
+        ]
+      },
+      "authorization": {
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "function": "pay_merchant",
+        "args": [
+          {
+            "name": "payer",
+            "type": "Address",
+            "value": "CDVOCVEMS2KEGX7YFGV4G7XB3YAQ3PI3KGFFSI2GQD44BG6B64AXP2GS"
+          },
+          {
+            "name": "merchant",
+            "type": "Address",
+            "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY"
+          },
+          {
+            "name": "price",
+            "type": "i128",
+            "value": "100000000"
+          },
+          {
+            "name": "contribute",
+            "type": "bool",
+            "value": true
+          }
+        ],
+        "sub_invocations": [
+          {
+            "contract_id": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+            "function": "transfer",
+            "args": [
+              {
+                "name": "from",
+                "type": "Address",
+                "value": "CDVOCVEMS2KEGX7YFGV4G7XB3YAQ3PI3KGFFSI2GQD44BG6B64AXP2GS"
+              },
+              {
+                "name": "to",
+                "type": "Address",
+                "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY"
+              },
+              {
+                "name": "amount",
+                "type": "i128",
+                "value": "100000000"
+              }
+            ],
+            "sub_invocations": []
+          },
+          {
+            "contract_id": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+            "function": "transfer",
+            "args": [
+              {
+                "name": "from",
+                "type": "Address",
+                "value": "CDVOCVEMS2KEGX7YFGV4G7XB3YAQ3PI3KGFFSI2GQD44BG6B64AXP2GS"
+              },
+              {
+                "name": "to",
+                "type": "Address",
+                "value": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5"
+              },
+              {
+                "name": "amount",
+                "type": "i128",
+                "value": "2000000"
+              }
+            ],
+            "sub_invocations": []
+          }
+        ]
+      },
+      "authorization_xdr": "AAAAAAAAAAGWVkOGA9hFAImm9aR+6+mrDgb9Zr4xrYoejV2SP0dd1gAAAAxwYXlfbWVyY2hhbnQAAAAEAAAAEgAAAAHq4VSMlpRDX/gpq8N+4d4BDb0bUYpZI0aA+cCbwfcBdwAAABIAAAAAAAAAAF3okN5J0nWoSxIwbeNUTx3M7EP2L2qLIK1GRaAsMi4+AAAACgAAAAAAAAAAAAAAAAX14QAAAAAAAAAAAQAAAAIAAAAAAAAAASAi1W4KumRRb25iYE0pYjK+hk/9+4TVhhPnQjys4CsoAAAACHRyYW5zZmVyAAAAAwAAABIAAAAB6uFUjJaUQ1/4KavDfuHeAQ29G1GKWSNGgPnAm8H3AXcAAAASAAAAAAAAAABd6JDeSdJ1qEsSMG3jVE8dzOxD9i9qiyCtRkWgLDIuPgAAAAoAAAAAAAAAAAAAAAAF9eEAAAAAAAAAAAAAAAABICLVbgq6ZFFvbmJgTSliMr6GT/37hNWGE+dCPKzgKygAAAAIdHJhbnNmZXIAAAADAAAAEgAAAAHq4VSMlpRDX/gpq8N+4d4BDb0bUYpZI0aA+cCbwfcBdwAAABIAAAABllZDhgPYRQCJpvWkfuvpqw4G/Wa+Ma2KHo1dkj9HXdYAAAAKAAAAAAAAAAAAAAAAAB6EgAAAAAA=",
+      "returns": {
+        "name": "contribution",
+        "type": "i128",
+        "value": "2000000",
+        "xdr": "AAAACgAAAAAAAAAAAAAAAAAehIA="
+      },
+      "balance_changes": {
+        "payer": "-102000000",
+        "merchant": "100000000",
+        "pool": "2000000"
+      },
+      "event": {
+        "name": "payment_v2",
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "topics": [
+          {
+            "name": "event",
+            "type": "Symbol",
+            "value": "payment_v2",
+            "xdr": "AAAADwAAAApwYXltZW50X3YyAAA="
+          },
+          {
+            "name": "territory",
+            "type": "BytesN<32>",
+            "value": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8",
+            "xdr": "AAAADQAAACAyNxuEXB3812MUr0krOsNpC4bwaXjzVHCIkZgvvBVxyA=="
+          },
+          {
+            "name": "merchant",
+            "type": "Address",
+            "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY",
+            "xdr": "AAAAEgAAAAAAAAAAXeiQ3knSdahLEjBt41RPHczsQ/YvaosgrUZFoCwyLj4="
+          }
+        ],
+        "data": {
+          "xdr": "AAAAEQAAAAEAAAAEAAAADwAAAAVhc3NldAAAAAAAABIAAAABICLVbgq6ZFFvbmJgTSliMr6GT/37hNWGE+dCPKzgKygAAAAPAAAACmNvbnRyaWJ1dGUAAAAAAAAAAAABAAAADwAAAAxjb250cmlidXRpb24AAAAKAAAAAAAAAAAAAAAAAB6EgAAAAA8AAAAFcHJpY2UAAAAAAAAKAAAAAAAAAAAAAAAABfXhAA==",
+          "fields": [
+            {
+              "name": "asset",
+              "type": "Address",
+              "value": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+            },
+            {
+              "name": "contribute",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "contribution",
+              "type": "i128",
+              "value": "2000000"
+            },
+            {
+              "name": "price",
+              "type": "i128",
+              "value": "100000000"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

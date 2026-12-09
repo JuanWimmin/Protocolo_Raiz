@@ -1,0 +1,346 @@
+{
+  "schema": "raiz-vectors/events/1",
+  "notes": [
+    "Generado por el test `vectors` de contracts/vectors con los contratos de verdad. No se edita a mano: UPDATE_VECTORS=1 cargo test -p raiz-vectors.",
+    "Un ejemplo de cada evento del Pool, con la llamada que lo emite, en el orden en que salen de un mismo despliegue.",
+    "Cada evento va como lo entrega getEvents del RPC: cada tema y los datos en XDR base64 de un ScVal. topics y data.fields son lo mismo ya decodificado; el primer tema es el nombre del evento.",
+    "Los i128 y u64 van como cadenas; las direcciones como G… o C…; los BytesN<32>, en hexadecimal.",
+    "El activo es el USDC de Blend en testnet, con su dirección real. Las demás direcciones salen de SHA-256(\"raiz/vectors/<rol>\") como clave pública (G…) o ID de contrato (C…): nadie tiene su clave privada. El territorio es SHA-256(\"raiz/territory/la-candelaria\") (4.6)."
+  ],
+  "network_passphrase": "Test SDF Network ; September 2015",
+  "addresses": {
+    "pool": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+    "asset": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+    "asset_issuer": "GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56",
+    "rewards": "CBMO657JGRE7VZOR2QR6MRQCNA32RBRFSOTRC4UO4J2QIRYD6QZS3RIF",
+    "treasury": "CD6JQWUH4MVDBS3C7ZOZHYCIIWKYPPTHHL4RL5TB22R2MMCS7KAZI3ZC",
+    "yield_adapter": "CDZHNWFXT3MD6URNJ44WJUXV7Y2SDUPW6IIBS4YCRHKK2FOKYBHSIDIY",
+    "admin": "GATSYNE6DX6CTU66KT5B27QCQ3RVR6YTH4Q7KW2D63FAYCKW7W6UCHQW",
+    "operator": "GBOJPYJDNPBGGQWLYVKOFB4VB2D3ULNUGHBTGBYARZTFC53L6IKLQ6ZR",
+    "payer": "CDVOCVEMS2KEGX7YFGV4G7XB3YAQ3PI3KGFFSI2GQD44BG6B64AXP2GS",
+    "merchant": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY",
+    "other_merchant": "GAAPIUY6ZEKNDQW5P53E2HIXWUMZVUSPJAGWJ45P3SLDZHVH7YOOEGJA",
+    "new_operator": "GDGQ2G2KFURD6H3JJ233XXAF7DWPTOMTPDJ4IDU5C3JOANVN22TVILZY"
+  },
+  "territory": {
+    "slug": "la-candelaria",
+    "name": "La Candelaria",
+    "id": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+  },
+  "events": [
+    {
+      "contract": "pool",
+      "function": "register_territory",
+      "event": {
+        "name": "territory_registered",
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "topics": [
+          {
+            "name": "event",
+            "type": "Symbol",
+            "value": "territory_registered",
+            "xdr": "AAAADwAAABR0ZXJyaXRvcnlfcmVnaXN0ZXJlZA=="
+          },
+          {
+            "name": "territory",
+            "type": "BytesN<32>",
+            "value": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8",
+            "xdr": "AAAADQAAACAyNxuEXB3812MUr0krOsNpC4bwaXjzVHCIkZgvvBVxyA=="
+          }
+        ],
+        "data": {
+          "xdr": "AAAAEQAAAAEAAAABAAAADwAAAARuYW1lAAAADgAAAA1MYSBDYW5kZWxhcmlhAAAA",
+          "fields": [
+            {
+              "name": "name",
+              "type": "String",
+              "value": "La Candelaria"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "contract": "pool",
+      "function": "register_merchant",
+      "event": {
+        "name": "merchant_registered",
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "topics": [
+          {
+            "name": "event",
+            "type": "Symbol",
+            "value": "merchant_registered",
+            "xdr": "AAAADwAAABNtZXJjaGFudF9yZWdpc3RlcmVkAA=="
+          },
+          {
+            "name": "territory",
+            "type": "BytesN<32>",
+            "value": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8",
+            "xdr": "AAAADQAAACAyNxuEXB3812MUr0krOsNpC4bwaXjzVHCIkZgvvBVxyA=="
+          },
+          {
+            "name": "merchant",
+            "type": "Address",
+            "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY",
+            "xdr": "AAAAEgAAAAAAAAAAXeiQ3knSdahLEjBt41RPHczsQ/YvaosgrUZFoCwyLj4="
+          }
+        ],
+        "data": {
+          "xdr": "AAAAEQAAAAEAAAAEAAAADwAAAAhjYXRlZ29yeQAAAA8AAAAEY2FmZQAAAA8AAAAHY29uc2VudAAAAAANAAAAIDczVKixuj0kuT42Bx03nY1RBAu6MVHHoYjTy/BKLr/OAAAADwAAAAZsYXRfZTMAAAAAAAQAABH1AAAADwAAAAZsbmdfZTMAAAAAAAT//t6n",
+          "fields": [
+            {
+              "name": "category",
+              "type": "Symbol",
+              "value": "cafe"
+            },
+            {
+              "name": "consent",
+              "type": "BytesN<32>",
+              "value": "373354a8b1ba3d24b93e36071d379d8d51040bba3151c7a188d3cbf04a2ebfce"
+            },
+            {
+              "name": "lat_e3",
+              "type": "i32",
+              "value": 4597
+            },
+            {
+              "name": "lng_e3",
+              "type": "i32",
+              "value": -74073
+            }
+          ]
+        }
+      }
+    },
+    {
+      "contract": "pool",
+      "function": "pay_merchant",
+      "event": {
+        "name": "payment_v2",
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "topics": [
+          {
+            "name": "event",
+            "type": "Symbol",
+            "value": "payment_v2",
+            "xdr": "AAAADwAAAApwYXltZW50X3YyAAA="
+          },
+          {
+            "name": "territory",
+            "type": "BytesN<32>",
+            "value": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8",
+            "xdr": "AAAADQAAACAyNxuEXB3812MUr0krOsNpC4bwaXjzVHCIkZgvvBVxyA=="
+          },
+          {
+            "name": "merchant",
+            "type": "Address",
+            "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY",
+            "xdr": "AAAAEgAAAAAAAAAAXeiQ3knSdahLEjBt41RPHczsQ/YvaosgrUZFoCwyLj4="
+          }
+        ],
+        "data": {
+          "xdr": "AAAAEQAAAAEAAAAEAAAADwAAAAVhc3NldAAAAAAAABIAAAABICLVbgq6ZFFvbmJgTSliMr6GT/37hNWGE+dCPKzgKygAAAAPAAAACmNvbnRyaWJ1dGUAAAAAAAAAAAABAAAADwAAAAxjb250cmlidXRpb24AAAAKAAAAAAAAAAAAAAAAAExLQAAAAA8AAAAFcHJpY2UAAAAAAAAKAAAAAAAAAAAAAAAADuaygA==",
+          "fields": [
+            {
+              "name": "asset",
+              "type": "Address",
+              "value": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+            },
+            {
+              "name": "contribute",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "contribution",
+              "type": "i128",
+              "value": "5000000"
+            },
+            {
+              "name": "price",
+              "type": "i128",
+              "value": "250000000"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "contract": "pool",
+      "function": "deposit_idle_to_vault",
+      "event": {
+        "name": "vault_deposit",
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "topics": [
+          {
+            "name": "event",
+            "type": "Symbol",
+            "value": "vault_deposit",
+            "xdr": "AAAADwAAAA12YXVsdF9kZXBvc2l0AAAA"
+          },
+          {
+            "name": "territory",
+            "type": "BytesN<32>",
+            "value": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8",
+            "xdr": "AAAADQAAACAyNxuEXB3812MUr0krOsNpC4bwaXjzVHCIkZgvvBVxyA=="
+          }
+        ],
+        "data": {
+          "xdr": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAAAMlqgAAAADwAAAAZzaGFyZXMAAAAAAAoAAAAAAAAAAAAAAAAALcbA",
+          "fields": [
+            {
+              "name": "amount",
+              "type": "i128",
+              "value": "3300000"
+            },
+            {
+              "name": "shares",
+              "type": "i128",
+              "value": "3000000"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "contract": "pool",
+      "function": "redeem_from_vault",
+      "event": {
+        "name": "vault_redeem",
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "topics": [
+          {
+            "name": "event",
+            "type": "Symbol",
+            "value": "vault_redeem",
+            "xdr": "AAAADwAAAAx2YXVsdF9yZWRlZW0="
+          },
+          {
+            "name": "territory",
+            "type": "BytesN<32>",
+            "value": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8",
+            "xdr": "AAAADQAAACAyNxuEXB3812MUr0krOsNpC4bwaXjzVHCIkZgvvBVxyA=="
+          }
+        ],
+        "data": {
+          "xdr": "AAAAEQAAAAEAAAACAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAAAEMjgAAAADwAAAAZzaGFyZXMAAAAAAAoAAAAAAAAAAAAAAAAAD0JA",
+          "fields": [
+            {
+              "name": "amount",
+              "type": "i128",
+              "value": "1100000"
+            },
+            {
+              "name": "shares",
+              "type": "i128",
+              "value": "1000000"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "contract": "pool",
+      "function": "deregister_merchant",
+      "event": {
+        "name": "merchant_removed",
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "topics": [
+          {
+            "name": "event",
+            "type": "Symbol",
+            "value": "merchant_removed",
+            "xdr": "AAAADwAAABBtZXJjaGFudF9yZW1vdmVk"
+          },
+          {
+            "name": "territory",
+            "type": "BytesN<32>",
+            "value": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8",
+            "xdr": "AAAADQAAACAyNxuEXB3812MUr0krOsNpC4bwaXjzVHCIkZgvvBVxyA=="
+          },
+          {
+            "name": "merchant",
+            "type": "Address",
+            "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY",
+            "xdr": "AAAAEgAAAAAAAAAAXeiQ3knSdahLEjBt41RPHczsQ/YvaosgrUZFoCwyLj4="
+          }
+        ],
+        "data": {
+          "xdr": "AAAAEQAAAAEAAAABAAAADwAAAAtieV9tZXJjaGFudAAAAAAAAAAAAQ==",
+          "fields": [
+            {
+              "name": "by_merchant",
+              "type": "bool",
+              "value": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "contract": "pool",
+      "function": "deregister_merchant",
+      "event": {
+        "name": "merchant_removed",
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "topics": [
+          {
+            "name": "event",
+            "type": "Symbol",
+            "value": "merchant_removed",
+            "xdr": "AAAADwAAABBtZXJjaGFudF9yZW1vdmVk"
+          },
+          {
+            "name": "territory",
+            "type": "BytesN<32>",
+            "value": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8",
+            "xdr": "AAAADQAAACAyNxuEXB3812MUr0krOsNpC4bwaXjzVHCIkZgvvBVxyA=="
+          },
+          {
+            "name": "merchant",
+            "type": "Address",
+            "value": "GAAPIUY6ZEKNDQW5P53E2HIXWUMZVUSPJAGWJ45P3SLDZHVH7YOOEGJA",
+            "xdr": "AAAAEgAAAAAAAAAAAPRTHskU0cLdf3ZNHRe1GZrST0gNZPOv3JY8nqf+HOI="
+          }
+        ],
+        "data": {
+          "xdr": "AAAAEQAAAAEAAAABAAAADwAAAAtieV9tZXJjaGFudAAAAAAAAAAAAA==",
+          "fields": [
+            {
+              "name": "by_merchant",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "contract": "pool",
+      "function": "set_operator",
+      "event": {
+        "name": "operator_set",
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "topics": [
+          {
+            "name": "event",
+            "type": "Symbol",
+            "value": "operator_set",
+            "xdr": "AAAADwAAAAxvcGVyYXRvcl9zZXQ="
+          }
+        ],
+        "data": {
+          "xdr": "AAAAEQAAAAEAAAABAAAADwAAAAhvcGVyYXRvcgAAABIAAAAAAAAAAM0NG0otIj8faU63u9wF+Oz5uZN408QOnRbS4Dat1qdU",
+          "fields": [
+            {
+              "name": "operator",
+              "type": "Address",
+              "value": "GDGQ2G2KFURD6H3JJ233XXAF7DWPTOMTPDJ4IDU5C3JOANVN22TVILZY"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
