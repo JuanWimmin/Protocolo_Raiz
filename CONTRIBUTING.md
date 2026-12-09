@@ -7,7 +7,7 @@ Gracias por el interés. Este documento resume lo que hace falta para que un cam
 **Contratos (`contracts/`)**
 
 - Rust, con la versión y los targets que fija `contracts/rust-toolchain.toml` (rustup los instala solo).
-- Para compilar el Wasm de despliegue: Stellar CLI y `stellar contract build`. Nunca `cargo build --target wasm32-unknown-unknown`.
+- Para compilar el Wasm de despliegue: Stellar CLI 30 o posterior y `stellar contract build`. Nunca `cargo build --target wasm32-unknown-unknown`. CI comprueba el tamaño de cada Wasm contra su presupuesto (`contracts/wasm-budget.txt`).
 
 ```bash
 cd contracts
