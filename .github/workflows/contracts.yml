@@ -60,6 +60,9 @@ jobs:
       # SHA-256 del binario publicado en https://github.com/stellar/stellar-cli/releases.
       STELLAR_CLI_VERSION: "30.0.1"
       STELLAR_CLI_SHA256: "48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f"
+      # En un pull request se compila la fusión de prueba de la rama con su base, y
+      # github.sha es ese commit efímero: el informe nombra el de la rama.
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -102,11 +105,15 @@ jobs:
       # código de la puerta.
       - name: Tamaño, SHA-256 y presupuesto
         run: |
+          source="el commit \`${GITHUB_SHA}\`"
+          if [ -n "${HEAD_SHA}" ]; then
+            source="el commit \`${HEAD_SHA}\` de la rama, fusionado de prueba con su base"
+          fi
           status=0
           bash scripts/wasm-size.sh "${RUNNER_TEMP}/wasm" > "${RUNNER_TEMP}/wasm-size.md" || status=$?
           {
             cat "${RUNNER_TEMP}/wasm-size.md"
             echo
-            echo "Compilados con \`stellar contract build --locked\` de stellar-cli ${STELLAR_CLI_VERSION} y $(rustc --version), en el commit \`${GITHUB_SHA}\`."
+            echo "Compilados con \`stellar contract build --locked\` de stellar-cli ${STELLAR_CLI_VERSION} y $(rustc --version), desde ${source}."
           } | tee -a "${GITHUB_STEP_SUMMARY}"
           exit "${status}"
