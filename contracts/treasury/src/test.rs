@@ -16,7 +16,7 @@ extern crate std;
 use super::*;
 use governance::{GovernanceContract, GovernanceContractClient};
 use pool::{MerchantData, PoolContract, PoolContractClient};
-use raiz_common::testutils::{account, sign, sign_nothing};
+use raiz_common::testutils::{account, events_of, sign, sign_nothing, wire_event};
 use rewards::RewardsContract;
 use soroban_sdk::{
     contract, contractimpl, contracttype,
@@ -630,6 +630,33 @@ fn ct_err_02_an_error_from_the_pool_arrives_with_the_number_of_the_pool() {
 // ─────────────────────────────────────────────────────────────────────────────
 // Tests
 // ─────────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn ct_evt_12_execution_v2_has_the_topics_and_data_of_section_4() {
+    let env = Env::default();
+    let s = build_stack(&env);
+    let (bid, residents) = setup_territory(&env, &s, 10);
+    let recipient = Address::generate(&env);
+    let id = create_and_vote(&env, &s, &bid, &residents, &recipient, 10_000_000, 4, 1);
+    env.ledger().with_mut(|l| l.timestamp += 4 * DAY);
+    s.governance.tally(&id);
+
+    s.treasury.execute_proposal(&id);
+
+    // Temas: el nombre y el territorio. Datos: un mapa con los tres campos, por nombre.
+    let mut data: Map<Symbol, Val> = Map::new(&env);
+    data.set(Symbol::new(&env, "proposal_id"), id.into_val(&env));
+    data.set(Symbol::new(&env, "amount"), 10_000_000i128.into_val(&env));
+    data.set(Symbol::new(&env, "recipient"), recipient.into_val(&env));
+    assert_eq!(
+        events_of(&env, &s.treasury.address),
+        std::vec![wire_event(
+            &env,
+            (Symbol::new(&env, "execution_v2"), bid),
+            data,
+        )]
+    );
+}
 
 #[test]
 fn test_execute_proposal_end_to_end() {

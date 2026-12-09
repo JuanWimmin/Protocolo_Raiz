@@ -1,9 +1,4 @@
 #![no_std]
-// `env.events().publish()` está deprecado desde soroban-sdk 23 en favor de
-// `#[contractevent]`, pero migrar cambiaría el formato on-chain de los eventos
-// y rompería el dashboard de transparencia y el parser Android. Se mantiene
-// `publish()` intencionalmente, igual que en los otros 4 crates de RAÍZ.
-#![allow(deprecated)]
 
 //! RAÍZ · Contrato `yield_adapter` — `BlendAdapter` (F1)
 //! --------------------------------------------------------
@@ -66,7 +61,7 @@
 use raiz_common::NotAContract;
 use soroban_sdk::{
     auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
-    contract, contracterror, contractimpl, contracttype, symbol_short, vec, Address, BytesN, Env,
+    contract, contracterror, contractevent, contractimpl, contracttype, vec, Address, BytesN, Env,
     IntoVal, Symbol,
 };
 
@@ -102,6 +97,29 @@ pub struct AdapterConfig {
     pub pool: Address,
     pub blend_pool: Address,
     pub asset: Address,
+}
+
+// Eventos. Viajan en cadena igual que en v1: el nombre y el territorio como temas, y los
+// datos en una lista, en el orden de los campos.
+
+/// Depósito en Blend a nombre de un territorio.
+#[contractevent(topics = ["supply"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Supplied {
+    #[topic]
+    pub territory: BytesN<32>,
+    pub amount: i128,
+    pub shares: i128,
+}
+
+/// Retiro de Blend a nombre de un territorio.
+#[contractevent(topics = ["withdrw"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Withdrawn {
+    #[topic]
+    pub territory: BytesN<32>,
+    pub shares: i128,
+    pub amount: i128,
 }
 
 /// El admin se guarda con la clave de `raiz_common::Role`.
@@ -328,8 +346,12 @@ impl BlendAdapter {
             .instance()
             .set(&DataKey::TotalShares, &(total + minted));
 
-        env.events()
-            .publish((symbol_short!("supply"), territory_id), (amount, minted));
+        Supplied {
+            territory: territory_id,
+            amount,
+            shares: minted,
+        }
+        .publish(&env);
 
         Ok(minted)
     }
@@ -407,8 +429,12 @@ impl BlendAdapter {
             .instance()
             .set(&DataKey::TotalShares, &(total - burned));
 
-        env.events()
-            .publish((symbol_short!("withdrw"), territory_id), (shares, amount));
+        Withdrawn {
+            territory: territory_id,
+            shares,
+            amount,
+        }
+        .publish(&env);
 
         Ok(amount)
     }

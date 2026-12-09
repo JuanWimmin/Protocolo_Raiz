@@ -1,9 +1,4 @@
 #![no_std]
-// `env.events().publish()` está deprecado desde soroban-sdk 23 en favor de
-// `#[contractevent]`, pero migrar cambiaría el formato on-chain de los eventos
-// (topics/data derivados del struct) y rompería el dashboard de transparencia
-// y el parser Android. Se mantiene `publish()` intencionalmente.
-#![allow(deprecated)]
 
 //! RAÍZ · Contrato Rewards
 //! ------------------------
@@ -26,7 +21,7 @@
 
 use raiz_common::{NotAContract, OperatorIsAdmin};
 use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, symbol_short, Address, BytesN, Env,
+    contract, contracterror, contractevent, contractimpl, contracttype, Address, BytesN, Env,
     String, Vec,
 };
 
@@ -96,6 +91,33 @@ pub struct RewardsConfig {
     pub admin: Address,
     pub operator: Address,
     pub pool: Address,
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Eventos
+// ─────────────────────────────────────────────────────────────────────────────
+// Viajan en cadena igual que en v1: el nombre y el territorio como temas, y los datos en
+// una lista, en el orden de los campos.
+
+/// Un pagador canjeó puntos por un premio.
+#[contractevent(topics = ["redeem"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RewardRedeemed {
+    #[topic]
+    pub territory: BytesN<32>,
+    pub payer: Address,
+    pub reward_id: u64,
+    pub redemption_id: u64,
+}
+
+/// El artesano entregó un premio canjeado.
+#[contractevent(topics = ["claim"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RedemptionClaimed {
+    #[topic]
+    pub territory: BytesN<32>,
+    pub artisan: Address,
+    pub redemption_id: u64,
 }
 
 /// El admin y el operador se guardan con las claves de `raiz_common::Role`.
@@ -270,10 +292,13 @@ impl RewardsContract {
             .persistent()
             .set(&DataKey::RedemptionCount, &(red_id + 1));
 
-        env.events().publish(
-            (symbol_short!("redeem"), reward.territory_id),
-            (payer, reward_id, red_id),
-        );
+        RewardRedeemed {
+            territory: reward.territory_id,
+            payer,
+            reward_id,
+            redemption_id: red_id,
+        }
+        .publish(&env);
         Ok(red_id)
     }
 
@@ -305,10 +330,12 @@ impl RewardsContract {
             .persistent()
             .set(&DataKey::Redemption(redemption_id), &redemption);
 
-        env.events().publish(
-            (symbol_short!("claim"), reward.territory_id),
-            (artisan, redemption_id),
-        );
+        RedemptionClaimed {
+            territory: reward.territory_id,
+            artisan,
+            redemption_id,
+        }
+        .publish(&env);
         Ok(())
     }
 
