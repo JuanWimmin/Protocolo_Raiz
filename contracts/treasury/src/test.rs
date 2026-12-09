@@ -5,7 +5,7 @@
 //! SAC + el yield_adapter REAL (BlendAdapter) + MockBlendPool, los wirea como
 //! en producción y ejercita el flujo completo:
 //!
-//!   pago con tip → pool tiene balance → propuesta → voto → tally → execute → cobro.
+//!   pago con aporte → pool tiene balance → propuesta → voto → tally → execute → cobro.
 
 extern crate std;
 
@@ -326,22 +326,22 @@ fn build_stack<'a>(env: &'a Env) -> Stack<'a> {
     }
 }
 
-fn barrio_id(env: &Env) -> BytesN<32> {
+fn territory_id(env: &Env) -> BytesN<32> {
     BytesN::random(env)
 }
 
-/// Setup completo de un barrio: registra barrio en Pool y Governance,
-/// añade un comercio, mintea N residentes, y simula un pago con tip que llena
-/// el pool del barrio. Devuelve barrio_id, residentes, recipient candidato.
-fn setup_barrio<'a>(
+/// Setup completo de un territorio: registra territorio en Pool y Governance,
+/// añade un comercio, emite la credencial de N residentes, y simula un pago con aporte que llena
+/// el pool del territorio. Devuelve territory_id, residentes, recipient candidato.
+fn setup_territory<'a>(
     env: &Env,
     s: &Stack<'a>,
     n_residents: u32,
 ) -> (BytesN<32>, std::vec::Vec<Address>) {
-    let bid = barrio_id(env);
+    let bid = territory_id(env);
 
-    // Pool: registra barrio con Treasury como treasury_contract autorizado.
-    s.pool.register_barrio(
+    // Pool: registra territorio con Treasury como treasury_contract autorizado.
+    s.pool.register_territory(
         &bid,
         &String::from_str(env, "Centro Historico"),
         &s.treasury_addr,
@@ -352,29 +352,29 @@ fn setup_barrio<'a>(
     s.pool.register_merchant(&MerchantData {
         address: merchant_addr.clone(),
         name: String::from_str(env, "Cafe Don Aurelio"),
-        barrio_id: bid.clone(),
+        territory_id: bid.clone(),
         verified: true,
         lat_e6: 4_598_000,
         lng_e6: -74_075_000,
         category: Symbol::new(env, "cafe"),
     });
 
-    // Governance: registra admin del barrio + mintea N residentes.
-    let barrio_admin = Address::generate(env);
-    s.governance.set_barrio_admin(&bid, &barrio_admin);
+    // Governance: registra admin del territorio + emite la credencial de N residentes.
+    let territory_admin = Address::generate(env);
+    s.governance.set_territory_admin(&bid, &territory_admin);
     let mut residents = std::vec::Vec::new();
     for _ in 0..n_residents {
         let r = Address::generate(env);
-        s.governance.mint_resident(&barrio_admin, &r, &bid);
+        s.governance.issue_credential(&territory_admin, &r, &bid);
         residents.push(r);
     }
 
-    // Pago con tip: fondea el pool del barrio con un buen monto.
-    let tourist = Address::generate(env);
-    s.usdc_admin.mint(&tourist, &10_000_000_000i128); // 1000 USDC
-    // 1_000_000_000 stroops (100 USDC) con tip 2% → 20_000_000 stroops (2 USDC) al pool.
+    // Pago con aporte: fondea el pool del territorio con un buen monto.
+    let payer = Address::generate(env);
+    s.usdc_admin.mint(&payer, &10_000_000_000i128); // 1000 USDC
+    // 1_000_000_000 stroops (100 USDC) con aporte 2% → 20_000_000 stroops (2 USDC) al pool.
     s.pool
-        .pay_merchant(&tourist, &merchant_addr, &1_000_000_000i128, &200u32);
+        .pay_merchant(&payer, &merchant_addr, &1_000_000_000i128, &200u32);
 
     (bid, residents)
 }
@@ -426,9 +426,9 @@ fn test_initialize_idempotent() {
 fn test_execute_proposal_end_to_end() {
     let env = Env::default();
     let s = build_stack(&env);
-    let (bid, residents) = setup_barrio(&env, &s, 10);
+    let (bid, residents) = setup_territory(&env, &s, 10);
 
-    // Pool del barrio tiene 20_000_000 stroops (2 USDC) tras el pago con tip.
+    // Pool del territorio tiene 20_000_000 stroops (2 USDC) tras el pago con aporte.
     assert_eq!(s.pool.get_pool_balance(&bid), 20_000_000);
 
     // Propuesta: 1 USDC (10_000_000 stroops) para un recipient.
@@ -468,7 +468,7 @@ fn test_execute_proposal_end_to_end() {
 fn test_execute_rejects_unpassed_proposal() {
     let env = Env::default();
     let s = build_stack(&env);
-    let (bid, residents) = setup_barrio(&env, &s, 10);
+    let (bid, residents) = setup_territory(&env, &s, 10);
     let recipient = Address::generate(&env);
 
     // Solo 2 votos a favor → 2/10 = 20% < 30% → Rejected.
@@ -490,7 +490,7 @@ fn test_execute_rejects_unpassed_proposal() {
 fn test_double_execute_fails() {
     let env = Env::default();
     let s = build_stack(&env);
-    let (bid, residents) = setup_barrio(&env, &s, 10);
+    let (bid, residents) = setup_territory(&env, &s, 10);
     let recipient = Address::generate(&env);
     let id = create_and_vote(&env, &s, &bid, &residents, &recipient, 5_000_000, 4, 0);
     env.ledger().with_mut(|l| l.timestamp += 4 * DAY);
@@ -513,7 +513,7 @@ fn test_anyone_can_execute_passed_proposal() {
     // permite cualquier caller (no hay require_auth en execute_proposal).
     let env = Env::default();
     let s = build_stack(&env);
-    let (bid, residents) = setup_barrio(&env, &s, 10);
+    let (bid, residents) = setup_territory(&env, &s, 10);
     let recipient = Address::generate(&env);
     let id = create_and_vote(&env, &s, &bid, &residents, &recipient, 1_000_000, 4, 0);
     env.ledger().with_mut(|l| l.timestamp += 4 * DAY);
@@ -525,11 +525,11 @@ fn test_anyone_can_execute_passed_proposal() {
 }
 
 /// Flujo completo con yield del yield_adapter (F1):
-///   pago → tip al pool → deposit al adapter → propuesta → voto → execute
+///   pago → aporte al pool → deposit al adapter → propuesta → voto → execute
 /// Treasury debe rescatar shares del adapter antes de ejecutar el pago.
 /// Con yield simulado (10%), el pool recupera más USDC del que depositó.
 ///
-/// DECISIÓN: este test deposita el 100% del fondo idle del barrio al adapter
+/// DECISIÓN: este test deposita el 100% del fondo idle del territorio al adapter
 /// (para ejercitar el rescate TOTAL que hace Treasury). Eso viola el colchón
 /// líquido por defecto de Pool (20%, F1) — se setea `cushion_bps = 0` en el
 /// setup de este test para preservar el escenario original ("todo invertido,
@@ -538,9 +538,9 @@ fn test_anyone_can_execute_passed_proposal() {
 fn test_execute_proposal_with_vault_shares_and_yield() {
     let env = Env::default();
     let s = build_stack(&env);
-    let (bid, residents) = setup_barrio(&env, &s, 10);
+    let (bid, residents) = setup_territory(&env, &s, 10);
 
-    // Pool del barrio tiene 20_000_000 stroops (2 USDC) tras el pago con tip.
+    // Pool del territorio tiene 20_000_000 stroops (2 USDC) tras el pago con aporte.
     let pool_initial = s.pool.get_pool_balance(&bid);
     assert_eq!(pool_initial, 20_000_000);
 

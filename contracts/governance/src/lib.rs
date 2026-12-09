@@ -7,14 +7,14 @@
 
 //! RAÍZ · Contrato Governance
 //! ---------------------------
-//! Soulbound tokens de residencia + propuestas + votación. Es el órgano
-//! democrático del barrio: solo residentes verificados pueden crear propuestas
+//! Credenciales de residencia + propuestas + votación. Es el órgano
+//! democrático del territorio: solo residentes verificados pueden crear propuestas
 //! y votar. El Treasury consulta el resultado y ejecuta trustless si pasa.
 //!
 //! Reglas clave (ver `docs/raiz_v2_spec_contratos.md` §Contrato 2):
-//!   - Soulbound: NO existe función `transfer`. Un residente nunca puede cederlo.
-//!   - 1 residente = 1 voto. No se permite re-mint al mismo Address.
-//!   - Quórum: (votes_for + votes_against) ≥ 30% del ResidentCount del barrio.
+//!   - La credencial no se transfiere: NO existe función `transfer`. Un residente nunca puede cederla.
+//!   - 1 residente = 1 voto. No se emite una segunda credencial al mismo Address.
+//!   - Quórum: (votes_for + votes_against) ≥ 30% del Census del territorio.
 //!   - Mayoría simple: votes_for > votes_against.
 //!   - Duración de propuesta: configurable, entre 3 y 14 días.
 
@@ -34,7 +34,7 @@ pub enum Error {
     NotInitialized = 1,
     AlreadyInitialized = 2,
     Unauthorized = 3,
-    BarrioAdminNotSet = 4,
+    TerritoryAdminNotSet = 4,
     AlreadyResident = 5,
     NotAResident = 6,
     ProposalNotFound = 7,
@@ -49,12 +49,12 @@ pub enum Error {
 // Tipos
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Soulbound — sin campo `transferable` y sin función transfer. Es por diseño.
+/// Intransferible — sin campo `transferable` y sin función transfer. Es por diseño.
 #[contracttype]
 #[derive(Clone)]
-pub struct ResidentToken {
+pub struct Credential {
     pub resident: Address,
-    pub barrio_id: BytesN<32>,
+    pub territory_id: BytesN<32>,
     pub issued_at: u64, // ledger timestamp en segundos unix
 }
 
@@ -71,7 +71,7 @@ pub enum ProposalStatus {
 #[derive(Clone)]
 pub struct Proposal {
     pub id: u64,
-    pub barrio_id: BytesN<32>,
+    pub territory_id: BytesN<32>,
     pub proposer: Address,
     pub description: String,
     pub amount: i128,
@@ -87,16 +87,16 @@ pub struct Proposal {
 #[derive(Clone)]
 pub enum DataKey {
     // Globales (extensiones a la spec, necesarias para gobernar quién registra
-    // admins de barrio y quién puede marcar propuestas como Executed)
+    // admins de territorio y quién puede marcar propuestas como Executed)
     ProtocolAdmin,
     TreasuryContract,
-    // Por barrio / propuesta (tal cual spec)
-    Admin(BytesN<32>),               // barrio_id -> Address admin del barrio
-    Resident(Address),               // residente -> ResidentToken
+    // Por territorio / propuesta (tal cual spec)
+    TerritoryAdmin(BytesN<32>),               // territory_id -> Address admin del territorio
+    Credential(Address),               // residente -> Credential
     Proposal(u64),                   // proposal_id -> Proposal
     ProposalCount,                   // contador global de propuestas
-    ResidentCount(BytesN<32>),       // barrio_id -> número de residentes (quórum)
-    BarrioProposals(BytesN<32>),     // barrio_id -> Vec<u64> proposal ids (para listar)
+    Census(BytesN<32>),       // territory_id -> número de residentes (quórum)
+    TerritoryProposals(BytesN<32>),     // territory_id -> Vec<u64> proposal ids (para listar)
     Vote(u64, Address),              // (proposal_id, resident) -> bool
 }
 
@@ -136,41 +136,41 @@ impl GovernanceContract {
         Ok(())
     }
 
-    /// Registra el admin de un barrio. Solo el protocol_admin puede hacerlo.
-    pub fn set_barrio_admin(
+    /// Registra el admin de un territorio. Solo el protocol_admin puede hacerlo.
+    pub fn set_territory_admin(
         env: Env,
-        barrio_id: BytesN<32>,
-        barrio_admin: Address,
+        territory_id: BytesN<32>,
+        territory_admin: Address,
     ) -> Result<(), Error> {
         let protocol_admin = Self::get_protocol_admin(&env)?;
         protocol_admin.require_auth();
         env.storage()
             .persistent()
-            .set(&DataKey::Admin(barrio_id.clone()), &barrio_admin);
-        // Inicializa el contador de residentes del barrio si no existe.
-        let count_key = DataKey::ResidentCount(barrio_id);
+            .set(&DataKey::TerritoryAdmin(territory_id.clone()), &territory_admin);
+        // Inicializa el contador de residentes del territorio si no existe.
+        let count_key = DataKey::Census(territory_id);
         if !env.storage().persistent().has(&count_key) {
             env.storage().persistent().set(&count_key, &0u32);
         }
         Ok(())
     }
 
-    /// Mintea un soulbound token de residente. Solo el admin del barrio.
-    /// No permite re-mint al mismo Address (1 residente = 1 voto).
-    pub fn mint_resident(
+    /// Emite una credencial de residente. Solo el admin del territorio.
+    /// No emite una segunda credencial al mismo Address (1 residente = 1 voto).
+    pub fn issue_credential(
         env: Env,
-        barrio_admin: Address,
+        territory_admin: Address,
         resident: Address,
-        barrio_id: BytesN<32>,
+        territory_id: BytesN<32>,
     ) -> Result<(), Error> {
-        barrio_admin.require_auth();
+        territory_admin.require_auth();
 
         let stored_admin: Address = env
             .storage()
             .persistent()
-            .get(&DataKey::Admin(barrio_id.clone()))
-            .ok_or(Error::BarrioAdminNotSet)?;
-        if barrio_admin != stored_admin {
+            .get(&DataKey::TerritoryAdmin(territory_id.clone()))
+            .ok_or(Error::TerritoryAdminNotSet)?;
+        if territory_admin != stored_admin {
             return Err(Error::Unauthorized);
         }
 
@@ -178,36 +178,36 @@ impl GovernanceContract {
         if env
             .storage()
             .persistent()
-            .has(&DataKey::Resident(resident.clone()))
+            .has(&DataKey::Credential(resident.clone()))
         {
             return Err(Error::AlreadyResident);
         }
 
-        let token = ResidentToken {
+        let token = Credential {
             resident: resident.clone(),
-            barrio_id: barrio_id.clone(),
+            territory_id: territory_id.clone(),
             issued_at: env.ledger().timestamp(),
         };
         env.storage()
             .persistent()
-            .set(&DataKey::Resident(resident.clone()), &token);
+            .set(&DataKey::Credential(resident.clone()), &token);
 
-        let count_key = DataKey::ResidentCount(barrio_id.clone());
+        let count_key = DataKey::Census(territory_id.clone());
         let count: u32 = env.storage().persistent().get(&count_key).unwrap_or(0);
         env.storage().persistent().set(&count_key, &(count + 1));
 
         env.events().publish(
-            (symbol_short!("resident"), barrio_id),
+            (symbol_short!("resident"), territory_id),
             resident,
         );
         Ok(())
     }
 
-    /// Crea una propuesta. Solo residentes verificados del barrio pueden hacerlo.
+    /// Crea una propuesta. Solo residentes verificados del territorio pueden hacerlo.
     pub fn create_proposal(
         env: Env,
         proposer: Address,
-        barrio_id: BytesN<32>,
+        territory_id: BytesN<32>,
         description: String,
         amount: i128,
         recipient: Address,
@@ -222,13 +222,13 @@ impl GovernanceContract {
             return Err(Error::InvalidDuration);
         }
 
-        // El proposer debe ser residente DEL BARRIO en cuestión.
-        let token: ResidentToken = env
+        // El proposer debe ser residente DEL TERRITORIO en cuestión.
+        let token: Credential = env
             .storage()
             .persistent()
-            .get(&DataKey::Resident(proposer.clone()))
+            .get(&DataKey::Credential(proposer.clone()))
             .ok_or(Error::NotAResident)?;
-        if token.barrio_id != barrio_id {
+        if token.territory_id != territory_id {
             return Err(Error::NotAResident);
         }
 
@@ -241,7 +241,7 @@ impl GovernanceContract {
 
         let proposal = Proposal {
             id,
-            barrio_id: barrio_id.clone(),
+            territory_id: territory_id.clone(),
             proposer: proposer.clone(),
             description,
             amount,
@@ -259,8 +259,8 @@ impl GovernanceContract {
             .persistent()
             .set(&DataKey::ProposalCount, &(id + 1));
 
-        // Índice por barrio
-        let index_key = DataKey::BarrioProposals(barrio_id.clone());
+        // Índice por territorio
+        let index_key = DataKey::TerritoryProposals(territory_id.clone());
         let mut index: Vec<u64> = env
             .storage()
             .persistent()
@@ -270,11 +270,11 @@ impl GovernanceContract {
         env.storage().persistent().set(&index_key, &index);
 
         env.events()
-            .publish((symbol_short!("proposal"), barrio_id), (id, proposer));
+            .publish((symbol_short!("proposal"), territory_id), (id, proposer));
         Ok(id)
     }
 
-    /// Vota una propuesta. El residente debe pertenecer al barrio de la propuesta.
+    /// Vota una propuesta. El residente debe pertenecer al territorio de la propuesta.
     pub fn vote(
         env: Env,
         resident: Address,
@@ -296,13 +296,13 @@ impl GovernanceContract {
             return Err(Error::ProposalClosed);
         }
 
-        // Verifica residencia en el barrio de la propuesta.
-        let token: ResidentToken = env
+        // Verifica residencia en el territorio de la propuesta.
+        let token: Credential = env
             .storage()
             .persistent()
-            .get(&DataKey::Resident(resident.clone()))
+            .get(&DataKey::Credential(resident.clone()))
             .ok_or(Error::NotAResident)?;
-        if token.barrio_id != proposal.barrio_id {
+        if token.territory_id != proposal.territory_id {
             return Err(Error::NotAResident);
         }
 
@@ -323,7 +323,7 @@ impl GovernanceContract {
             .set(&DataKey::Proposal(proposal_id), &proposal);
 
         env.events().publish(
-            (symbol_short!("vote"), proposal.barrio_id.clone()),
+            (symbol_short!("vote"), proposal.territory_id.clone()),
             (proposal_id, resident, support),
         );
         Ok(())
@@ -349,15 +349,15 @@ impl GovernanceContract {
         }
 
         // Cerró: calcula quórum + mayoría simple.
-        let resident_count: u32 = env
+        let census: u32 = env
             .storage()
             .persistent()
-            .get(&DataKey::ResidentCount(proposal.barrio_id.clone()))
+            .get(&DataKey::Census(proposal.territory_id.clone()))
             .unwrap_or(0);
         let total_votes = proposal.votes_for + proposal.votes_against;
-        // (total * 100) >= QUORUM_PCT * resident_count — evita división entera.
+        // (total * 100) >= QUORUM_PCT * census — evita división entera.
         let reached_quorum =
-            resident_count > 0 && (total_votes as u64) * 100 >= (QUORUM_PCT as u64) * (resident_count as u64);
+            census > 0 && (total_votes as u64) * 100 >= (QUORUM_PCT as u64) * (census as u64);
 
         let new_status = if reached_quorum && proposal.votes_for > proposal.votes_against {
             ProposalStatus::Passed
@@ -371,7 +371,7 @@ impl GovernanceContract {
             .set(&DataKey::Proposal(proposal_id), &proposal);
 
         env.events().publish(
-            (symbol_short!("tally"), proposal.barrio_id.clone()),
+            (symbol_short!("tally"), proposal.territory_id.clone()),
             (proposal_id, new_status.clone()),
         );
         Ok(new_status)
@@ -415,25 +415,25 @@ impl GovernanceContract {
             .ok_or(Error::ProposalNotFound)
     }
 
-    pub fn get_resident(env: Env, resident: Address) -> Result<ResidentToken, Error> {
+    pub fn get_credential(env: Env, resident: Address) -> Result<Credential, Error> {
         env.storage()
             .persistent()
-            .get(&DataKey::Resident(resident))
+            .get(&DataKey::Credential(resident))
             .ok_or(Error::NotAResident)
     }
 
-    pub fn get_resident_count(env: Env, barrio_id: BytesN<32>) -> u32 {
+    pub fn get_census(env: Env, territory_id: BytesN<32>) -> u32 {
         env.storage()
             .persistent()
-            .get(&DataKey::ResidentCount(barrio_id))
+            .get(&DataKey::Census(territory_id))
             .unwrap_or(0)
     }
 
-    pub fn list_active_proposals(env: Env, barrio_id: BytesN<32>) -> Vec<Proposal> {
+    pub fn list_active_proposals(env: Env, territory_id: BytesN<32>) -> Vec<Proposal> {
         let ids: Vec<u64> = env
             .storage()
             .persistent()
-            .get(&DataKey::BarrioProposals(barrio_id))
+            .get(&DataKey::TerritoryProposals(territory_id))
             .unwrap_or(Vec::new(&env));
         let mut out: Vec<Proposal> = Vec::new(&env);
         for id in ids.iter() {

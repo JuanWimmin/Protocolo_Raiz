@@ -1,8 +1,8 @@
 #![cfg(test)]
 
 //! Tests del contrato Governance.
-//! Cubre: initialize, set_barrio_admin, mint_resident (incluyendo soulbound:
-//! no re-mint), create_proposal, vote (1 voto por residente), tally con y sin
+//! Cubre: initialize, set_territory_admin, issue_credential (incluyendo que no se
+//! emite dos veces al mismo Address), create_proposal, vote (1 voto por residente), tally con y sin
 //! quórum, mark_executed solo por Treasury, list_active_proposals.
 
 extern crate std;
@@ -38,30 +38,30 @@ fn setup<'a>(env: &Env) -> Ctx<'a> {
     }
 }
 
-fn barrio_id(env: &Env) -> BytesN<32> {
+fn territory_id(env: &Env) -> BytesN<32> {
     BytesN::random(env)
 }
 
-fn setup_barrio_with_residents<'a>(
+fn setup_territory_with_residents<'a>(
     env: &Env,
     ctx: &Ctx<'a>,
     n: u32,
 ) -> (BytesN<32>, Address, std::vec::Vec<Address>) {
-    let bid = barrio_id(env);
-    let barrio_admin = Address::generate(env);
-    ctx.client.set_barrio_admin(&bid, &barrio_admin);
+    let bid = territory_id(env);
+    let territory_admin = Address::generate(env);
+    ctx.client.set_territory_admin(&bid, &territory_admin);
 
     let mut residents = std::vec::Vec::new();
     for _ in 0..n {
         let r = Address::generate(env);
-        ctx.client.mint_resident(&barrio_admin, &r, &bid);
+        ctx.client.issue_credential(&territory_admin, &r, &bid);
         residents.push(r);
     }
-    (bid, barrio_admin, residents)
+    (bid, territory_admin, residents)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Initialize y barrio admin
+// Initialize y admin de territorio
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
@@ -77,61 +77,61 @@ fn test_initialize_idempotent() {
 }
 
 #[test]
-fn test_set_barrio_admin_only_protocol_admin() {
+fn test_set_territory_admin_only_protocol_admin() {
     let env = Env::default();
     env.mock_all_auths();
     let ctx = setup(&env);
-    let bid = barrio_id(&env);
-    let barrio_admin = Address::generate(&env);
-    ctx.client.set_barrio_admin(&bid, &barrio_admin);
+    let bid = territory_id(&env);
+    let territory_admin = Address::generate(&env);
+    ctx.client.set_territory_admin(&bid, &territory_admin);
     // Contador de residentes inicia en 0
-    assert_eq!(ctx.client.get_resident_count(&bid), 0);
+    assert_eq!(ctx.client.get_census(&bid), 0);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// mint_resident — soulbound
+// issue_credential — una credencial por dirección
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
-fn test_mint_resident_ok() {
+fn test_issue_credential_ok() {
     let env = Env::default();
     env.mock_all_auths();
     let ctx = setup(&env);
-    let (bid, _admin, residents) = setup_barrio_with_residents(&env, &ctx, 1);
+    let (bid, _admin, residents) = setup_territory_with_residents(&env, &ctx, 1);
 
-    let token = ctx.client.get_resident(&residents[0]);
+    let token = ctx.client.get_credential(&residents[0]);
     assert_eq!(token.resident, residents[0]);
-    assert_eq!(token.barrio_id, bid);
-    assert_eq!(ctx.client.get_resident_count(&bid), 1);
+    assert_eq!(token.territory_id, bid);
+    assert_eq!(ctx.client.get_census(&bid), 1);
 }
 
 #[test]
-fn test_mint_resident_no_remint() {
+fn test_issue_credential_no_reissue() {
     let env = Env::default();
     env.mock_all_auths();
     let ctx = setup(&env);
-    let (bid, barrio_admin, residents) = setup_barrio_with_residents(&env, &ctx, 1);
+    let (bid, territory_admin, residents) = setup_territory_with_residents(&env, &ctx, 1);
 
-    // Segundo mint al MISMO address debe fallar (soulbound: 1 residente = 1 voto).
+    // Una segunda emisión al MISMO address debe fallar (1 residente = 1 voto).
     let result = ctx
         .client
-        .try_mint_resident(&barrio_admin, &residents[0], &bid);
+        .try_issue_credential(&territory_admin, &residents[0], &bid);
     assert!(result.is_err());
 }
 
 #[test]
-fn test_mint_resident_rejects_wrong_admin() {
+fn test_issue_credential_rejects_wrong_admin() {
     let env = Env::default();
     env.mock_all_auths();
     let ctx = setup(&env);
-    let bid = barrio_id(&env);
-    let barrio_admin = Address::generate(&env);
-    ctx.client.set_barrio_admin(&bid, &barrio_admin);
+    let bid = territory_id(&env);
+    let territory_admin = Address::generate(&env);
+    ctx.client.set_territory_admin(&bid, &territory_admin);
 
-    // Otro address que NO es el admin del barrio intenta mintear.
+    // Otro address que NO es el admin del territorio intenta emitir.
     let attacker = Address::generate(&env);
     let resident = Address::generate(&env);
-    let result = ctx.client.try_mint_resident(&attacker, &resident, &bid);
+    let result = ctx.client.try_issue_credential(&attacker, &resident, &bid);
     assert!(result.is_err());
 }
 
@@ -144,7 +144,7 @@ fn test_create_proposal_by_resident() {
     let env = Env::default();
     env.mock_all_auths();
     let ctx = setup(&env);
-    let (bid, _admin, residents) = setup_barrio_with_residents(&env, &ctx, 1);
+    let (bid, _admin, residents) = setup_territory_with_residents(&env, &ctx, 1);
 
     let recipient = Address::generate(&env);
     let id = ctx.client.create_proposal(
@@ -168,7 +168,7 @@ fn test_create_proposal_non_resident_rejected() {
     let env = Env::default();
     env.mock_all_auths();
     let ctx = setup(&env);
-    let (bid, _admin, _residents) = setup_barrio_with_residents(&env, &ctx, 1);
+    let (bid, _admin, _residents) = setup_territory_with_residents(&env, &ctx, 1);
 
     let outsider = Address::generate(&env);
     let recipient = Address::generate(&env);
@@ -188,7 +188,7 @@ fn test_create_proposal_invalid_duration() {
     let env = Env::default();
     env.mock_all_auths();
     let ctx = setup(&env);
-    let (bid, _admin, residents) = setup_barrio_with_residents(&env, &ctx, 1);
+    let (bid, _admin, residents) = setup_territory_with_residents(&env, &ctx, 1);
     let recipient = Address::generate(&env);
 
     // 2 días < mínimo (3)
@@ -223,7 +223,7 @@ fn test_vote_increments_counters() {
     let env = Env::default();
     env.mock_all_auths();
     let ctx = setup(&env);
-    let (bid, _admin, residents) = setup_barrio_with_residents(&env, &ctx, 3);
+    let (bid, _admin, residents) = setup_territory_with_residents(&env, &ctx, 3);
     let recipient = Address::generate(&env);
     let id = ctx.client.create_proposal(
         &residents[0],
@@ -248,7 +248,7 @@ fn test_no_double_vote() {
     let env = Env::default();
     env.mock_all_auths();
     let ctx = setup(&env);
-    let (bid, _admin, residents) = setup_barrio_with_residents(&env, &ctx, 1);
+    let (bid, _admin, residents) = setup_territory_with_residents(&env, &ctx, 1);
     let recipient = Address::generate(&env);
     let id = ctx.client.create_proposal(
         &residents[0],
@@ -269,7 +269,7 @@ fn test_vote_rejects_non_resident() {
     let env = Env::default();
     env.mock_all_auths();
     let ctx = setup(&env);
-    let (bid, _admin, residents) = setup_barrio_with_residents(&env, &ctx, 1);
+    let (bid, _admin, residents) = setup_territory_with_residents(&env, &ctx, 1);
     let recipient = Address::generate(&env);
     let id = ctx.client.create_proposal(
         &residents[0],
@@ -290,7 +290,7 @@ fn test_vote_after_close_rejected() {
     let env = Env::default();
     env.mock_all_auths();
     let ctx = setup(&env);
-    let (bid, _admin, residents) = setup_barrio_with_residents(&env, &ctx, 1);
+    let (bid, _admin, residents) = setup_territory_with_residents(&env, &ctx, 1);
     let recipient = Address::generate(&env);
     let id = ctx.client.create_proposal(
         &residents[0],
@@ -317,7 +317,7 @@ fn test_tally_passes_with_quorum_and_majority() {
     env.mock_all_auths();
     let ctx = setup(&env);
     // 10 residentes — quórum 30% = necesita ≥ 3 votos.
-    let (bid, _admin, residents) = setup_barrio_with_residents(&env, &ctx, 10);
+    let (bid, _admin, residents) = setup_territory_with_residents(&env, &ctx, 10);
     let recipient = Address::generate(&env);
     let id = ctx.client.create_proposal(
         &residents[0],
@@ -345,7 +345,7 @@ fn test_tally_rejects_without_quorum() {
     env.mock_all_auths();
     let ctx = setup(&env);
     // 10 residentes — quórum 30% = necesita ≥ 3 votos.
-    let (bid, _admin, residents) = setup_barrio_with_residents(&env, &ctx, 10);
+    let (bid, _admin, residents) = setup_territory_with_residents(&env, &ctx, 10);
     let recipient = Address::generate(&env);
     let id = ctx.client.create_proposal(
         &residents[0],
@@ -370,7 +370,7 @@ fn test_tally_rejects_with_quorum_but_majority_against() {
     let env = Env::default();
     env.mock_all_auths();
     let ctx = setup(&env);
-    let (bid, _admin, residents) = setup_barrio_with_residents(&env, &ctx, 10);
+    let (bid, _admin, residents) = setup_territory_with_residents(&env, &ctx, 10);
     let recipient = Address::generate(&env);
     let id = ctx.client.create_proposal(
         &residents[0],
@@ -397,7 +397,7 @@ fn test_tally_before_close_returns_active() {
     let env = Env::default();
     env.mock_all_auths();
     let ctx = setup(&env);
-    let (bid, _admin, residents) = setup_barrio_with_residents(&env, &ctx, 5);
+    let (bid, _admin, residents) = setup_territory_with_residents(&env, &ctx, 5);
     let recipient = Address::generate(&env);
     let id = ctx.client.create_proposal(
         &residents[0],
@@ -422,7 +422,7 @@ fn test_tally_is_idempotent() {
     let env = Env::default();
     env.mock_all_auths();
     let ctx = setup(&env);
-    let (bid, _admin, residents) = setup_barrio_with_residents(&env, &ctx, 10);
+    let (bid, _admin, residents) = setup_territory_with_residents(&env, &ctx, 10);
     let recipient = Address::generate(&env);
     let id = ctx.client.create_proposal(
         &residents[0],
@@ -452,7 +452,7 @@ fn test_mark_executed_only_treasury() {
     let env = Env::default();
     env.mock_all_auths();
     let ctx = setup(&env);
-    let (bid, _admin, residents) = setup_barrio_with_residents(&env, &ctx, 10);
+    let (bid, _admin, residents) = setup_territory_with_residents(&env, &ctx, 10);
     let recipient = Address::generate(&env);
     let id = ctx.client.create_proposal(
         &residents[0],
@@ -479,7 +479,7 @@ fn test_mark_executed_rejects_non_treasury() {
     let env = Env::default();
     env.mock_all_auths();
     let ctx = setup(&env);
-    let (bid, _admin, residents) = setup_barrio_with_residents(&env, &ctx, 10);
+    let (bid, _admin, residents) = setup_territory_with_residents(&env, &ctx, 10);
     let recipient = Address::generate(&env);
     let id = ctx.client.create_proposal(
         &residents[0],
@@ -505,7 +505,7 @@ fn test_mark_executed_rejects_if_not_passed() {
     let env = Env::default();
     env.mock_all_auths();
     let ctx = setup(&env);
-    let (bid, _admin, residents) = setup_barrio_with_residents(&env, &ctx, 10);
+    let (bid, _admin, residents) = setup_territory_with_residents(&env, &ctx, 10);
     let recipient = Address::generate(&env);
     let id = ctx.client.create_proposal(
         &residents[0],
@@ -533,7 +533,7 @@ fn test_list_active_proposals_excludes_closed() {
     let env = Env::default();
     env.mock_all_auths();
     let ctx = setup(&env);
-    let (bid, _admin, residents) = setup_barrio_with_residents(&env, &ctx, 10);
+    let (bid, _admin, residents) = setup_territory_with_residents(&env, &ctx, 10);
     let recipient = Address::generate(&env);
 
     let id_a = ctx.client.create_proposal(

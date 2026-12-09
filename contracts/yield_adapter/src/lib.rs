@@ -17,11 +17,11 @@
 //! ## Invariante de contabilidad
 //! `shares` ≡ bTokens de Blend, sin capa extra de contabilidad. La posición
 //! en Blend está a nombre de ESTE contrato (`env.current_contract_address()`),
-//! compartida entre todos los barrios. `DataKey::Shares(barrio_id)` es la
-//! porción de esa posición conjunta que le corresponde a cada barrio;
+//! compartida entre todos los territorios. `DataKey::Shares(territory_id)` es la
+//! porción de esa posición conjunta que le corresponde a cada territorio;
 //! `DataKey::TotalShares` es la suma de todas las porciones. Se mantiene el
 //! invariante:
-//!   `total_shares() == Σ Shares(barrio_id) == positions.supply[usdc_index] en Blend`
+//!   `total_shares() == Σ Shares(territory_id) == positions.supply[usdc_index] en Blend`
 //! `deposit` y `withdraw` NUNCA calculan las shares con una fórmula estática:
 //! leen el delta REAL de `positions.supply` antes/después de `submit`, así
 //! que el invariante se mantiene incluso si Blend redondea internamente.
@@ -52,11 +52,11 @@
 //! y que Blend queme `ceil(amount*1e12/b_rate)` bTokens produce SIEMPRE
 //! `burned == shares` exactamente — es una identidad aritmética, no una
 //! casualidad de los tests (demostración en el comentario de `withdraw`).
-//! Aun así, el código NUNCA asume esa igualdad: descuenta del barrio el
+//! Aun así, el código NUNCA asume esa igualdad: descuenta del territorio el
 //! delta REAL quemado (`before - after` en `positions.supply`), así que si
 //! algún día Blend capea el retiro (viejo bug de sobre-pedir) el dust
-//! (`shares - burned`, siempre `>= 0`) queda acreditado al barrio, nunca se
-//! pierde ni se resta de otro barrio.
+//! (`shares - burned`, siempre `>= 0`) queda acreditado al territorio, nunca se
+//! pierde ni se resta de otro territorio.
 
 use soroban_sdk::{
     auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
@@ -90,8 +90,8 @@ pub enum DataKey {
     PoolContract,   // Address del Pool de RAÍZ — único autorizado a deposit/withdraw (instance)
     BlendPool,      // Address del pool USDC de Blend v2 (instance)
     UsdcToken,      // Address del USDC SAC de Blend (instance)
-    Shares(BytesN<32>), // barrio_id -> bTokens del barrio (persistent)
-    TotalShares,    // suma de bTokens de todos los barrios (instance)
+    Shares(BytesN<32>), // territory_id -> bTokens del territorio (persistent)
+    TotalShares,    // suma de bTokens de todos los territorios (instance)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -232,7 +232,7 @@ impl BlendAdapter {
         Ok(())
     }
 
-    /// Deposita `amount` (stroops USDC) en Blend, acreditado al barrio.
+    /// Deposita `amount` (stroops USDC) en Blend, acreditado al territorio.
     ///
     /// El USDC ya debe estar en el balance de este contrato — Pool hace
     /// `usdc.transfer(pool → adapter, amount)` justo antes (invocación
@@ -241,7 +241,7 @@ impl BlendAdapter {
     /// blend_pool, amount)` lo dispara Blend como sub-invocación DENTRO de
     /// `submit` — un frame más profundo que el invoker auth de este adapter
     /// no cubre automáticamente.
-    pub fn deposit(env: Env, caller: Address, barrio_id: BytesN<32>, amount: i128) -> Result<i128, Error> {
+    pub fn deposit(env: Env, caller: Address, territory_id: BytesN<32>, amount: i128) -> Result<i128, Error> {
         caller.require_auth();
         let pool_contract = Self::get_pool_contract(&env)?;
         if caller != pool_contract {
@@ -259,7 +259,7 @@ impl BlendAdapter {
         let idx = blend.get_reserve(&usdc_addr).config.index;
 
         // Delta REAL de bTokens minteados (nunca una fórmula estática): la
-        // posición supply[idx] es compartida por todos los barrios.
+        // posición supply[idx] es compartida por todos los territorios.
         let before: i128 = blend.get_positions(&me).supply.get(idx).unwrap_or(0);
 
         // `authorize_as_current_contract` debe llamarse INMEDIATAMENTE antes de
@@ -301,7 +301,7 @@ impl BlendAdapter {
         let after: i128 = new_positions.supply.get(idx).unwrap_or(0);
         let minted = after - before;
 
-        let shares_key = DataKey::Shares(barrio_id.clone());
+        let shares_key = DataKey::Shares(territory_id.clone());
         let prev: i128 = env.storage().persistent().get(&shares_key).unwrap_or(0);
         env.storage().persistent().set(&shares_key, &(prev + minted));
 
@@ -311,12 +311,12 @@ impl BlendAdapter {
             .set(&DataKey::TotalShares, &(total + minted));
 
         env.events()
-            .publish((symbol_short!("supply"), barrio_id), (amount, minted));
+            .publish((symbol_short!("supply"), territory_id), (amount, minted));
 
         Ok(minted)
     }
 
-    /// Retira `shares` del barrio y envía el USDC resultante a `to`.
+    /// Retira `shares` del territorio y envía el USDC resultante a `to`.
     ///
     /// SIN auth extra hacia Blend: el flujo de tokens es `blend_pool → to`
     /// (transfer saliente del pool de Blend), cubierto por el
@@ -332,11 +332,11 @@ impl BlendAdapter {
     /// `shares`). El código igual usa el delta REAL de `positions.supply`
     /// (`burned = before - after`), nunca esa fórmula, así que si Blend
     /// llegase a capear el retiro (posición insuficiente), `burned < shares`
-    /// y el dust (`shares - burned`) queda acreditado al barrio.
+    /// y el dust (`shares - burned`) queda acreditado al territorio.
     pub fn withdraw(
         env: Env,
         caller: Address,
-        barrio_id: BytesN<32>,
+        territory_id: BytesN<32>,
         shares: i128,
         to: Address,
     ) -> Result<i128, Error> {
@@ -346,9 +346,9 @@ impl BlendAdapter {
             return Err(Error::Unauthorized);
         }
 
-        let shares_key = DataKey::Shares(barrio_id.clone());
-        let barrio_shares: i128 = env.storage().persistent().get(&shares_key).unwrap_or(0);
-        if shares <= 0 || shares > barrio_shares {
+        let shares_key = DataKey::Shares(territory_id.clone());
+        let territory_shares: i128 = env.storage().persistent().get(&shares_key).unwrap_or(0);
+        if shares <= 0 || shares > territory_shares {
             return Err(Error::InsufficientShares);
         }
 
@@ -385,7 +385,7 @@ impl BlendAdapter {
 
         env.storage()
             .persistent()
-            .set(&shares_key, &(barrio_shares - burned));
+            .set(&shares_key, &(territory_shares - burned));
 
         let total: i128 = env.storage().instance().get(&DataKey::TotalShares).unwrap_or(0);
         env.storage()
@@ -393,7 +393,7 @@ impl BlendAdapter {
             .set(&DataKey::TotalShares, &(total - burned));
 
         env.events()
-            .publish((symbol_short!("withdrw"), barrio_id), (shares, amount));
+            .publish((symbol_short!("withdrw"), territory_id), (shares, amount));
 
         Ok(amount)
     }
@@ -423,10 +423,10 @@ impl BlendAdapter {
 
     // ── Lecturas puras (sin auth) ────────────────────────────────────────
 
-    pub fn shares_of(env: Env, barrio_id: BytesN<32>) -> i128 {
+    pub fn shares_of(env: Env, territory_id: BytesN<32>) -> i128 {
         env.storage()
             .persistent()
-            .get(&DataKey::Shares(barrio_id))
+            .get(&DataKey::Shares(territory_id))
             .unwrap_or(0)
     }
 
@@ -439,11 +439,11 @@ impl BlendAdapter {
 
     /// Valor actual en USDC stroops: `shares × b_rate / 1e12`, con `b_rate`
     /// acumulado al ledger actual (`get_reserve` de Blend ya hace el accrual).
-    pub fn value_of(env: Env, barrio_id: BytesN<32>) -> i128 {
+    pub fn value_of(env: Env, territory_id: BytesN<32>) -> i128 {
         let shares: i128 = env
             .storage()
             .persistent()
-            .get(&DataKey::Shares(barrio_id))
+            .get(&DataKey::Shares(territory_id))
             .unwrap_or(0);
         if shares == 0 {
             return 0;
