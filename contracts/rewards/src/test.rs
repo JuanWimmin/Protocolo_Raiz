@@ -11,10 +11,11 @@ extern crate std;
 
 use super::*;
 use raiz_common::{
-    testutils::{account, sign},
+    testutils::{account, events_of, sign, wire_event},
     OperatorSet,
 };
 use soroban_sdk::{
+    symbol_short,
     testutils::{Address as _, BytesN as _, Events as _},
     Address, BytesN, Env, Event as _, IntoVal, InvokeError, String, Symbol, Val,
 };
@@ -515,6 +516,49 @@ fn test_claim_redemption_by_artisan() {
 
     ctx.client.claim_redemption(&artisan, &red_id);
     assert!(ctx.client.get_redemption(&red_id).claimed);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Eventos
+// ─────────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn ct_evt_10_redeem_and_claim_travel_as_in_v1() {
+    // Los eventos se emiten con `#[contractevent]`, pero en cadena son los de v1: el nombre
+    // y el territorio como temas, y los datos en una lista.
+    let env = Env::default();
+    env.mock_all_auths();
+    let ctx = setup(&env);
+    // Dos premios, y se canjea el segundo: así el premio (1) y el canje (0) llevan números
+    // distintos y el test fija en qué orden viajan.
+    make_reward(&env, &ctx, 100, 3);
+    let (reward_id, artisan, territory) = make_reward(&env, &ctx, 100, 3);
+    let payer = Address::generate(&env);
+
+    // Acumular puntos no emite nada: en un pago, Rewards no publica la dirección del pagador.
+    ctx.client.accrue_points(&payer, &15_000_000i128);
+    assert_eq!(events_of(&env, &ctx.client.address), std::vec![]);
+
+    let redemption_id = ctx.client.redeem(&payer, &reward_id);
+    assert_eq!((reward_id, redemption_id), (1, 0));
+    assert_eq!(
+        events_of(&env, &ctx.client.address),
+        std::vec![wire_event(
+            &env,
+            (symbol_short!("redeem"), territory.clone()),
+            (payer.clone(), reward_id, redemption_id),
+        )]
+    );
+
+    ctx.client.claim_redemption(&artisan, &redemption_id);
+    assert_eq!(
+        events_of(&env, &ctx.client.address),
+        std::vec![wire_event(
+            &env,
+            (symbol_short!("claim"), territory),
+            (artisan, redemption_id),
+        )]
+    );
 }
 
 #[test]

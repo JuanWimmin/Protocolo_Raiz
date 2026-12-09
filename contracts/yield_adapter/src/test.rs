@@ -18,10 +18,10 @@
 extern crate std;
 
 use super::*;
-use raiz_common::testutils::{account, sign};
+use raiz_common::testutils::{account, events_of, sign, wire_event};
 use soroban_sdk::{
-    contract, contractimpl, contracttype,
-    testutils::{Address as _, BytesN as _, Events},
+    contract, contractimpl, contracttype, symbol_short,
+    testutils::{Address as _, BytesN as _},
     token, Address, BytesN, Env, IntoVal, InvokeError, Map, Symbol, Val, Vec,
 };
 
@@ -581,15 +581,39 @@ fn test_total_shares_equals_sum_of_territories() {
 }
 
 #[test]
-fn test_deposit_emits_supply_event() {
+fn ct_evt_11_supply_and_withdraw_travel_as_in_v1() {
+    // Los eventos se emiten con `#[contractevent]`, pero en cadena son los de v1: el nombre
+    // y el territorio como temas, y los datos en una lista.
     let env = Env::default();
     let s = setup(&env);
     let bid = territory_id(&env);
+    // Con la tasa en 1,25 el monto y las participaciones no coinciden, y el test fija en qué
+    // orden viajan.
+    s.blend.set_b_rate(&1_250_000_000_000i128);
     s.usdc_admin.mint(&s.client.address, &10_000_000i128);
 
-    s.client.deposit(&bid, &10_000_000i128);
-    let events = env.events().all();
-    assert!(!events.events().is_empty());
+    let minted = s.client.deposit(&bid, &10_000_000i128);
+    assert_eq!(minted, 8_000_000);
+    assert_eq!(
+        events_of(&env, &s.client.address),
+        std::vec![wire_event(
+            &env,
+            (symbol_short!("supply"), bid.clone()),
+            (10_000_000i128, 8_000_000i128),
+        )]
+    );
+
+    let to = Address::generate(&env);
+    let got = s.client.withdraw(&bid, &4_000_000i128, &to);
+    assert_eq!(got, 5_000_000);
+    assert_eq!(
+        events_of(&env, &s.client.address),
+        std::vec![wire_event(
+            &env,
+            (symbol_short!("withdrw"), bid),
+            (4_000_000i128, 5_000_000i128),
+        )]
+    );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

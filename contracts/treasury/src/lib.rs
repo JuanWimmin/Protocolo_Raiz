@@ -1,9 +1,4 @@
 #![no_std]
-// `env.events().publish()` está deprecado desde soroban-sdk 23 en favor de
-// `#[contractevent]`, pero migrar cambiaría el formato on-chain de los eventos
-// (topics/data derivados del struct) y rompería el dashboard de transparencia
-// y el parser Android. Se mantiene `publish()` intencionalmente.
-#![allow(deprecated)]
 
 //! RAÍZ · Contrato Treasury
 //! -------------------------
@@ -26,7 +21,7 @@
 
 use raiz_common::NotAContract;
 use soroban_sdk::{
-    contract, contracterror, contractclient, contractimpl, contracttype, symbol_short, Address,
+    contract, contractclient, contracterror, contractevent, contractimpl, contracttype, Address,
     Bytes, BytesN, Env, Vec,
 };
 
@@ -130,6 +125,17 @@ pub struct TreasuryConfig {
     pub admin: Address,
     pub pool: Address,
     pub governance: Address,
+}
+
+/// Una propuesta aprobada se ejecutó: el fondo del territorio pagó al beneficiario.
+#[contractevent(topics = ["execution_v2"])]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ExecutionV2 {
+    #[topic]
+    pub territory: BytesN<32>,
+    pub proposal_id: u64,
+    pub amount: i128,
+    pub recipient: Address,
 }
 
 // El admin se guarda con la clave de `raiz_common::Role`.
@@ -255,10 +261,13 @@ impl TreasuryContract {
         governance.mark_executed(&proposal_id);
 
         // 6. Evento auditable.
-        env.events().publish(
-            (symbol_short!("execution"), proposal.territory_id.clone()),
-            (proposal_id, proposal.amount, proposal.recipient),
-        );
+        ExecutionV2 {
+            territory: proposal.territory_id,
+            proposal_id,
+            amount: proposal.amount,
+            recipient: proposal.recipient,
+        }
+        .publish(&env);
 
         Ok(())
     }
