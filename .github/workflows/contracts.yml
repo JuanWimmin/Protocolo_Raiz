@@ -1,32 +1,119 @@
+# CI de los contratos: tests del workspace y compilación de los cinco Wasm con su informe
+# de tamaño. No usa secretos ni toca la red de Stellar.
+#
+# Corre en cada pull request y en cada push a main, sin filtro de rutas: así el commit que
+# se etiqueta siempre tiene su ejecución, y "contracts" se puede marcar como check requerido
+# sin dejar esperando a los PR que no tocan contracts/.
 name: contracts
 
 on:
   push:
     branches: [main]
-    paths: ["contracts/**", ".github/workflows/contracts.yml"]
   pull_request:
-    paths: ["contracts/**", ".github/workflows/contracts.yml"]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: contracts-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
+        shell: bash
         working-directory: contracts
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      # El toolchain lo fija contracts/rust-toolchain.toml (rustup lo respeta
-      # automaticamente al correr cargo dentro de contracts/).
-      - name: Instalar toolchain pineado
-        run: rustup show active-toolchain || rustup toolchain install
+      # El toolchain y sus targets los fija contracts/rust-toolchain.toml: sin argumentos,
+      # rustup instala el toolchain activo del directorio.
+      - name: Instalar el toolchain fijado
+        run: rustup toolchain install --no-self-update
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: contracts
 
       - name: Tests del workspace
-        run: cargo test --workspace
+        run: cargo test --workspace --locked
+
+  # Compila los Wasm como se despliegan (stellar contract build, target wasm32v1-none,
+  # optimizados) y publica tamaño y SHA-256 de cada uno. Falla si alguno supera su
+  # presupuesto: el Wasm de v1 más un 15 % (contracts/wasm-budget.txt).
+  wasm:
+    name: wasm (tamaño y SHA-256)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: contracts
+    env:
+      # soroban-sdk 30 exige compilar con una stellar-cli 30 o posterior. Versión exacta y
+      # SHA-256 del binario publicado en https://github.com/stellar/stellar-cli/releases.
+      STELLAR_CLI_VERSION: "30.0.1"
+      STELLAR_CLI_SHA256: "48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f"
+      # En un pull request se compila la fusión de prueba de la rama con su base, y
+      # github.sha es ese commit efímero: el informe nombra el de la rama.
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: La puerta de tamaño falla cuando debe
+        run: bash scripts/wasm-size.test.sh
+
+      - name: Instalar el toolchain fijado
+        run: rustup toolchain install --no-self-update
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: contracts
+          key: wasm
+
+      - name: Instalar stellar-cli (versión y SHA-256 fijos)
+        run: |
+          archive="stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "${RUNNER_TEMP}/${archive}" \
+            "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/${archive}"
+          echo "${STELLAR_CLI_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check --strict
+          mkdir -p "${RUNNER_TEMP}/stellar-cli"
+          tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}/stellar-cli" stellar
+          echo "${RUNNER_TEMP}/stellar-cli" >> "${GITHUB_PATH}"
+          "${RUNNER_TEMP}/stellar-cli/stellar" --version
+
+      - name: Compilar los cinco Wasm
+        run: stellar contract build --locked --out-dir "${RUNNER_TEMP}/wasm"
+
+      - name: Guardar los Wasm
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wasm
+          path: ${{ runner.temp }}/wasm/*.wasm
+          if-no-files-found: error
+
+      # El informe va al resumen de la ejecución pase o no pase; el paso termina con el
+      # código de la puerta.
+      - name: Tamaño, SHA-256 y presupuesto
+        run: |
+          source="el commit \`${GITHUB_SHA}\`"
+          if [ -n "${HEAD_SHA}" ]; then
+            source="el commit \`${HEAD_SHA}\` de la rama, fusionado de prueba con su base"
+          fi
+          status=0
+          bash scripts/wasm-size.sh "${RUNNER_TEMP}/wasm" > "${RUNNER_TEMP}/wasm-size.md" || status=$?
+          {
+            cat "${RUNNER_TEMP}/wasm-size.md"
+            echo
+            echo "Compilados con \`stellar contract build --locked\` de stellar-cli ${STELLAR_CLI_VERSION} y $(rustc --version), desde ${source}."
+          } | tee -a "${GITHUB_STEP_SUMMARY}"
+          exit "${status}"

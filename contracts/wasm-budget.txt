@@ -1,0 +1,13 @@
+# Presupuesto de tamaño de los Wasm de los contratos (D-46 del plan del SOW 2).
+#
+# Una línea por contrato: <crate> <bytes del Wasm de v1>.
+# El tamaño de v1 es el del Wasm desplegado en testnet, medido en cadena el 8-dic-2026.
+# El límite de cada contrato es ese tamaño más un 15 %, redondeado hacia abajo: cada KB de
+# Wasm es alquiler para siempre. Lo comprueba scripts/wasm-size.sh en el job "wasm" de CI.
+#
+# Un contrato nuevo que compile a Wasm necesita su línea aquí: sin límite, no pasa.
+pool 21072
+yield_adapter 17724
+governance 13400
+rewards 11560
+treasury 8808
