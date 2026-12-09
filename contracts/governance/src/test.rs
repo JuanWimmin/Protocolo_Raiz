@@ -2109,3 +2109,6 @@ fn ct_evt_18_governance_emits_the_events_of_section_4_and_no_other() {
         .revoke_credential(&ctx.territory_admin, &resident);
     assert_eq!(names(), ["credential_revoked"]);
 }
+
+// TTL (sección 7.2.7 del plan), en su propio archivo: `test/ttl.rs`.
+mod ttl;

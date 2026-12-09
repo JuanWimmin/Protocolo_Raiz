@@ -843,3 +843,6 @@ fn test_execute_proposal_with_vault_shares_and_yield() {
     // Treasury tiene 1 execution registrada
     assert_eq!(s.treasury.get_execution_count(&bid), 1);
 }
+
+// TTL (sección 7.2.7 del plan), en su propio archivo: `test/ttl.rs`.
+mod ttl;

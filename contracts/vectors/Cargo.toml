@@ -9,7 +9,7 @@ publish = false
 
 # Biblioteca vacía, no un contrato: no se despliega ni produce Wasm. El trabajo lo hace el test
 # `vectors` (tests/vectors/), que ejercita los contratos de verdad y compara lo que emiten con
-# los JSON versionados de esta carpeta.
+# los JSON versionados de esta carpeta. También genera `contracts/key-classes.json`.
 [lib]
 doctest = false
 test = false

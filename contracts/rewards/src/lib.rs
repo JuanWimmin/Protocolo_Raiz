@@ -18,6 +18,13 @@
 //!   - Operador: `register_reward`.
 //!   - Pool (contrato): `accrue_points`.
 //! Admin, operador y Pool los fija el constructor. Ninguna función cambia el admin ni el Pool.
+//!
+//! TTL (D-24 y sección 7.2.7 del plan; ayudantes en `raiz-common`): el constructor deja
+//! instancia y Wasm en el máximo. Lo que cambia estado los extiende al terminar bien: al nivel
+//! del operador lo del admin y el operador; al de usuario `accrue_points` (la llama el Pool en
+//! un pago), `redeem` y `claim_redemption`. Los premios, sus contadores y el índice por
+//! territorio deben seguir vivos: suben un paso por llamada que los lee o los escribe, también
+//! en las lecturas. Los puntos y los canjes no se extienden nunca.
 
 use raiz_common::{NotAContract, OperatorIsAdmin};
 use soroban_sdk::{
@@ -134,6 +141,25 @@ pub enum DataKey {
     TerritoryRewards(BytesN<32>),
 }
 
+// La clase de cada clave (sección 7.2.7 del plan; `contracts/key-classes.json`). Sin rama `_`:
+// una variante nueva sin clasificar no compila. Fuera del Wasm: no ocupa bytes en cadena.
+#[cfg(not(target_family = "wasm"))]
+impl DataKey {
+    pub fn class(&self) -> raiz_common::keys::KeyClass {
+        use raiz_common::keys::{INSTANCE, MAY_ARCHIVE, MUST_LIVE};
+        match self {
+            DataKey::Pool => INSTANCE,
+            DataKey::Reward(_)
+            | DataKey::RewardCount
+            | DataKey::RedemptionCount
+            | DataKey::TerritoryRewards(_) => MUST_LIVE,
+            // Los puntos y los canjes no se extienden nunca: archivados no se pierden, los
+            // restaura la transacción que los toque y la paga quien firma.
+            DataKey::Points(_) | DataKey::Redemption(_) => MAY_ARCHIVE,
+        }
+    }
+}
+
 // 1 punto por cada 0.01 USDC = 100_000 stroops.
 const POINTS_PER_STROOP_DIVISOR: i128 = 100_000;
 
@@ -158,18 +184,16 @@ impl RewardsContract {
         raiz_common::ensure_contract(&pool)?;
         raiz_common::init_roles(&env, &admin, &operator)?;
         env.storage().instance().set(&DataKey::Pool, &pool);
-        env.storage()
-            .persistent()
-            .set(&DataKey::RewardCount, &0u64);
-        env.storage()
-            .persistent()
-            .set(&DataKey::RedemptionCount, &0u64);
+        raiz_common::set_entry(&env, &DataKey::RewardCount, &0u64);
+        raiz_common::set_entry(&env, &DataKey::RedemptionCount, &0u64);
+        raiz_common::bump_shared_to_max(&env);
         Ok(())
     }
 
     /// Cambia el operador. Solo el admin.
     pub fn set_operator(env: Env, new_operator: Address) -> Result<(), Error> {
         raiz_common::set_operator(&env, &new_operator)?;
+        raiz_common::bump_shared_operator(&env);
         Ok(())
     }
 
@@ -188,11 +212,9 @@ impl RewardsContract {
             return Err(Error::InvalidParams);
         }
 
-        let id: u64 = env
-            .storage()
-            .persistent()
-            .get(&DataKey::RewardCount)
-            .unwrap_or(0);
+        // Lo que esta llamada lee y además escribe se extiende una sola vez: al leerlo, con
+        // `get_entry`, o al escribirlo, con `set_entry`.
+        let id: u64 = raiz_common::get_entry(&env, &DataKey::RewardCount).unwrap_or(0);
         let reward = Reward {
             id,
             territory_id: territory_id.clone(),
@@ -202,9 +224,7 @@ impl RewardsContract {
             stock,
             image_ref,
         };
-        env.storage()
-            .persistent()
-            .set(&DataKey::Reward(id), &reward);
+        raiz_common::set_entry(&env, &DataKey::Reward(id), &reward);
         env.storage()
             .persistent()
             .set(&DataKey::RewardCount, &(id + 1));
@@ -217,8 +237,9 @@ impl RewardsContract {
             .get(&key)
             .unwrap_or(Vec::new(&env));
         index.push_back(id);
-        env.storage().persistent().set(&key, &index);
+        raiz_common::set_entry(&env, &key, &index);
 
+        raiz_common::bump_shared_operator(&env);
         Ok(id)
     }
 
@@ -226,9 +247,10 @@ impl RewardsContract {
     pub fn accrue_points(env: Env, payer: Address, contribution: i128) -> Result<(), Error> {
         raiz_common::require_auth_of(&env, &DataKey::Pool);
         if contribution <= 0 {
-            return Ok(()); // aporte 0: no-op silencioso
+            return Ok(()); // aporte 0: no-op silencioso (no cambia nada: no extiende nada)
         }
 
+        // Los puntos pueden archivarse: no se extienden.
         let points_to_add = (contribution / POINTS_PER_STROOP_DIVISOR) as u64;
         let current: u64 = env
             .storage()
@@ -238,6 +260,7 @@ impl RewardsContract {
         env.storage()
             .persistent()
             .set(&DataKey::Points(payer), &(current + points_to_add));
+        raiz_common::bump_shared_user(&env);
         Ok(())
     }
 
@@ -245,10 +268,7 @@ impl RewardsContract {
     pub fn redeem(env: Env, payer: Address, reward_id: u64) -> Result<u64, Error> {
         payer.require_auth();
 
-        let mut reward: Reward = env
-            .storage()
-            .persistent()
-            .get(&DataKey::Reward(reward_id))
+        let mut reward: Reward = raiz_common::get_entry(&env, &DataKey::Reward(reward_id))
             .ok_or(Error::RewardNotFound)?;
         if reward.stock == 0 {
             return Err(Error::OutOfStock);
@@ -273,11 +293,9 @@ impl RewardsContract {
             .persistent()
             .set(&DataKey::Reward(reward_id), &reward);
 
-        let red_id: u64 = env
-            .storage()
-            .persistent()
-            .get(&DataKey::RedemptionCount)
-            .unwrap_or(0);
+        // RedemptionCount se extiende al leerlo. El canje, Redemption(n), puede archivarse:
+        // no se extiende.
+        let red_id: u64 = raiz_common::get_entry(&env, &DataKey::RedemptionCount).unwrap_or(0);
         let redemption = Redemption {
             id: red_id,
             payer: payer.clone(),
@@ -299,6 +317,7 @@ impl RewardsContract {
             redemption_id: red_id,
         }
         .publish(&env);
+        raiz_common::bump_shared_user(&env);
         Ok(red_id)
     }
 
@@ -317,10 +336,7 @@ impl RewardsContract {
         if redemption.claimed {
             return Err(Error::AlreadyClaimed);
         }
-        let reward: Reward = env
-            .storage()
-            .persistent()
-            .get(&DataKey::Reward(redemption.reward_id))
+        let reward: Reward = raiz_common::get_entry(&env, &DataKey::Reward(redemption.reward_id))
             .ok_or(Error::RewardNotFound)?;
         if reward.artisan != artisan {
             return Err(Error::Unauthorized);
@@ -336,10 +352,13 @@ impl RewardsContract {
             redemption_id,
         }
         .publish(&env);
+        raiz_common::bump_shared_user(&env);
         Ok(())
     }
 
     // ── Lecturas ──────────────────────────────────────────────────────────
+    // Extienden lo que leen y que debe seguir vivo, no la instancia ni el Wasm. Simuladas
+    // no escriben nada; dentro de una transacción, sí.
 
     pub fn config(env: Env) -> RewardsConfig {
         RewardsConfig {
@@ -357,10 +376,7 @@ impl RewardsContract {
     }
 
     pub fn get_reward(env: Env, reward_id: u64) -> Result<Reward, Error> {
-        env.storage()
-            .persistent()
-            .get(&DataKey::Reward(reward_id))
-            .ok_or(Error::RewardNotFound)
+        raiz_common::get_entry(&env, &DataKey::Reward(reward_id)).ok_or(Error::RewardNotFound)
     }
 
     pub fn get_redemption(env: Env, redemption_id: u64) -> Result<Redemption, Error> {
@@ -371,18 +387,11 @@ impl RewardsContract {
     }
 
     pub fn list_rewards(env: Env, territory_id: BytesN<32>) -> Vec<Reward> {
-        let ids: Vec<u64> = env
-            .storage()
-            .persistent()
-            .get(&DataKey::TerritoryRewards(territory_id))
+        let ids: Vec<u64> = raiz_common::get_entry(&env, &DataKey::TerritoryRewards(territory_id))
             .unwrap_or(Vec::new(&env));
         let mut out: Vec<Reward> = Vec::new(&env);
         for id in ids.iter() {
-            if let Some(r) = env
-                .storage()
-                .persistent()
-                .get::<DataKey, Reward>(&DataKey::Reward(id))
-            {
+            if let Some(r) = raiz_common::get_entry::<_, Reward>(&env, &DataKey::Reward(id)) {
                 out.push_back(r);
             }
         }

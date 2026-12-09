@@ -22,3 +22,6 @@ gradlew text eol=lf
 # Vectores de los contratos: el relayer y la app los copian con su SHA-256, que tiene que ser
 # el mismo en Windows y en Linux.
 contracts/vectors/*.json text eol=lf
+# Inventario de claves de los contratos: lo genera el mismo test, y sale igual en Windows y en
+# Linux.
+contracts/key-classes.json text eol=lf

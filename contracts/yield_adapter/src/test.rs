@@ -787,3 +787,6 @@ fn test_claim_blnd_happy_path() {
     assert_eq!(claimed, 5_000_000);
     assert_eq!(s.blnd.balance(&to), 5_000_000);
 }
+
+// TTL (sección 7.2.7 del plan), en su propio archivo: `test/ttl.rs`.
+mod ttl;

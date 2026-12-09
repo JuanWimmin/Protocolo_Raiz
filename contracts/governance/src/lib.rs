@@ -34,6 +34,13 @@
 //! Los comentarios `///` de lo que el contrato exporta (funciones, tipos, campos, errores y
 //! eventos) van dentro del Wasm, en su especificación, y el Wasm tiene presupuesto de tamaño
 //! (`contracts/wasm-budget.txt`): por eso son de una línea corta, y el detalle va en `//`.
+//!
+//! TTL (D-24 y sección 7.2.7 del plan; ayudantes en `raiz-common`): el constructor deja
+//! instancia y Wasm en el máximo. Lo que cambia estado los extiende al terminar bien: al nivel
+//! del operador lo del admin, el operador y el admin de un territorio; al de usuario
+//! `create_proposal`, `vote`, `tally` cuando cierra la propuesta y `mark_executed`. Cada entrada
+//! que debe seguir viva sube un paso por llamada que la lee o la escribe, también en las
+//! lecturas; los votos no se extienden nunca.
 
 use raiz_common::{NotAContract, OperatorIsAdmin};
 use soroban_sdk::{
@@ -204,6 +211,29 @@ pub enum DataKey {
     Vote(u64, Address),              // (proposal_id, resident) -> bool
 }
 
+// La clase de cada clave (sección 7.2.7 del plan; `contracts/key-classes.json`). Sin rama `_`:
+// una variante nueva sin clasificar no compila. Fuera del Wasm: no ocupa bytes en cadena.
+#[cfg(not(target_family = "wasm"))]
+impl DataKey {
+    pub fn class(&self) -> raiz_common::keys::KeyClass {
+        use raiz_common::keys::{INSTANCE, MAY_ARCHIVE, MUST_LIVE};
+        match self {
+            DataKey::Treasury => INSTANCE,
+            // Una propuesta vive siempre, también cerrada o ejecutada: cuesta poco y la CLI
+            // de TTL la enumera con `range ProposalCount` sin condición.
+            DataKey::TerritoryAdmin(_)
+            | DataKey::Credential(_)
+            | DataKey::Proposal(_)
+            | DataKey::ProposalCount
+            | DataKey::Census(_)
+            | DataKey::TerritoryProposals(_) => MUST_LIVE,
+            // Un voto solo sirve para no votar dos veces: archivado, lo restaura la
+            // transacción que lo toque.
+            DataKey::Vote(_, _) => MAY_ARCHIVE,
+        }
+    }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Contrato
 // ─────────────────────────────────────────────────────────────────────────────
@@ -231,15 +261,15 @@ impl GovernanceContract {
         raiz_common::ensure_contract(&treasury)?;
         raiz_common::init_roles(&env, &admin, &operator)?;
         env.storage().instance().set(&DataKey::Treasury, &treasury);
-        env.storage()
-            .persistent()
-            .set(&DataKey::ProposalCount, &0u64);
+        raiz_common::set_entry(&env, &DataKey::ProposalCount, &0u64);
+        raiz_common::bump_shared_to_max(&env);
         Ok(())
     }
 
     /// Cambia el operador. Solo el admin.
     pub fn set_operator(env: Env, new_operator: Address) -> Result<(), Error> {
         raiz_common::set_operator(&env, &new_operator)?;
+        raiz_common::bump_shared_operator(&env);
         Ok(())
     }
 
@@ -252,14 +282,18 @@ impl GovernanceContract {
         territory_admin: Address,
     ) -> Result<(), Error> {
         raiz_common::require_admin(&env);
-        env.storage()
-            .persistent()
-            .set(&DataKey::TerritoryAdmin(territory_id.clone()), &territory_admin);
+        raiz_common::set_entry(
+            &env,
+            &DataKey::TerritoryAdmin(territory_id.clone()),
+            &territory_admin,
+        );
         // Inicializa el contador de residentes del territorio si no existe.
         let count_key = DataKey::Census(territory_id);
         if !env.storage().persistent().has(&count_key) {
             env.storage().persistent().set(&count_key, &0u32);
         }
+        raiz_common::bump_entry(&env, &count_key);
+        raiz_common::bump_shared_operator(&env);
         Ok(())
     }
 
@@ -287,11 +321,11 @@ impl GovernanceContract {
             territory_id: territory_id.clone(),
             issued_at,
         };
-        env.storage().persistent().set(&key, &credential);
+        raiz_common::set_entry(&env, &key, &credential);
 
         let count_key = DataKey::Census(territory_id.clone());
         let count: u32 = env.storage().persistent().get(&count_key).unwrap_or(0);
-        env.storage().persistent().set(&count_key, &(count + 1));
+        raiz_common::set_entry(&env, &count_key, &(count + 1));
 
         CredentialIssued {
             territory: territory_id,
@@ -299,6 +333,7 @@ impl GovernanceContract {
             issued_at,
         }
         .publish(&env);
+        raiz_common::bump_shared_operator(&env);
         Ok(())
     }
 
@@ -323,7 +358,7 @@ impl GovernanceContract {
         // estuviera, la resta se saldría de rango y la llamada se detendría (`overflow-checks`).
         let census_key = DataKey::Census(credential.territory_id.clone());
         let census: u32 = env.storage().persistent().get(&census_key).unwrap_or(0);
-        env.storage().persistent().set(&census_key, &(census - 1));
+        raiz_common::set_entry(&env, &census_key, &(census - 1));
 
         CredentialRevoked {
             territory: credential.territory_id,
@@ -331,6 +366,7 @@ impl GovernanceContract {
             issued_at: credential.issued_at,
         }
         .publish(&env);
+        raiz_common::bump_shared_operator(&env);
         Ok(())
     }
 
@@ -354,28 +390,21 @@ impl GovernanceContract {
         }
 
         // El proposer debe ser residente DEL TERRITORIO en cuestión.
-        let credential: Credential = env
-            .storage()
-            .persistent()
-            .get(&DataKey::Credential(proposer.clone()))
-            .ok_or(Error::NotAResident)?;
+        let credential: Credential =
+            raiz_common::get_entry(&env, &DataKey::Credential(proposer.clone()))
+                .ok_or(Error::NotAResident)?;
         if credential.territory_id != territory_id {
             return Err(Error::NotAResident);
         }
 
         let now = env.ledger().timestamp();
-        let id: u64 = env
-            .storage()
-            .persistent()
-            .get(&DataKey::ProposalCount)
-            .unwrap_or(0);
+        // Lo que esta llamada lee y además escribe se extiende una sola vez: al leerlo, con
+        // `get_entry`, o al escribirlo, con `set_entry`. Dos veces subiría dos pasos.
+        let id: u64 = raiz_common::get_entry(&env, &DataKey::ProposalCount).unwrap_or(0);
         // El censo del territorio en este momento. Se queda en la propuesta: su quórum se
         // calcula sobre él, pase lo que pase después con las credenciales.
-        let census: u32 = env
-            .storage()
-            .persistent()
-            .get(&DataKey::Census(territory_id.clone()))
-            .unwrap_or(0);
+        let census: u32 =
+            raiz_common::get_entry(&env, &DataKey::Census(territory_id.clone())).unwrap_or(0);
 
         let proposal = Proposal {
             id,
@@ -391,9 +420,7 @@ impl GovernanceContract {
             status: ProposalStatus::Active,
             census,
         };
-        env.storage()
-            .persistent()
-            .set(&DataKey::Proposal(id), &proposal);
+        raiz_common::set_entry(&env, &DataKey::Proposal(id), &proposal);
         env.storage()
             .persistent()
             .set(&DataKey::ProposalCount, &(id + 1));
@@ -406,7 +433,7 @@ impl GovernanceContract {
             .get(&index_key)
             .unwrap_or(Vec::new(&env));
         index.push_back(id);
-        env.storage().persistent().set(&index_key, &index);
+        raiz_common::set_entry(&env, &index_key, &index);
 
         ProposalCreated {
             territory: territory_id,
@@ -418,6 +445,7 @@ impl GovernanceContract {
             census,
         }
         .publish(&env);
+        raiz_common::bump_shared_user(&env);
         Ok(id)
     }
 
@@ -432,10 +460,7 @@ impl GovernanceContract {
     ) -> Result<(), Error> {
         resident.require_auth();
 
-        let mut proposal: Proposal = env
-            .storage()
-            .persistent()
-            .get(&DataKey::Proposal(proposal_id))
+        let mut proposal: Proposal = raiz_common::get_entry(&env, &DataKey::Proposal(proposal_id))
             .ok_or(Error::ProposalNotFound)?;
 
         if proposal.status != ProposalStatus::Active {
@@ -446,11 +471,9 @@ impl GovernanceContract {
         }
 
         // Verifica residencia en el territorio de la propuesta.
-        let credential: Credential = env
-            .storage()
-            .persistent()
-            .get(&DataKey::Credential(resident.clone()))
-            .ok_or(Error::NotAResident)?;
+        let credential: Credential =
+            raiz_common::get_entry(&env, &DataKey::Credential(resident.clone()))
+                .ok_or(Error::NotAResident)?;
         if credential.territory_id != proposal.territory_id {
             return Err(Error::NotAResident);
         }
@@ -471,7 +494,7 @@ impl GovernanceContract {
             return Err(Error::NotEligible);
         }
 
-        // No doble voto.
+        // No doble voto. El voto puede archivarse: no se extiende nunca.
         let vote_key = DataKey::Vote(proposal_id, resident.clone());
         if env.storage().persistent().has(&vote_key) {
             return Err(Error::AlreadyVoted);
@@ -494,17 +517,16 @@ impl GovernanceContract {
             support,
         }
         .publish(&env);
+        raiz_common::bump_shared_user(&env);
         Ok(())
     }
 
     /// Cuenta los votos de una propuesta cerrada.
     // Idempotente: si ya está Passed/Rejected/Executed, devuelve ese estado sin modificar nada.
-    // Si la propuesta aún está abierta (now < closes_at), devuelve Active.
+    // Si la propuesta aún está abierta (now < closes_at), devuelve Active. En esos dos casos
+    // es una lectura: extiende la propuesta, no la instancia ni el Wasm.
     pub fn tally(env: Env, proposal_id: u64) -> Result<ProposalStatus, Error> {
-        let mut proposal: Proposal = env
-            .storage()
-            .persistent()
-            .get(&DataKey::Proposal(proposal_id))
+        let mut proposal: Proposal = raiz_common::get_entry(&env, &DataKey::Proposal(proposal_id))
             .ok_or(Error::ProposalNotFound)?;
 
         // Si ya fue calculada antes, devuélvela tal cual.
@@ -541,6 +563,7 @@ impl GovernanceContract {
             status: new_status.clone(),
         }
         .publish(&env);
+        raiz_common::bump_shared_user(&env);
         Ok(new_status)
     }
 
@@ -550,10 +573,7 @@ impl GovernanceContract {
     pub fn mark_executed(env: Env, proposal_id: u64) -> Result<(), Error> {
         raiz_common::require_auth_of(&env, &DataKey::Treasury);
 
-        let mut proposal: Proposal = env
-            .storage()
-            .persistent()
-            .get(&DataKey::Proposal(proposal_id))
+        let mut proposal: Proposal = raiz_common::get_entry(&env, &DataKey::Proposal(proposal_id))
             .ok_or(Error::ProposalNotFound)?;
 
         if proposal.status != ProposalStatus::Passed {
@@ -563,10 +583,13 @@ impl GovernanceContract {
         env.storage()
             .persistent()
             .set(&DataKey::Proposal(proposal_id), &proposal);
+        raiz_common::bump_shared_user(&env);
         Ok(())
     }
 
     // ── Lecturas ──────────────────────────────────────────────────────────
+    // Extienden lo que leen y que debe seguir vivo, no la instancia ni el Wasm. Simuladas
+    // no escriben nada; dentro de una transacción, sí.
 
     pub fn config(env: Env) -> GovernanceConfig {
         GovernanceConfig {
@@ -577,39 +600,24 @@ impl GovernanceContract {
     }
 
     pub fn get_proposal(env: Env, proposal_id: u64) -> Result<Proposal, Error> {
-        env.storage()
-            .persistent()
-            .get(&DataKey::Proposal(proposal_id))
-            .ok_or(Error::ProposalNotFound)
+        raiz_common::get_entry(&env, &DataKey::Proposal(proposal_id)).ok_or(Error::ProposalNotFound)
     }
 
     pub fn get_credential(env: Env, resident: Address) -> Result<Credential, Error> {
-        env.storage()
-            .persistent()
-            .get(&DataKey::Credential(resident))
-            .ok_or(Error::NotAResident)
+        raiz_common::get_entry(&env, &DataKey::Credential(resident)).ok_or(Error::NotAResident)
     }
 
     pub fn get_census(env: Env, territory_id: BytesN<32>) -> u32 {
-        env.storage()
-            .persistent()
-            .get(&DataKey::Census(territory_id))
-            .unwrap_or(0)
+        raiz_common::get_entry(&env, &DataKey::Census(territory_id)).unwrap_or(0)
     }
 
     pub fn list_active_proposals(env: Env, territory_id: BytesN<32>) -> Vec<Proposal> {
-        let ids: Vec<u64> = env
-            .storage()
-            .persistent()
-            .get(&DataKey::TerritoryProposals(territory_id))
-            .unwrap_or(Vec::new(&env));
+        let ids: Vec<u64> =
+            raiz_common::get_entry(&env, &DataKey::TerritoryProposals(territory_id))
+                .unwrap_or(Vec::new(&env));
         let mut out: Vec<Proposal> = Vec::new(&env);
         for id in ids.iter() {
-            if let Some(p) = env
-                .storage()
-                .persistent()
-                .get::<DataKey, Proposal>(&DataKey::Proposal(id))
-            {
+            if let Some(p) = raiz_common::get_entry::<_, Proposal>(&env, &DataKey::Proposal(id)) {
                 if p.status == ProposalStatus::Active {
                     out.push_back(p);
                 }
@@ -627,11 +635,9 @@ impl GovernanceContract {
         issuer: &Address,
         territory_id: &BytesN<32>,
     ) -> Result<(), Error> {
-        let authority: Address = env
-            .storage()
-            .persistent()
-            .get(&DataKey::TerritoryAdmin(territory_id.clone()))
-            .unwrap_or_else(|| raiz_common::operator(env));
+        let authority: Address =
+            raiz_common::get_entry(env, &DataKey::TerritoryAdmin(territory_id.clone()))
+                .unwrap_or_else(|| raiz_common::operator(env));
         if *issuer != authority {
             return Err(Error::Unauthorized);
         }

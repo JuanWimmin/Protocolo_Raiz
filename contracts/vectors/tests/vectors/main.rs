@@ -12,9 +12,13 @@
 //! Un módulo por contrato: cada uno aporta sus errores a `errors.json` y sus ejemplos a
 //! `events.json`; el del Pool, además, los pagos de `payment_v2.json`. `stage` es el escenario
 //! común (red, activo, territorio y direcciones) y `json`, cómo se escribe.
+//!
+//! Con el mismo mecanismo, `key_classes` genera `contracts/key-classes.json`: el inventario de
+//! claves de los cinco contratos (7.2.7), para la CLI de TTL del E4.
 
 mod governance;
 mod json;
+mod key_classes;
 mod pool;
 mod rewards;
 mod stage;
@@ -26,7 +30,7 @@ use std::path::Path;
 
 #[test]
 fn payment_v2_json() {
-    check("payment_v2.json", pool::payment_v2());
+    check("vectors/payment_v2.json", pool::payment_v2());
 }
 
 #[test]
@@ -38,7 +42,7 @@ fn events_json() {
     events.extend(yield_adapter::events());
     let (addresses, territory) = pool::events_header();
     check(
-        "events.json",
+        "vectors/events.json",
         obj([
             ("schema", string("raiz-vectors/events/1")),
             (
@@ -62,7 +66,7 @@ fn events_json() {
 #[test]
 fn errors_json() {
     check(
-        "errors.json",
+        "vectors/errors.json",
         obj([
             ("schema", string("raiz-vectors/errors/1")),
             (
@@ -87,10 +91,16 @@ fn errors_json() {
     );
 }
 
-/// Compara el documento generado con el archivo versionado, o lo escribe si
-/// `UPDATE_VECTORS=1`.
+#[test]
+fn key_classes_json() {
+    check("key-classes.json", key_classes::document());
+}
+
+/// Compara el documento generado con el archivo versionado `file` (relativo a `contracts/`), o
+/// lo escribe si `UPDATE_VECTORS=1`.
 fn check(file: &str, document: Json) {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(file);
+    let contracts = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let path = contracts.join(file);
     let generated = document.render();
     if std::env::var("UPDATE_VECTORS").as_deref() == Ok("1") {
         std::fs::write(&path, &generated).unwrap();
@@ -108,9 +118,9 @@ fn check(file: &str, document: Json) {
             .unwrap_or_else(|| stored.lines().count().min(generated.lines().count()))
             + 1;
         panic!(
-            "contracts/vectors/{file} no coincide con lo que emiten los contratos (primera \
-             diferencia en la línea {line}). Si el cambio es el esperado, regenera los vectores \
-             desde contracts/ con `UPDATE_VECTORS=1 cargo test -p raiz-vectors` y revisa el diff."
+            "contracts/{file} no coincide con lo que sale de los contratos (primera diferencia \
+             en la línea {line}). Si el cambio es el esperado, regenera los vectores desde \
+             contracts/ con `UPDATE_VECTORS=1 cargo test -p raiz-vectors` y revisa el diff."
         );
     }
 }
