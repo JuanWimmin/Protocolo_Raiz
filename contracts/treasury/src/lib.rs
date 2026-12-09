@@ -1,9 +1,4 @@
 #![no_std]
-// `env.events().publish()` está deprecado desde soroban-sdk 23 en favor de
-// `#[contractevent]`, pero migrar cambiaría el formato on-chain de los eventos
-// (topics/data derivados del struct) y rompería el dashboard de transparencia
-// y el parser Android. Se mantiene `publish()` intencionalmente.
-#![allow(deprecated)]
 
 //! RAÍZ · Contrato Treasury
 //! -------------------------
@@ -11,16 +6,22 @@
 //! `execute_proposal`: si Governance dice que pasó, Treasury orquesta:
 //!
 //!   1. Tally en Governance → debe ser Passed.
-//!   2. Pide los detalles (amount, recipient, barrio_id) a Governance.
+//!   2. Pide los detalles (amount, recipient, territory_id) a Governance.
 //!   3. Llama a Pool.withdraw_to para transferir USDC del pool al recipient.
 //!   4. Registra una Execution auditable.
 //!   5. Marca la propuesta como Executed en Governance.
 //!   6. Emite evento `execution`.
 //!
 //! Ver `docs/raiz_v2_spec_contratos.md` §Contrato 3.
+//!
+//! Quién puede qué (sección 4.1 del plan del SOW 2): `execute_proposal` no pide la
+//! autorización de nadie. El Pool y Governance aceptan las llamadas de los pasos 3 y 5
+//! porque quien los llama es este contrato, que es el Treasury que tienen guardado. El
+//! admin, el Pool y Governance los fija el constructor y ninguna función los cambia.
 
+use raiz_common::NotAContract;
 use soroban_sdk::{
-    contract, contracterror, contractclient, contractimpl, contracttype, symbol_short, Address,
+    contract, contractclient, contracterror, contractevent, contractimpl, contracttype, Address,
     Bytes, BytesN, Env, Vec,
 };
 
@@ -47,7 +48,7 @@ mod governance_client {
     #[derive(Clone)]
     pub struct Proposal {
         pub id: u64,
-        pub barrio_id: BytesN<32>,
+        pub territory_id: BytesN<32>,
         pub proposer: Address,
         pub description: String,
         pub amount: i128,
@@ -66,25 +67,21 @@ mod governance_client {
     pub trait Governance {
         fn tally(env: Env, proposal_id: u64) -> ProposalStatus;
         fn get_proposal(env: Env, proposal_id: u64) -> Proposal;
-        fn mark_executed(env: Env, treasury_caller: Address, proposal_id: u64);
+        /// Solo el Treasury: Governance exige la autorización del que tiene guardado.
+        fn mark_executed(env: Env, proposal_id: u64);
     }
 }
 
 #[allow(dead_code)]
 #[contractclient(name = "PoolClient")]
 pub trait Pool {
-    fn withdraw_to(
-        env: Env,
-        caller: Address,
-        barrio_id: BytesN<32>,
-        recipient: Address,
-        amount: i128,
-    );
-    /// Lee las shares del vault que tiene este barrio (sin requerir auth).
-    fn get_vault_shares(env: Env, barrio_id: BytesN<32>) -> i128;
+    /// Solo el Treasury: el Pool exige la autorización del que tiene guardado.
+    fn withdraw_to(env: Env, territory_id: BytesN<32>, recipient: Address, amount: i128);
+    /// Lee las shares del vault que tiene este territorio (sin requerir auth).
+    fn get_vault_shares(env: Env, territory_id: BytesN<32>) -> i128;
     /// Rescata todas las shares del vault de vuelta al pool_balance.
-    /// Solo puede llamar el admin o el treasury del barrio — Treasury pasa su propia Address.
-    fn redeem_from_vault(env: Env, caller: Address, barrio_id: BytesN<32>, shares: i128);
+    /// Solo puede llamar el operador o el Treasury — Treasury pasa su propia Address.
+    fn redeem_from_vault(env: Env, caller: Address, territory_id: BytesN<32>, shares: i128);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -95,9 +92,15 @@ pub trait Pool {
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
 pub enum Error {
-    NotInitialized = 1,
-    AlreadyInitialized = 2,
-    ProposalNotPassed = 3,
+    ProposalNotPassed = 301,
+    /// El Pool y Governance tienen que ser direcciones de contrato.
+    NotAContract = 302,
+}
+
+impl From<NotAContract> for Error {
+    fn from(_: NotAContract) -> Self {
+        Error::NotAContract
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -108,21 +111,44 @@ pub enum Error {
 #[derive(Clone)]
 pub struct Execution {
     pub proposal_id: u64,
-    pub barrio_id: BytesN<32>,
+    pub territory_id: BytesN<32>,
     pub amount: i128,
     pub recipient: Address,
     pub executed_at: u64,
-    pub tx_hash: BytesN<32>,
+    pub ref_hash: BytesN<32>,
 }
 
+/// Admin y referencias que fijó el constructor.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TreasuryConfig {
+    pub admin: Address,
+    pub pool: Address,
+    pub governance: Address,
+}
+
+/// Una propuesta aprobada se ejecutó: el fondo del territorio pagó al beneficiario.
+#[contractevent(topics = ["execution_v2"])]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ExecutionV2 {
+    #[topic]
+    pub territory: BytesN<32>,
+    pub proposal_id: u64,
+    pub amount: i128,
+    pub recipient: Address,
+}
+
+// El admin se guarda con la clave de `raiz_common::Role`.
 #[contracttype]
 #[derive(Clone)]
 pub enum DataKey {
-    PoolContract,
-    GovernanceContract,
+    // El contrato Pool (instance): de donde sale el dinero de cada ejecución.
+    Pool,
+    // El contrato Governance (instance): quien dice si una propuesta pasó.
+    Governance,
     Execution(u64),
-    ExecutionCount(BytesN<32>),     // contador por barrio (spec)
-    BarrioExecutions(BytesN<32>),   // índice execution_ids por barrio (para listar)
+    ExecutionCount(BytesN<32>),     // contador por territorio (spec)
+    TerritoryExecutions(BytesN<32>),   // índice execution_ids por territorio (para listar)
     TotalExecutions,                // contador global de execution_ids
 }
 
@@ -135,21 +161,24 @@ pub struct TreasuryContract;
 
 #[contractimpl]
 impl TreasuryContract {
-    /// Inicializa el contrato apuntando a Pool y Governance.
-    pub fn initialize(
+    /// Fija el admin y las referencias al Pool y a Governance. Se ejecuta una sola vez, al
+    /// desplegar.
+    pub fn __constructor(
         env: Env,
-        pool_contract: Address,
-        governance_contract: Address,
+        admin: Address,
+        pool: Address,
+        governance: Address,
     ) -> Result<(), Error> {
-        if env.storage().instance().has(&DataKey::PoolContract) {
-            return Err(Error::AlreadyInitialized);
-        }
+        // `pool` y `governance` son los IDs de esos contratos, calculados antes de
+        // desplegarlos (este contrato y ellos se referencian en círculo): solo se puede
+        // comprobar que son direcciones de contrato.
+        raiz_common::ensure_contract(&pool)?;
+        raiz_common::ensure_contract(&governance)?;
+        raiz_common::init_admin(&env, &admin);
+        env.storage().instance().set(&DataKey::Pool, &pool);
         env.storage()
             .instance()
-            .set(&DataKey::PoolContract, &pool_contract);
-        env.storage()
-            .instance()
-            .set(&DataKey::GovernanceContract, &governance_contract);
+            .set(&DataKey::Governance, &governance);
         env.storage()
             .persistent()
             .set(&DataKey::TotalExecutions, &0u64);
@@ -159,16 +188,8 @@ impl TreasuryContract {
     /// Ejecuta una propuesta aprobada. Trustless: cualquiera puede llamar.
     /// Si Governance dice que pasó, Treasury orquesta el resto.
     pub fn execute_proposal(env: Env, proposal_id: u64) -> Result<(), Error> {
-        let gov_addr: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::GovernanceContract)
-            .ok_or(Error::NotInitialized)?;
-        let pool_addr: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::PoolContract)
-            .ok_or(Error::NotInitialized)?;
+        let gov_addr = raiz_common::stored_address(&env, &DataKey::Governance);
+        let pool_addr = raiz_common::stored_address(&env, &DataKey::Pool);
 
         let governance = governance_client::GovernanceClient::new(&env, &gov_addr);
 
@@ -185,16 +206,15 @@ impl TreasuryContract {
         //    idle del pool sea suficiente para el retiro. El yield queda en pool_balance.
         let treasury_addr = env.current_contract_address();
         let pool = PoolClient::new(&env, &pool_addr);
-        let vault_shares = pool.get_vault_shares(&proposal.barrio_id);
+        let vault_shares = pool.get_vault_shares(&proposal.territory_id);
         if vault_shares > 0 {
             // redeem_from_vault sube pool_balance += got, baja VaultShares = 0
-            pool.redeem_from_vault(&treasury_addr, &proposal.barrio_id, &vault_shares);
+            pool.redeem_from_vault(&treasury_addr, &proposal.territory_id, &vault_shares);
         }
 
         // Ahora pool_balance >= vault_yield + idle anterior; ejecuta el retiro.
         pool.withdraw_to(
-            &treasury_addr,
-            &proposal.barrio_id,
+            &proposal.territory_id,
             &proposal.recipient,
             &proposal.amount,
         );
@@ -206,15 +226,15 @@ impl TreasuryContract {
             .get(&DataKey::TotalExecutions)
             .unwrap_or(0);
         let executed_at = env.ledger().timestamp();
-        let tx_hash = Self::compute_tx_hash(&env, proposal_id, &proposal.barrio_id, executed_at);
+        let ref_hash = Self::compute_ref_hash(&env, proposal_id, &proposal.territory_id, executed_at);
 
         let execution = Execution {
             proposal_id,
-            barrio_id: proposal.barrio_id.clone(),
+            territory_id: proposal.territory_id.clone(),
             amount: proposal.amount,
             recipient: proposal.recipient.clone(),
             executed_at,
-            tx_hash,
+            ref_hash,
         };
         env.storage()
             .persistent()
@@ -223,12 +243,12 @@ impl TreasuryContract {
             .persistent()
             .set(&DataKey::TotalExecutions, &(exec_id + 1));
 
-        // Contador e índice por barrio
-        let count_key = DataKey::ExecutionCount(proposal.barrio_id.clone());
+        // Contador e índice por territorio
+        let count_key = DataKey::ExecutionCount(proposal.territory_id.clone());
         let count: u64 = env.storage().persistent().get(&count_key).unwrap_or(0);
         env.storage().persistent().set(&count_key, &(count + 1));
 
-        let index_key = DataKey::BarrioExecutions(proposal.barrio_id.clone());
+        let index_key = DataKey::TerritoryExecutions(proposal.territory_id.clone());
         let mut index: Vec<u64> = env
             .storage()
             .persistent()
@@ -238,23 +258,34 @@ impl TreasuryContract {
         env.storage().persistent().set(&index_key, &index);
 
         // 5. Marca la propuesta como Executed en Governance.
-        governance.mark_executed(&treasury_addr, &proposal_id);
+        governance.mark_executed(&proposal_id);
 
         // 6. Evento auditable.
-        env.events().publish(
-            (symbol_short!("execution"), proposal.barrio_id.clone()),
-            (proposal_id, proposal.amount, proposal.recipient),
-        );
+        ExecutionV2 {
+            territory: proposal.territory_id,
+            proposal_id,
+            amount: proposal.amount,
+            recipient: proposal.recipient,
+        }
+        .publish(&env);
 
         Ok(())
     }
 
-    /// Devuelve todas las ejecuciones de un barrio (para el dashboard).
-    pub fn get_execution_log(env: Env, barrio_id: BytesN<32>) -> Vec<Execution> {
+    pub fn config(env: Env) -> TreasuryConfig {
+        TreasuryConfig {
+            admin: raiz_common::admin(&env),
+            pool: raiz_common::stored_address(&env, &DataKey::Pool),
+            governance: raiz_common::stored_address(&env, &DataKey::Governance),
+        }
+    }
+
+    /// Devuelve todas las ejecuciones de un territorio (para el dashboard).
+    pub fn get_execution_log(env: Env, territory_id: BytesN<32>) -> Vec<Execution> {
         let ids: Vec<u64> = env
             .storage()
             .persistent()
-            .get(&DataKey::BarrioExecutions(barrio_id))
+            .get(&DataKey::TerritoryExecutions(territory_id))
             .unwrap_or(Vec::new(&env));
         let mut out: Vec<Execution> = Vec::new(&env);
         for id in ids.iter() {
@@ -275,27 +306,27 @@ impl TreasuryContract {
             .get(&DataKey::Execution(execution_id))
     }
 
-    pub fn get_execution_count(env: Env, barrio_id: BytesN<32>) -> u64 {
+    pub fn get_execution_count(env: Env, territory_id: BytesN<32>) -> u64 {
         env.storage()
             .persistent()
-            .get(&DataKey::ExecutionCount(barrio_id))
+            .get(&DataKey::ExecutionCount(territory_id))
             .unwrap_or(0)
     }
 
     // ── Internos ──────────────────────────────────────────────────────────
 
-    /// Hash determinístico auditable: sha256(proposal_id || barrio_id || executed_at).
-    /// No es el tx hash real de Stellar (ese solo lo conoce el cliente off-chain),
+    /// Hash determinístico auditable: sha256(proposal_id || territory_id || executed_at).
+    /// No es el hash de la transacción de Stellar (ese solo lo conoce el cliente off-chain),
     /// pero es único por ejecución y reproducible para comparar.
-    fn compute_tx_hash(
+    fn compute_ref_hash(
         env: &Env,
         proposal_id: u64,
-        barrio_id: &BytesN<32>,
+        territory_id: &BytesN<32>,
         executed_at: u64,
     ) -> BytesN<32> {
         let mut preimage = Bytes::new(env);
         preimage.append(&Bytes::from_array(env, &proposal_id.to_be_bytes()));
-        preimage.append(&Bytes::from_array(env, &barrio_id.to_array()));
+        preimage.append(&Bytes::from_array(env, &territory_id.to_array()));
         preimage.append(&Bytes::from_array(env, &executed_at.to_be_bytes()));
         env.crypto().sha256(&preimage).into()
     }

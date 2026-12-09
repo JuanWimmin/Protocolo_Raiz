@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "raiz-common",
     "pool",
     "governance",
     "treasury",
@@ -12,14 +13,14 @@ members = [
 version = "0.1.0"
 edition = "2021"
 authors = ["RAÍZ"]
-license = "MIT"
+license = "Apache-2.0"
 
 [workspace.dependencies]
-# 26.1.1: última serie estable soportada al migrar (2026-07-31). Sin breaking
-# changes para la API que usa RAÍZ (env.register(Contract, ()),
-# register_stellar_asset_contract_v2, etc.) más allá de env.events().all()
-# (ver pool/src/test.rs) y los límites de recursos por defecto en tests.
-soroban-sdk = "26.1.1"
+# 30.0.0 (D-28 del plan del SOW 2): testnet está en Protocolo 30 y solo las dos series
+# mayores más recientes del SDK reciben correcciones de seguridad. Los 85 tests de v1 pasan
+# sin tocar una línea. Con el SDK 30 el Wasm se compila con `stellar contract build` de una
+# stellar-cli 30 o posterior (la versión exacta la fija .github/workflows/contracts.yml).
+soroban-sdk = "30.0.0"
 
 # Profile optimizado para tamaño WASM (Stellar limita el tamaño del contrato).
 [profile.release]

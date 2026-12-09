@@ -300,7 +300,7 @@ De 0.2.0 a 0.3.0 la app se identificaba ante el relayer con una API key de aplic
 
 ### Requisitos
 
-- Rust 1.97.1 (pineado en `contracts/rust-toolchain.toml`; instala el target `wasm32v1-none`) + **Stellar CLI 23.x**.
+- Rust 1.97.1 (pineado en `contracts/rust-toolchain.toml`; instala el target `wasm32v1-none`) + **Stellar CLI 30 o posterior**: con soroban-sdk 30 el Wasm solo compila con `stellar contract build` de una CLI de esa versión mayor o superior. CI usa la 30.0.1.
 - Android Studio (JDK **17/21** — no 25; usa el JBR de Android Studio).
 - Node (para parsear `deployments.json` en los scripts de seed).
 
@@ -313,6 +313,11 @@ cd contracts
 # `cargo build --target wasm32-unknown-unknown` NO sirve para deploy: emite
 # instrucciones reference-types que el host de Soroban rechaza.
 stellar contract build
+
+# Tamaño y SHA-256 de cada Wasm contra su presupuesto (el Wasm de v1 más un 15 %).
+# Es lo mismo que corre el job "wasm" de CI.
+stellar contract build --locked --out-dir target/wasm
+bash scripts/wasm-size.sh target/wasm
 
 # Tests del workspace (85 pasando)
 cargo test
@@ -446,7 +451,9 @@ Protocolo_Raiz/
 
 ## Licencia
 
-MIT — ver [`LICENSE`](LICENSE).
+Apache 2.0 — ver [`LICENSE`](LICENSE) y [`NOTICE`](NOTICE). Las versiones v0.4.0 y anteriores se publicaron bajo MIT.
+
+Cómo contribuir: [`CONTRIBUTING.md`](CONTRIBUTING.md). Cómo reportar una vulnerabilidad: [`SECURITY.md`](SECURITY.md).
 
 ---
 

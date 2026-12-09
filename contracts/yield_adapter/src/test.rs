@@ -7,17 +7,22 @@
 //! del adapter — es el único caller posible), expone `get_reserve` con un
 //! `b_rate` seteable (`set_b_rate`, simula yield), `get_config` (bstop_rate)
 //! y `claim` (BLND). El "pool de RAÍZ" se simula con un `Address::generate`
-//! plano — misma convención que `rewards/src/test.rs` ("el pool en tests es
-//! una Address::generate plana, no el contrato real"): lo único que le
-//! importa al adapter es que `caller == PoolContract` almacenado.
+//! plano — misma convención que `rewards/src/test.rs`: lo único que le
+//! importa al adapter es que la dirección guardada como Pool autorice la
+//! llamada. El camino real, con el Pool llamando, lo cubren los tests del Pool.
+//!
+//! Los tests de comportamiento simulan todas las autorizaciones (`setup` las
+//! deja simuladas). Los de roles (`ct_role_…`) preparan el estado así y hacen
+//! la llamada que prueban con la autorización de una sola dirección.
 
 extern crate std;
 
 use super::*;
+use raiz_common::testutils::{account, events_of, sign, wire_event};
 use soroban_sdk::{
-    contract, contractimpl, contracttype,
-    testutils::{Address as _, BytesN as _, Events},
-    token, Address, BytesN, Env, Map, Vec,
+    contract, contractimpl, contracttype, symbol_short,
+    testutils::{Address as _, BytesN as _},
+    token, Address, BytesN, Env, IntoVal, InvokeError, Map, Symbol, Val, Vec,
 };
 
 const IDX: u32 = 3; // mimetiza TestnetV2 (USDC = índice de reserva 3)
@@ -277,8 +282,9 @@ fn create_token<'a>(env: &Env, admin: &Address) -> (Address, token::StellarAsset
 struct Stack<'a> {
     client: BlendAdapterClient<'a>,
     admin: Address,
-    /// Simula el Pool de RAÍZ: solo importa que sea el `caller` autorizado.
+    /// Simula el Pool de RAÍZ: una dirección de contrato en la que no hay ningún contrato.
     pool: Address,
+    stranger: Address,
     usdc_addr: Address,
     usdc: token::Client<'a>,
     usdc_admin: token::StellarAssetClient<'a>,
@@ -291,6 +297,7 @@ struct Stack<'a> {
 fn setup<'a>(env: &'a Env) -> Stack<'a> {
     let admin = Address::generate(env);
     let pool = Address::generate(env);
+    let stranger = Address::generate(env);
     let (usdc_addr, usdc_admin) = create_token(env, &admin);
     let (blnd_addr, blnd_admin) = create_token(env, &admin);
     let usdc = token::Client::new(env, &usdc_addr);
@@ -299,18 +306,18 @@ fn setup<'a>(env: &'a Env) -> Stack<'a> {
     let blend_addr = env.register(MockBlendPool, ());
     let blend = MockBlendPoolClient::new(env, &blend_addr);
 
-    let adapter_addr = env.register(BlendAdapter, ());
+    let adapter_addr = env.register(BlendAdapter, (&admin, &pool, &blend_addr, &usdc_addr));
     let client = BlendAdapterClient::new(env, &adapter_addr);
 
     env.mock_all_auths();
 
     blend.initialize(&usdc_addr, &blnd_addr);
-    client.initialize(&admin, &pool, &blend_addr, &usdc_addr);
 
     Stack {
         client,
         admin,
         pool,
+        stranger,
         usdc_addr,
         usdc,
         usdc_admin,
@@ -321,22 +328,208 @@ fn setup<'a>(env: &'a Env) -> Stack<'a> {
     }
 }
 
-fn barrio_id(env: &Env) -> BytesN<32> {
+fn territory_id(env: &Env) -> BytesN<32> {
     BytesN::random(env)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Tests: initialize
+// Tests: constructor
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
-fn test_initialize_rejects_double_init() {
+fn ct_ctor_01_config_returns_what_the_constructor_received() {
     let env = Env::default();
     let s = setup(&env);
-    let result = s
-        .client
-        .try_initialize(&s.admin, &s.pool, &s.blend_addr, &s.usdc_addr);
-    assert!(result.is_err());
+    assert_eq!(
+        s.client.config(),
+        AdapterConfig {
+            admin: s.admin.clone(),
+            pool: s.pool.clone(),
+            blend_pool: s.blend_addr.clone(),
+            asset: s.usdc_addr.clone(),
+        }
+    );
+    assert_eq!(s.client.total_shares(), 0);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #503)")] // NotAContract
+fn ct_ctor_03_rejects_a_pool_that_is_not_a_contract() {
+    let env = Env::default();
+    let contract = Address::generate(&env);
+    env.register(
+        BlendAdapter,
+        (&contract, &account(&env, 1), &contract, &contract),
+    );
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #503)")] // NotAContract
+fn ct_ctor_03_rejects_a_blend_pool_that_is_not_a_contract() {
+    let env = Env::default();
+    let contract = Address::generate(&env);
+    env.register(
+        BlendAdapter,
+        (&contract, &contract, &account(&env, 1), &contract),
+    );
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #503)")] // NotAContract
+fn ct_ctor_03_rejects_an_asset_that_is_not_a_contract() {
+    let env = Env::default();
+    let contract = Address::generate(&env);
+    env.register(
+        BlendAdapter,
+        (&contract, &contract, &contract, &account(&env, 1)),
+    );
+}
+
+#[test]
+fn ct_ctor_03_the_admin_can_be_an_account() {
+    let env = Env::default();
+    let contract = Address::generate(&env);
+    let admin = account(&env, 1);
+    let id = env.register(BlendAdapter, (&admin, &contract, &contract, &contract));
+    assert_eq!(BlendAdapterClient::new(&env, &id).config().admin, admin);
+}
+
+#[test]
+fn ct_ctor_04_there_is_no_initialize() {
+    let env = Env::default();
+    let s = setup(&env);
+    // Control: así se llama a una función que sí existe.
+    let config = env.try_invoke_contract::<AdapterConfig, Error>(
+        &s.client.address,
+        &Symbol::new(&env, "config"),
+        ().into_val(&env),
+    );
+    assert_eq!(config, Ok(Ok(s.client.config())));
+    // Los argumentos de v1. Con el contrato de v1 esta llamada llega a `initialize`.
+    let result = env.try_invoke_contract::<Val, Error>(
+        &s.client.address,
+        &Symbol::new(&env, "initialize"),
+        (&s.stranger, &s.stranger, &s.stranger, &s.stranger).into_val(&env),
+    );
+    assert_eq!(result.unwrap_err(), Err(InvokeError::Abort));
+    assert_eq!(s.client.config().admin, s.admin);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Tests: roles
+// ─────────────────────────────────────────────────────────────────────────────
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Who {
+    Admin,
+    Pool,
+    Stranger,
+}
+
+const EVERYONE: [Who; 3] = [Who::Admin, Who::Pool, Who::Stranger];
+
+fn address_of(s: &Stack, who: Who) -> Address {
+    match who {
+        Who::Admin => s.admin.clone(),
+        Who::Pool => s.pool.clone(),
+        Who::Stranger => s.stranger.clone(),
+    }
+}
+
+/// Lo que devuelve un intento: `Ok(())` si la llamada pasó; si no, su error.
+type Attempt = Result<(), Result<Error, InvokeError>>;
+
+/// Repite `attempt` con cada dirección de `EVERYONE` como única firmante, cada vez en un
+/// entorno nuevo, y exige que pase con `allowed` y que con las demás la corte el host.
+fn assert_only(allowed: Who, attempt: impl Fn(&Env, &Stack, &Address) -> Attempt) {
+    for who in EVERYONE {
+        let env = Env::default();
+        let s = setup(&env);
+        let result = attempt(&env, &s, &address_of(&s, who));
+        if who == allowed {
+            assert_eq!(result, Ok(()), "{who:?} tiene que poder");
+        } else {
+            assert_eq!(result, Err(Err(InvokeError::Abort)), "{who:?} no puede");
+        }
+    }
+}
+
+#[test]
+fn ct_role_01_only_the_pool_deposits() {
+    assert_only(Who::Pool, |env, s, signer| {
+        let territory = territory_id(env);
+        s.usdc_admin.mint(&s.client.address, &10_000_000i128);
+        sign(
+            env,
+            signer,
+            &s.client.address,
+            "deposit",
+            (&territory, 10_000_000i128).into_val(env),
+        );
+        let result = s.client.try_deposit(&territory, &10_000_000i128);
+        let expected = if result.is_ok() { 10_000_000 } else { 0 };
+        assert_eq!(s.client.shares_of(&territory), expected);
+        assert_eq!(s.usdc.balance(&s.blend_addr), expected);
+        result.map(|r| assert_eq!(r.unwrap(), 10_000_000))
+    });
+}
+
+#[test]
+fn ct_role_01_only_the_pool_withdraws() {
+    assert_only(Who::Pool, |env, s, signer| {
+        let territory = territory_id(env);
+        let to = Address::generate(env);
+        s.usdc_admin.mint(&s.client.address, &10_000_000i128);
+        s.client.deposit(&territory, &10_000_000i128);
+        sign(
+            env,
+            signer,
+            &s.client.address,
+            "withdraw",
+            (&territory, 4_000_000i128, &to).into_val(env),
+        );
+        let result = s.client.try_withdraw(&territory, &4_000_000i128, &to);
+        let expected = if result.is_ok() { 4_000_000 } else { 0 };
+        assert_eq!(s.usdc.balance(&to), expected);
+        assert_eq!(s.client.shares_of(&territory), 10_000_000 - expected);
+        result.map(|r| assert_eq!(r.unwrap(), 4_000_000))
+    });
+}
+
+#[test]
+fn ct_role_01_only_the_admin_claims_blnd() {
+    assert_only(Who::Admin, |env, s, signer| {
+        s.blnd_admin.mint(&s.blend_addr, &5_000_000i128);
+        s.blend.set_blnd_amount(&5_000_000i128);
+        let to = Address::generate(env);
+        sign(
+            env,
+            signer,
+            &s.client.address,
+            "claim_blnd",
+            (&to,).into_val(env),
+        );
+        let result = s.client.try_claim_blnd(&to);
+        let expected = if result.is_ok() { 5_000_000 } else { 0 };
+        assert_eq!(s.blnd.balance(&to), expected);
+        result.map(|r| assert_eq!(r.unwrap(), 5_000_000))
+    });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Tests: errores
+// ─────────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn ct_err_01_error_numbers_are_in_the_500_series() {
+    let numbers = [
+        (Error::InvalidAmount, 501),
+        (Error::InsufficientShares, 502),
+        (Error::NotAContract, 503),
+    ];
+    for (error, number) in numbers {
+        assert_eq!(error as u32, number, "{error:?}");
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -347,12 +540,12 @@ fn test_initialize_rejects_double_init() {
 fn test_deposit_happy_path() {
     let env = Env::default();
     let s = setup(&env);
-    let bid = barrio_id(&env);
+    let bid = territory_id(&env);
 
     // Simula que Pool ya transfirió el USDC al adapter antes de llamar deposit.
     s.usdc_admin.mint(&s.client.address, &100_000_000i128);
 
-    let shares = s.client.deposit(&s.pool, &bid, &50_000_000i128);
+    let shares = s.client.deposit(&bid, &50_000_000i128);
     assert_eq!(shares, 50_000_000); // 1:1 al b_rate inicial (1e12)
     assert_eq!(s.client.shares_of(&bid), 50_000_000);
     assert_eq!(s.client.total_shares(), 50_000_000);
@@ -361,36 +554,24 @@ fn test_deposit_happy_path() {
 }
 
 #[test]
-#[should_panic(expected = "Error(Contract, #3)")] // Unauthorized
-fn test_deposit_rejects_non_pool_caller() {
-    let env = Env::default();
-    let s = setup(&env);
-    let bid = barrio_id(&env);
-    s.usdc_admin.mint(&s.client.address, &10_000_000i128);
-
-    let attacker = Address::generate(&env);
-    s.client.deposit(&attacker, &bid, &10_000_000i128);
-}
-
-#[test]
-#[should_panic(expected = "Error(Contract, #4)")] // InvalidAmount
+#[should_panic(expected = "Error(Contract, #501)")] // InvalidAmount
 fn test_deposit_rejects_invalid_amount() {
     let env = Env::default();
     let s = setup(&env);
-    let bid = barrio_id(&env);
-    s.client.deposit(&s.pool, &bid, &0i128);
+    let bid = territory_id(&env);
+    s.client.deposit(&bid, &0i128);
 }
 
 #[test]
-fn test_total_shares_equals_sum_of_barrios() {
+fn test_total_shares_equals_sum_of_territories() {
     let env = Env::default();
     let s = setup(&env);
-    let bid_a = barrio_id(&env);
-    let bid_b = barrio_id(&env);
+    let bid_a = territory_id(&env);
+    let bid_b = territory_id(&env);
     s.usdc_admin.mint(&s.client.address, &150_000_000i128);
 
-    s.client.deposit(&s.pool, &bid_a, &100_000_000i128);
-    s.client.deposit(&s.pool, &bid_b, &50_000_000i128);
+    s.client.deposit(&bid_a, &100_000_000i128);
+    s.client.deposit(&bid_b, &50_000_000i128);
 
     assert_eq!(
         s.client.total_shares(),
@@ -400,15 +581,39 @@ fn test_total_shares_equals_sum_of_barrios() {
 }
 
 #[test]
-fn test_deposit_emits_supply_event() {
+fn ct_evt_11_supply_and_withdraw_travel_as_in_v1() {
+    // Los eventos se emiten con `#[contractevent]`, pero en cadena son los de v1: el nombre
+    // y el territorio como temas, y los datos en una lista.
     let env = Env::default();
     let s = setup(&env);
-    let bid = barrio_id(&env);
+    let bid = territory_id(&env);
+    // Con la tasa en 1,25 el monto y las participaciones no coinciden, y el test fija en qué
+    // orden viajan.
+    s.blend.set_b_rate(&1_250_000_000_000i128);
     s.usdc_admin.mint(&s.client.address, &10_000_000i128);
 
-    s.client.deposit(&s.pool, &bid, &10_000_000i128);
-    let events = env.events().all();
-    assert!(!events.events().is_empty());
+    let minted = s.client.deposit(&bid, &10_000_000i128);
+    assert_eq!(minted, 8_000_000);
+    assert_eq!(
+        events_of(&env, &s.client.address),
+        std::vec![wire_event(
+            &env,
+            (symbol_short!("supply"), bid.clone()),
+            (10_000_000i128, 8_000_000i128),
+        )]
+    );
+
+    let to = Address::generate(&env);
+    let got = s.client.withdraw(&bid, &4_000_000i128, &to);
+    assert_eq!(got, 5_000_000);
+    assert_eq!(
+        events_of(&env, &s.client.address),
+        std::vec![wire_event(
+            &env,
+            (symbol_short!("withdrw"), bid),
+            (4_000_000i128, 5_000_000i128),
+        )]
+    );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -419,12 +624,12 @@ fn test_deposit_emits_supply_event() {
 fn test_withdraw_happy_path() {
     let env = Env::default();
     let s = setup(&env);
-    let bid = barrio_id(&env);
+    let bid = territory_id(&env);
     s.usdc_admin.mint(&s.client.address, &100_000_000i128);
-    s.client.deposit(&s.pool, &bid, &100_000_000i128);
+    s.client.deposit(&bid, &100_000_000i128);
 
     let to = Address::generate(&env);
-    let got = s.client.withdraw(&s.pool, &bid, &40_000_000i128, &to);
+    let got = s.client.withdraw(&bid, &40_000_000i128, &to);
     assert_eq!(got, 40_000_000);
     assert_eq!(s.usdc.balance(&to), 40_000_000);
     assert_eq!(s.client.shares_of(&bid), 60_000_000);
@@ -435,56 +640,42 @@ fn test_withdraw_happy_path() {
 /// La posición conjunta en Blend SÍ tiene fondos suficientes (los de A), pero
 /// B no tiene shares propias — debe fallar, nunca dejar `Shares(B)` negativo.
 #[test]
-#[should_panic(expected = "Error(Contract, #5)")] // InsufficientShares
-fn test_withdraw_rejects_cross_barrio_raid() {
+#[should_panic(expected = "Error(Contract, #502)")] // InsufficientShares
+fn test_withdraw_rejects_cross_territory_raid() {
     let env = Env::default();
     let s = setup(&env);
-    let bid_a = barrio_id(&env);
-    let bid_b = barrio_id(&env);
+    let bid_a = territory_id(&env);
+    let bid_b = territory_id(&env);
 
     s.usdc_admin.mint(&s.client.address, &100_000_000i128);
-    s.client.deposit(&s.pool, &bid_a, &100_000_000i128);
+    s.client.deposit(&bid_a, &100_000_000i128);
     assert_eq!(s.client.shares_of(&bid_b), 0);
 
     let to = Address::generate(&env);
-    s.client.withdraw(&s.pool, &bid_b, &10_000_000i128, &to);
+    s.client.withdraw(&bid_b, &10_000_000i128, &to);
 }
 
 #[test]
-#[should_panic(expected = "Error(Contract, #5)")] // InsufficientShares
+#[should_panic(expected = "Error(Contract, #502)")] // InsufficientShares
 fn test_withdraw_rejects_more_than_own_shares() {
     let env = Env::default();
     let s = setup(&env);
-    let bid = barrio_id(&env);
+    let bid = territory_id(&env);
     s.usdc_admin.mint(&s.client.address, &50_000_000i128);
-    s.client.deposit(&s.pool, &bid, &50_000_000i128);
+    s.client.deposit(&bid, &50_000_000i128);
 
     let to = Address::generate(&env);
-    s.client.withdraw(&s.pool, &bid, &60_000_000i128, &to);
+    s.client.withdraw(&bid, &60_000_000i128, &to);
 }
 
 #[test]
-#[should_panic(expected = "Error(Contract, #5)")] // InsufficientShares (shares <= 0)
+#[should_panic(expected = "Error(Contract, #502)")] // InsufficientShares (shares <= 0)
 fn test_withdraw_rejects_zero_shares() {
     let env = Env::default();
     let s = setup(&env);
-    let bid = barrio_id(&env);
+    let bid = territory_id(&env);
     let to = Address::generate(&env);
-    s.client.withdraw(&s.pool, &bid, &0i128, &to);
-}
-
-#[test]
-#[should_panic(expected = "Error(Contract, #3)")] // Unauthorized
-fn test_withdraw_rejects_non_pool_caller() {
-    let env = Env::default();
-    let s = setup(&env);
-    let bid = barrio_id(&env);
-    s.usdc_admin.mint(&s.client.address, &10_000_000i128);
-    s.client.deposit(&s.pool, &bid, &10_000_000i128);
-
-    let attacker = Address::generate(&env);
-    let to = Address::generate(&env);
-    s.client.withdraw(&attacker, &bid, &5_000_000i128, &to);
+    s.client.withdraw(&bid, &0i128, &to);
 }
 
 /// Documenta el invariante de redondeo (prueba algebraica en el comentario
@@ -492,23 +683,23 @@ fn test_withdraw_rejects_non_pool_caller() {
 /// `amount = floor(shares*b_rate/1e12)` y quemar `ceil(amount*1e12/b_rate)`
 /// da SIEMPRE `burned == shares` exactamente, incluso con un `b_rate`
 /// "feo" (no múltiplo de las cantidades involucradas) y montos pequeños.
-/// El barrio no pierde ni retiene shares de más — cero dust perdido.
+/// El territorio no pierde ni retiene shares de más — cero dust perdido.
 #[test]
 fn test_withdraw_burn_matches_shares_exactly_no_dust_lost() {
     let env = Env::default();
     let s = setup(&env);
-    let bid = barrio_id(&env);
+    let bid = territory_id(&env);
 
     s.blend.set_b_rate(&1_333_333_333_333i128); // 1.333...
     s.usdc_admin.mint(&s.client.address, &1_000_000_000i128);
 
     // floor(7 * 1e12 / 1_333_333_333_333) = floor(5.25000...) = 5
-    let shares = s.client.deposit(&s.pool, &bid, &7i128);
+    let shares = s.client.deposit(&bid, &7i128);
     assert_eq!(shares, 5);
     assert_eq!(s.client.shares_of(&bid), 5);
 
     let to = Address::generate(&env);
-    let got = s.client.withdraw(&s.pool, &bid, &5i128, &to);
+    let got = s.client.withdraw(&bid, &5i128, &to);
 
     // Quema EXACTAMENTE las 5 shares — sin resto negativo, sin dust perdido.
     assert_eq!(s.client.shares_of(&bid), 0);
@@ -526,7 +717,7 @@ fn test_withdraw_burn_matches_shares_exactly_no_dust_lost() {
 fn test_value_of_and_shares_of_zero_initially() {
     let env = Env::default();
     let s = setup(&env);
-    let bid = barrio_id(&env);
+    let bid = territory_id(&env);
     assert_eq!(s.client.shares_of(&bid), 0);
     assert_eq!(s.client.value_of(&bid), 0);
     assert_eq!(s.client.total_shares(), 0);
@@ -536,9 +727,9 @@ fn test_value_of_and_shares_of_zero_initially() {
 fn test_yield_via_b_rate_increase() {
     let env = Env::default();
     let s = setup(&env);
-    let bid = barrio_id(&env);
+    let bid = territory_id(&env);
     s.usdc_admin.mint(&s.client.address, &100_000_000i128);
-    s.client.deposit(&s.pool, &bid, &100_000_000i128);
+    s.client.deposit(&bid, &100_000_000i128);
     assert_eq!(s.client.value_of(&bid), 100_000_000);
 
     // Simula 10% de yield: b_rate sube de 1e12 a 1.1e12.
@@ -549,7 +740,7 @@ fn test_yield_via_b_rate_increase() {
     assert_eq!(s.client.value_of(&bid), 110_000_000);
 
     let to = Address::generate(&env);
-    let got = s.client.withdraw(&s.pool, &bid, &100_000_000i128, &to);
+    let got = s.client.withdraw(&bid, &100_000_000i128, &to);
     assert_eq!(got, 110_000_000);
     assert_eq!(s.usdc.balance(&to), 110_000_000);
     assert_eq!(s.client.shares_of(&bid), 0);
@@ -592,17 +783,7 @@ fn test_claim_blnd_happy_path() {
     s.blend.set_blnd_amount(&5_000_000i128);
 
     let to = Address::generate(&env);
-    let claimed = s.client.claim_blnd(&s.admin, &to);
+    let claimed = s.client.claim_blnd(&to);
     assert_eq!(claimed, 5_000_000);
     assert_eq!(s.blnd.balance(&to), 5_000_000);
-}
-
-#[test]
-#[should_panic(expected = "Error(Contract, #3)")] // Unauthorized
-fn test_claim_blnd_rejects_non_admin() {
-    let env = Env::default();
-    let s = setup(&env);
-    let attacker = Address::generate(&env);
-    let to = Address::generate(&env);
-    s.client.claim_blnd(&attacker, &to);
 }
