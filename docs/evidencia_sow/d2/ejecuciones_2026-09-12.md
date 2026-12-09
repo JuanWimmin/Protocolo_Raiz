@@ -128,7 +128,7 @@ Capturas (`capturas/`, Moto G04 720×1612):
 | `01_centro_antes_de_ejecutar_5.png` | #5 "Votación cerrada · lista para ejecutar" con el botón Ejecutar trustless |
 | `02_centro_5_ejecutada_hash_en_card.png` | Card de #5 con "✓ Ejecutada on-chain · tx c891ec26…e24ddc" y el chip (hash devuelto a la app) |
 | `03_centro_card_5_ejecutada.png` | Tras recargar: la card se conserva como "● Ejecutada" con su hash |
-| `04_centro_ejecuciones_3_historica_5_verificada.png` | Lista de Centro: #3 "Histórica" sin enlace, #5 "Transacción verificada" + chip |
+| `04_centro_ejecuciones_3_historica_5_verificada.png` | Lista de Centro: #3 "Histórica" sin enlace, #5 "Transacción verificada" + chip (un aviso personal de otra app, tapado el 8-dic-2026, cubre la parte alta) |
 | `05_norte_antes_de_ejecutar_6.png` | Norte antes de ejecutar #6 |
 | `06_norte_6_ejecutada_y_lista.png` | Card de #6 ejecutada con hash + lista: #1 y #4 históricas, #6 verificada |
 | `07_norte_ejecuciones_1_4_historicas_6_verificada.png` | Detalle de la lista de Norte |

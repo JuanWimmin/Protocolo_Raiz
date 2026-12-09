@@ -109,6 +109,20 @@ network but see no new activity.
   Oct 4, the key was revoked on-chain: the admin account keeps its address, but it is now signed by
   a new key that has never been in an APK. Transactions and steps:
   [`d1/README.md`](d1/README.md#rotación-de-la-clave-del-admin-2026-10-04).
+- **The seed phrase of one test wallet is public and is treated as burned.** Two screenshots from
+  the D1 regression (`d1/capturas/d1_onboarding_02.png` and `d1_onboarding_03.png`) show the 12
+  words of the resident wallet used in that test, `GAIRZRSH…WG274H`. Decision of Dec 8, 2026: that
+  wallet is considered public and compromised for good. It exists only on testnet and never held
+  real value. It is not reused in any new version, and nobody should import it or fund it as their
+  own. Anyone who imports the phrase can propose, vote and execute in the demo as a resident of
+  Centro Histórico; this is accepted because the demo handles no real money. The screenshots stay:
+  deleting them would not make the secret private again.
+- **Privacy of the screenshots.** Two screenshots (`d1/capturas/d1_yield_02.png` and
+  `d2/capturas/04_centro_ejecuciones_3_historica_5_verificada.png`) included, on top of the app, a
+  pop-up notification from another application with data about a person unrelated to the project.
+  On Dec 8, 2026 they were covered with a labelled box; what they show of RAÍZ did not change. Rule
+  from that date: every screenshot or recording is taken with notifications silenced and is
+  reviewed by eye before it is committed.
 - **Everything runs on testnet.** No real money is involved. If the test network were reset, the
   Stellar Expert links would stop resolving; that is why each deliverable also keeps screenshots.
 - **The APK carries no credentials at all.** Up to version 0.3.0 it carried a relayer application
