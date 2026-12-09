@@ -106,6 +106,20 @@ red, pero sin actividad nueva.
   clave privada del admin; era el bloqueador que declara el SOW. Ese APK se retiró y, el 4-oct, la
   clave se revocó on-chain: la cuenta admin conserva su dirección, pero ahora firma una clave nueva
   que nunca estuvo en un APK. Transacciones y pasos: [`d1/README.md`](d1/README.md#rotación-de-la-clave-del-admin-2026-10-04).
+- **La frase semilla de una wallet de prueba es pública y se da por quemada.** Dos capturas de la
+  regresión de D1 (`d1/capturas/d1_onboarding_02.png` y `d1_onboarding_03.png`) muestran las 12
+  palabras de la wallet residente que se usó en la prueba, `GAIRZRSH…WG274H`. Decisión del
+  8-dic-2026: esa wallet se considera pública y comprometida para siempre. Solo existe en testnet y
+  nunca guardó valor real. No se reutiliza en ninguna versión nueva y nadie debe importarla ni
+  fondearla como propia. Quien importe la frase puede proponer, votar y ejecutar en la demo como
+  residente del Centro Histórico; se acepta porque la demo no maneja dinero real. Las capturas no
+  se retiran: borrarlas no devolvería el secreto.
+- **Privacidad de las capturas.** Dos capturas (`d1/capturas/d1_yield_02.png` y
+  `d2/capturas/04_centro_ejecuciones_3_historica_5_verificada.png`) incluían, encima de la app, un
+  aviso emergente de otra aplicación con datos de una persona ajena al proyecto. El 8-dic-2026 se
+  taparon con un recuadro rotulado; lo que muestran de RAÍZ no cambió. Regla desde esa fecha: toda
+  captura o grabación se toma con las notificaciones silenciadas y se revisa a ojo antes de
+  versionarla.
 - **Todo corre en testnet.** No hay dinero real. Si la red de pruebas se reiniciara, los enlaces a
   Stellar Expert dejarían de resolver; por eso cada entregable guarda también capturas.
 - **El APK no lleva ninguna credencial.** Hasta la versión 0.3.0 llevaba una API key de aplicación
