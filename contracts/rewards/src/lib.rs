@@ -1,25 +1,27 @@
 #![no_std]
-// `env.events().publish()` está deprecado desde soroban-sdk 23 en favor de
-// `#[contractevent]`, pero migrar cambiaría el formato on-chain de los eventos
-// (topics/data derivados del struct) y rompería el dashboard de transparencia
-// y el parser Android. Se mantiene `publish()` intencionalmente.
-#![allow(deprecated)]
 
 //! RAÍZ · Contrato Rewards
 //! ------------------------
-//! Puntos no transferibles + catálogo de premios (artesanías) por barrio.
-//! El turista acumula puntos pagando con tip; los canjea por premios físicos
+//! Puntos no transferibles + catálogo de premios (artesanías) por territorio.
+//! El pagador acumula puntos pagando con aporte; los canjea por premios físicos
 //! que el artesano entrega manualmente (y marca como entregados en el contrato).
 //!
 //! Reglas (ver `docs/raiz_v2_spec_contratos.md` §Contrato 4):
-//!   - 1 punto por cada 0.01 USDC de tip (100_000 stroops = 1 punto).
+//!   - 1 punto por cada 0.01 USDC de aporte (100_000 stroops = 1 punto).
 //!   - Solo el contrato Pool registrado puede llamar `accrue_points`.
-//!   - Los puntos NO son transferibles entre turistas.
+//!   - Los puntos NO son transferibles entre pagadores.
 //!   - `redeem` quema puntos y decrementa stock atómicamente.
 //!   - `claim_redemption` solo lo puede llamar el artesano dueño del reward.
+//!
+//! Quién puede qué:
+//!   - Admin: `set_operator`.
+//!   - Operador: `register_reward`.
+//!   - Pool (contrato): `accrue_points`.
+//! Admin, operador y Pool los fija el constructor. Ninguna función cambia el admin ni el Pool.
 
+use raiz_common::{NotAContract, OperatorIsAdmin};
 use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, symbol_short, Address, BytesN, Env,
+    contract, contracterror, contractevent, contractimpl, contracttype, Address, BytesN, Env,
     String, Vec,
 };
 
@@ -31,15 +33,29 @@ use soroban_sdk::{
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
 pub enum Error {
-    NotInitialized = 1,
-    AlreadyInitialized = 2,
-    Unauthorized = 3,
-    RewardNotFound = 4,
-    InsufficientPoints = 5,
-    OutOfStock = 6,
-    RedemptionNotFound = 7,
-    AlreadyClaimed = 8,
-    InvalidParams = 9,
+    Unauthorized = 401,
+    RewardNotFound = 402,
+    InsufficientPoints = 403,
+    OutOfStock = 404,
+    RedemptionNotFound = 405,
+    AlreadyClaimed = 406,
+    InvalidParams = 407,
+    /// El operador no puede ser el admin.
+    InvalidOperator = 408,
+    /// El Pool tiene que ser una dirección de contrato.
+    NotAContract = 409,
+}
+
+impl From<OperatorIsAdmin> for Error {
+    fn from(_: OperatorIsAdmin) -> Self {
+        Error::InvalidOperator
+    }
+}
+
+impl From<NotAContract> for Error {
+    fn from(_: NotAContract) -> Self {
+        Error::NotAContract
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -50,7 +66,7 @@ pub enum Error {
 #[derive(Clone)]
 pub struct Reward {
     pub id: u64,
-    pub barrio_id: BytesN<32>,
+    pub territory_id: BytesN<32>,
     pub name: String,
     pub artisan: Address,
     pub points_cost: u64,
@@ -62,24 +78,60 @@ pub struct Reward {
 #[derive(Clone)]
 pub struct Redemption {
     pub id: u64,
-    pub tourist: Address,
+    pub payer: Address,
     pub reward_id: u64,
     pub redeemed_at: u64,
     pub claimed: bool,
 }
 
+/// Roles y referencia que fijó el constructor.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RewardsConfig {
+    pub admin: Address,
+    pub operator: Address,
+    pub pool: Address,
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Eventos
+// ─────────────────────────────────────────────────────────────────────────────
+// Viajan en cadena igual que en v1: el nombre y el territorio como temas, y los datos en
+// una lista, en el orden de los campos.
+
+/// Un pagador canjeó puntos por un premio.
+#[contractevent(topics = ["redeem"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RewardRedeemed {
+    #[topic]
+    pub territory: BytesN<32>,
+    pub payer: Address,
+    pub reward_id: u64,
+    pub redemption_id: u64,
+}
+
+/// El artesano entregó un premio canjeado.
+#[contractevent(topics = ["claim"], data_format = "vec")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RedemptionClaimed {
+    #[topic]
+    pub territory: BytesN<32>,
+    pub artisan: Address,
+    pub redemption_id: u64,
+}
+
+/// El admin y el operador se guardan con las claves de `raiz_common::Role`.
 #[contracttype]
 #[derive(Clone)]
 pub enum DataKey {
-    Admin,
-    PoolContract,
+    Pool,
     Points(Address),
     Reward(u64),
     RewardCount,
     Redemption(u64),
     RedemptionCount,
-    // Extensión a la spec: índice de reward_ids por barrio (para list_rewards eficiente).
-    BarrioRewards(BytesN<32>),
+    // Extensión a la spec: índice de reward_ids por territorio (para list_rewards eficiente).
+    TerritoryRewards(BytesN<32>),
 }
 
 // 1 punto por cada 0.01 USDC = 100_000 stroops.
@@ -94,20 +146,18 @@ pub struct RewardsContract;
 
 #[contractimpl]
 impl RewardsContract {
-    /// Inicializa el contrato. Solo se llama una vez.
-    pub fn initialize(
+    /// Fija los roles y la referencia al Pool. Se ejecuta una sola vez, al desplegar.
+    pub fn __constructor(
         env: Env,
         admin: Address,
-        pool_contract: Address,
+        operator: Address,
+        pool: Address,
     ) -> Result<(), Error> {
-        if env.storage().instance().has(&DataKey::Admin) {
-            return Err(Error::AlreadyInitialized);
-        }
-        admin.require_auth();
-        env.storage().instance().set(&DataKey::Admin, &admin);
-        env.storage()
-            .instance()
-            .set(&DataKey::PoolContract, &pool_contract);
+        // `pool` es el ID del Pool, calculado antes de desplegarlo: solo se puede comprobar
+        // que es una dirección de contrato.
+        raiz_common::ensure_contract(&pool)?;
+        raiz_common::init_roles(&env, &admin, &operator)?;
+        env.storage().instance().set(&DataKey::Pool, &pool);
         env.storage()
             .persistent()
             .set(&DataKey::RewardCount, &0u64);
@@ -117,18 +167,23 @@ impl RewardsContract {
         Ok(())
     }
 
-    /// Registra una nueva artesanía. Solo el admin del protocolo.
+    /// Cambia el operador. Solo el admin.
+    pub fn set_operator(env: Env, new_operator: Address) -> Result<(), Error> {
+        raiz_common::set_operator(&env, &new_operator)?;
+        Ok(())
+    }
+
+    /// Registra una nueva artesanía. Solo el operador.
     pub fn register_reward(
         env: Env,
-        barrio_id: BytesN<32>,
+        territory_id: BytesN<32>,
         name: String,
         artisan: Address,
         points_cost: u64,
         stock: u32,
         image_ref: String,
     ) -> Result<u64, Error> {
-        let admin = Self::get_admin(&env)?;
-        admin.require_auth();
+        raiz_common::require_operator(&env);
         if points_cost == 0 || stock == 0 {
             return Err(Error::InvalidParams);
         }
@@ -140,7 +195,7 @@ impl RewardsContract {
             .unwrap_or(0);
         let reward = Reward {
             id,
-            barrio_id: barrio_id.clone(),
+            territory_id: territory_id.clone(),
             name,
             artisan,
             points_cost,
@@ -154,8 +209,8 @@ impl RewardsContract {
             .persistent()
             .set(&DataKey::RewardCount, &(id + 1));
 
-        // Índice por barrio
-        let key = DataKey::BarrioRewards(barrio_id);
+        // Índice por territorio
+        let key = DataKey::TerritoryRewards(territory_id);
         let mut index: Vec<u64> = env
             .storage()
             .persistent()
@@ -167,44 +222,28 @@ impl RewardsContract {
         Ok(id)
     }
 
-    /// Acumula puntos a un turista. Solo el contrato Pool registrado puede llamar.
-    /// `caller_pool` debe ser la Address del Pool y autorizar la llamada
-    /// (Soroban autoriza automáticamente cuando un contrato se referencia a sí
-    /// mismo en un cross-contract call vía `env.current_contract_address()`).
-    pub fn accrue_points(
-        env: Env,
-        caller_pool: Address,
-        tourist: Address,
-        tip_amount: i128,
-    ) -> Result<(), Error> {
-        caller_pool.require_auth();
-        let stored_pool: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::PoolContract)
-            .ok_or(Error::NotInitialized)?;
-        if caller_pool != stored_pool {
-            return Err(Error::Unauthorized);
-        }
-        if tip_amount <= 0 {
-            return Ok(()); // tip 0: no-op silencioso
+    /// Acumula puntos a un pagador. Solo el Pool.
+    pub fn accrue_points(env: Env, payer: Address, contribution: i128) -> Result<(), Error> {
+        raiz_common::require_auth_of(&env, &DataKey::Pool);
+        if contribution <= 0 {
+            return Ok(()); // aporte 0: no-op silencioso
         }
 
-        let points_to_add = (tip_amount / POINTS_PER_STROOP_DIVISOR) as u64;
+        let points_to_add = (contribution / POINTS_PER_STROOP_DIVISOR) as u64;
         let current: u64 = env
             .storage()
             .persistent()
-            .get(&DataKey::Points(tourist.clone()))
+            .get(&DataKey::Points(payer.clone()))
             .unwrap_or(0);
         env.storage()
             .persistent()
-            .set(&DataKey::Points(tourist), &(current + points_to_add));
+            .set(&DataKey::Points(payer), &(current + points_to_add));
         Ok(())
     }
 
     /// Canje atómico: quema puntos + decrementa stock + crea Redemption.
-    pub fn redeem(env: Env, tourist: Address, reward_id: u64) -> Result<u64, Error> {
-        tourist.require_auth();
+    pub fn redeem(env: Env, payer: Address, reward_id: u64) -> Result<u64, Error> {
+        payer.require_auth();
 
         let mut reward: Reward = env
             .storage()
@@ -218,7 +257,7 @@ impl RewardsContract {
         let points: u64 = env
             .storage()
             .persistent()
-            .get(&DataKey::Points(tourist.clone()))
+            .get(&DataKey::Points(payer.clone()))
             .unwrap_or(0);
         if points < reward.points_cost {
             return Err(Error::InsufficientPoints);
@@ -226,7 +265,7 @@ impl RewardsContract {
 
         // Atómico: quema puntos primero, luego stock, luego Redemption.
         env.storage().persistent().set(
-            &DataKey::Points(tourist.clone()),
+            &DataKey::Points(payer.clone()),
             &(points - reward.points_cost),
         );
         reward.stock -= 1;
@@ -241,7 +280,7 @@ impl RewardsContract {
             .unwrap_or(0);
         let redemption = Redemption {
             id: red_id,
-            tourist: tourist.clone(),
+            payer: payer.clone(),
             reward_id,
             redeemed_at: env.ledger().timestamp(),
             claimed: false,
@@ -253,10 +292,13 @@ impl RewardsContract {
             .persistent()
             .set(&DataKey::RedemptionCount, &(red_id + 1));
 
-        env.events().publish(
-            (symbol_short!("redeem"), reward.barrio_id),
-            (tourist, reward_id, red_id),
-        );
+        RewardRedeemed {
+            territory: reward.territory_id,
+            payer,
+            reward_id,
+            redemption_id: red_id,
+        }
+        .publish(&env);
         Ok(red_id)
     }
 
@@ -288,19 +330,29 @@ impl RewardsContract {
             .persistent()
             .set(&DataKey::Redemption(redemption_id), &redemption);
 
-        env.events().publish(
-            (symbol_short!("claim"), reward.barrio_id),
-            (artisan, redemption_id),
-        );
+        RedemptionClaimed {
+            territory: reward.territory_id,
+            artisan,
+            redemption_id,
+        }
+        .publish(&env);
         Ok(())
     }
 
     // ── Lecturas ──────────────────────────────────────────────────────────
 
-    pub fn get_points(env: Env, tourist: Address) -> u64 {
+    pub fn config(env: Env) -> RewardsConfig {
+        RewardsConfig {
+            admin: raiz_common::admin(&env),
+            operator: raiz_common::operator(&env),
+            pool: raiz_common::stored_address(&env, &DataKey::Pool),
+        }
+    }
+
+    pub fn get_points(env: Env, payer: Address) -> u64 {
         env.storage()
             .persistent()
-            .get(&DataKey::Points(tourist))
+            .get(&DataKey::Points(payer))
             .unwrap_or(0)
     }
 
@@ -318,11 +370,11 @@ impl RewardsContract {
             .ok_or(Error::RedemptionNotFound)
     }
 
-    pub fn list_rewards(env: Env, barrio_id: BytesN<32>) -> Vec<Reward> {
+    pub fn list_rewards(env: Env, territory_id: BytesN<32>) -> Vec<Reward> {
         let ids: Vec<u64> = env
             .storage()
             .persistent()
-            .get(&DataKey::BarrioRewards(barrio_id))
+            .get(&DataKey::TerritoryRewards(territory_id))
             .unwrap_or(Vec::new(&env));
         let mut out: Vec<Reward> = Vec::new(&env);
         for id in ids.iter() {
@@ -335,15 +387,6 @@ impl RewardsContract {
             }
         }
         out
-    }
-
-    // ── Internos ──────────────────────────────────────────────────────────
-
-    fn get_admin(env: &Env) -> Result<Address, Error> {
-        env.storage()
-            .instance()
-            .get(&DataKey::Admin)
-            .ok_or(Error::NotInitialized)
     }
 }
 

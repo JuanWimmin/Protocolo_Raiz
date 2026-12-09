@@ -21,7 +21,7 @@ propuestas → treasury ejecuta trustless si pasa → dashboard muestra todo on-
 
 | Capa | Tecnología | Notas |
 |---|---|---|
-| Contratos | Rust + `soroban-sdk` 26.1.1 | 5 crates en un workspace bajo `contracts/` · Rust pineado 1.97.1 (`contracts/rust-toolchain.toml`) · CI en `.github/workflows/contracts.yml` |
+| Contratos | Rust + `soroban-sdk` 30.0.0 | 5 contratos y la biblioteca `raiz-common` en un workspace bajo `contracts/` · Rust pineado 1.97.1 (`contracts/rust-toolchain.toml`) · CI en `.github/workflows/contracts.yml` |
 | App | Android nativo, Kotlin, Jetpack Compose | minSdk 26, target 35, Material 3, Hilt |
 | Stellar SDK | `kmp-stellar-sdk` (Soneso) | Horizon, Soroban RPC, smart accounts |
 | Mapas | Mapbox Maps SDK 11.x + maps-compose | Ver `docs/raiz_mapbox_setup.md` |
@@ -37,6 +37,7 @@ propuestas → treasury ejecuta trustless si pasa → dashboard muestra todo on-
 Protocolo_Raiz/
 ├── contracts/                  # Workspace Cargo (Rust pineado 1.97.1 vía rust-toolchain.toml)
 │   ├── Cargo.toml              # workspace + soroban-sdk dep
+│   ├── raiz-common/            # biblioteca (no se despliega): roles y comprobación de direcciones
 │   ├── pool/                   # pagos y fondo del barrio
 │   ├── governance/             # soulbound + votación
 │   ├── treasury/               # ejecución trustless
@@ -53,7 +54,7 @@ Protocolo_Raiz/
 │   ├── ESTADO_PROYECTO_2026-07-31.md  # foto histórica del 31-jul (pre-SOW)
 │   ├── evidencia_sow/          # paquete de evidencia del SOW Instaward (README = página principal; d1/ d2/ d3/)
 │   └── pre_vistas/             # HTMLs con specs visuales de pantallas
-├── .github/workflows/          # CI: contracts.yml (cargo test --workspace) y verify-apk.yml (APK del Release sin claves privadas)
+├── .github/workflows/          # CI: contracts.yml (cargo test --workspace, y los cinco Wasm con su informe de tamaño) y verify-apk.yml (APK del Release sin claves privadas)
 ├── deployments.json            # IDs de contratos tras deploy (se versiona — fuente canónica)
 ├── DEMO.md                     # guion de 90 segundos
 ├── README.md                   # setup en español
@@ -160,7 +161,7 @@ stellar contract build --package pool
 # Test de un contrato puntual
 cargo test -p pool
 
-# Stellar CLI (instalada 23.2.1 — funciona; upgrade a 27.1.0 recomendado, pendiente)
+# Stellar CLI: con soroban-sdk 30 hace falta la 30 o posterior para compilar el Wasm (CI fija la 30.0.1)
 stellar contract deploy --wasm target/wasm32v1-none/release/pool.wasm --network testnet
 ```
 
