@@ -1,9 +1,4 @@
 #![no_std]
-// `env.events().publish()` está deprecado desde soroban-sdk 23 en favor de
-// `#[contractevent]`, pero migrar cambiaría el formato on-chain de los eventos
-// (topics/data derivados del struct) y rompería el dashboard de transparencia
-// y el parser Android. Se mantiene `publish()` intencionalmente.
-#![allow(deprecated)]
 
 //! RAÍZ · Contrato Governance
 //! ---------------------------
@@ -11,25 +6,37 @@
 //! democrático del territorio: solo residentes verificados pueden crear propuestas
 //! y votar. El Treasury consulta el resultado y ejecuta trustless si pasa.
 //!
-//! Reglas clave (ver `docs/raiz_v2_spec_contratos.md` §Contrato 2):
+//! Reglas clave (ver `docs/raiz_v2_spec_contratos.md` §Contrato 2, y la sección 4.3 del plan
+//! del SOW 2 para lo que cambia en v2: la revocación, el censo de cada propuesta y quién vota):
 //!   - La credencial no se transfiere: NO existe función `transfer`. Un residente nunca puede cederla.
-//!   - 1 residente = 1 voto. No se emite una segunda credencial al mismo Address.
-//!   - Quórum: (votes_for + votes_against) ≥ 30% del Census del territorio.
+//!   - 1 residente = 1 voto. No se emite una segunda credencial al mismo Address mientras
+//!     tenga una.
+//!   - La autoridad emisora puede revocar una credencial. Revocar baja el censo vigente y no
+//!     toca los votos ya emitidos. Recuperar una credencial es emitir otra, a la misma
+//!     dirección o a una nueva.
+//!   - Quórum: (votes_for + votes_against) ≥ 30% del censo que tenía el territorio cuando se
+//!     creó la propuesta (`Proposal.census`), no del vigente.
+//!   - Una propuesta la vota quien ya era residente cuando se creó: una credencial emitida
+//!     después no vota en ella (`NotEligible`), sí en las siguientes.
 //!   - Mayoría simple: votes_for > votes_against.
 //!   - Duración de propuesta: configurable, entre 3 y 14 días.
 //!
 //! Quién puede qué (sección 4.1 del plan del SOW 2):
 //!   - Admin: `set_operator` y `set_territory_admin`.
-//!   - Autoridad emisora (`issue_credential`): el admin del territorio si lo tiene; si
-//!     no, el operador.
+//!   - Autoridad emisora (`issue_credential` y `revoke_credential`): el admin del territorio
+//!     si lo tiene; si no, el operador.
 //!   - Treasury (contrato): `mark_executed`.
 //!   - Residentes: `create_proposal` y `vote`. Cualquiera: `tally`.
 //! Admin, operador y Treasury los fija el constructor. De los tres solo el operador
 //! tiene una función que lo cambie.
+//!
+//! Los comentarios `///` de lo que el contrato exporta (funciones, tipos, campos, errores y
+//! eventos) van dentro del Wasm, en su especificación, y el Wasm tiene presupuesto de tamaño
+//! (`contracts/wasm-budget.txt`): por eso son de una línea corta, y el detalle va en `//`.
 
 use raiz_common::{NotAContract, OperatorIsAdmin};
 use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, symbol_short, Address, BytesN, Env,
+    contract, contracterror, contractevent, contractimpl, contracttype, Address, BytesN, Env,
     String, Vec,
 };
 
@@ -41,11 +48,11 @@ use soroban_sdk::{
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
 pub enum Error {
-    // El 204 es de `NotEligible` (sección 4.3 del plan), que todavía no devuelve ninguna
-    // función.
     Unauthorized = 201,
     AlreadyResident = 202,
     NotAResident = 203,
+    // La credencial se emitió después de crearse la propuesta: no vota en ella.
+    NotEligible = 204,
     ProposalNotFound = 205,
     InvalidDuration = 206,
     InvalidAmount = 207,
@@ -74,7 +81,8 @@ impl From<NotAContract> for Error {
 // Tipos
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Intransferible — sin campo `transferable` y sin función transfer. Es por diseño.
+/// Intransferible por diseño.
+// Sin campo `transferable` y sin función transfer.
 #[contracttype]
 #[derive(Clone)]
 pub struct Credential {
@@ -106,6 +114,8 @@ pub struct Proposal {
     pub created_at: u64,
     pub closes_at: u64,
     pub status: ProposalStatus,
+    // El censo del territorio al crearla: sobre él se calcula su quórum.
+    pub census: u32,
 }
 
 /// Roles y referencia que fijó el constructor.
@@ -115,6 +125,66 @@ pub struct GovernanceConfig {
     pub admin: Address,
     pub operator: Address,
     pub treasury: Address,
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Eventos
+// ─────────────────────────────────────────────────────────────────────────────
+// Los de la sección 4.3 del plan del SOW 2. En cadena, el primer tema es el nombre del evento;
+// le siguen los campos marcados con `#[topic]`, y el resto viaja en un mapa por nombre de campo.
+// `set_operator` emite además `operator_set`, que está en `raiz-common`.
+
+#[contractevent(topics = ["credential_issued"])]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CredentialIssued {
+    #[topic]
+    pub territory: BytesN<32>,
+    #[topic]
+    pub resident: Address,
+    pub issued_at: u64,
+}
+
+#[contractevent(topics = ["credential_revoked"])]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CredentialRevoked {
+    #[topic]
+    pub territory: BytesN<32>,
+    #[topic]
+    pub resident: Address,
+    // El de la credencial que se borra.
+    pub issued_at: u64,
+}
+
+#[contractevent(topics = ["proposal_created"])]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProposalCreated {
+    #[topic]
+    pub territory: BytesN<32>,
+    pub proposal_id: u64,
+    pub proposer: Address,
+    pub amount: i128,
+    pub recipient: Address,
+    pub closes_at: u64,
+    pub census: u32,
+}
+
+#[contractevent(topics = ["vote_cast"])]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VoteCast {
+    #[topic]
+    pub territory: BytesN<32>,
+    pub proposal_id: u64,
+    pub resident: Address,
+    pub support: bool,
+}
+
+#[contractevent(topics = ["proposal_tallied"])]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProposalTallied {
+    #[topic]
+    pub territory: BytesN<32>,
+    pub proposal_id: u64,
+    pub status: ProposalStatus,
 }
 
 // El admin y el operador se guardan con las claves de `raiz_common::Role`.
@@ -147,7 +217,8 @@ pub struct GovernanceContract;
 
 #[contractimpl]
 impl GovernanceContract {
-    /// Fija los roles y la referencia al Treasury. Se ejecuta una sola vez, al desplegar.
+    /// Fija admin, operador y Treasury.
+    // Se ejecuta una sola vez, al desplegar.
     pub fn __constructor(
         env: Env,
         admin: Address,
@@ -171,8 +242,9 @@ impl GovernanceContract {
         Ok(())
     }
 
-    /// Da a un territorio su propio admin, que emite sus credenciales en lugar del operador.
-    /// Solo el admin.
+    /// Nombra al admin de un territorio. Solo el admin.
+    // Desde entonces las credenciales de ese territorio las emite y las revoca su admin, en
+    // lugar del operador.
     pub fn set_territory_admin(
         env: Env,
         territory_id: BytesN<32>,
@@ -190,9 +262,10 @@ impl GovernanceContract {
         Ok(())
     }
 
-    /// Emite una credencial de residente. Solo la autoridad emisora del territorio: su
-    /// admin si lo tiene; si no, el operador. `issuer` es quien llama.
-    /// No emite una segunda credencial al mismo Address (1 residente = 1 voto).
+    /// Emite una credencial. Solo la autoridad emisora.
+    // La autoridad emisora de un territorio es su admin si lo tiene; si no, el operador.
+    // `issuer` es quien llama. No emite una segunda credencial al mismo Address mientras tenga
+    // una (1 residente = 1 voto).
     pub fn issue_credential(
         env: Env,
         issuer: Address,
@@ -201,36 +274,66 @@ impl GovernanceContract {
     ) -> Result<(), Error> {
         Self::require_issuing_authority(&env, &issuer, &territory_id)?;
 
-        // 1 residente = 1 voto: si ya tiene token, falla.
-        if env
-            .storage()
-            .persistent()
-            .has(&DataKey::Credential(resident.clone()))
-        {
+        // 1 residente = 1 voto: si ya tiene credencial, falla.
+        let key = DataKey::Credential(resident.clone());
+        if env.storage().persistent().has(&key) {
             return Err(Error::AlreadyResident);
         }
 
-        let token = Credential {
+        let issued_at = env.ledger().timestamp();
+        let credential = Credential {
             resident: resident.clone(),
             territory_id: territory_id.clone(),
-            issued_at: env.ledger().timestamp(),
+            issued_at,
         };
-        env.storage()
-            .persistent()
-            .set(&DataKey::Credential(resident.clone()), &token);
+        env.storage().persistent().set(&key, &credential);
 
         let count_key = DataKey::Census(territory_id.clone());
         let count: u32 = env.storage().persistent().get(&count_key).unwrap_or(0);
         env.storage().persistent().set(&count_key, &(count + 1));
 
-        env.events().publish(
-            (symbol_short!("resident"), territory_id),
+        CredentialIssued {
+            territory: territory_id,
             resident,
-        );
+            issued_at,
+        }
+        .publish(&env);
         Ok(())
     }
 
-    /// Crea una propuesta. Solo residentes verificados del territorio pueden hacerlo.
+    /// Revoca una credencial. Solo la autoridad emisora.
+    // La autoridad es la que tiene ahora el territorio de la credencial: su admin si lo tiene;
+    // si no, el operador. `issuer` es quien llama. Borra la credencial y baja en uno el censo
+    // vigente. No toca los votos que esa dirección ya emitió ni el censo de las propuestas ya
+    // creadas. Después se puede emitir otra credencial, a la misma dirección o a una nueva.
+    pub fn revoke_credential(env: Env, issuer: Address, resident: Address) -> Result<(), Error> {
+        // Sin credencial no se sabe de qué territorio sería ni, por tanto, qué autoridad
+        // comprobar: por eso este error va antes que la autorización.
+        let key = DataKey::Credential(resident.clone());
+        let credential: Credential = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(Error::NotAResident)?;
+        Self::require_issuing_authority(&env, &issuer, &credential.territory_id)?;
+
+        env.storage().persistent().remove(&key);
+        // Toda credencial que existe está contada en el censo de su territorio. Si no lo
+        // estuviera, la resta se saldría de rango y la llamada se detendría (`overflow-checks`).
+        let census_key = DataKey::Census(credential.territory_id.clone());
+        let census: u32 = env.storage().persistent().get(&census_key).unwrap_or(0);
+        env.storage().persistent().set(&census_key, &(census - 1));
+
+        CredentialRevoked {
+            territory: credential.territory_id,
+            resident,
+            issued_at: credential.issued_at,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
+    /// Crea una propuesta. Solo residentes del territorio.
     pub fn create_proposal(
         env: Env,
         proposer: Address,
@@ -250,12 +353,12 @@ impl GovernanceContract {
         }
 
         // El proposer debe ser residente DEL TERRITORIO en cuestión.
-        let token: Credential = env
+        let credential: Credential = env
             .storage()
             .persistent()
             .get(&DataKey::Credential(proposer.clone()))
             .ok_or(Error::NotAResident)?;
-        if token.territory_id != territory_id {
+        if credential.territory_id != territory_id {
             return Err(Error::NotAResident);
         }
 
@@ -264,6 +367,13 @@ impl GovernanceContract {
             .storage()
             .persistent()
             .get(&DataKey::ProposalCount)
+            .unwrap_or(0);
+        // El censo del territorio en este momento. Se queda en la propuesta: su quórum se
+        // calcula sobre él, pase lo que pase después con las credenciales.
+        let census: u32 = env
+            .storage()
+            .persistent()
+            .get(&DataKey::Census(territory_id.clone()))
             .unwrap_or(0);
 
         let proposal = Proposal {
@@ -278,6 +388,7 @@ impl GovernanceContract {
             created_at: now,
             closes_at: now + (duration_days as u64) * SECONDS_PER_DAY,
             status: ProposalStatus::Active,
+            census,
         };
         env.storage()
             .persistent()
@@ -296,12 +407,22 @@ impl GovernanceContract {
         index.push_back(id);
         env.storage().persistent().set(&index_key, &index);
 
-        env.events()
-            .publish((symbol_short!("proposal"), territory_id), (id, proposer));
+        ProposalCreated {
+            territory: territory_id,
+            proposal_id: id,
+            proposer,
+            amount,
+            recipient: proposal.recipient,
+            closes_at: proposal.closes_at,
+            census,
+        }
+        .publish(&env);
         Ok(id)
     }
 
-    /// Vota una propuesta. El residente debe pertenecer al territorio de la propuesta.
+    /// Vota una propuesta. Solo quien ya era residente al crearla.
+    // El residente debe pertenecer al territorio de la propuesta y tener una credencial que no
+    // sea posterior a ella.
     pub fn vote(
         env: Env,
         resident: Address,
@@ -324,13 +445,26 @@ impl GovernanceContract {
         }
 
         // Verifica residencia en el territorio de la propuesta.
-        let token: Credential = env
+        let credential: Credential = env
             .storage()
             .persistent()
             .get(&DataKey::Credential(resident.clone()))
             .ok_or(Error::NotAResident)?;
-        if token.territory_id != proposal.territory_id {
+        if credential.territory_id != proposal.territory_id {
             return Err(Error::NotAResident);
+        }
+        // Solo vota quien ya era residente cuando se creó la propuesta. Sin esto, a quien votó
+        // se le podría revocar la credencial y emitir otra en una dirección nueva, y votaría
+        // dos veces. Va antes de mirar si ya votó: a una credencial posterior le toca este
+        // error aunque su dirección tenga un voto de antes.
+        //
+        // La hora es la del ledger, en segundos: todas las transacciones de un ledger llevan
+        // la misma. Una credencial emitida en el mismo ledger que la propuesta no es
+        // "posterior" y vota, se haya emitido antes o después de crearla. Límite conocido: en
+        // ese ledger, y solo en ese, la autoridad emisora sí puede revocar a quien votó y
+        // emitirle otra credencial que vota de nuevo, si es en otra dirección.
+        if credential.issued_at > proposal.created_at {
+            return Err(Error::NotEligible);
         }
 
         // No doble voto.
@@ -349,16 +483,19 @@ impl GovernanceContract {
             .persistent()
             .set(&DataKey::Proposal(proposal_id), &proposal);
 
-        env.events().publish(
-            (symbol_short!("vote"), proposal.territory_id.clone()),
-            (proposal_id, resident, support),
-        );
+        VoteCast {
+            territory: proposal.territory_id,
+            proposal_id,
+            resident,
+            support,
+        }
+        .publish(&env);
         Ok(())
     }
 
-    /// Calcula el resultado de una propuesta. Idempotente: si ya está
-    /// Passed/Rejected/Executed, devuelve ese estado sin modificar nada.
-    /// Si la propuesta aún está abierta (now < closes_at), devuelve Active.
+    /// Cuenta los votos de una propuesta cerrada.
+    // Idempotente: si ya está Passed/Rejected/Executed, devuelve ese estado sin modificar nada.
+    // Si la propuesta aún está abierta (now < closes_at), devuelve Active.
     pub fn tally(env: Env, proposal_id: u64) -> Result<ProposalStatus, Error> {
         let mut proposal: Proposal = env
             .storage()
@@ -375,12 +512,9 @@ impl GovernanceContract {
             return Ok(ProposalStatus::Active);
         }
 
-        // Cerró: calcula quórum + mayoría simple.
-        let census: u32 = env
-            .storage()
-            .persistent()
-            .get(&DataKey::Census(proposal.territory_id.clone()))
-            .unwrap_or(0);
+        // Cerró: calcula quórum + mayoría simple. El quórum es sobre el censo de cuando se creó
+        // la propuesta, no sobre el vigente: revocar o emitir credenciales después no lo mueve.
+        let census = proposal.census;
         let total_votes = proposal.votes_for + proposal.votes_against;
         // (total * 100) >= QUORUM_PCT * census — evita división entera.
         let reached_quorum =
@@ -397,15 +531,18 @@ impl GovernanceContract {
             .persistent()
             .set(&DataKey::Proposal(proposal_id), &proposal);
 
-        env.events().publish(
-            (symbol_short!("tally"), proposal.territory_id.clone()),
-            (proposal_id, new_status.clone()),
-        );
+        ProposalTallied {
+            territory: proposal.territory_id,
+            proposal_id,
+            status: new_status.clone(),
+        }
+        .publish(&env);
         Ok(new_status)
     }
 
-    /// Marca una propuesta como Executed. Solo el Treasury.
-    /// Debe ser llamado después de `tally` que devolvió Passed.
+    /// Marca una propuesta como ejecutada. Solo el Treasury.
+    // Debe ser llamado después de `tally` que devolvió Passed. No emite evento: la ejecución la
+    // anuncia el Treasury con `execution_v2`.
     pub fn mark_executed(env: Env, proposal_id: u64) -> Result<(), Error> {
         raiz_common::require_auth_of(&env, &DataKey::Treasury);
 

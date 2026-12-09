@@ -58,6 +58,7 @@ mod governance_client {
         pub created_at: u64,
         pub closes_at: u64,
         pub status: ProposalStatus,
+        pub census: u32,
     }
 
     // `#[contractclient]` consume el trait para generar el Client; el trait
