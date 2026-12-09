@@ -8,10 +8,11 @@ Gracias por el interés. Este documento resume lo que hace falta para que un cam
 
 - Rust, con la versión y los targets que fija `contracts/rust-toolchain.toml` (rustup los instala solo).
 - Para compilar el Wasm de despliegue: Stellar CLI 30 o posterior y `stellar contract build`. Nunca `cargo build --target wasm32-unknown-unknown`. CI comprueba el tamaño de cada Wasm contra su presupuesto (`contracts/wasm-budget.txt`).
+- Los tests de actualización usan los Wasm compilados: `scripts/test.sh` los compila y después corre `cargo test --workspace`, como CI.
 
 ```bash
 cd contracts
-cargo test --workspace
+bash scripts/test.sh
 ```
 
 **App (`android/`)**

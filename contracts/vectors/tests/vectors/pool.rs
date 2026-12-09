@@ -389,6 +389,15 @@ pub(crate) fn operator_set(st: &Stage, operator: &Address) -> WireEvent {
     )
 }
 
+/// `upgraded`: el mismo en los cinco contratos.
+pub(crate) fn upgraded(env: &Env, wasm_hash: &BytesN<32>) -> WireEvent {
+    wire_event(
+        env,
+        (Symbol::new(env, "upgraded"),),
+        data(env, &[("wasm_hash", wasm_hash.into_val(env))]),
+    )
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Cómo se escriben
 // ─────────────────────────────────────────────────────────────────────────────
@@ -756,6 +765,11 @@ pub fn events() -> Vec<Json> {
         &[],
         operator_set(&st, &new_operator),
     ));
+
+    // Y el admin cambia el código por otro ya subido.
+    let wasm_hash = stage::upload(env, "pool", PoolContract);
+    st.pool.upgrade(&wasm_hash);
+    out.push(example(&st, "upgrade", &[], upgraded(env, &wasm_hash)));
     out
 }
 

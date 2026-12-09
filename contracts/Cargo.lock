@@ -1216,6 +1216,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "raiz-upgrade"
+version = "0.1.0"
+dependencies = [
+ "governance",
+ "pool",
+ "raiz-common",
+ "rewards",
+ "soroban-sdk",
+ "treasury",
+ "yield_adapter",
+]
+
+[[package]]
 name = "raiz-vectors"
 version = "0.1.0"
 dependencies = [

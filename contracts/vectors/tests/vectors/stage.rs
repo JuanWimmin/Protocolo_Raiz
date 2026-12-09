@@ -6,7 +6,7 @@
 //! que las controle, y en los tests ninguna firma se comprueba.
 
 use soroban_sdk::{
-    testutils::{EnvTestConfig, Ledger as _},
+    testutils::{ContractFunctionSet, EnvTestConfig, Ledger as _},
     xdr::{self, Limits, WriteXdr},
     Address, Bytes, BytesN, Env, TryFromVal,
 };
@@ -51,6 +51,13 @@ pub fn sha256(env: &Env, text: &str) -> BytesN<32> {
     env.crypto()
         .sha256(&Bytes::from_slice(env, text.as_bytes()))
         .to_bytes()
+}
+
+/// Sube `contract` como si fuera un Wasm, con el hash `SHA-256("raiz/vectors/wasm/<name>")`: el
+/// código al que se actualiza el contrato `name` en los vectores. Es el mismo contrato, así que
+/// actualizar no cambia nada salvo el hash, que es lo que lleva `upgraded`.
+pub fn upload<C: ContractFunctionSet + 'static>(env: &Env, name: &str, contract: C) -> BytesN<32> {
+    env.upload_at(sha256(env, &format!("raiz/vectors/wasm/{name}")), contract)
 }
 
 /// El territorio de los vectores: `SHA-256("raiz/territory/la-candelaria")` (4.6).

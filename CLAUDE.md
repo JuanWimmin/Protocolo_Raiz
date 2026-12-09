@@ -54,7 +54,7 @@ Protocolo_Raiz/
 │   ├── ESTADO_PROYECTO_2026-07-31.md  # foto histórica del 31-jul (pre-SOW)
 │   ├── evidencia_sow/          # paquete de evidencia del SOW Instaward (README = página principal; d1/ d2/ d3/)
 │   └── pre_vistas/             # HTMLs con specs visuales de pantallas
-├── .github/workflows/          # CI: contracts.yml (cargo test --workspace, y los cinco Wasm con su informe de tamaño) y verify-apk.yml (APK del Release sin claves privadas)
+├── .github/workflows/          # CI: contracts.yml (scripts/test.sh: los Wasm compilados y cargo test --workspace; y los cinco Wasm con su informe de tamaño) y verify-apk.yml (APK del Release sin claves privadas)
 ├── deployments.json            # IDs de contratos tras deploy (se versiona — fuente canónica)
 ├── DEMO.md                     # guion de 90 segundos
 ├── README.md                   # setup en español

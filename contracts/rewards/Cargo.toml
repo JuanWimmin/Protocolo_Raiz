@@ -10,6 +10,11 @@ description = "RAÍZ · Contrato Rewards — puntos y premios"
 crate-type = ["cdylib", "rlib"]
 doctest = false
 
+[features]
+# Solo para los tests de actualización (CT-UPG, 7.2.6 del plan): el mismo contrato con
+# `version()` = 3. Nunca entra en el Wasm que se despliega.
+upgrade-fixture = []
+
 [dependencies]
 soroban-sdk = { workspace = true }
 raiz-common = { path = "../raiz-common" }
