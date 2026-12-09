@@ -12,7 +12,7 @@ members = [
 version = "0.1.0"
 edition = "2021"
 authors = ["RAÍZ"]
-license = "MIT"
+license = "Apache-2.0"
 
 [workspace.dependencies]
 # 26.1.1: última serie estable soportada al migrar (2026-07-31). Sin breaking
