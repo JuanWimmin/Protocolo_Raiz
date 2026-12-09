@@ -17,7 +17,8 @@
 //!   - Quórum: (votes_for + votes_against) ≥ 30% del censo que tenía el territorio cuando se
 //!     creó la propuesta (`Proposal.census`), no del vigente.
 //!   - Una propuesta la vota quien ya era residente cuando se creó: una credencial emitida
-//!     después no vota en ella (`NotEligible`), sí en las siguientes.
+//!     después no vota en ella (`NotEligible`), sí en las siguientes. Límite conocido: en el
+//!     ledger en que se crea la propuesta no se distingue antes de después (ver `vote`).
 //!   - Mayoría simple: votes_for > votes_against.
 //!   - Duración de propuesta: configurable, entre 3 y 14 días.
 //!
@@ -460,9 +461,12 @@ impl GovernanceContract {
         //
         // La hora es la del ledger, en segundos: todas las transacciones de un ledger llevan
         // la misma. Una credencial emitida en el mismo ledger que la propuesta no es
-        // "posterior" y vota, se haya emitido antes o después de crearla. Límite conocido: en
-        // ese ledger, y solo en ese, la autoridad emisora sí puede revocar a quien votó y
-        // emitirle otra credencial que vota de nuevo, si es en otra dirección.
+        // "posterior" y vota, se haya emitido antes o después de crearla. Límite conocido
+        // (CT-CRED-06 y 07 se cumplen a partir del ledger siguiente): en ese ledger, y solo en
+        // ese, la autoridad emisora puede emitir credenciales que votan sin contar en el censo
+        // de la propuesta (tres bastan para aprobar sola una de censo 10), y revocar a quien
+        // votó para emitirle otra, en otra dirección, que vota de nuevo. Los tests
+        // `limit_creation_ledger_…` lo dejan a la vista.
         if credential.issued_at > proposal.created_at {
             return Err(Error::NotEligible);
         }

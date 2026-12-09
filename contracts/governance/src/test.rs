@@ -1109,8 +1109,10 @@ fn ct_cred_05_issuing_after_creation_does_not_lower_the_turnout() {
     for resident in &residents[0..3] {
         ctx.client.vote(resident, &id, &true);
     }
-    // Se emiten cinco credenciales más. Sobre el censo vigente (15), esos tres votos serían
-    // el 20 % y la propuesta no pasaría.
+    // Un segundo después se emiten cinco credenciales más (en el mismo ledger que la propuesta
+    // es otro caso: ver `limit_creation_ledger_…`). Sobre el censo vigente (15), esos tres
+    // votos serían el 20 % y la propuesta no pasaría.
+    env.ledger().with_mut(|l| l.timestamp += 1);
     for _ in 0..5 {
         ctx.client
             .issue_credential(&territory_admin, &Address::generate(&env), &territory);
@@ -1170,10 +1172,11 @@ fn ct_cred_06_a_credential_issued_after_the_proposal_does_not_vote_in_it() {
 }
 
 #[test]
-fn ct_cred_06_a_credential_issued_in_the_same_second_as_the_proposal_votes_in_it() {
+fn ct_cred_06_a_credential_issued_in_the_creation_ledger_before_the_proposal_votes_in_it() {
     // La hora es la del ledger, en segundos: todas las transacciones de un ledger llevan la
-    // misma, y con ella no se sabe cuál fue antes. `issued_at == created_at` no es "posterior":
-    // la credencial vota, se haya emitido antes o después de crearse la propuesta.
+    // misma. Una credencial emitida en ese ledger antes de crearse la propuesta cuenta en su
+    // censo y vota en ella, como cualquier residente anterior. La que se emite después en ese
+    // mismo ledger también vota: es el límite conocido (`limit_creation_ledger_…`).
     let env = Env::default();
     env.mock_all_auths();
     env.ledger().set_timestamp(T0);
@@ -1184,22 +1187,13 @@ fn ct_cred_06_a_credential_issued_in_the_same_second_as_the_proposal_votes_in_it
     ctx.client
         .issue_credential(&territory_admin, &just_before, &territory);
     let id = propose(&env, &ctx, &residents[0], &territory, 7);
-    let just_after = Address::generate(&env);
-    ctx.client
-        .issue_credential(&territory_admin, &just_after, &territory);
 
     let proposal = ctx.client.get_proposal(&id);
     assert_eq!(proposal.created_at, T0);
-    for resident in [&just_before, &just_after] {
-        assert_eq!(ctx.client.get_credential(resident).issued_at, T0);
-    }
-    // El censo de la propuesta cuenta a la que se emitió antes y no a la que se emitió después…
+    assert_eq!(ctx.client.get_credential(&just_before).issued_at, T0);
     assert_eq!(proposal.census, 4);
-    assert_eq!(ctx.client.get_census(&territory), 5);
-    // …y las dos votan.
     ctx.client.vote(&just_before, &id, &true);
-    ctx.client.vote(&just_after, &id, &true);
-    assert_eq!(votes(&ctx, id), (2, 0));
+    assert_eq!(votes(&ctx, id), (1, 0));
 }
 
 #[test]
@@ -1328,13 +1322,69 @@ fn ct_cred_07_reissuing_in_the_same_second_does_not_vote_again() {
     assert_eq!(votes(&ctx, id), (1, 0));
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Límite conocido: el ledger en que se crea la propuesta (CT-CRED-06 y 07, parciales)
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// `vote` compara la hora de la credencial con la de la propuesta, y la hora del ledger va en
+// segundos: todas las transacciones de un ledger llevan la misma, y en el ledger de la
+// propuesta no se sabe qué fue antes. Ahí, y solo ahí, la autoridad emisora puede hacer votar
+// a quien no estaba en el censo de la propuesta, y a la misma persona más de una vez. Estos
+// tests lo dejan a la vista y no dicen que sea lo deseable: no llevan el prefijo `ct_cred_`
+// porque fijan lo contrario de lo que piden CT-CRED-06 y 07.
+
 #[test]
-fn ct_cred_07_known_limit_reissuing_to_another_address_in_the_same_second_votes_again() {
-    // Límite conocido de comparar por la hora del ledger, que va en segundos. Si a quien votó
-    // se le revoca la credencial y se le emite otra en una dirección nueva dentro del mismo
-    // segundo en que se creó la propuesta, la credencial nueva no es posterior a la propuesta
-    // y su dirección no ha votado: vota otra vez. Solo lo puede provocar la autoridad emisora,
-    // y solo en ese segundo. Este test lo deja a la vista: no dice que sea lo deseable.
+fn limit_creation_ledger_a_credential_issued_after_the_proposal_votes_in_it() {
+    let env = Env::default();
+    env.mock_all_auths();
+    env.ledger().set_timestamp(T0);
+    let ctx = setup(&env);
+    let (territory, territory_admin, residents) = setup_territory_with_residents(&env, &ctx, 3);
+    let id = propose(&env, &ctx, &residents[0], &territory, 7);
+    let just_after = Address::generate(&env);
+    ctx.client
+        .issue_credential(&territory_admin, &just_after, &territory);
+
+    assert_eq!(ctx.client.get_credential(&just_after).issued_at, T0);
+    // No cuenta en el censo de la propuesta…
+    assert_eq!(ctx.client.get_proposal(&id).census, 3);
+    assert_eq!(ctx.client.get_census(&territory), 4);
+    // …y aun así vota en ella.
+    ctx.client.vote(&just_after, &id, &true);
+    assert_eq!(votes(&ctx, id), (1, 0));
+}
+
+#[test]
+fn limit_creation_ledger_new_credentials_pass_a_proposal_alone() {
+    // Lo que puede hacer con eso la autoridad emisora: con un censo de 10, el quórum son tres
+    // votos, y bastan tres credenciales emitidas en ese ledger.
+    let env = Env::default();
+    env.mock_all_auths();
+    env.ledger().set_timestamp(T0);
+    let ctx = setup(&env);
+    let (territory, territory_admin, residents) = setup_territory_with_residents(&env, &ctx, 10);
+    let id = propose(&env, &ctx, &residents[0], &territory, 3);
+
+    for _ in 0..3 {
+        let newcomer = Address::generate(&env);
+        ctx.client
+            .issue_credential(&territory_admin, &newcomer, &territory);
+        ctx.client.vote(&newcomer, &id, &true);
+    }
+    assert_eq!(votes(&ctx, id), (3, 0));
+    assert_eq!(ctx.client.get_proposal(&id).census, 10);
+    assert_eq!(ctx.client.get_census(&territory), 13);
+
+    // No votó nadie de su censo, y pasa.
+    env.ledger().with_mut(|l| l.timestamp += 4 * DAY);
+    assert_eq!(ctx.client.tally(&id), ProposalStatus::Passed);
+}
+
+#[test]
+fn limit_creation_ledger_reissuing_to_another_address_votes_again() {
+    // Si a quien votó se le revoca la credencial y se le emite otra en una dirección nueva
+    // dentro de ese ledger, la credencial nueva no es posterior a la propuesta y su dirección
+    // no ha votado: vota otra vez.
     let env = Env::default();
     env.mock_all_auths();
     env.ledger().set_timestamp(T0);
@@ -1412,7 +1462,7 @@ fn test_create_proposal_non_resident_rejected() {
         &recipient,
         &7u32,
     );
-    assert!(result.is_err());
+    assert_eq!(result, Err(Ok(Error::NotAResident)));
 }
 
 #[test]
@@ -1432,7 +1482,7 @@ fn test_create_proposal_invalid_duration() {
         &recipient,
         &2u32,
     );
-    assert!(r1.is_err());
+    assert_eq!(r1, Err(Ok(Error::InvalidDuration)));
 
     // 15 días > máximo (14)
     let r2 = ctx.client.try_create_proposal(
@@ -1443,7 +1493,7 @@ fn test_create_proposal_invalid_duration() {
         &recipient,
         &15u32,
     );
-    assert!(r2.is_err());
+    assert_eq!(r2, Err(Ok(Error::InvalidDuration)));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1493,7 +1543,7 @@ fn test_no_double_vote() {
 
     ctx.client.vote(&residents[0], &id, &true);
     let result = ctx.client.try_vote(&residents[0], &id, &false);
-    assert!(result.is_err());
+    assert_eq!(result, Err(Ok(Error::AlreadyVoted)));
 }
 
 #[test]
@@ -1514,7 +1564,7 @@ fn test_vote_rejects_non_resident() {
 
     let outsider = Address::generate(&env);
     let result = ctx.client.try_vote(&outsider, &id, &true);
-    assert!(result.is_err());
+    assert_eq!(result, Err(Ok(Error::NotAResident)));
 }
 
 #[test]
@@ -1536,7 +1586,7 @@ fn test_vote_after_close_rejected() {
     // Adelanta el ledger 4 días (más allá del cierre de 3 días)
     env.ledger().with_mut(|l| l.timestamp += 4 * DAY);
     let result = ctx.client.try_vote(&residents[0], &id, &true);
-    assert!(result.is_err());
+    assert_eq!(result, Err(Ok(Error::ProposalClosed)));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1622,6 +1672,38 @@ fn test_tally_rejects_with_quorum_but_majority_against() {
     env.ledger().with_mut(|l| l.timestamp += 4 * DAY);
     let status = ctx.client.tally(&id);
     assert_eq!(status, ProposalStatus::Rejected);
+}
+
+#[test]
+fn test_tally_quorum_is_30_percent_and_not_less() {
+    // 7 votos de un censo de 24 son el 29,2 %: no hay quórum. Con un quórum de entre el 21 y
+    // el 29 % lo habría. El 30 % justo (3 de 10) pasa: lo fija ct_cred_05.
+    let env = Env::default();
+    env.mock_all_auths();
+    let ctx = setup(&env);
+    let (bid, _admin, residents) = setup_territory_with_residents(&env, &ctx, 24);
+    let id = propose(&env, &ctx, &residents[0], &bid, 3);
+    for r in &residents[0..7] {
+        ctx.client.vote(r, &id, &true);
+    }
+    env.ledger().with_mut(|l| l.timestamp += 4 * DAY);
+    assert_eq!(ctx.client.tally(&id), ProposalStatus::Rejected);
+}
+
+#[test]
+fn test_tally_votes_against_count_for_the_quorum() {
+    // 2 a favor y 1 en contra de un censo de 10: 3 votos, el 30 %. El quórum se alcanza
+    // gracias al voto en contra, y la mayoría es a favor.
+    let env = Env::default();
+    env.mock_all_auths();
+    let ctx = setup(&env);
+    let (bid, _admin, residents) = setup_territory_with_residents(&env, &ctx, 10);
+    let id = propose(&env, &ctx, &residents[0], &bid, 3);
+    ctx.client.vote(&residents[0], &id, &true);
+    ctx.client.vote(&residents[1], &id, &true);
+    ctx.client.vote(&residents[2], &id, &false);
+    env.ledger().with_mut(|l| l.timestamp += 4 * DAY);
+    assert_eq!(ctx.client.tally(&id), ProposalStatus::Passed);
 }
 
 #[test]
