@@ -1,16 +1,21 @@
 #![cfg(test)]
 
 //! Tests del contrato Pool.
-//! Cubre: inicialización, registro de territorio/comercio, pago con aporte,
-//! actualización de estadísticas, retiro autorizado por el treasury, y el
-//! flujo completo de yield (F1: Pool -> yield_adapter real (`BlendAdapter`)
-//! -> `MockBlendPool` local (Blend v2 no tiene testutils compatibles con
-//! soroban-sdk 26 — se mockea el pool de Blend, NO el adapter, que es
-//! nuestro código real).
+//! Cubre: constructor, roles (admin, operador y Treasury), registro de
+//! territorio/comercio, pago con aporte, actualización de estadísticas, retiro
+//! autorizado por el treasury, y el flujo completo de yield (F1: Pool ->
+//! yield_adapter real (`BlendAdapter`) -> `MockBlendPool` local (Blend v2 no
+//! tiene testutils compatibles con este SDK — se mockea el pool de Blend, NO
+//! el adapter, que es nuestro código real).
+//!
+//! Los tests de comportamiento simulan todas las autorizaciones
+//! (`mock_all_auths`). Los de roles (`ct_role_…`) preparan el estado así y
+//! hacen la llamada que prueban con la autorización de una sola dirección: ahí
+//! el Pool, Rewards y el adapter se llaman entre sí sin nada simulado.
 //!
 //! Cross-contract a Rewards: el `setup()` registra el contrato Rewards real
-//! (crate `rewards`, declarado como dev-dependency) en el env de test y le
-//! pasa esa Address al `initialize` del Pool. Así `pay_merchant` puede llamar
+//! (crate `rewards`, declarado como dev-dependency) en el env de test, con el
+//! Pool como su único llamador. Así `pay_merchant` puede llamar
 //! `accrue_points` sin panic.
 //!
 //! Cross-contract al yield_adapter: se registra el crate `yield_adapter` REAL
@@ -23,13 +28,17 @@
 extern crate std;
 
 use super::*;
+use raiz_common::{
+    testutils::{account, sign},
+    OperatorSet,
+};
 use rewards::{RewardsContract, RewardsContractClient};
 use soroban_sdk::{
     contract, contractimpl, contracttype,
-    testutils::{Address as _, BytesN as _, Events},
-    token, Address, BytesN, Env, Map, String, Symbol, Vec,
+    testutils::{Address as _, BytesN as _, Events, MockAuth, MockAuthInvoke},
+    token, Address, BytesN, Env, Event as _, IntoVal, InvokeError, Map, String, Symbol, Val, Vec,
 };
-use yield_adapter::{BlendAdapter, BlendAdapterClient};
+use yield_adapter::BlendAdapter;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MockBlendPool — simula el pool de Blend v2 que consume el BlendAdapter real.
@@ -96,9 +105,11 @@ pub struct Reserve {
     pub scalar: i128,
 }
 
+// En Blend se llama `PoolConfig`; aquí lleva otro nombre para no tapar el `PoolConfig` de
+// este contrato. En cadena es un mapa por nombre de campo: el nombre del tipo no viaja.
 #[contracttype]
 #[derive(Clone)]
-pub struct PoolConfig {
+pub struct BlendPoolConfig {
     pub oracle: Address,
     pub min_collateral: i128,
     pub bstop_rate: u32,
@@ -249,9 +260,9 @@ impl MockBlendPool {
         }
     }
 
-    pub fn get_config(env: Env) -> PoolConfig {
+    pub fn get_config(env: Env) -> BlendPoolConfig {
         let bstop_rate: u32 = env.storage().instance().get(&MBKey::BstopRate).unwrap_or(0);
-        PoolConfig {
+        BlendPoolConfig {
             oracle: env.current_contract_address(),
             min_collateral: 0,
             bstop_rate,
@@ -284,47 +295,599 @@ fn create_usdc<'a>(env: &Env, admin: &Address) -> (Address, token::StellarAssetC
     (addr, admin_client)
 }
 
-/// Setup completo:
-///   - Registra MockBlendPool, el yield_adapter REAL (BlendAdapter), Rewards, Pool.
-///   - Inicializa MockBlendPool, BlendAdapter (pool_contract = el Pool real),
-///     Rewards (apuntando al Pool), y Pool (con adapter_addr como 5° arg).
-fn setup<'a>(
-    env: &'a Env,
-) -> (
-    PoolContractClient<'a>,
-    Address, // admin
-    Address, // usdc address
-    token::StellarAssetClient<'a>,
-    Address, // yield_adapter (BlendAdapter) address
-    Address, // MockBlendPool address (donde termina custodiado el USDC invertido)
-) {
+struct Stack<'a> {
+    client: PoolContractClient<'a>,
+    admin: Address,
+    operator: Address,
+    /// Hace de Treasury: una dirección de contrato en la que no hay ningún contrato. El
+    /// camino real, con el Treasury llamando, lo cubren los tests del Treasury.
+    treasury: Address,
+    stranger: Address,
+    usdc_addr: Address,
+    usdc_admin: token::StellarAssetClient<'a>,
+    rewards_addr: Address,
+    /// yield_adapter (BlendAdapter)
+    adapter_addr: Address,
+    /// MockBlendPool (donde termina custodiado el USDC invertido)
+    blend_addr: Address,
+}
+
+/// Setup completo: registra MockBlendPool, el yield_adapter REAL (BlendAdapter), Rewards y
+/// Pool, cada uno con su constructor.
+///
+/// El Pool, Rewards y el adapter se referencian en círculo, así que sus direcciones se
+/// eligen antes de registrar ninguno, igual que en el despliegue los IDs se calculan antes
+/// de desplegar.
+fn setup<'a>(env: &'a Env) -> Stack<'a> {
     let admin = Address::generate(env);
+    let operator = Address::generate(env);
+    let treasury = Address::generate(env);
+    let stranger = Address::generate(env);
     let (usdc_addr, usdc_admin) = create_usdc(env, &admin);
     let (blnd_addr, _blnd_admin) = create_usdc(env, &admin);
 
     let blend_addr = env.register(MockBlendPool, ());
     let blend_client = MockBlendPoolClient::new(env, &blend_addr);
 
-    let adapter_addr = env.register(BlendAdapter, ());
-    let adapter_client = BlendAdapterClient::new(env, &adapter_addr);
-
-    let rewards_addr = env.register(RewardsContract, ());
-    let contract_id = env.register(PoolContract, ());
-    let client = PoolContractClient::new(env, &contract_id);
-    let rewards = RewardsContractClient::new(env, &rewards_addr);
+    let pool_addr = Address::generate(env);
+    let rewards_addr = Address::generate(env);
+    let adapter_addr = Address::generate(env);
+    env.register_at(
+        &adapter_addr,
+        BlendAdapter,
+        (&admin, &pool_addr, &blend_addr, &usdc_addr),
+    );
+    env.register_at(
+        &rewards_addr,
+        RewardsContract,
+        (&admin, &operator, &pool_addr),
+    );
+    env.register_at(
+        &pool_addr,
+        PoolContract,
+        (
+            &admin,
+            &operator,
+            &usdc_addr,
+            &treasury,
+            &rewards_addr,
+            &adapter_addr,
+        ),
+    );
+    let client = PoolContractClient::new(env, &pool_addr);
 
     env.mock_all_auths();
-
     blend_client.initialize(&usdc_addr, &blnd_addr);
-    adapter_client.initialize(&admin, &contract_id, &blend_addr, &usdc_addr);
-    rewards.initialize(&admin, &contract_id);
-    client.initialize(&admin, &usdc_addr, &rewards_addr, &50u32, &adapter_addr);
 
-    (client, admin, usdc_addr, usdc_admin, adapter_addr, blend_addr)
+    Stack {
+        client,
+        admin,
+        operator,
+        treasury,
+        stranger,
+        usdc_addr,
+        usdc_admin,
+        rewards_addr,
+        adapter_addr,
+        blend_addr,
+    }
 }
 
 fn territory_id(env: &Env) -> BytesN<32> {
     BytesN::random(env)
+}
+
+fn merchant_in(env: &Env, territory: &BytesN<32>) -> MerchantData {
+    MerchantData {
+        address: Address::generate(env),
+        name: String::from_str(env, "Cafe"),
+        territory_id: territory.clone(),
+        verified: true,
+        lat_e6: 0,
+        lng_e6: 0,
+        category: Symbol::new(env, "cafe"),
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Constructor
+// ─────────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn ct_ctor_01_config_returns_what_the_constructor_received() {
+    let env = Env::default();
+    let s = setup(&env);
+    assert_eq!(
+        s.client.config(),
+        PoolConfig {
+            admin: s.admin.clone(),
+            operator: s.operator.clone(),
+            asset: s.usdc_addr.clone(),
+            treasury: s.treasury.clone(),
+            rewards: s.rewards_addr.clone(),
+            yield_adapter: s.adapter_addr.clone(),
+            cushion_bps: 2_000,
+        }
+    );
+}
+
+/// Los seis argumentos del constructor, todos válidos y en su orden: admin, operador,
+/// activo, Treasury, Rewards y adapter.
+fn constructor_args(env: &Env) -> [Address; 6] {
+    core::array::from_fn(|_| Address::generate(env))
+}
+
+fn register_pool(env: &Env, args: &[Address; 6]) -> Address {
+    let [admin, operator, asset, treasury, rewards, yield_adapter] = args;
+    env.register(
+        PoolContract,
+        (admin, operator, asset, treasury, rewards, yield_adapter),
+    )
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #113)")] // InvalidOperator
+fn ct_ctor_02_rejects_an_operator_that_is_the_admin() {
+    let env = Env::default();
+    let mut args = constructor_args(&env);
+    args[1] = args[0].clone();
+    register_pool(&env, &args);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #114)")] // NotAContract
+fn ct_ctor_03_rejects_an_asset_that_is_not_a_contract() {
+    let env = Env::default();
+    let mut args = constructor_args(&env);
+    args[2] = account(&env, 1);
+    register_pool(&env, &args);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #114)")] // NotAContract
+fn ct_ctor_03_rejects_a_treasury_that_is_not_a_contract() {
+    let env = Env::default();
+    let mut args = constructor_args(&env);
+    args[3] = account(&env, 1);
+    register_pool(&env, &args);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #114)")] // NotAContract
+fn ct_ctor_03_rejects_a_rewards_that_is_not_a_contract() {
+    let env = Env::default();
+    let mut args = constructor_args(&env);
+    args[4] = account(&env, 1);
+    register_pool(&env, &args);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #114)")] // NotAContract
+fn ct_ctor_03_rejects_a_yield_adapter_that_is_not_a_contract() {
+    let env = Env::default();
+    let mut args = constructor_args(&env);
+    args[5] = account(&env, 1);
+    register_pool(&env, &args);
+}
+
+#[test]
+fn ct_ctor_03_admin_and_operator_can_be_accounts() {
+    let env = Env::default();
+    let mut args = constructor_args(&env);
+    args[0] = account(&env, 1);
+    args[1] = account(&env, 2);
+    let config = PoolContractClient::new(&env, &register_pool(&env, &args)).config();
+    assert_eq!(
+        (config.admin, config.operator),
+        (args[0].clone(), args[1].clone())
+    );
+}
+
+#[test]
+fn ct_ctor_04_there_is_no_initialize_and_no_set_yield_adapter() {
+    let env = Env::default();
+    let s = setup(&env);
+    // Control: así se llama a una función que sí existe.
+    let config = env.try_invoke_contract::<PoolConfig, Error>(
+        &s.client.address,
+        &Symbol::new(&env, "config"),
+        ().into_val(&env),
+    );
+    assert_eq!(config, Ok(Ok(s.client.config())));
+
+    // Los argumentos de v1. Con el contrato de v1 estas llamadas llegan a su función.
+    let initialize = env.try_invoke_contract::<Val, Error>(
+        &s.client.address,
+        &Symbol::new(&env, "initialize"),
+        (
+            &s.stranger,
+            &s.usdc_addr,
+            &s.rewards_addr,
+            50u32,
+            &s.adapter_addr,
+        )
+            .into_val(&env),
+    );
+    assert_eq!(initialize.unwrap_err(), Err(InvokeError::Abort));
+    let set_yield_adapter = env.try_invoke_contract::<Val, Error>(
+        &s.client.address,
+        &Symbol::new(&env, "set_yield_adapter"),
+        (&s.admin, &s.stranger).into_val(&env),
+    );
+    assert_eq!(set_yield_adapter.unwrap_err(), Err(InvokeError::Abort));
+
+    assert_eq!(s.client.config().admin, s.admin);
+    assert_eq!(s.client.config().yield_adapter, s.adapter_addr);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Roles
+// ─────────────────────────────────────────────────────────────────────────────
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Who {
+    Admin,
+    Operator,
+    Treasury,
+    Stranger,
+}
+
+const EVERYONE: [Who; 4] = [Who::Admin, Who::Operator, Who::Treasury, Who::Stranger];
+
+fn address_of(s: &Stack, who: Who) -> Address {
+    match who {
+        Who::Admin => s.admin.clone(),
+        Who::Operator => s.operator.clone(),
+        Who::Treasury => s.treasury.clone(),
+        Who::Stranger => s.stranger.clone(),
+    }
+}
+
+/// Lo que devuelve un intento: `Ok(())` si la llamada pasó; si no, su error.
+type Attempt = Result<(), Result<Error, InvokeError>>;
+
+/// Así falla una llamada sin la autorización que el contrato pide: la corta el host.
+const NO_AUTH: Result<Error, InvokeError> = Err(InvokeError::Abort);
+
+/// Repite `attempt` con cada dirección de `EVERYONE` como única firmante, cada vez en un
+/// entorno nuevo, y exige que pase con las de `allowed` y que con las demás falle con
+/// `denied`.
+fn assert_only(
+    allowed: &[Who],
+    denied: Result<Error, InvokeError>,
+    attempt: impl Fn(&Env, &Stack, &Address) -> Attempt,
+) {
+    for who in EVERYONE {
+        let env = Env::default();
+        let s = setup(&env);
+        let result = attempt(&env, &s, &address_of(&s, who));
+        if allowed.contains(&who) {
+            assert_eq!(result, Ok(()), "{who:?} tiene que poder");
+        } else {
+            assert_eq!(result, Err(denied), "{who:?} no puede");
+        }
+    }
+}
+
+#[test]
+fn ct_role_01_only_the_admin_sets_the_operator() {
+    assert_only(&[Who::Admin], NO_AUTH, |env, s, signer| {
+        let new_operator = Address::generate(env);
+        sign(
+            env,
+            signer,
+            &s.client.address,
+            "set_operator",
+            (&new_operator,).into_val(env),
+        );
+        s.client.try_set_operator(&new_operator).map(|r| r.unwrap())
+    });
+}
+
+#[test]
+fn ct_role_01_only_the_admin_sets_the_cushion() {
+    assert_only(&[Who::Admin], NO_AUTH, |env, s, signer| {
+        sign(
+            env,
+            signer,
+            &s.client.address,
+            "set_cushion_bps",
+            (1_000u32,).into_val(env),
+        );
+        let result = s.client.try_set_cushion_bps(&1_000u32);
+        let expected = if result.is_ok() { 1_000 } else { 2_000 };
+        assert_eq!(s.client.config().cushion_bps, expected);
+        result.map(|r| r.unwrap())
+    });
+}
+
+#[test]
+fn ct_role_01_only_the_operator_registers_territories() {
+    assert_only(&[Who::Operator], NO_AUTH, |env, s, signer| {
+        let id = territory_id(env);
+        let name = String::from_str(env, "Centro");
+        sign(
+            env,
+            signer,
+            &s.client.address,
+            "register_territory",
+            (&id, &name).into_val(env),
+        );
+        let result = s.client.try_register_territory(&id, &name);
+        let expected = if result.is_ok() { 1 } else { 0 };
+        assert_eq!(s.client.list_territories().len(), expected);
+        result.map(|r| r.unwrap())
+    });
+}
+
+#[test]
+fn ct_role_01_only_the_operator_registers_merchants() {
+    assert_only(&[Who::Operator], NO_AUTH, |env, s, signer| {
+        let id = territory_id(env);
+        s.client
+            .register_territory(&id, &String::from_str(env, "Centro"));
+        let merchant = merchant_in(env, &id);
+        sign(
+            env,
+            signer,
+            &s.client.address,
+            "register_merchant",
+            (merchant.clone(),).into_val(env),
+        );
+        let result = s.client.try_register_merchant(&merchant);
+        let expected = if result.is_ok() { 1 } else { 0 };
+        assert_eq!(s.client.list_merchants(&id).len(), expected);
+        result.map(|r| r.unwrap())
+    });
+}
+
+#[test]
+fn ct_role_01_only_the_treasury_withdraws() {
+    assert_only(&[Who::Treasury], NO_AUTH, |env, s, signer| {
+        let (id, _) = setup_territory_with_balance(env, &s.client, &s.usdc_admin);
+        let recipient = Address::generate(env);
+        sign(
+            env,
+            signer,
+            &s.client.address,
+            "withdraw_to",
+            (&id, &recipient, 1_000_000i128).into_val(env),
+        );
+        let result = s.client.try_withdraw_to(&id, &recipient, &1_000_000i128);
+        let expected = if result.is_ok() { 1_000_000 } else { 0 };
+        assert_eq!(
+            token::Client::new(env, &s.usdc_addr).balance(&recipient),
+            expected
+        );
+        assert_eq!(s.client.get_pool_balance(&id), 100_000_000 - expected);
+        result.map(|r| r.unwrap())
+    });
+}
+
+#[test]
+fn ct_role_01_only_operator_or_treasury_deposit_idle_funds() {
+    // Aquí quien llama se nombra a sí mismo en `caller`: a quien no tiene el rol lo rechaza
+    // el contrato, con su error.
+    assert_only(
+        &[Who::Operator, Who::Treasury],
+        Ok(Error::Unauthorized),
+        |env, s, signer| {
+            let (id, _) = setup_territory_with_balance(env, &s.client, &s.usdc_admin);
+            sign(
+                env,
+                signer,
+                &s.client.address,
+                "deposit_idle_to_vault",
+                (signer, &id, 30_000_000i128).into_val(env),
+            );
+            let result = s
+                .client
+                .try_deposit_idle_to_vault(signer, &id, &30_000_000i128);
+            let expected = if result.is_ok() { 30_000_000 } else { 0 };
+            assert_eq!(s.client.get_vault_shares(&id), expected);
+            result.map(|r| r.unwrap())
+        },
+    );
+}
+
+#[test]
+fn ct_role_01_only_operator_or_treasury_redeem_from_the_vault() {
+    assert_only(
+        &[Who::Operator, Who::Treasury],
+        Ok(Error::Unauthorized),
+        |env, s, signer| {
+            let (id, _) = setup_territory_with_balance(env, &s.client, &s.usdc_admin);
+            s.client
+                .deposit_idle_to_vault(&s.operator, &id, &30_000_000i128);
+            sign(
+                env,
+                signer,
+                &s.client.address,
+                "redeem_from_vault",
+                (signer, &id, 30_000_000i128).into_val(env),
+            );
+            let result = s.client.try_redeem_from_vault(signer, &id, &30_000_000i128);
+            let expected = if result.is_ok() { 0 } else { 30_000_000 };
+            assert_eq!(s.client.get_vault_shares(&id), expected);
+            result.map(|r| r.unwrap())
+        },
+    );
+}
+
+#[test]
+fn ct_role_02_naming_another_caller_does_not_lend_their_role() {
+    for named in [Who::Operator, Who::Treasury] {
+        let env = Env::default();
+        let s = setup(&env);
+        let (id, _) = setup_territory_with_balance(&env, &s.client, &s.usdc_admin);
+        s.client
+            .deposit_idle_to_vault(&s.operator, &id, &30_000_000i128);
+        let caller = address_of(&s, named);
+
+        // Firma un extraño, pero dice que quien llama es el operador (o el Treasury).
+        sign(
+            &env,
+            &s.stranger,
+            &s.client.address,
+            "deposit_idle_to_vault",
+            (&caller, &id, 10_000_000i128).into_val(&env),
+        );
+        assert_eq!(
+            s.client
+                .try_deposit_idle_to_vault(&caller, &id, &10_000_000i128),
+            Err(NO_AUTH),
+            "{named:?}"
+        );
+        sign(
+            &env,
+            &s.stranger,
+            &s.client.address,
+            "redeem_from_vault",
+            (&caller, &id, 30_000_000i128).into_val(&env),
+        );
+        assert_eq!(
+            s.client
+                .try_redeem_from_vault(&caller, &id, &30_000_000i128),
+            Err(NO_AUTH),
+            "{named:?}"
+        );
+        assert_eq!(s.client.get_vault_shares(&id), 30_000_000);
+    }
+}
+
+#[test]
+fn ct_role_03_set_operator_moves_the_role_and_says_so() {
+    let env = Env::default();
+    let s = setup(&env);
+    let new_operator = Address::generate(&env);
+    sign(
+        &env,
+        &s.admin,
+        &s.client.address,
+        "set_operator",
+        (&new_operator,).into_val(&env),
+    );
+    s.client.set_operator(&new_operator);
+    assert_eq!(
+        env.events().all(),
+        std::vec![OperatorSet {
+            operator: new_operator.clone()
+        }
+        .to_xdr(&env, &s.client.address)]
+    );
+    assert_eq!(s.client.config().operator, new_operator);
+    assert_eq!(s.client.config().admin, s.admin);
+
+    // El operador anterior ya no registra territorios; el nuevo sí.
+    let id = territory_id(&env);
+    let name = String::from_str(&env, "Centro");
+    for (signer, passes) in [(&s.operator, false), (&new_operator, true)] {
+        sign(
+            &env,
+            signer,
+            &s.client.address,
+            "register_territory",
+            (&id, &name).into_val(&env),
+        );
+        assert_eq!(s.client.try_register_territory(&id, &name).is_ok(), passes);
+    }
+}
+
+#[test]
+fn ct_role_04_the_admin_cannot_be_named_operator() {
+    let env = Env::default();
+    let s = setup(&env);
+    sign(
+        &env,
+        &s.admin,
+        &s.client.address,
+        "set_operator",
+        (&s.admin,).into_val(&env),
+    );
+    assert_eq!(
+        s.client.try_set_operator(&s.admin),
+        Err(Ok(Error::InvalidOperator))
+    );
+    assert_eq!(s.client.config().operator, s.operator);
+}
+
+#[test]
+fn ct_role_05_a_payment_needs_only_the_payer_and_reaches_rewards() {
+    let env = Env::default();
+    let s = setup(&env);
+    let id = territory_id(&env);
+    s.client
+        .register_territory(&id, &String::from_str(&env, "Centro"));
+    let merchant = merchant_in(&env, &id);
+    s.client.register_merchant(&merchant);
+    let payer = Address::generate(&env);
+    s.usdc_admin.mint(&payer, &1_000_000_000i128);
+
+    // 42_000_000 con aporte del 2 %: 41_790_000 al comercio, 840_000 al Pool y 210_000 de
+    // comisión de v1. Lo único que hay firmado es el pago del pagador con sus tres
+    // transferencias.
+    let transfer_args =
+        |to: &Address, amount: i128| -> Vec<Val> { (&payer, to, amount).into_val(&env) };
+    let transfers = [
+        MockAuthInvoke {
+            contract: &s.usdc_addr,
+            fn_name: "transfer",
+            args: transfer_args(&merchant.address, 41_790_000),
+            sub_invokes: &[],
+        },
+        MockAuthInvoke {
+            contract: &s.usdc_addr,
+            fn_name: "transfer",
+            args: transfer_args(&s.client.address, 840_000),
+            sub_invokes: &[],
+        },
+        MockAuthInvoke {
+            contract: &s.usdc_addr,
+            fn_name: "transfer",
+            args: transfer_args(&s.admin, 210_000),
+            sub_invokes: &[],
+        },
+    ];
+    env.mock_auths(&[MockAuth {
+        address: &payer,
+        invoke: &MockAuthInvoke {
+            contract: &s.client.address,
+            fn_name: "pay_merchant",
+            args: (&payer, &merchant.address, 42_000_000i128, 200u32).into_val(&env),
+            sub_invokes: &transfers,
+        },
+    }]);
+    s.client
+        .pay_merchant(&payer, &merchant.address, &42_000_000i128, &200u32);
+
+    // 840_000 de aporte son 8 puntos: Rewards aceptó al Pool por ser quien lo llama, sin
+    // ninguna autorización más.
+    let rewards = RewardsContractClient::new(&env, &s.rewards_addr);
+    assert_eq!(rewards.get_points(&payer), 8);
+    assert_eq!(s.client.get_pool_balance(&id), 840_000);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Errores
+// ─────────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn ct_err_01_error_numbers_are_in_the_100_series() {
+    let numbers = [
+        (Error::Unauthorized, 101),
+        (Error::TerritoryNotFound, 102),
+        (Error::MerchantNotFound, 104),
+        (Error::InvalidAmount, 106),
+        (Error::InsufficientLiquidity, 110),
+        (Error::InvalidBps, 111),
+        (Error::InvalidOperator, 113),
+        (Error::NotAContract, 114),
+        (Error::MerchantNotVerified, 115),
+        (Error::InvalidContributionBps, 116),
+    ];
+    for (error, number) in numbers {
+        assert_eq!(error as u32, number, "{error:?}");
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -332,31 +895,28 @@ fn territory_id(env: &Env) -> BytesN<32> {
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
-fn test_initialize_and_register_territory() {
+fn test_register_territory() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, _admin, _usdc, _usdc_admin, _adapter, _blend) = setup(&env);
+    let Stack { client, .. } = setup(&env);
 
     let bid = territory_id(&env);
-    let treasury = Address::generate(&env);
-    client.register_territory(&bid, &String::from_str(&env, "Centro Historico"), &treasury);
+    client.register_territory(&bid, &String::from_str(&env, "Centro Historico"));
 
     let territory = client.get_territory(&bid);
     assert_eq!(territory.pool_balance, 0);
     assert_eq!(territory.tx_count, 0);
     assert_eq!(territory.unique_payers, 0);
-    assert_eq!(territory.treasury_contract, treasury);
 }
 
 #[test]
 fn test_register_merchant_and_list() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, _admin, _usdc, _usdc_admin, _adapter, _blend) = setup(&env);
+    let Stack { client, .. } = setup(&env);
 
     let bid = territory_id(&env);
-    let treasury = Address::generate(&env);
-    client.register_territory(&bid, &String::from_str(&env, "Centro Historico"), &treasury);
+    client.register_territory(&bid, &String::from_str(&env, "Centro Historico"));
 
     let merchant_addr = Address::generate(&env);
     let merchant = MerchantData {
@@ -380,12 +940,16 @@ fn test_register_merchant_and_list() {
 fn test_pay_merchant_splits_correctly() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, _admin, usdc_addr, usdc_admin, _adapter, _blend) = setup(&env);
+    let Stack {
+        client,
+        usdc_addr,
+        usdc_admin,
+        ..
+    } = setup(&env);
     let usdc = token::Client::new(&env, &usdc_addr);
 
     let bid = territory_id(&env);
-    let treasury = Address::generate(&env);
-    client.register_territory(&bid, &String::from_str(&env, "Centro Historico"), &treasury);
+    client.register_territory(&bid, &String::from_str(&env, "Centro Historico"));
 
     let merchant_addr = Address::generate(&env);
     client.register_merchant(&MerchantData {
@@ -418,11 +982,12 @@ fn test_pay_merchant_splits_correctly() {
 fn test_unique_payers_counts_once() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, _admin, _usdc_addr, usdc_admin, _adapter, _blend) = setup(&env);
+    let Stack {
+        client, usdc_admin, ..
+    } = setup(&env);
 
     let bid = territory_id(&env);
-    let treasury = Address::generate(&env);
-    client.register_territory(&bid, &String::from_str(&env, "B"), &treasury);
+    client.register_territory(&bid, &String::from_str(&env, "B"));
 
     let merchant_addr = Address::generate(&env);
     client.register_merchant(&MerchantData {
@@ -450,12 +1015,16 @@ fn test_unique_payers_counts_once() {
 fn test_withdraw_only_by_treasury() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, _admin, usdc_addr, usdc_admin, _adapter, _blend) = setup(&env);
+    let Stack {
+        client,
+        usdc_addr,
+        usdc_admin,
+        ..
+    } = setup(&env);
     let usdc = token::Client::new(&env, &usdc_addr);
 
     let bid = territory_id(&env);
-    let treasury = Address::generate(&env);
-    client.register_territory(&bid, &String::from_str(&env, "B"), &treasury);
+    client.register_territory(&bid, &String::from_str(&env, "B"));
 
     let merchant_addr = Address::generate(&env);
     client.register_merchant(&MerchantData {
@@ -473,51 +1042,22 @@ fn test_withdraw_only_by_treasury() {
     client.pay_merchant(&payer, &merchant_addr, &100_000_000i128, &200u32);
 
     let recipient = Address::generate(&env);
-    client.withdraw_to(&treasury, &bid, &recipient, &1_000_000i128);
+    client.withdraw_to(&bid, &recipient, &1_000_000i128);
 
     assert_eq!(usdc.balance(&recipient), 1_000_000);
     assert_eq!(client.get_pool_balance(&bid), 1_000_000);
 }
 
 #[test]
-#[should_panic(expected = "Error(Contract, #3)")] // Unauthorized
-fn test_withdraw_rejects_non_treasury() {
-    let env = Env::default();
-    env.mock_all_auths();
-    let (client, _admin, _usdc, usdc_admin, _adapter, _blend) = setup(&env);
-
-    let bid = territory_id(&env);
-    let treasury = Address::generate(&env);
-    client.register_territory(&bid, &String::from_str(&env, "B"), &treasury);
-
-    let merchant_addr = Address::generate(&env);
-    client.register_merchant(&MerchantData {
-        address: merchant_addr.clone(),
-        name: String::from_str(&env, "M"),
-        territory_id: bid.clone(),
-        verified: true,
-        lat_e6: 0,
-        lng_e6: 0,
-        category: Symbol::new(&env, "cafe"),
-    });
-    let payer = Address::generate(&env);
-    usdc_admin.mint(&payer, &1_000_000_000i128);
-    client.pay_merchant(&payer, &merchant_addr, &100_000_000i128, &200u32);
-
-    let attacker = Address::generate(&env);
-    let recipient = Address::generate(&env);
-    client.withdraw_to(&attacker, &bid, &recipient, &1_000_000i128);
-}
-
-#[test]
 fn test_payment_emits_event() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, _admin, _usdc, usdc_admin, _adapter, _blend) = setup(&env);
+    let Stack {
+        client, usdc_admin, ..
+    } = setup(&env);
 
     let bid = territory_id(&env);
-    let treasury = Address::generate(&env);
-    client.register_territory(&bid, &String::from_str(&env, "B"), &treasury);
+    client.register_territory(&bid, &String::from_str(&env, "B"));
     let merchant_addr = Address::generate(&env);
     client.register_merchant(&MerchantData {
         address: merchant_addr.clone(),
@@ -545,10 +1085,9 @@ fn setup_territory_with_balance<'a>(
     env: &'a Env,
     client: &PoolContractClient<'a>,
     usdc_admin: &token::StellarAssetClient<'a>,
-) -> (BytesN<32>, Address, i128) {
-    let treasury = Address::generate(env);
+) -> (BytesN<32>, i128) {
     let bid = territory_id(env);
-    client.register_territory(&bid, &String::from_str(env, "Centro"), &treasury);
+    client.register_territory(&bid, &String::from_str(env, "Centro"));
 
     let merchant_addr = Address::generate(env);
     client.register_merchant(&MerchantData {
@@ -569,22 +1108,30 @@ fn setup_territory_with_balance<'a>(
     let balance = client.get_pool_balance(&bid);
     // aporte = 1_000_000_000 * 1_000 / 10_000 = 100_000_000
     assert_eq!(balance, 100_000_000);
-    (bid, treasury, balance)
+    (bid, balance)
 }
 
 #[test]
 fn test_deposit_to_vault_reduces_pool_balance_and_tracks_shares() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, admin, usdc_addr, usdc_admin, adapter_addr, blend_addr) = setup(&env);
+    let Stack {
+        client,
+        operator,
+        usdc_addr,
+        usdc_admin,
+        adapter_addr,
+        blend_addr,
+        ..
+    } = setup(&env);
     let usdc = token::Client::new(&env, &usdc_addr);
 
-    let (bid, _treasury, pool_initial) = setup_territory_with_balance(&env, &client, &usdc_admin);
+    let (bid, pool_initial) = setup_territory_with_balance(&env, &client, &usdc_admin);
     assert_eq!(pool_initial, 100_000_000);
 
     // Deposita la mitad (dentro del colchón por defecto de 20%: remaining=50% >= 20%).
     let to_deposit = 50_000_000i128;
-    client.deposit_idle_to_vault(&admin, &bid, &to_deposit);
+    client.deposit_idle_to_vault(&operator, &bid, &to_deposit);
 
     // Pool balance baja por `to_deposit`
     assert_eq!(client.get_pool_balance(&bid), 50_000_000);
@@ -609,19 +1156,25 @@ fn test_deposit_to_vault_reduces_pool_balance_and_tracks_shares() {
 fn test_redeem_from_vault_restores_pool_balance() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, admin, usdc_addr, usdc_admin, _adapter_addr, _blend_addr) = setup(&env);
+    let Stack {
+        client,
+        operator,
+        usdc_addr,
+        usdc_admin,
+        ..
+    } = setup(&env);
     let usdc = token::Client::new(&env, &usdc_addr);
 
-    let (bid, _treasury, _pool_initial) = setup_territory_with_balance(&env, &client, &usdc_admin);
+    let (bid, _pool_initial) = setup_territory_with_balance(&env, &client, &usdc_admin);
 
     // Deposita 80% (justo en el borde del colchón de 20%: remaining=20% == mínimo, permitido).
     let to_deposit = 80_000_000i128;
-    client.deposit_idle_to_vault(&admin, &bid, &to_deposit);
+    client.deposit_idle_to_vault(&operator, &bid, &to_deposit);
     assert_eq!(client.get_pool_balance(&bid), 20_000_000);
 
     // Rescata todas las shares
     let shares = client.get_vault_shares(&bid);
-    client.redeem_from_vault(&admin, &bid, &shares);
+    client.redeem_from_vault(&operator, &bid, &shares);
 
     // Pool recupera el USDC (1:1 ya que b_rate no cambió)
     assert_eq!(client.get_pool_balance(&bid), 100_000_000);
@@ -635,14 +1188,21 @@ fn test_redeem_from_vault_restores_pool_balance() {
 fn test_get_vault_value_reflects_yield() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, admin, usdc_addr, usdc_admin, _adapter_addr, blend_addr) = setup(&env);
+    let Stack {
+        client,
+        operator,
+        usdc_addr,
+        usdc_admin,
+        blend_addr,
+        ..
+    } = setup(&env);
     let usdc = token::Client::new(&env, &usdc_addr);
     let blend_client = MockBlendPoolClient::new(&env, &blend_addr);
 
-    let (bid, _treasury, _pool_initial) = setup_territory_with_balance(&env, &client, &usdc_admin);
+    let (bid, _pool_initial) = setup_territory_with_balance(&env, &client, &usdc_admin);
 
     // Deposita 50 USDC al adapter (dentro del colchón).
-    client.deposit_idle_to_vault(&admin, &bid, &50_000_000i128);
+    client.deposit_idle_to_vault(&operator, &bid, &50_000_000i128);
     let shares = client.get_vault_shares(&bid);
     assert_eq!(shares, 50_000_000); // 1:1 al b_rate inicial
 
@@ -657,7 +1217,7 @@ fn test_get_vault_value_reflects_yield() {
     assert_eq!(vault_value, 55_000_000);
 
     // Rescata y verifica que pool_balance sube por el yield
-    client.redeem_from_vault(&admin, &bid, &shares);
+    client.redeem_from_vault(&operator, &bid, &shares);
     // pool_balance = 50_000_000 (idle) + 55_000_000 (rescate con yield) = 105_000_000
     assert_eq!(client.get_pool_balance(&bid), 105_000_000);
 
@@ -669,51 +1229,47 @@ fn test_get_vault_value_reflects_yield() {
 fn test_deposit_by_treasury_also_allowed() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, _admin, _usdc_addr, usdc_admin, _adapter_addr, _blend_addr) = setup(&env);
+    let Stack {
+        client,
+        treasury,
+        usdc_admin,
+        ..
+    } = setup(&env);
 
-    let (bid, treasury, _pool_initial) = setup_territory_with_balance(&env, &client, &usdc_admin);
+    let (bid, _pool_initial) = setup_territory_with_balance(&env, &client, &usdc_admin);
 
-    // El treasury puede depositar al adapter, no solo el admin
+    // El treasury puede depositar al adapter, no solo el operador
     client.deposit_idle_to_vault(&treasury, &bid, &30_000_000i128);
     assert_eq!(client.get_pool_balance(&bid), 70_000_000);
     assert_eq!(client.get_vault_shares(&bid), 30_000_000);
 }
 
 #[test]
-#[should_panic(expected = "Error(Contract, #3)")] // Unauthorized
-fn test_deposit_rejects_unauthorized_caller() {
-    let env = Env::default();
-    env.mock_all_auths();
-    let (client, _admin, _usdc_addr, usdc_admin, _adapter_addr, _blend_addr) = setup(&env);
-
-    let (bid, _treasury, _pool_initial) = setup_territory_with_balance(&env, &client, &usdc_admin);
-
-    let attacker = Address::generate(&env);
-    client.deposit_idle_to_vault(&attacker, &bid, &10_000_000i128);
-}
-
-#[test]
-#[should_panic(expected = "Error(Contract, #7)")] // InvalidAmount
+#[should_panic(expected = "Error(Contract, #106)")] // InvalidAmount
 fn test_deposit_rejects_amount_exceeding_balance() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, admin, _usdc_addr, usdc_admin, _adapter_addr, _blend_addr) = setup(&env);
+    let Stack {
+        client,
+        operator,
+        usdc_admin,
+        ..
+    } = setup(&env);
 
-    let (bid, _treasury, pool_balance) = setup_territory_with_balance(&env, &client, &usdc_admin);
+    let (bid, pool_balance) = setup_territory_with_balance(&env, &client, &usdc_admin);
 
     // Intenta depositar más de lo que hay en el pool
-    client.deposit_idle_to_vault(&admin, &bid, &(pool_balance + 1));
+    client.deposit_idle_to_vault(&operator, &bid, &(pool_balance + 1));
 }
 
 #[test]
 fn test_vault_shares_zero_before_deposit() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, _admin, _usdc, _usdc_admin, _adapter, _blend) = setup(&env);
+    let Stack { client, .. } = setup(&env);
 
     let bid = territory_id(&env);
-    let treasury = Address::generate(&env);
-    client.register_territory(&bid, &String::from_str(&env, "B"), &treasury);
+    client.register_territory(&bid, &String::from_str(&env, "B"));
 
     assert_eq!(client.get_vault_shares(&bid), 0);
     assert_eq!(client.get_vault_value(&bid), 0);
@@ -726,12 +1282,17 @@ fn test_vault_shares_zero_before_deposit() {
 fn test_vault_deposit_emits_event() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, admin, _usdc_addr, usdc_admin, _adapter, _blend) = setup(&env);
+    let Stack {
+        client,
+        operator,
+        usdc_admin,
+        ..
+    } = setup(&env);
 
-    let (bid, _treasury, _balance) = setup_territory_with_balance(&env, &client, &usdc_admin);
+    let (bid, _balance) = setup_territory_with_balance(&env, &client, &usdc_admin);
 
     // Llama deposit y comprueba eventos de esa invocación
-    client.deposit_idle_to_vault(&admin, &bid, &10_000_000i128);
+    client.deposit_idle_to_vault(&operator, &bid, &10_000_000i128);
     let events = env.events().all();
     // Mínimo: vault_dep del pool + transfers del SAC + eventos del adapter
     assert!(!events.events().is_empty());
@@ -742,14 +1303,19 @@ fn test_vault_deposit_emits_event() {
 fn test_vault_redeem_emits_event() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, admin, _usdc_addr, usdc_admin, _adapter, _blend) = setup(&env);
+    let Stack {
+        client,
+        operator,
+        usdc_admin,
+        ..
+    } = setup(&env);
 
-    let (bid, _treasury, _balance) = setup_territory_with_balance(&env, &client, &usdc_admin);
-    client.deposit_idle_to_vault(&admin, &bid, &10_000_000i128);
+    let (bid, _balance) = setup_territory_with_balance(&env, &client, &usdc_admin);
+    client.deposit_idle_to_vault(&operator, &bid, &10_000_000i128);
 
     let shares = client.get_vault_shares(&bid);
     // Llama redeem y comprueba eventos de esa invocación
-    client.redeem_from_vault(&admin, &bid, &shares);
+    client.redeem_from_vault(&operator, &bid, &shares);
     let events = env.events().all();
     // Mínimo: vault_red del pool + transfer del SAC + evento del adapter
     assert!(!events.events().is_empty());
@@ -761,30 +1327,40 @@ fn test_vault_redeem_emits_event() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
-#[should_panic(expected = "Error(Contract, #10)")] // InsufficientLiquidity
+#[should_panic(expected = "Error(Contract, #110)")] // InsufficientLiquidity
 fn test_deposit_idle_to_vault_rejects_when_cushion_violated() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, admin, _usdc_addr, usdc_admin, _adapter_addr, _blend_addr) = setup(&env);
+    let Stack {
+        client,
+        operator,
+        usdc_admin,
+        ..
+    } = setup(&env);
 
-    let (bid, _treasury, _pool_initial) = setup_territory_with_balance(&env, &client, &usdc_admin);
+    let (bid, _pool_initial) = setup_territory_with_balance(&env, &client, &usdc_admin);
 
     // Total = 100_000_000. Depositar 81_000_000 deja 19_000_000 líquidos
     // (19% < 20% de colchón por defecto) — debe rechazarse.
-    client.deposit_idle_to_vault(&admin, &bid, &81_000_000i128);
+    client.deposit_idle_to_vault(&operator, &bid, &81_000_000i128);
 }
 
 #[test]
 fn test_deposit_idle_to_vault_exactly_at_cushion_boundary_ok() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, admin, _usdc_addr, usdc_admin, _adapter_addr, _blend_addr) = setup(&env);
+    let Stack {
+        client,
+        operator,
+        usdc_admin,
+        ..
+    } = setup(&env);
 
-    let (bid, _treasury, _pool_initial) = setup_territory_with_balance(&env, &client, &usdc_admin);
+    let (bid, _pool_initial) = setup_territory_with_balance(&env, &client, &usdc_admin);
 
     // Depositar 80_000_000 deja exactamente 20_000_000 (20%) — el borde
     // permitido (`>=`), no debe fallar.
-    client.deposit_idle_to_vault(&admin, &bid, &80_000_000i128);
+    client.deposit_idle_to_vault(&operator, &bid, &80_000_000i128);
     assert_eq!(client.get_pool_balance(&bid), 20_000_000);
 }
 
@@ -792,95 +1368,30 @@ fn test_deposit_idle_to_vault_exactly_at_cushion_boundary_ok() {
 fn test_set_cushion_bps_changes_threshold() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, admin, _usdc_addr, usdc_admin, _adapter_addr, _blend_addr) = setup(&env);
+    let Stack {
+        client,
+        operator,
+        usdc_admin,
+        ..
+    } = setup(&env);
 
-    let (bid, _treasury, _pool_initial) = setup_territory_with_balance(&env, &client, &usdc_admin);
+    let (bid, _pool_initial) = setup_territory_with_balance(&env, &client, &usdc_admin);
 
     // Con colchón 0, se puede depositar el 100% del fondo.
-    client.set_cushion_bps(&admin, &0u32);
-    client.deposit_idle_to_vault(&admin, &bid, &100_000_000i128);
+    client.set_cushion_bps(&0u32);
+    assert_eq!(client.config().cushion_bps, 0);
+    client.deposit_idle_to_vault(&operator, &bid, &100_000_000i128);
     assert_eq!(client.get_pool_balance(&bid), 0);
     assert_eq!(client.get_vault_shares(&bid), 100_000_000);
 }
 
 #[test]
-#[should_panic(expected = "Error(Contract, #12)")] // InvalidBps
+#[should_panic(expected = "Error(Contract, #111)")] // InvalidBps
 fn test_set_cushion_bps_rejects_over_10000() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, admin, _usdc_addr, _usdc_admin, _adapter_addr, _blend_addr) = setup(&env);
-    client.set_cushion_bps(&admin, &10_001u32);
-}
-
-#[test]
-#[should_panic(expected = "Error(Contract, #3)")] // Unauthorized
-fn test_set_cushion_bps_rejects_non_admin() {
-    let env = Env::default();
-    env.mock_all_auths();
-    let (client, _admin, _usdc_addr, _usdc_admin, _adapter_addr, _blend_addr) = setup(&env);
-    let attacker = Address::generate(&env);
-    client.set_cushion_bps(&attacker, &1_000u32);
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Tests de set_yield_adapter (F1)
-// ─────────────────────────────────────────────────────────────────────────────
-
-#[test]
-fn test_set_yield_adapter_allowed_when_no_positions() {
-    let env = Env::default();
-    env.mock_all_auths();
-    let (client, admin, usdc_addr, _usdc_admin, _adapter_addr, _blend_addr) = setup(&env);
-
-    // Sin ningún depósito previo (total_shares del adapter actual == 0):
-    // migrar a un nuevo adapter es libre.
-    let new_blend_addr = env.register(MockBlendPool, ());
-    let new_adapter_addr = env.register(BlendAdapter, ());
-    let new_adapter_client = BlendAdapterClient::new(&env, &new_adapter_addr);
-    new_adapter_client.initialize(&admin, &client.address, &new_blend_addr, &usdc_addr);
-
-    client.set_yield_adapter(&admin, &new_adapter_addr);
-}
-
-#[test]
-#[should_panic(expected = "Error(Contract, #11)")] // AdapterHasPositions
-fn test_set_yield_adapter_blocked_with_active_positions() {
-    let env = Env::default();
-    env.mock_all_auths();
-    let (client, admin, usdc_addr, usdc_admin, _adapter_addr, _blend_addr) = setup(&env);
-
-    let (bid, _treasury, _pool_initial) = setup_territory_with_balance(&env, &client, &usdc_admin);
-    client.deposit_idle_to_vault(&admin, &bid, &10_000_000i128);
-
-    // El adapter actual tiene posiciones activas (total_shares > 0) — migrar
-    // sin rescatar antes debe fallar.
-    let new_blend_addr = env.register(MockBlendPool, ());
-    let new_adapter_addr = env.register(BlendAdapter, ());
-    let new_adapter_client = BlendAdapterClient::new(&env, &new_adapter_addr);
-    new_adapter_client.initialize(&admin, &client.address, &new_blend_addr, &usdc_addr);
-
-    client.set_yield_adapter(&admin, &new_adapter_addr);
-}
-
-#[test]
-fn test_set_yield_adapter_allowed_after_full_redeem() {
-    let env = Env::default();
-    env.mock_all_auths();
-    let (client, admin, usdc_addr, usdc_admin, _adapter_addr, _blend_addr) = setup(&env);
-
-    let (bid, _treasury, _pool_initial) = setup_territory_with_balance(&env, &client, &usdc_admin);
-    client.deposit_idle_to_vault(&admin, &bid, &10_000_000i128);
-    let shares = client.get_vault_shares(&bid);
-    client.redeem_from_vault(&admin, &bid, &shares);
-    assert_eq!(client.get_vault_shares(&bid), 0);
-
-    // Tras rescatar todo (total_shares == 0), migrar debe funcionar.
-    let new_blend_addr = env.register(MockBlendPool, ());
-    let new_adapter_addr = env.register(BlendAdapter, ());
-    let new_adapter_client = BlendAdapterClient::new(&env, &new_adapter_addr);
-    new_adapter_client.initialize(&admin, &client.address, &new_blend_addr, &usdc_addr);
-
-    client.set_yield_adapter(&admin, &new_adapter_addr);
+    let Stack { client, .. } = setup(&env);
+    client.set_cushion_bps(&10_001u32);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -889,24 +1400,28 @@ fn test_set_yield_adapter_allowed_after_full_redeem() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
-#[should_panic(expected = "Error(Contract, #5)")] // InsufficientShares (del adapter)
+#[should_panic(expected = "Error(Contract, #502)")] // InsufficientShares (del adapter)
 fn test_redeem_from_vault_rejects_cross_territory_raid_through_pool() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, admin, _usdc_addr, usdc_admin, _adapter_addr, _blend_addr) = setup(&env);
+    let Stack {
+        client,
+        operator,
+        usdc_admin,
+        ..
+    } = setup(&env);
 
     // Territorio A deposita; Territorio B (sin fondos invertidos) intenta rescatar
     // shares que en realidad pertenecen a A. El adapter debe rechazarlo
     // aunque la posición conjunta en Blend sí tenga fondos suficientes.
-    let (bid_a, _treasury_a, _bal_a) = setup_territory_with_balance(&env, &client, &usdc_admin);
-    client.deposit_idle_to_vault(&admin, &bid_a, &50_000_000i128);
+    let (bid_a, _bal_a) = setup_territory_with_balance(&env, &client, &usdc_admin);
+    client.deposit_idle_to_vault(&operator, &bid_a, &50_000_000i128);
 
-    let treasury_b = Address::generate(&env);
     let bid_b = territory_id(&env);
-    client.register_territory(&bid_b, &String::from_str(&env, "Otro Territorio"), &treasury_b);
+    client.register_territory(&bid_b, &String::from_str(&env, "Otro Territorio"));
     assert_eq!(client.get_vault_shares(&bid_b), 0);
 
-    client.redeem_from_vault(&admin, &bid_b, &10_000_000i128);
+    client.redeem_from_vault(&operator, &bid_b, &10_000_000i128);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -918,7 +1433,7 @@ fn test_redeem_from_vault_rejects_cross_territory_raid_through_pool() {
 fn test_list_territories_empty_before_register() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, _admin, _usdc, _usdc_admin, _adapter, _blend) = setup(&env);
+    let Stack { client, .. } = setup(&env);
 
     let territories = client.list_territories();
     assert_eq!(territories.len(), 0);
@@ -929,16 +1444,15 @@ fn test_list_territories_empty_before_register() {
 fn test_list_territories_returns_all_in_order() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, _admin, _usdc, _usdc_admin, _adapter, _blend) = setup(&env);
+    let Stack { client, .. } = setup(&env);
 
     let bid1 = territory_id(&env);
     let bid2 = territory_id(&env);
     let bid3 = territory_id(&env);
-    let treasury = Address::generate(&env);
 
-    client.register_territory(&bid1, &String::from_str(&env, "Centro"), &treasury);
-    client.register_territory(&bid2, &String::from_str(&env, "Candelaria"), &treasury);
-    client.register_territory(&bid3, &String::from_str(&env, "Usaquen"), &treasury);
+    client.register_territory(&bid1, &String::from_str(&env, "Centro"));
+    client.register_territory(&bid2, &String::from_str(&env, "Candelaria"));
+    client.register_territory(&bid3, &String::from_str(&env, "Usaquen"));
 
     let territories = client.list_territories();
     assert_eq!(territories.len(), 3);
@@ -952,15 +1466,14 @@ fn test_list_territories_returns_all_in_order() {
 fn test_list_territories_no_duplicates_on_re_register() {
     let env = Env::default();
     env.mock_all_auths();
-    let (client, _admin, _usdc, _usdc_admin, _adapter, _blend) = setup(&env);
+    let Stack { client, .. } = setup(&env);
 
     let bid = territory_id(&env);
-    let treasury = Address::generate(&env);
 
     // Primer registro
-    client.register_territory(&bid, &String::from_str(&env, "Centro"), &treasury);
+    client.register_territory(&bid, &String::from_str(&env, "Centro"));
     // Re-registro del mismo id (sobreescribe nombre)
-    client.register_territory(&bid, &String::from_str(&env, "Centro v2"), &treasury);
+    client.register_territory(&bid, &String::from_str(&env, "Centro v2"));
 
     // El índice no debe tener duplicados
     let territories = client.list_territories();

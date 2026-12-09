@@ -18,7 +18,13 @@
 //!   6. Emite evento `execution`.
 //!
 //! Ver `docs/raiz_v2_spec_contratos.md` §Contrato 3.
+//!
+//! Quién puede qué (sección 4.1 del plan del SOW 2): `execute_proposal` no pide la
+//! autorización de nadie. El Pool y Governance aceptan las llamadas de los pasos 3 y 5
+//! porque quien los llama es este contrato, que es el Treasury que tienen guardado. El
+//! admin, el Pool y Governance los fija el constructor y ninguna función los cambia.
 
+use raiz_common::NotAContract;
 use soroban_sdk::{
     contract, contracterror, contractclient, contractimpl, contracttype, symbol_short, Address,
     Bytes, BytesN, Env, Vec,
@@ -66,24 +72,20 @@ mod governance_client {
     pub trait Governance {
         fn tally(env: Env, proposal_id: u64) -> ProposalStatus;
         fn get_proposal(env: Env, proposal_id: u64) -> Proposal;
-        fn mark_executed(env: Env, treasury_caller: Address, proposal_id: u64);
+        /// Solo el Treasury: Governance exige la autorización del que tiene guardado.
+        fn mark_executed(env: Env, proposal_id: u64);
     }
 }
 
 #[allow(dead_code)]
 #[contractclient(name = "PoolClient")]
 pub trait Pool {
-    fn withdraw_to(
-        env: Env,
-        caller: Address,
-        territory_id: BytesN<32>,
-        recipient: Address,
-        amount: i128,
-    );
+    /// Solo el Treasury: el Pool exige la autorización del que tiene guardado.
+    fn withdraw_to(env: Env, territory_id: BytesN<32>, recipient: Address, amount: i128);
     /// Lee las shares del vault que tiene este territorio (sin requerir auth).
     fn get_vault_shares(env: Env, territory_id: BytesN<32>) -> i128;
     /// Rescata todas las shares del vault de vuelta al pool_balance.
-    /// Solo puede llamar el admin o el treasury del territorio — Treasury pasa su propia Address.
+    /// Solo puede llamar el operador o el Treasury — Treasury pasa su propia Address.
     fn redeem_from_vault(env: Env, caller: Address, territory_id: BytesN<32>, shares: i128);
 }
 
@@ -95,9 +97,15 @@ pub trait Pool {
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
 pub enum Error {
-    NotInitialized = 1,
-    AlreadyInitialized = 2,
-    ProposalNotPassed = 3,
+    ProposalNotPassed = 301,
+    /// El Pool y Governance tienen que ser direcciones de contrato.
+    NotAContract = 302,
+}
+
+impl From<NotAContract> for Error {
+    fn from(_: NotAContract) -> Self {
+        Error::NotAContract
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -115,11 +123,23 @@ pub struct Execution {
     pub ref_hash: BytesN<32>,
 }
 
+/// Admin y referencias que fijó el constructor.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TreasuryConfig {
+    pub admin: Address,
+    pub pool: Address,
+    pub governance: Address,
+}
+
+// El admin se guarda con la clave de `raiz_common::Role`.
 #[contracttype]
 #[derive(Clone)]
 pub enum DataKey {
-    PoolContract,
-    GovernanceContract,
+    // El contrato Pool (instance): de donde sale el dinero de cada ejecución.
+    Pool,
+    // El contrato Governance (instance): quien dice si una propuesta pasó.
+    Governance,
     Execution(u64),
     ExecutionCount(BytesN<32>),     // contador por territorio (spec)
     TerritoryExecutions(BytesN<32>),   // índice execution_ids por territorio (para listar)
@@ -135,21 +155,24 @@ pub struct TreasuryContract;
 
 #[contractimpl]
 impl TreasuryContract {
-    /// Inicializa el contrato apuntando a Pool y Governance.
-    pub fn initialize(
+    /// Fija el admin y las referencias al Pool y a Governance. Se ejecuta una sola vez, al
+    /// desplegar.
+    pub fn __constructor(
         env: Env,
-        pool_contract: Address,
-        governance_contract: Address,
+        admin: Address,
+        pool: Address,
+        governance: Address,
     ) -> Result<(), Error> {
-        if env.storage().instance().has(&DataKey::PoolContract) {
-            return Err(Error::AlreadyInitialized);
-        }
+        // `pool` y `governance` son los IDs de esos contratos, calculados antes de
+        // desplegarlos (este contrato y ellos se referencian en círculo): solo se puede
+        // comprobar que son direcciones de contrato.
+        raiz_common::ensure_contract(&pool)?;
+        raiz_common::ensure_contract(&governance)?;
+        raiz_common::init_admin(&env, &admin);
+        env.storage().instance().set(&DataKey::Pool, &pool);
         env.storage()
             .instance()
-            .set(&DataKey::PoolContract, &pool_contract);
-        env.storage()
-            .instance()
-            .set(&DataKey::GovernanceContract, &governance_contract);
+            .set(&DataKey::Governance, &governance);
         env.storage()
             .persistent()
             .set(&DataKey::TotalExecutions, &0u64);
@@ -159,16 +182,8 @@ impl TreasuryContract {
     /// Ejecuta una propuesta aprobada. Trustless: cualquiera puede llamar.
     /// Si Governance dice que pasó, Treasury orquesta el resto.
     pub fn execute_proposal(env: Env, proposal_id: u64) -> Result<(), Error> {
-        let gov_addr: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::GovernanceContract)
-            .ok_or(Error::NotInitialized)?;
-        let pool_addr: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::PoolContract)
-            .ok_or(Error::NotInitialized)?;
+        let gov_addr = raiz_common::stored_address(&env, &DataKey::Governance);
+        let pool_addr = raiz_common::stored_address(&env, &DataKey::Pool);
 
         let governance = governance_client::GovernanceClient::new(&env, &gov_addr);
 
@@ -193,7 +208,6 @@ impl TreasuryContract {
 
         // Ahora pool_balance >= vault_yield + idle anterior; ejecuta el retiro.
         pool.withdraw_to(
-            &treasury_addr,
             &proposal.territory_id,
             &proposal.recipient,
             &proposal.amount,
@@ -238,7 +252,7 @@ impl TreasuryContract {
         env.storage().persistent().set(&index_key, &index);
 
         // 5. Marca la propuesta como Executed en Governance.
-        governance.mark_executed(&treasury_addr, &proposal_id);
+        governance.mark_executed(&proposal_id);
 
         // 6. Evento auditable.
         env.events().publish(
@@ -247,6 +261,14 @@ impl TreasuryContract {
         );
 
         Ok(())
+    }
+
+    pub fn config(env: Env) -> TreasuryConfig {
+        TreasuryConfig {
+            admin: raiz_common::admin(&env),
+            pool: raiz_common::stored_address(&env, &DataKey::Pool),
+            governance: raiz_common::stored_address(&env, &DataKey::Governance),
+        }
     }
 
     /// Devuelve todas las ejecuciones de un territorio (para el dashboard).

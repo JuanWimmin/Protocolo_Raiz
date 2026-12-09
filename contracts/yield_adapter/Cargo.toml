@@ -12,6 +12,8 @@ doctest = false
 
 [dependencies]
 soroban-sdk = { workspace = true }
+raiz-common = { path = "../raiz-common" }
 
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }
+raiz-common = { path = "../raiz-common", features = ["testutils"] }

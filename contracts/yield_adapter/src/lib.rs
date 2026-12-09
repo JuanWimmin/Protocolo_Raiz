@@ -8,11 +8,16 @@
 //! RAÍZ · Contrato `yield_adapter` — `BlendAdapter` (F1)
 //! --------------------------------------------------------
 //! El Pool NO conoce a Blend: conoce esta interfaz estándar (`deposit`,
-//! `withdraw`, `shares_of`, `total_shares`, `value_of`, `apy_hint`). Cambiar
-//! de fuente de yield es desplegar otro adapter + `Pool.set_yield_adapter`,
-//! no un re-deploy de Pool. Ver `docs/raiz_v2_spec_contratos.md` §Contrato 5.
+//! `withdraw`, `shares_of`, `total_shares`, `value_of`, `apy_hint`). El Pool y
+//! el adapter se referencian el uno al otro desde su constructor y ninguna
+//! función cambia esas referencias: cambiar de fuente de yield es un
+//! redespliegue. Ver `docs/raiz_v2_spec_contratos.md` §Contrato 5.
 //!
 //! Implementación 1: `BlendAdapter`, prestamista puro sobre Blend v2 testnet.
+//!
+//! Quién puede qué:
+//!   - Pool (contrato): `deposit` y `withdraw`.
+//!   - Admin: `claim_blnd`.
 //!
 //! ## Invariante de contabilidad
 //! `shares` ≡ bTokens de Blend, sin capa extra de contabilidad. La posición
@@ -58,6 +63,7 @@
 //! (`shares - burned`, siempre `>= 0`) queda acreditado al territorio, nunca se
 //! pierde ni se resta de otro territorio.
 
+use raiz_common::NotAContract;
 use soroban_sdk::{
     auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
     contract, contracterror, contractimpl, contracttype, symbol_short, vec, Address, BytesN, Env,
@@ -72,24 +78,39 @@ use soroban_sdk::{
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
 pub enum Error {
-    NotInitialized = 1,
-    AlreadyInitialized = 2,
-    Unauthorized = 3,
-    InvalidAmount = 4,
-    InsufficientShares = 5,
+    InvalidAmount = 501,
+    InsufficientShares = 502,
+    /// El Pool, el pool de Blend y el activo tienen que ser direcciones de contrato.
+    NotAContract = 503,
+}
+
+impl From<NotAContract> for Error {
+    fn from(_: NotAContract) -> Self {
+        Error::NotAContract
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Storage
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// Admin y referencias que fijó el constructor.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AdapterConfig {
+    pub admin: Address,
+    pub pool: Address,
+    pub blend_pool: Address,
+    pub asset: Address,
+}
+
+/// El admin se guarda con la clave de `raiz_common::Role`.
 #[contracttype]
 #[derive(Clone)]
 pub enum DataKey {
-    Admin,          // Address admin del protocolo (instance)
-    PoolContract,   // Address del Pool de RAÍZ — único autorizado a deposit/withdraw (instance)
-    BlendPool,      // Address del pool USDC de Blend v2 (instance)
-    UsdcToken,      // Address del USDC SAC de Blend (instance)
+    Pool,               // Address del Pool de RAÍZ — único autorizado a deposit/withdraw (instance)
+    BlendPool,          // Address del pool USDC de Blend v2 (instance)
+    Asset,              // Address del USDC SAC de Blend (instance)
     Shares(BytesN<32>), // territory_id -> bTokens del territorio (persistent)
     TotalShares,    // suma de bTokens de todos los territorios (instance)
 }
@@ -210,24 +231,23 @@ pub struct BlendAdapter;
 
 #[contractimpl]
 impl BlendAdapter {
-    /// Inicializa el adapter. Solo se llama una vez.
-    pub fn initialize(
+    /// Fija el admin y las referencias. Se ejecuta una sola vez, al desplegar.
+    pub fn __constructor(
         env: Env,
         admin: Address,
-        pool_contract: Address,
+        pool: Address,
         blend_pool: Address,
-        usdc_token: Address,
+        asset: Address,
     ) -> Result<(), Error> {
-        if env.storage().instance().has(&DataKey::Admin) {
-            return Err(Error::AlreadyInitialized);
-        }
-        admin.require_auth();
-        env.storage().instance().set(&DataKey::Admin, &admin);
-        env.storage()
-            .instance()
-            .set(&DataKey::PoolContract, &pool_contract);
+        // `pool` es el ID del Pool de RAÍZ, calculado antes de desplegarlo: de las tres
+        // referencias solo se puede comprobar que son direcciones de contrato.
+        raiz_common::ensure_contract(&pool)?;
+        raiz_common::ensure_contract(&blend_pool)?;
+        raiz_common::ensure_contract(&asset)?;
+        raiz_common::init_admin(&env, &admin);
+        env.storage().instance().set(&DataKey::Pool, &pool);
         env.storage().instance().set(&DataKey::BlendPool, &blend_pool);
-        env.storage().instance().set(&DataKey::UsdcToken, &usdc_token);
+        env.storage().instance().set(&DataKey::Asset, &asset);
         env.storage().instance().set(&DataKey::TotalShares, &0i128);
         Ok(())
     }
@@ -241,18 +261,16 @@ impl BlendAdapter {
     /// blend_pool, amount)` lo dispara Blend como sub-invocación DENTRO de
     /// `submit` — un frame más profundo que el invoker auth de este adapter
     /// no cubre automáticamente.
-    pub fn deposit(env: Env, caller: Address, territory_id: BytesN<32>, amount: i128) -> Result<i128, Error> {
-        caller.require_auth();
-        let pool_contract = Self::get_pool_contract(&env)?;
-        if caller != pool_contract {
-            return Err(Error::Unauthorized);
-        }
+    ///
+    /// Solo el Pool.
+    pub fn deposit(env: Env, territory_id: BytesN<32>, amount: i128) -> Result<i128, Error> {
+        raiz_common::require_auth_of(&env, &DataKey::Pool);
         if amount <= 0 {
             return Err(Error::InvalidAmount);
         }
 
-        let blend_pool_addr = Self::get_blend_pool(&env)?;
-        let usdc_addr = Self::get_usdc_token(&env)?;
+        let blend_pool_addr = Self::blend_pool(&env);
+        let usdc_addr = Self::asset(&env);
         let me = env.current_contract_address();
 
         let blend = blend_pool_client::Client::new(&env, &blend_pool_addr);
@@ -333,18 +351,15 @@ impl BlendAdapter {
     /// (`burned = before - after`), nunca esa fórmula, así que si Blend
     /// llegase a capear el retiro (posición insuficiente), `burned < shares`
     /// y el dust (`shares - burned`) queda acreditado al territorio.
+    ///
+    /// Solo el Pool.
     pub fn withdraw(
         env: Env,
-        caller: Address,
         territory_id: BytesN<32>,
         shares: i128,
         to: Address,
     ) -> Result<i128, Error> {
-        caller.require_auth();
-        let pool_contract = Self::get_pool_contract(&env)?;
-        if caller != pool_contract {
-            return Err(Error::Unauthorized);
-        }
+        raiz_common::require_auth_of(&env, &DataKey::Pool);
 
         let shares_key = DataKey::Shares(territory_id.clone());
         let territory_shares: i128 = env.storage().persistent().get(&shares_key).unwrap_or(0);
@@ -352,8 +367,8 @@ impl BlendAdapter {
             return Err(Error::InsufficientShares);
         }
 
-        let blend_pool_addr = Self::get_blend_pool(&env)?;
-        let usdc_addr = Self::get_usdc_token(&env)?;
+        let blend_pool_addr = Self::blend_pool(&env);
+        let usdc_addr = Self::asset(&env);
         let me = env.current_contract_address();
 
         let blend = blend_pool_client::Client::new(&env, &blend_pool_addr);
@@ -403,15 +418,11 @@ impl BlendAdapter {
     /// a Blend es segura igual (devuelve 0 si `get_reserve_emissions` es None,
     /// no lo exponemos aquí porque no lo necesitamos: `claim` en sí ya es
     /// no-op seguro si no hay nada que reclamar).
-    pub fn claim_blnd(env: Env, admin: Address, to: Address) -> Result<i128, Error> {
-        admin.require_auth();
-        let stored_admin = Self::get_admin(&env)?;
-        if admin != stored_admin {
-            return Err(Error::Unauthorized);
-        }
+    pub fn claim_blnd(env: Env, to: Address) -> Result<i128, Error> {
+        raiz_common::require_admin(&env);
 
-        let blend_pool_addr = Self::get_blend_pool(&env)?;
-        let usdc_addr = Self::get_usdc_token(&env)?;
+        let blend_pool_addr = Self::blend_pool(&env);
+        let usdc_addr = Self::asset(&env);
         let blend = blend_pool_client::Client::new(&env, &blend_pool_addr);
         let idx = blend.get_reserve(&usdc_addr).config.index;
         // reserve_token_id: dTokens = index*2, bTokens (supply/collateral) = index*2+1.
@@ -422,6 +433,15 @@ impl BlendAdapter {
     }
 
     // ── Lecturas puras (sin auth) ────────────────────────────────────────
+
+    pub fn config(env: Env) -> AdapterConfig {
+        AdapterConfig {
+            admin: raiz_common::admin(&env),
+            pool: raiz_common::stored_address(&env, &DataKey::Pool),
+            blend_pool: Self::blend_pool(&env),
+            asset: Self::asset(&env),
+        }
+    }
 
     pub fn shares_of(env: Env, territory_id: BytesN<32>) -> i128 {
         env.storage()
@@ -448,16 +468,8 @@ impl BlendAdapter {
         if shares == 0 {
             return 0;
         }
-        let blend_pool_addr: Address = match env.storage().instance().get(&DataKey::BlendPool) {
-            Some(a) => a,
-            None => return 0,
-        };
-        let usdc_addr: Address = match env.storage().instance().get(&DataKey::UsdcToken) {
-            Some(a) => a,
-            None => return 0,
-        };
-        let blend = blend_pool_client::Client::new(&env, &blend_pool_addr);
-        let reserve = blend.get_reserve(&usdc_addr);
+        let blend = blend_pool_client::Client::new(&env, &Self::blend_pool(&env));
+        let reserve = blend.get_reserve(&Self::asset(&env));
         shares * reserve.data.b_rate / SCALAR_12
     }
 
@@ -469,16 +481,8 @@ impl BlendAdapter {
     /// `pool/src/storage.rs` con curl el 2026-07-31 — campos exactos:
     /// `oracle, min_collateral, bstop_rate, status, max_positions`).
     pub fn apy_hint(env: Env) -> u32 {
-        let blend_pool_addr: Address = match env.storage().instance().get(&DataKey::BlendPool) {
-            Some(a) => a,
-            None => return 0,
-        };
-        let usdc_addr: Address = match env.storage().instance().get(&DataKey::UsdcToken) {
-            Some(a) => a,
-            None => return 0,
-        };
-        let blend = blend_pool_client::Client::new(&env, &blend_pool_addr);
-        let reserve = blend.get_reserve(&usdc_addr);
+        let blend = blend_pool_client::Client::new(&env, &Self::blend_pool(&env));
+        let reserve = blend.get_reserve(&Self::asset(&env));
         let cfg = reserve.config;
         let data = reserve.data;
 
@@ -519,32 +523,12 @@ impl BlendAdapter {
 
     // ── Internos ──────────────────────────────────────────────────────────
 
-    fn get_admin(env: &Env) -> Result<Address, Error> {
-        env.storage()
-            .instance()
-            .get(&DataKey::Admin)
-            .ok_or(Error::NotInitialized)
+    fn blend_pool(env: &Env) -> Address {
+        raiz_common::stored_address(env, &DataKey::BlendPool)
     }
 
-    fn get_pool_contract(env: &Env) -> Result<Address, Error> {
-        env.storage()
-            .instance()
-            .get(&DataKey::PoolContract)
-            .ok_or(Error::NotInitialized)
-    }
-
-    fn get_blend_pool(env: &Env) -> Result<Address, Error> {
-        env.storage()
-            .instance()
-            .get(&DataKey::BlendPool)
-            .ok_or(Error::NotInitialized)
-    }
-
-    fn get_usdc_token(env: &Env) -> Result<Address, Error> {
-        env.storage()
-            .instance()
-            .get(&DataKey::UsdcToken)
-            .ok_or(Error::NotInitialized)
+    fn asset(env: &Env) -> Address {
+        raiz_common::stored_address(env, &DataKey::Asset)
     }
 }
 

@@ -12,9 +12,11 @@ doctest = false
 
 [dependencies]
 soroban-sdk = { workspace = true }
+raiz-common = { path = "../raiz-common" }
 
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }
+raiz-common = { path = "../raiz-common", features = ["testutils"] }
 # Para tests integrados: registramos los 3 contratos hermanos en el env
 # de test y los wireamos como en producción.
 pool = { path = "../pool" }
