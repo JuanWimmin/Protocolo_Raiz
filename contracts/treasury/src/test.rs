@@ -15,7 +15,7 @@ extern crate std;
 
 use super::*;
 use governance::{GovernanceContract, GovernanceContractClient};
-use pool::{MerchantData, PoolContract, PoolContractClient};
+use pool::{PoolContract, PoolContractClient};
 use raiz_common::testutils::{account, events_of, sign, sign_nothing, wire_event};
 use rewards::RewardsContract;
 use soroban_sdk::{
@@ -371,17 +371,17 @@ fn setup_territory<'a>(
     s.pool
         .register_territory(&bid, &String::from_str(env, "Centro Historico"));
 
-    // Pool: registra un comercio verificado.
+    // Pool: registra un comercio, con su consentimiento (el hash del texto que aceptó).
     let merchant_addr = Address::generate(env);
-    s.pool.register_merchant(&MerchantData {
-        address: merchant_addr.clone(),
-        name: String::from_str(env, "Cafe Don Aurelio"),
-        territory_id: bid.clone(),
-        verified: true,
-        lat_e6: 4_598_000,
-        lng_e6: -74_075_000,
-        category: Symbol::new(env, "cafe"),
-    });
+    s.pool.register_merchant(
+        &merchant_addr,
+        &bid,
+        &String::from_str(env, "Cafe Don Aurelio"),
+        &Symbol::new(env, "cafe"),
+        &4_598,
+        &-74_075,
+        &BytesN::from_array(env, &[7u8; 32]),
+    );
 
     // Governance: registra admin del territorio + emite la credencial de N residentes.
     let territory_admin = Address::generate(env);
@@ -397,8 +397,10 @@ fn setup_territory<'a>(
     let payer = Address::generate(env);
     s.usdc_admin.mint(&payer, &10_000_000_000i128); // 1000 USDC
     // 1_000_000_000 stroops (100 USDC) con aporte 2% → 20_000_000 stroops (2 USDC) al pool.
-    s.pool
-        .pay_merchant(&payer, &merchant_addr, &1_000_000_000i128, &200u32);
+    let contribution = s
+        .pool
+        .pay_merchant(&payer, &merchant_addr, &1_000_000_000i128, &true);
+    assert_eq!(contribution, 20_000_000);
 
     (bid, residents)
 }

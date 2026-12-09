@@ -1,29 +1,24 @@
 #![no_std]
-// `env.events().publish()` está deprecado desde soroban-sdk 23 en favor de
-// `#[contractevent]`, pero migrar cambiaría el formato on-chain de los eventos
-// (topics/data derivados del struct) y rompería el dashboard de transparencia
-// y el parser Android. Se mantiene `publish()` intencionalmente.
-#![allow(deprecated)]
 
 //! RAÍZ · Contrato Pool
 //! ---------------------
-//! El corazón de los pagos. Recibe el pago, separa el monto base para el
-//! comercio y el aporte para el fondo comunitario, y llama
-//! cross-contract al contrato Rewards para acumular puntos.
+//! El corazón de los pagos. Un pago lleva el precio entero al comercio y, si el pagador lo
+//! elige, un aporte del 2 % al fondo del territorio del comercio; por ese aporte, Rewards le
+//! acumula puntos al pagador. No hay comisión: el contrato no mueve nada más.
 //!
 //! También gestiona el yield sobre fondos ociosos (F1): el operador o el
 //! Treasury pueden depositar los fondos ociosos (`deposit_idle_to_vault`) y
 //! rescatarlos (`redeem_from_vault`) a través del contrato `yield_adapter` —
 //! Pool NO conoce a Blend, solo la interfaz estándar del adapter. El yield
-//! queda en `pool_balance` tras el rescate. Los nombres
+//! queda en `pool_balance` tras el rescate. En los nombres
 //! `deposit_idle_to_vault`/`redeem_from_vault`/`get_vault_shares`/
-//! `get_vault_value` y los eventos `vault_dep`/`vault_red` se CONSERVAN por
-//! compatibilidad con Treasury, la app y el dashboard — "vault" ahora
+//! `get_vault_value` y en los eventos `vault_deposit`/`vault_redeem`, "vault"
 //! significa "la fuente de yield tras el adapter".
 //!
 //! Quién puede qué (sección 4.1 del plan del SOW 2):
 //!   - Admin: `set_operator` y `set_cushion_bps`.
 //!   - Operador: `register_territory` y `register_merchant`.
+//!   - El propio comercio o el operador: `deregister_merchant`.
 //!   - Treasury (contrato): `withdraw_to`.
 //!   - Operador o Treasury: `deposit_idle_to_vault` y `redeem_from_vault`.
 //!   - Pagador: `pay_merchant`.
@@ -32,40 +27,49 @@
 //!
 //! Convenciones:
 //!   - Montos en USDC se manejan como i128 en stroops (7 decimales). 1 USDC = 10_000_000.
-//!   - contribution_bps = basis points (200 = 2%).
-//!   - territory_id = BytesN<32>.
+//!   - contribution_bps = 200 (2 %). Es una constante: ninguna función la cambia.
+//!   - territory_id = BytesN<32>. Por convención, SHA-256 de "raiz/territory/<slug>".
+//!   - Coordenadas en milésimas de grado (`lat_e3`, `lng_e3`): una posición exacta no cabe.
 //!   - El token USDC se maneja vía su Stellar Asset Contract (SAC) usando la interfaz token.
+//!   - Los eventos no llevan al pagador. Los del token sí: el pago no es privado.
+//!   - Un comentario `///` sobre algo exportado (función, tipo, variante de error, evento)
+//!     viaja dentro del Wasm: una línea corta como mucho. El porqué va en comentarios `//`.
 
 use raiz_common::{NotAContract, OperatorIsAdmin};
 use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, symbol_short, token, Address, BytesN,
-    Env, String, Symbol, Vec,
+    contract, contracterror, contractevent, contractimpl, contracttype, panic_with_error, token,
+    unwrap::UnwrapOptimized, Address, BytesN, Env, String, Symbol, Vec,
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Errores
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Los nombres son los de la sección 4.2 del plan, más los dos del constructor. Los números
+// se exportan en `contracts/vectors/errors.json`: no se renumeran.
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
 pub enum Error {
-    // Los números que faltan en la serie (103, 105, 107 a 109 y 112) son de los errores de
-    // la sección 4.2 del plan que todavía no devuelve ninguna función: `TerritoryExists`,
-    // `MerchantExists`, `InvalidName`, `InvalidCoordinates`, `ConsentRequired` e `InvalidPage`.
     Unauthorized = 101,
     TerritoryNotFound = 102,
+    TerritoryExists = 103,
     MerchantNotFound = 104,
+    MerchantExists = 105,
     InvalidAmount = 106,
+    /// Un nombre tiene de 2 a 40 caracteres.
+    InvalidName = 107,
+    InvalidCoordinates = 108,
+    /// El consentimiento no puede ser 32 ceros.
+    ConsentRequired = 109,
     InsufficientLiquidity = 110,
     InvalidBps = 111,
+    /// `limit` no puede pasar de 50.
+    InvalidPage = 112,
     /// El operador no puede ser el admin.
     InvalidOperator = 113,
     /// El activo, el Treasury, Rewards y el adapter tienen que ser direcciones de contrato.
     NotAContract = 114,
-    // De v1. Se van cuando el pago y el comercio pasen a ser los de v2.
-    MerchantNotVerified = 115,
-    InvalidContributionBps = 116,
 }
 
 impl From<OperatorIsAdmin> for Error {
@@ -81,33 +85,39 @@ impl From<NotAContract> for Error {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Tipos de almacenamiento (espejo de RaizModels.kt)
+// Tipos de almacenamiento (sección 4.2 del plan)
 // ─────────────────────────────────────────────────────────────────────────────
 
+// `pool_balance` es lo que el fondo tiene líquido en este contrato; `total_collected`, todo
+// lo aportado desde el principio. No se cuentan pagadores: contarlos exigiría guardar en
+// cadena un registro por pagador (D-44).
 #[contracttype]
-#[derive(Clone)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TerritoryData {
     pub id: BytesN<32>,
     pub name: String,
     pub pool_balance: i128,
     pub total_collected: i128,
-    pub tx_count: u64,
-    pub unique_payers: u32,
+    pub payment_count: u64,
 }
 
+// Un comercio registrado está verificado, y uno dado de baja no existe: no hay bandera.
+// `consent` es el hash de la versión del texto de consentimiento que el comercio aceptó
+// (D-34): lo afirma el operador, no lo prueba una firma del comercio.
 #[contracttype]
-#[derive(Clone)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MerchantData {
     pub address: Address,
-    pub name: String,
     pub territory_id: BytesN<32>,
-    pub verified: bool,
-    pub lat_e6: i32,
-    pub lng_e6: i32,
+    pub name: String,
     pub category: Symbol,
+    pub lat_e3: i32,
+    pub lng_e3: i32,
+    pub consent: BytesN<32>,
+    pub registered_at: u64,
 }
 
-/// Roles y referencias que fijó el constructor, y el colchón vigente.
+/// Roles y referencias que fijó el constructor, el aporte y el colchón vigente.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PoolConfig {
@@ -117,6 +127,7 @@ pub struct PoolConfig {
     pub treasury: Address,
     pub rewards: Address,
     pub yield_adapter: Address,
+    pub contribution_bps: u32,
     pub cushion_bps: u32,
 }
 
@@ -141,16 +152,88 @@ pub enum DataKey {
     CushionBps,
     Territory(BytesN<32>),
     Merchant(Address),
-    // Índice de comercios por territorio, para list_merchants (alimenta el mapa)
+    // Índice de comercios por territorio, en orden de registro, para list_merchants
+    // (alimenta el mapa). Existe, vacío, desde que se registra el territorio.
     TerritoryMerchants(BytesN<32>),
-    // Set de pagadores que ya aportaron a un territorio (para unique_payers)
-    PayerSeen(BytesN<32>, Address),
-    // Índice global de territorios registrados (persistent Vec<BytesN<32>>).
-    // Alimentado por register_territory; permite que la app descubra territorios
-    // dinámicamente sin hardcodear la lista. Los territorios registrados ANTES
-    // de este cambio no aparecerán aquí hasta un re-seed que los vuelva a
-    // registrar. La app debe mantener fallback (deployments.json) mientras tanto.
+    // Índice global de territorios registrados (persistent Vec<BytesN<32>>), en orden
+    // de registro. Permite que la app descubra territorios sin llevar la lista escrita.
     AllTerritories,
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Eventos (sección 4.2 del plan)
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// El primer tema es el nombre del evento; los campos `#[topic]` son los temas siguientes y
+// el resto viaja en un mapa por nombre de campo. Ninguno lleva al pagador (D-21). El XDR
+// exacto de cada uno está en `contracts/vectors/events.json`.
+//
+// Los campos van sin `///`: ese comentario viajaría en el Wasm.
+
+#[contractevent(topics = ["payment_v2"])]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PaymentV2 {
+    #[topic]
+    pub territory: BytesN<32>,
+    #[topic]
+    pub merchant: Address,
+    pub asset: Address,
+    pub price: i128,
+    pub contribution: i128,
+    pub contribute: bool,
+}
+
+#[contractevent(topics = ["territory_registered"])]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TerritoryRegistered {
+    #[topic]
+    pub territory: BytesN<32>,
+    pub name: String,
+}
+
+// Sin el nombre del comercio: quien lo quiera lo lee con `get_merchant`.
+#[contractevent(topics = ["merchant_registered"])]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MerchantRegistered {
+    #[topic]
+    pub territory: BytesN<32>,
+    #[topic]
+    pub merchant: Address,
+    pub category: Symbol,
+    pub lat_e3: i32,
+    pub lng_e3: i32,
+    pub consent: BytesN<32>,
+}
+
+// `by_merchant` dice si la baja la pidió el propio comercio (si no, fue el operador).
+#[contractevent(topics = ["merchant_removed"])]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MerchantRemoved {
+    #[topic]
+    pub territory: BytesN<32>,
+    #[topic]
+    pub merchant: Address,
+    pub by_merchant: bool,
+}
+
+// `amount` es lo que salió del fondo líquido y `shares` lo que el adapter acreditó.
+#[contractevent(topics = ["vault_deposit"])]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VaultDeposit {
+    #[topic]
+    pub territory: BytesN<32>,
+    pub amount: i128,
+    pub shares: i128,
+}
+
+// `shares` es lo que se rescató y `amount` lo que volvió al fondo líquido.
+#[contractevent(topics = ["vault_redeem"])]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VaultRedeem {
+    #[topic]
+    pub territory: BytesN<32>,
+    pub amount: i128,
+    pub shares: i128,
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -212,12 +295,21 @@ mod yield_adapter_client {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const BPS_DENOMINATOR: i128 = 10_000;
-/// Colchón líquido por defecto: 20% del fondo del territorio nunca se invierte.
+// El aporte: 2 % del precio. Es una constante y no un dato guardado: no existe función que
+// lo cambie (D-20) y cambiarlo exige actualizar el contrato.
+const CONTRIBUTION_BPS: u32 = 200;
+// Colchón líquido por defecto: 20% del fondo del territorio nunca se invierte.
 const DEFAULT_CUSHION_BPS: u32 = 2_000;
-/// Comisión de protocolo de v1 (0,5 %), que v1 recibía al inicializar. El constructor de v2
-/// no la recibe, así que queda fija mientras el pago siga siendo el de v1: el pago de v2 no
-/// tiene comisión.
-const V1_PROTOCOL_FEE_BPS: i128 = 50;
+// Lo más que devuelve `list_merchants` en una llamada.
+const MAX_PAGE: u32 = 50;
+// Un nombre tiene de 2 a 40 caracteres. Se cuentan puntos de código de UTF-8, no bytes: los
+// nombres llevan tildes y eñes. Un punto de código ocupa 4 bytes como mucho.
+const NAME_MIN_CHARS: usize = 2;
+const NAME_MAX_CHARS: usize = 40;
+const NAME_MAX_BYTES: usize = 4 * NAME_MAX_CHARS;
+// Milésimas de grado: de −90° a 90° de latitud y de −180° a 180° de longitud.
+const MAX_LAT_E3: i32 = 90_000;
+const MAX_LNG_E3: i32 = 180_000;
 
 #[contract]
 pub struct PoolContract;
@@ -260,10 +352,10 @@ impl PoolContract {
         Ok(())
     }
 
-    /// Colchón líquido gobernable (default 2000 bps = 20%): fracción del
-    /// fondo del territorio que NUNCA se invierte, para que Treasury tenga
-    /// liquidez inmediata. Solo el admin.
+    /// Fija el colchón líquido, en bps. Solo el admin.
     pub fn set_cushion_bps(env: Env, bps: u32) -> Result<(), Error> {
+        // El colchón (por defecto 2000 bps = 20 %) es la fracción del fondo del territorio
+        // que nunca se invierte, para que el Treasury tenga liquidez inmediata.
         raiz_common::require_admin(&env);
         if bps > 10_000 {
             return Err(Error::InvalidBps);
@@ -272,142 +364,213 @@ impl PoolContract {
         Ok(())
     }
 
-    /// Registra un territorio. Solo el operador.
+    /// Registra un territorio nuevo. Solo el operador.
     pub fn register_territory(env: Env, id: BytesN<32>, name: String) -> Result<(), Error> {
         raiz_common::require_operator(&env);
 
+        // El nombre de un territorio es obligatorio; el de un comercio, no.
+        if name.is_empty() {
+            return Err(Error::InvalidName);
+        }
+        Self::check_name(&name)?;
+
+        // Nada se sobrescribe: registrar de nuevo un territorio le pondría el fondo a cero.
+        let key = DataKey::Territory(id.clone());
+        if env.storage().persistent().has(&key) {
+            return Err(Error::TerritoryExists);
+        }
         let territory = TerritoryData {
             id: id.clone(),
-            name,
+            name: name.clone(),
             pool_balance: 0,
             total_collected: 0,
-            tx_count: 0,
-            unique_payers: 0,
+            payment_count: 0,
         };
-        env.storage().persistent().set(&DataKey::Territory(id.clone()), &territory);
+        env.storage().persistent().set(&key, &territory);
 
-        // Actualiza el índice global de territorios para que la app los descubra
-        // dinámicamente. Evita duplicados: si el mismo id ya figura en la lista
-        // (re-registro del territorio), no se inserta de nuevo.
-        let mut all: Vec<BytesN<32>> = env
-            .storage()
-            .persistent()
-            .get(&DataKey::AllTerritories)
-            .unwrap_or(Vec::new(&env));
-        if !all.contains(&id) {
-            all.push_back(id.clone());
-            env.storage().persistent().set(&DataKey::AllTerritories, &all);
-        }
-
-        // Inicializa el índice de comercios vacío
-        let empty: Vec<Address> = Vec::new(&env);
+        let mut all = Self::territory_ids(&env);
+        all.push_back(id.clone());
         env.storage()
             .persistent()
-            .set(&DataKey::TerritoryMerchants(id), &empty);
+            .set(&DataKey::AllTerritories, &all);
+
+        // El índice de comercios nace vacío con el territorio: así existe para todo
+        // territorio de `AllTerritories`, tenga comercios o no.
+        env.storage().persistent().set(
+            &DataKey::TerritoryMerchants(id.clone()),
+            &Vec::<Address>::new(&env),
+        );
+
+        TerritoryRegistered {
+            territory: id,
+            name,
+        }
+        .publish(&env);
         Ok(())
     }
 
-    /// Registra y verifica un comercio. Solo el operador.
-    pub fn register_merchant(env: Env, data: MerchantData) -> Result<(), Error> {
+    /// Registra un comercio en un territorio. Solo el operador.
+    pub fn register_merchant(
+        env: Env,
+        merchant: Address,
+        territory_id: BytesN<32>,
+        name: String,
+        category: Symbol,
+        lat_e3: i32,
+        lng_e3: i32,
+        consent: BytesN<32>,
+    ) -> Result<(), Error> {
         raiz_common::require_operator(&env);
 
-        // El territorio debe existir
+        Self::check_name(&name)?;
+        if !(-MAX_LAT_E3..=MAX_LAT_E3).contains(&lat_e3)
+            || !(-MAX_LNG_E3..=MAX_LNG_E3).contains(&lng_e3)
+        {
+            return Err(Error::InvalidCoordinates);
+        }
+        if consent.to_array() == [0u8; 32] {
+            return Err(Error::ConsentRequired);
+        }
+
         if !env
             .storage()
             .persistent()
-            .has(&DataKey::Territory(data.territory_id.clone()))
+            .has(&DataKey::Territory(territory_id.clone()))
         {
             return Err(Error::TerritoryNotFound);
         }
-
-        env.storage()
-            .persistent()
-            .set(&DataKey::Merchant(data.address.clone()), &data);
-
-        // Añade al índice del territorio
-        let key = DataKey::TerritoryMerchants(data.territory_id.clone());
-        let mut list: Vec<Address> = env
-            .storage()
-            .persistent()
-            .get(&key)
-            .unwrap_or(Vec::new(&env));
-        if !list.contains(&data.address) {
-            list.push_back(data.address.clone());
-            env.storage().persistent().set(&key, &list);
+        // Nada se sobrescribe: para cambiar los datos de un comercio se lo da de baja y se
+        // lo registra de nuevo.
+        let key = DataKey::Merchant(merchant.clone());
+        if env.storage().persistent().has(&key) {
+            return Err(Error::MerchantExists);
         }
+
+        let data = MerchantData {
+            address: merchant.clone(),
+            territory_id: territory_id.clone(),
+            name,
+            category: category.clone(),
+            lat_e3,
+            lng_e3,
+            consent: consent.clone(),
+            registered_at: env.ledger().timestamp(),
+        };
+        env.storage().persistent().set(&key, &data);
+
+        // El índice es una sola entrada que se reescribe entera en cada alta y en cada baja,
+        // y una entrada de datos no pasa de 64 KiB: un territorio admite como mucho 1 486
+        // comercios de cuenta (G…); el alta siguiente aborta por límite de recursos. Medido
+        // con los límites de red de soroban-sdk 30: con 1 000 comercios el índice ocupa
+        // 44 012 B y cada alta escribe unos 45 KB.
+        let index_key = DataKey::TerritoryMerchants(territory_id.clone());
+        let mut index = Self::merchant_addresses(&env, &index_key);
+        index.push_back(merchant.clone());
+        env.storage().persistent().set(&index_key, &index);
+
+        MerchantRegistered {
+            territory: territory_id,
+            merchant,
+            category,
+            lat_e3,
+            lng_e3,
+            consent,
+        }
+        .publish(&env);
         Ok(())
     }
 
-    /// Pago principal: el pagador paga al comercio con aporte opcional.
-    ///
-    /// - `amount`: monto base en stroops USDC (lo que recibe el comercio menos fee).
-    /// - `contribution_bps`: aporte en basis points (200 = 2%). El aporte va al pool del territorio.
+    /// Da de baja un comercio. `caller` es el propio comercio o el operador.
+    pub fn deregister_merchant(env: Env, caller: Address, merchant: Address) -> Result<(), Error> {
+        let by_merchant = caller == merchant;
+        Self::require_operator_or(&env, &caller, &merchant)?;
+
+        let key = DataKey::Merchant(merchant.clone());
+        let data: MerchantData = env
+            .storage()
+            .persistent()
+            .get(&key)
+            .ok_or(Error::MerchantNotFound)?;
+        // Dado de baja, el comercio no existe: no se le puede pagar, no aparece en la lista
+        // y se puede volver a registrar.
+        env.storage().persistent().remove(&key);
+
+        let index_key = DataKey::TerritoryMerchants(data.territory_id.clone());
+        let mut index = Self::merchant_addresses(&env, &index_key);
+        // Quitarlo conserva el orden de los demás.
+        if let Some(position) = index.first_index_of(&merchant) {
+            index.remove(position);
+        }
+        env.storage().persistent().set(&index_key, &index);
+
+        MerchantRemoved {
+            territory: data.territory_id,
+            merchant,
+            by_merchant,
+        }
+        .publish(&env);
+        Ok(())
+    }
+
+    /// Paga al comercio y, con `contribute`, el 2 % al fondo. Devuelve el aporte.
     pub fn pay_merchant(
         env: Env,
         payer: Address,
         merchant: Address,
-        amount: i128,
-        contribution_bps: u32,
-    ) -> Result<(), Error> {
+        price: i128,
+        contribute: bool,
+    ) -> Result<i128, Error> {
+        // La firma del pagador cubre los cuatro argumentos y las transferencias que siguen:
+        // el contrato no confía en lo que la interfaz haya calculado.
         payer.require_auth();
 
-        if amount <= 0 {
+        if price <= 0 {
             return Err(Error::InvalidAmount);
         }
-        if contribution_bps > 10_000 {
-            return Err(Error::InvalidContributionBps);
-        }
 
-        // Carga el comercio
         let merchant_data: MerchantData = env
             .storage()
             .persistent()
             .get(&DataKey::Merchant(merchant.clone()))
             .ok_or(Error::MerchantNotFound)?;
-        if !merchant_data.verified {
-            return Err(Error::MerchantNotVerified);
-        }
-
-        let territory_id = merchant_data.territory_id.clone();
+        let territory_key = DataKey::Territory(merchant_data.territory_id.clone());
         let mut territory: TerritoryData = env
             .storage()
             .persistent()
-            .get(&DataKey::Territory(territory_id.clone()))
+            .get(&territory_key)
             .ok_or(Error::TerritoryNotFound)?;
 
-        // Calcula aporte y fee
-        let contribution: i128 = amount * (contribution_bps as i128) / BPS_DENOMINATOR;
-        let fee: i128 = amount * V1_PROTOCOL_FEE_BPS / BPS_DENOMINATOR;
-        let to_merchant: i128 = amount - fee;
+        // c = piso(P × 200 / 10 000). Con el aporte encendido y un precio de menos de 50
+        // stroops, c es 0: el pago vale y no hay segunda transferencia. Un precio tan grande
+        // que P × 200 no quepa en un i128 se rechaza.
+        let contribution = if contribute {
+            price
+                .checked_mul(CONTRIBUTION_BPS as i128)
+                .ok_or(Error::InvalidAmount)?
+                / BPS_DENOMINATOR
+        } else {
+            0
+        };
 
-        // Cliente del token USDC
-        let usdc = token::Client::new(&env, &Self::asset(&env));
-
-        // Transferencias:
-        //  1. pagador -> comercio (monto base menos fee)
-        usdc.transfer(&payer, &merchant, &to_merchant);
-        //  2. pagador -> este contrato (el aporte va al pool, custodiado por el contrato)
+        // Las dos únicas transferencias: el precio entero al comercio y el aporte al fondo,
+        // que custodia este contrato. Nada va al admin ni al operador.
+        let asset = Self::asset(&env);
+        let token = token::Client::new(&env, &asset);
+        token.transfer(&payer, &merchant, &price);
         if contribution > 0 {
-            let pool_addr = env.current_contract_address();
-            usdc.transfer(&payer, &pool_addr, &contribution);
-            territory.pool_balance += contribution;
-            territory.total_collected += contribution;
-        }
-        //  3. fee del protocolo -> admin (si aplica)
-        if fee > 0 {
-            usdc.transfer(&payer, &raiz_common::admin(&env), &fee);
+            token.transfer(&payer, &env.current_contract_address(), &contribution);
         }
 
-        // Actualiza estadísticas del territorio
-        territory.tx_count += 1;
-        let seen_key = DataKey::PayerSeen(territory_id.clone(), payer.clone());
-        if !env.storage().persistent().has(&seen_key) {
-            territory.unique_payers += 1;
-            env.storage().persistent().set(&seen_key, &true);
-        }
-        env.storage()
-            .persistent()
-            .set(&DataKey::Territory(territory_id.clone()), &territory);
+        territory.pool_balance = territory
+            .pool_balance
+            .checked_add(contribution)
+            .ok_or(Error::InvalidAmount)?;
+        territory.total_collected = territory
+            .total_collected
+            .checked_add(contribution)
+            .ok_or(Error::InvalidAmount)?;
+        territory.payment_count += 1;
+        env.storage().persistent().set(&territory_key, &territory);
 
         // Cross-contract: acumula puntos en Rewards (proporcional al aporte).
         // Rewards exige la autorización del Pool que tiene guardado; la da este
@@ -417,17 +580,21 @@ impl PoolContract {
             rewards.accrue_points(&payer, &contribution);
         }
 
-        // Evento
-        env.events().publish(
-            (symbol_short!("payment"), territory_id.clone()),
-            (payer, merchant, amount, contribution),
-        );
+        PaymentV2 {
+            territory: merchant_data.territory_id,
+            merchant,
+            asset,
+            price,
+            contribution,
+            contribute,
+        }
+        .publish(&env);
 
-        Ok(())
+        Ok(contribution)
     }
 
-    /// Transfiere fondos del pool a un beneficiario. Solo el Treasury.
-    /// Lo usa Treasury.execute_proposal tras un voto aprobado.
+    /// Paga del fondo del territorio a `recipient`. Solo el Treasury.
+    // Lo usa `Treasury.execute_proposal` tras un voto aprobado.
     pub fn withdraw_to(
         env: Env,
         territory_id: BytesN<32>,
@@ -459,27 +626,25 @@ impl PoolContract {
 
     // ── Yield sobre fondos ociosos (F1: vía yield_adapter) ──────────────────
 
-    /// Deposita fondos ociosos del pool en la fuente de yield vía el adapter.
-    ///
-    /// Solo puede llamar el operador O el Treasury: `caller` es quien de los dos llama.
-    ///
-    /// Flujo: `usdc.transfer(pool → adapter, amount)` — llamada DIRECTA al SAC
-    /// (invoker auth, sin `authorize_as_current_contract`: a diferencia de
-    /// DeFindex, aquí Pool mismo mueve los fondos, no el adapter) — seguido de
-    /// `adapter.deposit(territory_id, amount)`. El
-    /// `authorize_as_current_contract` para la sub-invocación a Blend vive
-    /// ahora DENTRO del adapter, no en Pool.
-    ///
-    /// Valida el colchón líquido ANTES de mover fondos: tras depositar, el
-    /// saldo idle restante del territorio debe seguir representando al menos
-    /// `cushion_bps` del valor total (idle + invertido).
+    /// Invierte fondos líquidos del territorio. `caller` es el operador o el Treasury.
+    //
+    // Flujo: `usdc.transfer(pool → adapter, amount)` — llamada DIRECTA al SAC
+    // (invoker auth, sin `authorize_as_current_contract`: a diferencia de
+    // DeFindex, aquí Pool mismo mueve los fondos, no el adapter) — seguido de
+    // `adapter.deposit(territory_id, amount)`. El
+    // `authorize_as_current_contract` para la sub-invocación a Blend vive
+    // ahora DENTRO del adapter, no en Pool.
+    //
+    // Valida el colchón líquido ANTES de mover fondos: tras depositar, el
+    // saldo idle restante del territorio debe seguir representando al menos
+    // `cushion_bps` del valor total (idle + invertido).
     pub fn deposit_idle_to_vault(
         env: Env,
         caller: Address,
         territory_id: BytesN<32>,
         amount: i128,
     ) -> Result<(), Error> {
-        Self::require_operator_or_treasury(&env, &caller)?;
+        Self::require_operator_or(&env, &caller, &Self::treasury(&env))?;
 
         let mut territory: TerritoryData = env
             .storage()
@@ -522,26 +687,27 @@ impl PoolContract {
             .persistent()
             .set(&DataKey::Territory(territory_id.clone()), &territory);
 
-        env.events().publish(
-            (symbol_short!("vault_dep"), territory_id),
-            (amount, shares),
-        );
+        VaultDeposit {
+            territory: territory_id,
+            amount,
+            shares,
+        }
+        .publish(&env);
         Ok(())
     }
 
-    /// Rescata shares de la fuente de yield vía el adapter de vuelta a
-    /// `pool_balance` (realizando el yield).
-    ///
-    /// Solo puede llamar el operador O el Treasury: `caller` es quien de los dos llama. El
-    /// adapter valida `shares <= shares_of(territory_id)` — corrige el bug
-    /// pre-F1 de rescatar shares contablemente ajenas a otro territorio.
+    /// Rescata shares de vuelta al fondo líquido. `caller` es el operador o el Treasury.
+    //
+    // El rescate realiza el yield: lo que vuelve se suma a `pool_balance`. El adapter valida
+    // `shares <= shares_of(territory_id)` — corrige el bug pre-F1 de rescatar shares
+    // contablemente ajenas a otro territorio.
     pub fn redeem_from_vault(
         env: Env,
         caller: Address,
         territory_id: BytesN<32>,
         shares: i128,
     ) -> Result<(), Error> {
-        Self::require_operator_or_treasury(&env, &caller)?;
+        Self::require_operator_or(&env, &caller, &Self::treasury(&env))?;
 
         let mut territory: TerritoryData = env
             .storage()
@@ -562,10 +728,12 @@ impl PoolContract {
             .persistent()
             .set(&DataKey::Territory(territory_id.clone()), &territory);
 
-        env.events().publish(
-            (symbol_short!("vault_red"), territory_id),
-            (shares, got),
-        );
+        VaultRedeem {
+            territory: territory_id,
+            amount: got,
+            shares,
+        }
+        .publish(&env);
         Ok(())
     }
 
@@ -579,6 +747,7 @@ impl PoolContract {
             treasury: Self::treasury(&env),
             rewards: Self::rewards(&env),
             yield_adapter: Self::yield_adapter(&env),
+            contribution_bps: CONTRIBUTION_BPS,
             cushion_bps: env
                 .storage()
                 .instance()
@@ -595,21 +764,21 @@ impl PoolContract {
             .unwrap_or(0)
     }
 
-    /// Shares que tiene este territorio en la fuente de yield (delega en el
-    /// adapter — Pool no guarda shares propias).
+    /// Shares del territorio en la fuente de yield.
+    // Delega en el adapter: el Pool no guarda shares propias.
     pub fn get_vault_shares(env: Env, territory_id: BytesN<32>) -> i128 {
         yield_adapter_client::Client::new(&env, &Self::yield_adapter(&env)).shares_of(&territory_id)
     }
 
-    /// Valor USDC actual de las shares del territorio (delega en el adapter).
+    /// Valor actual, en el activo, de las shares del territorio.
     pub fn get_vault_value(env: Env, territory_id: BytesN<32>) -> i128 {
         yield_adapter_client::Client::new(&env, &Self::yield_adapter(&env)).value_of(&territory_id)
     }
 
-    pub fn get_territory(env: Env, territory_id: BytesN<32>) -> Result<TerritoryData, Error> {
+    pub fn get_territory(env: Env, id: BytesN<32>) -> Result<TerritoryData, Error> {
         env.storage()
             .persistent()
-            .get(&DataKey::Territory(territory_id))
+            .get(&DataKey::Territory(id))
             .ok_or(Error::TerritoryNotFound)
     }
 
@@ -620,50 +789,87 @@ impl PoolContract {
             .ok_or(Error::MerchantNotFound)
     }
 
-    /// Lista los comercios de un territorio. Alimenta el mapa de Mapbox.
-    pub fn list_merchants(env: Env, territory_id: BytesN<32>) -> Vec<MerchantData> {
-        let addresses: Vec<Address> = env
-            .storage()
-            .persistent()
-            .get(&DataKey::TerritoryMerchants(territory_id))
-            .unwrap_or(Vec::new(&env));
-        let mut out: Vec<MerchantData> = Vec::new(&env);
-        for addr in addresses.iter() {
-            if let Some(m) = env
+    /// Comercios del territorio en orden de registro, desde `start`; `limit` <= 50.
+    pub fn list_merchants(
+        env: Env,
+        territory_id: BytesN<32>,
+        start: u32,
+        limit: u32,
+    ) -> Vec<MerchantData> {
+        // La firma de la sección 4.2 no devuelve `Result`: el rechazo sale por aquí, y quien
+        // llama lo ve igual, como el error 112 del contrato.
+        if limit > MAX_PAGE {
+            panic_with_error!(&env, Error::InvalidPage);
+        }
+        let index = Self::merchant_addresses(&env, &DataKey::TerritoryMerchants(territory_id));
+        // Una página más corta que `limit` es la última. Pasado el final no hay nada.
+        let end = start.saturating_add(limit).min(index.len());
+        let mut page: Vec<MerchantData> = Vec::new(&env);
+        for position in start..end {
+            // El índice y los comercios se escriben y se borran juntos: todo el que está en
+            // el índice existe.
+            let merchant: MerchantData = env
                 .storage()
                 .persistent()
-                .get::<DataKey, MerchantData>(&DataKey::Merchant(addr))
-            {
-                out.push_back(m);
-            }
+                .get(&DataKey::Merchant(index.get_unchecked(position)))
+                .unwrap_optimized();
+            page.push_back(merchant);
         }
-        out
+        page
     }
 
-    /// Devuelve todos los `territory_id` registrados, en orden de inserción.
-    /// Solo lectura, sin autenticación. Permite que la app descubra territorios
-    /// dinámicamente sin hardcodear la lista en el cliente.
-    ///
-    /// NOTA: los territorios registrados ANTES de que se añadiera `DataKey::AllTerritories`
-    /// (este cambio) no aparecerán hasta un re-despliegue + re-seed. La app debe
-    /// mantener un fallback (deployments.json / lista hardcodeada) mientras tanto.
+    /// Los territorios registrados, en orden de registro.
+    // Permite que la app descubra los territorios sin llevar la lista escrita.
     pub fn list_territories(env: Env) -> Vec<BytesN<32>> {
-        env.storage()
-            .persistent()
-            .get(&DataKey::AllTerritories)
-            .unwrap_or(Vec::new(&env))
+        Self::territory_ids(&env)
     }
 
     // ── Internos ──────────────────────────────────────────────────────────
 
     /// Para las funciones que admiten a dos direcciones: `caller` tiene que ser el operador
-    /// o el Treasury, y haber autorizado la llamada.
-    fn require_operator_or_treasury(env: &Env, caller: &Address) -> Result<(), Error> {
-        if *caller != raiz_common::operator(env) && *caller != Self::treasury(env) {
+    /// u `other`, y haber autorizado la llamada.
+    fn require_operator_or(env: &Env, caller: &Address, other: &Address) -> Result<(), Error> {
+        if caller != other && *caller != raiz_common::operator(env) {
             return Err(Error::Unauthorized);
         }
         caller.require_auth();
         Ok(())
+    }
+
+    /// Acepta un nombre vacío o de 2 a 40 caracteres. No comprueba que sea UTF-8 bien
+    /// formado: cuenta los bytes que empiezan un punto de código.
+    fn check_name(name: &String) -> Result<(), Error> {
+        let len = name.len() as usize;
+        if len == 0 {
+            return Ok(());
+        }
+        if len > NAME_MAX_BYTES {
+            return Err(Error::InvalidName);
+        }
+        let mut buffer = [0u8; NAME_MAX_BYTES];
+        let bytes = &mut buffer[..len];
+        name.copy_into_slice(bytes);
+        // En UTF-8, los bytes de continuación son los que empiezan por `10`.
+        let chars = bytes.iter().filter(|byte| **byte & 0xC0 != 0x80).count();
+        if (NAME_MIN_CHARS..=NAME_MAX_CHARS).contains(&chars) {
+            Ok(())
+        } else {
+            Err(Error::InvalidName)
+        }
+    }
+
+    fn territory_ids(env: &Env) -> Vec<BytesN<32>> {
+        env.storage()
+            .persistent()
+            .get(&DataKey::AllTerritories)
+            .unwrap_or(Vec::new(env))
+    }
+
+    fn merchant_addresses(env: &Env, index_key: &DataKey) -> Vec<Address> {
+        env.storage()
+            .persistent()
+            .get(index_key)
+            .unwrap_or(Vec::new(env))
     }
 
     fn asset(env: &Env) -> Address {

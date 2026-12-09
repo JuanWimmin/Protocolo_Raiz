@@ -1,0 +1,116 @@
+//! Los vectores de los contratos (7.2.4 del plan del SOW 2): lo que emiten de verdad, en JSON,
+//! para que el relayer y la app prueben sus decodificadores contra la misma fuente.
+//!
+//! Cada test genera un documento en memoria ejercitando los contratos y lo compara con el
+//! archivo versionado de `contracts/vectors/`. Si difieren, falla; con `UPDATE_VECTORS=1`, lo
+//! reescribe. Desde `contracts/`:
+//!
+//! ```text
+//! UPDATE_VECTORS=1 cargo test -p raiz-vectors
+//! ```
+//!
+//! Un módulo por contrato: cada uno aporta sus errores a `errors.json` y sus ejemplos a
+//! `events.json`; el del Pool, además, los pagos de `payment_v2.json`. `stage` es el escenario
+//! común (red, activo, territorio y direcciones) y `json`, cómo se escribe.
+
+mod governance;
+mod json;
+mod pool;
+mod rewards;
+mod stage;
+mod treasury;
+mod yield_adapter;
+
+use json::{obj, string, strings, Json};
+use std::path::Path;
+
+#[test]
+fn payment_v2_json() {
+    check("payment_v2.json", pool::payment_v2());
+}
+
+#[test]
+fn events_json() {
+    let mut events = pool::events();
+    events.extend(governance::events());
+    events.extend(treasury::events());
+    events.extend(rewards::events());
+    events.extend(yield_adapter::events());
+    let (addresses, territory) = pool::events_header();
+    check(
+        "events.json",
+        obj([
+            ("schema", string("raiz-vectors/events/1")),
+            (
+                "notes",
+                strings(&[
+                    "Generado por el test `vectors` de contracts/vectors con los contratos de verdad. No se edita a mano: UPDATE_VECTORS=1 cargo test -p raiz-vectors.",
+                    "Un ejemplo de cada evento del Pool, con la llamada que lo emite, en el orden en que salen de un mismo despliegue.",
+                    "Cada evento va como lo entrega getEvents del RPC: cada tema y los datos en XDR base64 de un ScVal. topics y data.fields son lo mismo ya decodificado; el primer tema es el nombre del evento.",
+                    "Los i128 y u64 van como cadenas; las direcciones como G… o C…; los BytesN<32>, en hexadecimal.",
+                    "El activo es el USDC de Blend en testnet, con su dirección real. Las demás direcciones salen de SHA-256(\"raiz/vectors/<rol>\") como clave pública (G…) o ID de contrato (C…): nadie tiene su clave privada. El territorio es SHA-256(\"raiz/territory/la-candelaria\") (4.6).",
+                ]),
+            ),
+            ("network_passphrase", string(stage::NETWORK_PASSPHRASE)),
+            ("addresses", addresses),
+            ("territory", territory),
+            ("events", Json::Arr(events)),
+        ]),
+    );
+}
+
+#[test]
+fn errors_json() {
+    check(
+        "errors.json",
+        obj([
+            ("schema", string("raiz-vectors/errors/1")),
+            (
+                "notes",
+                strings(&[
+                    "Generado por el test `vectors` de contracts/vectors. No se edita a mano: UPDATE_VECTORS=1 cargo test -p raiz-vectors.",
+                    "Nombre y número de cada error de los cinco contratos, sacados de la especificación que viaja en su Wasm. En cadena, un error llega como Error(Contract, #número), y el número se lee según el contrato que lo devolvió.",
+                    "Una variante nueva hace fallar el test hasta que se regenera este archivo.",
+                ]),
+            ),
+            (
+                "contracts",
+                obj([
+                    ("pool", pool::errors()),
+                    ("governance", governance::errors()),
+                    ("treasury", treasury::errors()),
+                    ("rewards", rewards::errors()),
+                    ("yield_adapter", yield_adapter::errors()),
+                ]),
+            ),
+        ]),
+    );
+}
+
+/// Compara el documento generado con el archivo versionado, o lo escribe si
+/// `UPDATE_VECTORS=1`.
+fn check(file: &str, document: Json) {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(file);
+    let generated = document.render();
+    if std::env::var("UPDATE_VECTORS").as_deref() == Ok("1") {
+        std::fs::write(&path, &generated).unwrap();
+        return;
+    }
+    // Sin depender del fin de línea con que el archivo esté en disco.
+    let stored = std::fs::read_to_string(&path)
+        .unwrap_or_default()
+        .replace("\r\n", "\n");
+    if stored != generated {
+        let line = stored
+            .lines()
+            .zip(generated.lines())
+            .position(|(stored, generated)| stored != generated)
+            .unwrap_or_else(|| stored.lines().count().min(generated.lines().count()))
+            + 1;
+        panic!(
+            "contracts/vectors/{file} no coincide con lo que emiten los contratos (primera \
+             diferencia en la línea {line}). Si el cambio es el esperado, regenera los vectores \
+             desde contracts/ con `UPDATE_VECTORS=1 cargo test -p raiz-vectors` y revisa el diff."
+        );
+    }
+}

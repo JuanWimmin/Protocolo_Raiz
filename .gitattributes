@@ -18,3 +18,7 @@
 # Scripts de shell siempre LF (se ejecutan en bash/CI)
 *.sh text eol=lf
 gradlew text eol=lf
+
+# Vectores de los contratos: el relayer y la app los copian con su SHA-256, que tiene que ser
+# el mismo en Windows y en Linux.
+contracts/vectors/*.json text eol=lf
