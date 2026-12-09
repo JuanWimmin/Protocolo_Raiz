@@ -321,7 +321,7 @@ fn setup<'a>(env: &'a Env) -> Stack<'a> {
     }
 }
 
-fn barrio_id(env: &Env) -> BytesN<32> {
+fn territory_id(env: &Env) -> BytesN<32> {
     BytesN::random(env)
 }
 
@@ -347,7 +347,7 @@ fn test_initialize_rejects_double_init() {
 fn test_deposit_happy_path() {
     let env = Env::default();
     let s = setup(&env);
-    let bid = barrio_id(&env);
+    let bid = territory_id(&env);
 
     // Simula que Pool ya transfirió el USDC al adapter antes de llamar deposit.
     s.usdc_admin.mint(&s.client.address, &100_000_000i128);
@@ -365,7 +365,7 @@ fn test_deposit_happy_path() {
 fn test_deposit_rejects_non_pool_caller() {
     let env = Env::default();
     let s = setup(&env);
-    let bid = barrio_id(&env);
+    let bid = territory_id(&env);
     s.usdc_admin.mint(&s.client.address, &10_000_000i128);
 
     let attacker = Address::generate(&env);
@@ -377,16 +377,16 @@ fn test_deposit_rejects_non_pool_caller() {
 fn test_deposit_rejects_invalid_amount() {
     let env = Env::default();
     let s = setup(&env);
-    let bid = barrio_id(&env);
+    let bid = territory_id(&env);
     s.client.deposit(&s.pool, &bid, &0i128);
 }
 
 #[test]
-fn test_total_shares_equals_sum_of_barrios() {
+fn test_total_shares_equals_sum_of_territories() {
     let env = Env::default();
     let s = setup(&env);
-    let bid_a = barrio_id(&env);
-    let bid_b = barrio_id(&env);
+    let bid_a = territory_id(&env);
+    let bid_b = territory_id(&env);
     s.usdc_admin.mint(&s.client.address, &150_000_000i128);
 
     s.client.deposit(&s.pool, &bid_a, &100_000_000i128);
@@ -403,7 +403,7 @@ fn test_total_shares_equals_sum_of_barrios() {
 fn test_deposit_emits_supply_event() {
     let env = Env::default();
     let s = setup(&env);
-    let bid = barrio_id(&env);
+    let bid = territory_id(&env);
     s.usdc_admin.mint(&s.client.address, &10_000_000i128);
 
     s.client.deposit(&s.pool, &bid, &10_000_000i128);
@@ -419,7 +419,7 @@ fn test_deposit_emits_supply_event() {
 fn test_withdraw_happy_path() {
     let env = Env::default();
     let s = setup(&env);
-    let bid = barrio_id(&env);
+    let bid = territory_id(&env);
     s.usdc_admin.mint(&s.client.address, &100_000_000i128);
     s.client.deposit(&s.pool, &bid, &100_000_000i128);
 
@@ -436,11 +436,11 @@ fn test_withdraw_happy_path() {
 /// B no tiene shares propias — debe fallar, nunca dejar `Shares(B)` negativo.
 #[test]
 #[should_panic(expected = "Error(Contract, #5)")] // InsufficientShares
-fn test_withdraw_rejects_cross_barrio_raid() {
+fn test_withdraw_rejects_cross_territory_raid() {
     let env = Env::default();
     let s = setup(&env);
-    let bid_a = barrio_id(&env);
-    let bid_b = barrio_id(&env);
+    let bid_a = territory_id(&env);
+    let bid_b = territory_id(&env);
 
     s.usdc_admin.mint(&s.client.address, &100_000_000i128);
     s.client.deposit(&s.pool, &bid_a, &100_000_000i128);
@@ -455,7 +455,7 @@ fn test_withdraw_rejects_cross_barrio_raid() {
 fn test_withdraw_rejects_more_than_own_shares() {
     let env = Env::default();
     let s = setup(&env);
-    let bid = barrio_id(&env);
+    let bid = territory_id(&env);
     s.usdc_admin.mint(&s.client.address, &50_000_000i128);
     s.client.deposit(&s.pool, &bid, &50_000_000i128);
 
@@ -468,7 +468,7 @@ fn test_withdraw_rejects_more_than_own_shares() {
 fn test_withdraw_rejects_zero_shares() {
     let env = Env::default();
     let s = setup(&env);
-    let bid = barrio_id(&env);
+    let bid = territory_id(&env);
     let to = Address::generate(&env);
     s.client.withdraw(&s.pool, &bid, &0i128, &to);
 }
@@ -478,7 +478,7 @@ fn test_withdraw_rejects_zero_shares() {
 fn test_withdraw_rejects_non_pool_caller() {
     let env = Env::default();
     let s = setup(&env);
-    let bid = barrio_id(&env);
+    let bid = territory_id(&env);
     s.usdc_admin.mint(&s.client.address, &10_000_000i128);
     s.client.deposit(&s.pool, &bid, &10_000_000i128);
 
@@ -492,12 +492,12 @@ fn test_withdraw_rejects_non_pool_caller() {
 /// `amount = floor(shares*b_rate/1e12)` y quemar `ceil(amount*1e12/b_rate)`
 /// da SIEMPRE `burned == shares` exactamente, incluso con un `b_rate`
 /// "feo" (no múltiplo de las cantidades involucradas) y montos pequeños.
-/// El barrio no pierde ni retiene shares de más — cero dust perdido.
+/// El territorio no pierde ni retiene shares de más — cero dust perdido.
 #[test]
 fn test_withdraw_burn_matches_shares_exactly_no_dust_lost() {
     let env = Env::default();
     let s = setup(&env);
-    let bid = barrio_id(&env);
+    let bid = territory_id(&env);
 
     s.blend.set_b_rate(&1_333_333_333_333i128); // 1.333...
     s.usdc_admin.mint(&s.client.address, &1_000_000_000i128);
@@ -526,7 +526,7 @@ fn test_withdraw_burn_matches_shares_exactly_no_dust_lost() {
 fn test_value_of_and_shares_of_zero_initially() {
     let env = Env::default();
     let s = setup(&env);
-    let bid = barrio_id(&env);
+    let bid = territory_id(&env);
     assert_eq!(s.client.shares_of(&bid), 0);
     assert_eq!(s.client.value_of(&bid), 0);
     assert_eq!(s.client.total_shares(), 0);
@@ -536,7 +536,7 @@ fn test_value_of_and_shares_of_zero_initially() {
 fn test_yield_via_b_rate_increase() {
     let env = Env::default();
     let s = setup(&env);
-    let bid = barrio_id(&env);
+    let bid = territory_id(&env);
     s.usdc_admin.mint(&s.client.address, &100_000_000i128);
     s.client.deposit(&s.pool, &bid, &100_000_000i128);
     assert_eq!(s.client.value_of(&bid), 100_000_000);

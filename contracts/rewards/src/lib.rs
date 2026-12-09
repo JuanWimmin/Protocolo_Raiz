@@ -7,14 +7,14 @@
 
 //! RAÍZ · Contrato Rewards
 //! ------------------------
-//! Puntos no transferibles + catálogo de premios (artesanías) por barrio.
-//! El turista acumula puntos pagando con tip; los canjea por premios físicos
+//! Puntos no transferibles + catálogo de premios (artesanías) por territorio.
+//! El pagador acumula puntos pagando con aporte; los canjea por premios físicos
 //! que el artesano entrega manualmente (y marca como entregados en el contrato).
 //!
 //! Reglas (ver `docs/raiz_v2_spec_contratos.md` §Contrato 4):
-//!   - 1 punto por cada 0.01 USDC de tip (100_000 stroops = 1 punto).
+//!   - 1 punto por cada 0.01 USDC de aporte (100_000 stroops = 1 punto).
 //!   - Solo el contrato Pool registrado puede llamar `accrue_points`.
-//!   - Los puntos NO son transferibles entre turistas.
+//!   - Los puntos NO son transferibles entre pagadores.
 //!   - `redeem` quema puntos y decrementa stock atómicamente.
 //!   - `claim_redemption` solo lo puede llamar el artesano dueño del reward.
 
@@ -50,7 +50,7 @@ pub enum Error {
 #[derive(Clone)]
 pub struct Reward {
     pub id: u64,
-    pub barrio_id: BytesN<32>,
+    pub territory_id: BytesN<32>,
     pub name: String,
     pub artisan: Address,
     pub points_cost: u64,
@@ -62,7 +62,7 @@ pub struct Reward {
 #[derive(Clone)]
 pub struct Redemption {
     pub id: u64,
-    pub tourist: Address,
+    pub payer: Address,
     pub reward_id: u64,
     pub redeemed_at: u64,
     pub claimed: bool,
@@ -78,8 +78,8 @@ pub enum DataKey {
     RewardCount,
     Redemption(u64),
     RedemptionCount,
-    // Extensión a la spec: índice de reward_ids por barrio (para list_rewards eficiente).
-    BarrioRewards(BytesN<32>),
+    // Extensión a la spec: índice de reward_ids por territorio (para list_rewards eficiente).
+    TerritoryRewards(BytesN<32>),
 }
 
 // 1 punto por cada 0.01 USDC = 100_000 stroops.
@@ -120,7 +120,7 @@ impl RewardsContract {
     /// Registra una nueva artesanía. Solo el admin del protocolo.
     pub fn register_reward(
         env: Env,
-        barrio_id: BytesN<32>,
+        territory_id: BytesN<32>,
         name: String,
         artisan: Address,
         points_cost: u64,
@@ -140,7 +140,7 @@ impl RewardsContract {
             .unwrap_or(0);
         let reward = Reward {
             id,
-            barrio_id: barrio_id.clone(),
+            territory_id: territory_id.clone(),
             name,
             artisan,
             points_cost,
@@ -154,8 +154,8 @@ impl RewardsContract {
             .persistent()
             .set(&DataKey::RewardCount, &(id + 1));
 
-        // Índice por barrio
-        let key = DataKey::BarrioRewards(barrio_id);
+        // Índice por territorio
+        let key = DataKey::TerritoryRewards(territory_id);
         let mut index: Vec<u64> = env
             .storage()
             .persistent()
@@ -167,15 +167,15 @@ impl RewardsContract {
         Ok(id)
     }
 
-    /// Acumula puntos a un turista. Solo el contrato Pool registrado puede llamar.
+    /// Acumula puntos a un pagador. Solo el contrato Pool registrado puede llamar.
     /// `caller_pool` debe ser la Address del Pool y autorizar la llamada
     /// (Soroban autoriza automáticamente cuando un contrato se referencia a sí
     /// mismo en un cross-contract call vía `env.current_contract_address()`).
     pub fn accrue_points(
         env: Env,
         caller_pool: Address,
-        tourist: Address,
-        tip_amount: i128,
+        payer: Address,
+        contribution: i128,
     ) -> Result<(), Error> {
         caller_pool.require_auth();
         let stored_pool: Address = env
@@ -186,25 +186,25 @@ impl RewardsContract {
         if caller_pool != stored_pool {
             return Err(Error::Unauthorized);
         }
-        if tip_amount <= 0 {
-            return Ok(()); // tip 0: no-op silencioso
+        if contribution <= 0 {
+            return Ok(()); // aporte 0: no-op silencioso
         }
 
-        let points_to_add = (tip_amount / POINTS_PER_STROOP_DIVISOR) as u64;
+        let points_to_add = (contribution / POINTS_PER_STROOP_DIVISOR) as u64;
         let current: u64 = env
             .storage()
             .persistent()
-            .get(&DataKey::Points(tourist.clone()))
+            .get(&DataKey::Points(payer.clone()))
             .unwrap_or(0);
         env.storage()
             .persistent()
-            .set(&DataKey::Points(tourist), &(current + points_to_add));
+            .set(&DataKey::Points(payer), &(current + points_to_add));
         Ok(())
     }
 
     /// Canje atómico: quema puntos + decrementa stock + crea Redemption.
-    pub fn redeem(env: Env, tourist: Address, reward_id: u64) -> Result<u64, Error> {
-        tourist.require_auth();
+    pub fn redeem(env: Env, payer: Address, reward_id: u64) -> Result<u64, Error> {
+        payer.require_auth();
 
         let mut reward: Reward = env
             .storage()
@@ -218,7 +218,7 @@ impl RewardsContract {
         let points: u64 = env
             .storage()
             .persistent()
-            .get(&DataKey::Points(tourist.clone()))
+            .get(&DataKey::Points(payer.clone()))
             .unwrap_or(0);
         if points < reward.points_cost {
             return Err(Error::InsufficientPoints);
@@ -226,7 +226,7 @@ impl RewardsContract {
 
         // Atómico: quema puntos primero, luego stock, luego Redemption.
         env.storage().persistent().set(
-            &DataKey::Points(tourist.clone()),
+            &DataKey::Points(payer.clone()),
             &(points - reward.points_cost),
         );
         reward.stock -= 1;
@@ -241,7 +241,7 @@ impl RewardsContract {
             .unwrap_or(0);
         let redemption = Redemption {
             id: red_id,
-            tourist: tourist.clone(),
+            payer: payer.clone(),
             reward_id,
             redeemed_at: env.ledger().timestamp(),
             claimed: false,
@@ -254,8 +254,8 @@ impl RewardsContract {
             .set(&DataKey::RedemptionCount, &(red_id + 1));
 
         env.events().publish(
-            (symbol_short!("redeem"), reward.barrio_id),
-            (tourist, reward_id, red_id),
+            (symbol_short!("redeem"), reward.territory_id),
+            (payer, reward_id, red_id),
         );
         Ok(red_id)
     }
@@ -289,7 +289,7 @@ impl RewardsContract {
             .set(&DataKey::Redemption(redemption_id), &redemption);
 
         env.events().publish(
-            (symbol_short!("claim"), reward.barrio_id),
+            (symbol_short!("claim"), reward.territory_id),
             (artisan, redemption_id),
         );
         Ok(())
@@ -297,10 +297,10 @@ impl RewardsContract {
 
     // ── Lecturas ──────────────────────────────────────────────────────────
 
-    pub fn get_points(env: Env, tourist: Address) -> u64 {
+    pub fn get_points(env: Env, payer: Address) -> u64 {
         env.storage()
             .persistent()
-            .get(&DataKey::Points(tourist))
+            .get(&DataKey::Points(payer))
             .unwrap_or(0)
     }
 
@@ -318,11 +318,11 @@ impl RewardsContract {
             .ok_or(Error::RedemptionNotFound)
     }
 
-    pub fn list_rewards(env: Env, barrio_id: BytesN<32>) -> Vec<Reward> {
+    pub fn list_rewards(env: Env, territory_id: BytesN<32>) -> Vec<Reward> {
         let ids: Vec<u64> = env
             .storage()
             .persistent()
-            .get(&DataKey::BarrioRewards(barrio_id))
+            .get(&DataKey::TerritoryRewards(territory_id))
             .unwrap_or(Vec::new(&env));
         let mut out: Vec<Reward> = Vec::new(&env);
         for id in ids.iter() {

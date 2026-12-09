@@ -35,7 +35,7 @@ fn setup<'a>(env: &Env) -> Ctx<'a> {
     Ctx { client, admin, pool }
 }
 
-fn barrio_id(env: &Env) -> BytesN<32> {
+fn territory_id(env: &Env) -> BytesN<32> {
     BytesN::random(env)
 }
 
@@ -45,7 +45,7 @@ fn make_reward<'a>(
     points_cost: u64,
     stock: u32,
 ) -> (u64, Address, BytesN<32>) {
-    let bid = barrio_id(env);
+    let bid = territory_id(env);
     let artisan = Address::generate(env);
     let id = ctx.client.register_reward(
         &bid,
@@ -76,7 +76,7 @@ fn test_register_reward_invalid_params() {
     let env = Env::default();
     env.mock_all_auths();
     let ctx = setup(&env);
-    let bid = barrio_id(&env);
+    let bid = territory_id(&env);
     let artisan = Address::generate(&env);
 
     // points_cost = 0
@@ -103,14 +103,14 @@ fn test_register_reward_invalid_params() {
 }
 
 #[test]
-fn test_list_rewards_per_barrio() {
+fn test_list_rewards_per_territory() {
     let env = Env::default();
     env.mock_all_auths();
     let ctx = setup(&env);
 
     let (_id_a, _, bid_a) = make_reward(&env, &ctx, 100, 5);
     let (_id_b, artisan_b, _) = make_reward(&env, &ctx, 200, 3);
-    // Reward B en mismo barrio que A — hacemos manual con la misma bid_a
+    // Reward B en mismo territorio que A — hacemos manual con la misma bid_a
     ctx.client.register_reward(
         &bid_a,
         &String::from_str(&env, "Otro"),
@@ -135,14 +135,14 @@ fn test_accrue_points_from_pool() {
     env.mock_all_auths();
     let ctx = setup(&env);
 
-    let tourist = Address::generate(&env);
-    // tip = 2_000_000 stroops (0.2 USDC) → 20 puntos
-    ctx.client.accrue_points(&ctx.pool, &tourist, &2_000_000i128);
-    assert_eq!(ctx.client.get_points(&tourist), 20);
+    let payer = Address::generate(&env);
+    // aporte = 2_000_000 stroops (0.2 USDC) → 20 puntos
+    ctx.client.accrue_points(&ctx.pool, &payer, &2_000_000i128);
+    assert_eq!(ctx.client.get_points(&payer), 20);
 
-    // Acumulación: otro tip de 5_000_000 stroops (0.5 USDC) → 50 puntos más = 70
-    ctx.client.accrue_points(&ctx.pool, &tourist, &5_000_000i128);
-    assert_eq!(ctx.client.get_points(&tourist), 70);
+    // Acumulación: otro aporte de 5_000_000 stroops (0.5 USDC) → 50 puntos más = 70
+    ctx.client.accrue_points(&ctx.pool, &payer, &5_000_000i128);
+    assert_eq!(ctx.client.get_points(&payer), 70);
 }
 
 #[test]
@@ -152,22 +152,22 @@ fn test_accrue_points_rejects_non_pool() {
     let ctx = setup(&env);
 
     let attacker = Address::generate(&env);
-    let tourist = Address::generate(&env);
-    let result = ctx.client.try_accrue_points(&attacker, &tourist, &2_000_000i128);
+    let payer = Address::generate(&env);
+    let result = ctx.client.try_accrue_points(&attacker, &payer, &2_000_000i128);
     assert!(result.is_err());
-    assert_eq!(ctx.client.get_points(&tourist), 0);
+    assert_eq!(ctx.client.get_points(&payer), 0);
 }
 
 #[test]
-fn test_accrue_points_zero_tip_is_noop() {
+fn test_accrue_points_zero_contribution_is_noop() {
     let env = Env::default();
     env.mock_all_auths();
     let ctx = setup(&env);
 
-    let tourist = Address::generate(&env);
-    // tip = 0 no debe errar, simplemente no añade puntos
-    ctx.client.accrue_points(&ctx.pool, &tourist, &0i128);
-    assert_eq!(ctx.client.get_points(&tourist), 0);
+    let payer = Address::generate(&env);
+    // aporte = 0 no debe errar, simplemente no añade puntos
+    ctx.client.accrue_points(&ctx.pool, &payer, &0i128);
+    assert_eq!(ctx.client.get_points(&payer), 0);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -181,20 +181,20 @@ fn test_redeem_happy_path() {
     let ctx = setup(&env);
 
     let (reward_id, _artisan, _bid) = make_reward(&env, &ctx, 100, 3);
-    let tourist = Address::generate(&env);
+    let payer = Address::generate(&env);
     // Acumula 150 puntos (necesita 100)
-    ctx.client.accrue_points(&ctx.pool, &tourist, &15_000_000i128);
-    assert_eq!(ctx.client.get_points(&tourist), 150);
+    ctx.client.accrue_points(&ctx.pool, &payer, &15_000_000i128);
+    assert_eq!(ctx.client.get_points(&payer), 150);
 
-    let red_id = ctx.client.redeem(&tourist, &reward_id);
+    let red_id = ctx.client.redeem(&payer, &reward_id);
     assert_eq!(red_id, 0);
 
     // Puntos quemados, stock decrementado
-    assert_eq!(ctx.client.get_points(&tourist), 50);
+    assert_eq!(ctx.client.get_points(&payer), 50);
     assert_eq!(ctx.client.get_reward(&reward_id).stock, 2);
 
     let redemption = ctx.client.get_redemption(&red_id);
-    assert_eq!(redemption.tourist, tourist);
+    assert_eq!(redemption.payer, payer);
     assert_eq!(redemption.reward_id, reward_id);
     assert!(!redemption.claimed);
 }
@@ -206,14 +206,14 @@ fn test_redeem_insufficient_points() {
     let ctx = setup(&env);
 
     let (reward_id, _, _) = make_reward(&env, &ctx, 100, 3);
-    let tourist = Address::generate(&env);
+    let payer = Address::generate(&env);
     // Solo 50 puntos, necesita 100
-    ctx.client.accrue_points(&ctx.pool, &tourist, &5_000_000i128);
+    ctx.client.accrue_points(&ctx.pool, &payer, &5_000_000i128);
 
-    let result = ctx.client.try_redeem(&tourist, &reward_id);
+    let result = ctx.client.try_redeem(&payer, &reward_id);
     assert!(result.is_err());
     // Estado no cambia
-    assert_eq!(ctx.client.get_points(&tourist), 50);
+    assert_eq!(ctx.client.get_points(&payer), 50);
     assert_eq!(ctx.client.get_reward(&reward_id).stock, 3);
 }
 
@@ -251,9 +251,9 @@ fn test_claim_redemption_by_artisan() {
     let ctx = setup(&env);
 
     let (reward_id, artisan, _) = make_reward(&env, &ctx, 100, 3);
-    let tourist = Address::generate(&env);
-    ctx.client.accrue_points(&ctx.pool, &tourist, &10_000_000i128);
-    let red_id = ctx.client.redeem(&tourist, &reward_id);
+    let payer = Address::generate(&env);
+    ctx.client.accrue_points(&ctx.pool, &payer, &10_000_000i128);
+    let red_id = ctx.client.redeem(&payer, &reward_id);
 
     ctx.client.claim_redemption(&artisan, &red_id);
     assert!(ctx.client.get_redemption(&red_id).claimed);
@@ -266,9 +266,9 @@ fn test_claim_redemption_rejects_non_artisan() {
     let ctx = setup(&env);
 
     let (reward_id, _artisan, _) = make_reward(&env, &ctx, 100, 3);
-    let tourist = Address::generate(&env);
-    ctx.client.accrue_points(&ctx.pool, &tourist, &10_000_000i128);
-    let red_id = ctx.client.redeem(&tourist, &reward_id);
+    let payer = Address::generate(&env);
+    ctx.client.accrue_points(&ctx.pool, &payer, &10_000_000i128);
+    let red_id = ctx.client.redeem(&payer, &reward_id);
 
     let attacker = Address::generate(&env);
     let result = ctx.client.try_claim_redemption(&attacker, &red_id);
@@ -283,9 +283,9 @@ fn test_claim_redemption_no_double_claim() {
     let ctx = setup(&env);
 
     let (reward_id, artisan, _) = make_reward(&env, &ctx, 100, 3);
-    let tourist = Address::generate(&env);
-    ctx.client.accrue_points(&ctx.pool, &tourist, &10_000_000i128);
-    let red_id = ctx.client.redeem(&tourist, &reward_id);
+    let payer = Address::generate(&env);
+    ctx.client.accrue_points(&ctx.pool, &payer, &10_000_000i128);
+    let red_id = ctx.client.redeem(&payer, &reward_id);
 
     ctx.client.claim_redemption(&artisan, &red_id);
     let result = ctx.client.try_claim_redemption(&artisan, &red_id);

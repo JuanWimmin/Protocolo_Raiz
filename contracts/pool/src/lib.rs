@@ -7,12 +7,12 @@
 
 //! RAÍZ · Contrato Pool
 //! ---------------------
-//! El corazón de los pagos. Recibe el pago del turista, separa el monto base
-//! para el comercio y el "Tip Barrio" para el fondo comunitario, y llama
+//! El corazón de los pagos. Recibe el pago, separa el monto base para el
+//! comercio y el aporte para el fondo comunitario, y llama
 //! cross-contract al contrato Rewards para acumular puntos.
 //!
 //! También gestiona el yield sobre fondos ociosos (F1): admin o treasury del
-//! barrio pueden depositar los fondos ociosos (`deposit_idle_to_vault`) y
+//! territorio pueden depositar los fondos ociosos (`deposit_idle_to_vault`) y
 //! rescatarlos (`redeem_from_vault`) a través de un contrato `yield_adapter`
 //! intercambiable (`set_yield_adapter`) — Pool NO conoce a Blend, solo la
 //! interfaz estándar del adapter. El yield queda en `pool_balance` tras el
@@ -23,8 +23,8 @@
 //!
 //! Convenciones:
 //!   - Montos en USDC se manejan como i128 en stroops (7 decimales). 1 USDC = 10_000_000.
-//!   - tip_bps = basis points (200 = 2%).
-//!   - barrio_id = BytesN<32>.
+//!   - contribution_bps = basis points (200 = 2%).
+//!   - territory_id = BytesN<32>.
 //!   - El token USDC se maneja vía su Stellar Asset Contract (SAC) usando la interfaz token.
 
 use soroban_sdk::{
@@ -45,9 +45,9 @@ pub enum Error {
     Unauthorized = 3,
     MerchantNotFound = 4,
     MerchantNotVerified = 5,
-    BarrioNotFound = 6,
+    TerritoryNotFound = 6,
     InvalidAmount = 7,
-    InvalidTipBps = 8,
+    InvalidContributionBps = 8,
     // F1: antes "VaultNotConfigured" (DeFindex). Mismo código, nuevo nombre:
     // significa que DataKey::YieldAdapter no está seteado.
     AdapterNotConfigured = 9,
@@ -63,13 +63,13 @@ pub enum Error {
 
 #[contracttype]
 #[derive(Clone)]
-pub struct BarrioData {
+pub struct TerritoryData {
     pub id: BytesN<32>,
     pub name: String,
     pub pool_balance: i128,
     pub total_collected: i128,
     pub tx_count: u64,
-    pub unique_tourists: u32,
+    pub unique_payers: u32,
     pub treasury_contract: Address,
 }
 
@@ -78,7 +78,7 @@ pub struct BarrioData {
 pub struct MerchantData {
     pub address: Address,
     pub name: String,
-    pub barrio_id: BytesN<32>,
+    pub territory_id: BytesN<32>,
     pub verified: bool,
     pub lat_e6: i32,
     pub lng_e6: i32,
@@ -94,25 +94,25 @@ pub enum DataKey {
     RewardsContract,
     ProtocolFeeBps,
     // F1: Address del contrato yield_adapter (instance), compartido para
-    // todos los barrios. Antes era DefindexVault. La contabilidad de shares
-    // por barrio YA NO vive aquí — vive en el adapter (única fuente de verdad).
+    // todos los territorios. Antes era DefindexVault. La contabilidad de shares
+    // por territorio YA NO vive aquí — vive en el adapter (única fuente de verdad).
     YieldAdapter,
     // F1: colchón líquido no invertido, en bps (instance, default 2000 = 20%).
-    // Fracción del fondo del barrio que NUNCA se deposita en el adapter, para
+    // Fracción del fondo del territorio que NUNCA se deposita en el adapter, para
     // que Treasury tenga liquidez inmediata sin depender de un rescate.
     CushionBps,
-    Barrio(BytesN<32>),
+    Territory(BytesN<32>),
     Merchant(Address),
-    // Índice de comercios por barrio, para list_merchants (alimenta el mapa)
-    BarrioMerchants(BytesN<32>),
-    // Set de turistas que ya aportaron a un barrio (para unique_tourists)
-    TouristSeen(BytesN<32>, Address),
-    // Índice global de barrios registrados (persistent Vec<BytesN<32>>).
-    // Alimentado por register_barrio; permite que la app descubra barrios
-    // dinámicamente sin hardcodear la lista. Los barrios registrados ANTES
+    // Índice de comercios por territorio, para list_merchants (alimenta el mapa)
+    TerritoryMerchants(BytesN<32>),
+    // Set de pagadores que ya aportaron a un territorio (para unique_payers)
+    PayerSeen(BytesN<32>, Address),
+    // Índice global de territorios registrados (persistent Vec<BytesN<32>>).
+    // Alimentado por register_territory; permite que la app descubra territorios
+    // dinámicamente sin hardcodear la lista. Los territorios registrados ANTES
     // de este cambio no aparecerán aquí hasta un re-seed que los vuelva a
     // registrar. La app debe mantener fallback (deployments.json) mientras tanto.
-    AllBarrios,
+    AllTerritories,
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -129,10 +129,10 @@ mod rewards_contract {
     #[allow(dead_code)]
     #[contractclient(name = "Client")]
     pub trait Rewards {
-        /// Acumula puntos para `tourist` proporcional a `tip_amount`. Rewards
+        /// Acumula puntos para `payer` proporcional a `contribution`. Rewards
         /// verifica que `caller_pool` es el Pool registrado (require_auth +
         /// comparación contra el address guardado en su storage).
-        fn accrue_points(env: Env, caller_pool: Address, tourist: Address, tip_amount: i128);
+        fn accrue_points(env: Env, caller_pool: Address, payer: Address, contribution: i128);
     }
 }
 
@@ -157,23 +157,23 @@ mod yield_adapter_client {
     #[contractclient(name = "Client")]
     pub trait YieldAdapter {
         /// Deposita `amount` (ya transferido al adapter por Pool) y devuelve
-        /// las shares acreditadas al barrio.
-        fn deposit(env: Env, caller: Address, barrio_id: BytesN<32>, amount: i128) -> i128;
-        /// Retira `shares` del barrio y envía el USDC resultante a `to`.
+        /// las shares acreditadas al territorio.
+        fn deposit(env: Env, caller: Address, territory_id: BytesN<32>, amount: i128) -> i128;
+        /// Retira `shares` del territorio y envía el USDC resultante a `to`.
         /// Devuelve el USDC (stroops) efectivamente enviado.
         fn withdraw(
             env: Env,
             caller: Address,
-            barrio_id: BytesN<32>,
+            territory_id: BytesN<32>,
             shares: i128,
             to: Address,
         ) -> i128;
-        /// Shares del barrio (lectura pura, sin auth).
-        fn shares_of(env: Env, barrio_id: BytesN<32>) -> i128;
-        /// Suma de shares de todos los barrios (invariante de migración).
+        /// Shares del territorio (lectura pura, sin auth).
+        fn shares_of(env: Env, territory_id: BytesN<32>) -> i128;
+        /// Suma de shares de todos los territorios (invariante de migración).
         fn total_shares(env: Env) -> i128;
-        /// Valor actual en USDC stroops de las shares del barrio.
-        fn value_of(env: Env, barrio_id: BytesN<32>) -> i128;
+        /// Valor actual en USDC stroops de las shares del territorio.
+        fn value_of(env: Env, territory_id: BytesN<32>) -> i128;
     }
 }
 
@@ -182,7 +182,7 @@ mod yield_adapter_client {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const BPS_DENOMINATOR: i128 = 10_000;
-/// Colchón líquido por defecto: 20% del fondo del barrio nunca se invierte.
+/// Colchón líquido por defecto: 20% del fondo del territorio nunca se invierte.
 const DEFAULT_CUSHION_BPS: u32 = 2_000;
 
 #[contract]
@@ -230,7 +230,7 @@ impl PoolContract {
     ///
     /// GUARDA: si ya había un adapter configurado, exige que no tenga
     /// posiciones activas (`total_shares() == 0`). Migrar con posiciones
-    /// exige rescatar todo antes (vía `redeem_from_vault` por barrio). Si no
+    /// exige rescatar todo antes (vía `redeem_from_vault` por territorio). Si no
     /// había adapter previo (primera vez), la operación es libre.
     pub fn set_yield_adapter(env: Env, admin: Address, adapter: Address) -> Result<(), Error> {
         let stored_admin = Self::get_admin(&env)?;
@@ -253,7 +253,7 @@ impl PoolContract {
     }
 
     /// Colchón líquido gobernable (default 2000 bps = 20%): fracción del
-    /// fondo del barrio que NUNCA se invierte, para que Treasury tenga
+    /// fondo del territorio que NUNCA se invierte, para que Treasury tenga
     /// liquidez inmediata. Solo admin (futuro: gobernanza).
     pub fn set_cushion_bps(env: Env, admin: Address, bps: u32) -> Result<(), Error> {
         let stored_admin = Self::get_admin(&env)?;
@@ -268,8 +268,8 @@ impl PoolContract {
         Ok(())
     }
 
-    /// Registra un barrio. Solo admin.
-    pub fn register_barrio(
+    /// Registra un territorio. Solo admin.
+    pub fn register_territory(
         env: Env,
         id: BytesN<32>,
         name: String,
@@ -278,35 +278,35 @@ impl PoolContract {
         let admin = Self::get_admin(&env)?;
         admin.require_auth();
 
-        let barrio = BarrioData {
+        let territory = TerritoryData {
             id: id.clone(),
             name,
             pool_balance: 0,
             total_collected: 0,
             tx_count: 0,
-            unique_tourists: 0,
+            unique_payers: 0,
             treasury_contract,
         };
-        env.storage().persistent().set(&DataKey::Barrio(id.clone()), &barrio);
+        env.storage().persistent().set(&DataKey::Territory(id.clone()), &territory);
 
-        // Actualiza el índice global de barrios para que la app los descubra
+        // Actualiza el índice global de territorios para que la app los descubra
         // dinámicamente. Evita duplicados: si el mismo id ya figura en la lista
-        // (re-registro del barrio), no se inserta de nuevo.
+        // (re-registro del territorio), no se inserta de nuevo.
         let mut all: Vec<BytesN<32>> = env
             .storage()
             .persistent()
-            .get(&DataKey::AllBarrios)
+            .get(&DataKey::AllTerritories)
             .unwrap_or(Vec::new(&env));
         if !all.contains(&id) {
             all.push_back(id.clone());
-            env.storage().persistent().set(&DataKey::AllBarrios, &all);
+            env.storage().persistent().set(&DataKey::AllTerritories, &all);
         }
 
         // Inicializa el índice de comercios vacío
         let empty: Vec<Address> = Vec::new(&env);
         env.storage()
             .persistent()
-            .set(&DataKey::BarrioMerchants(id), &empty);
+            .set(&DataKey::TerritoryMerchants(id), &empty);
         Ok(())
     }
 
@@ -315,21 +315,21 @@ impl PoolContract {
         let admin = Self::get_admin(&env)?;
         admin.require_auth();
 
-        // El barrio debe existir
+        // El territorio debe existir
         if !env
             .storage()
             .persistent()
-            .has(&DataKey::Barrio(data.barrio_id.clone()))
+            .has(&DataKey::Territory(data.territory_id.clone()))
         {
-            return Err(Error::BarrioNotFound);
+            return Err(Error::TerritoryNotFound);
         }
 
         env.storage()
             .persistent()
             .set(&DataKey::Merchant(data.address.clone()), &data);
 
-        // Añade al índice del barrio
-        let key = DataKey::BarrioMerchants(data.barrio_id.clone());
+        // Añade al índice del territorio
+        let key = DataKey::TerritoryMerchants(data.territory_id.clone());
         let mut list: Vec<Address> = env
             .storage()
             .persistent()
@@ -342,24 +342,24 @@ impl PoolContract {
         Ok(())
     }
 
-    /// Pago principal: el turista paga al comercio con Tip Barrio opcional.
+    /// Pago principal: el pagador paga al comercio con aporte opcional.
     ///
     /// - `amount`: monto base en stroops USDC (lo que recibe el comercio menos fee).
-    /// - `tip_bps`: tip en basis points (200 = 2%). El tip va al pool del barrio.
+    /// - `contribution_bps`: aporte en basis points (200 = 2%). El aporte va al pool del territorio.
     pub fn pay_merchant(
         env: Env,
-        tourist: Address,
+        payer: Address,
         merchant: Address,
         amount: i128,
-        tip_bps: u32,
+        contribution_bps: u32,
     ) -> Result<(), Error> {
-        tourist.require_auth();
+        payer.require_auth();
 
         if amount <= 0 {
             return Err(Error::InvalidAmount);
         }
-        if tip_bps > 10_000 {
-            return Err(Error::InvalidTipBps);
+        if contribution_bps > 10_000 {
+            return Err(Error::InvalidContributionBps);
         }
 
         // Carga el comercio
@@ -372,15 +372,15 @@ impl PoolContract {
             return Err(Error::MerchantNotVerified);
         }
 
-        let barrio_id = merchant_data.barrio_id.clone();
-        let mut barrio: BarrioData = env
+        let territory_id = merchant_data.territory_id.clone();
+        let mut territory: TerritoryData = env
             .storage()
             .persistent()
-            .get(&DataKey::Barrio(barrio_id.clone()))
-            .ok_or(Error::BarrioNotFound)?;
+            .get(&DataKey::Territory(territory_id.clone()))
+            .ok_or(Error::TerritoryNotFound)?;
 
-        // Calcula tip y fee
-        let tip: i128 = amount * (tip_bps as i128) / BPS_DENOMINATOR;
+        // Calcula aporte y fee
+        let contribution: i128 = amount * (contribution_bps as i128) / BPS_DENOMINATOR;
         let fee_bps: u32 = env
             .storage()
             .instance()
@@ -398,76 +398,76 @@ impl PoolContract {
         let usdc = token::Client::new(&env, &usdc_addr);
 
         // Transferencias:
-        //  1. turista -> comercio (monto base menos fee)
-        usdc.transfer(&tourist, &merchant, &to_merchant);
-        //  2. turista -> este contrato (el tip va al pool, custodiado por el contrato)
-        if tip > 0 {
+        //  1. pagador -> comercio (monto base menos fee)
+        usdc.transfer(&payer, &merchant, &to_merchant);
+        //  2. pagador -> este contrato (el aporte va al pool, custodiado por el contrato)
+        if contribution > 0 {
             let pool_addr = env.current_contract_address();
-            usdc.transfer(&tourist, &pool_addr, &tip);
-            barrio.pool_balance += tip;
-            barrio.total_collected += tip;
+            usdc.transfer(&payer, &pool_addr, &contribution);
+            territory.pool_balance += contribution;
+            territory.total_collected += contribution;
         }
         //  3. fee del protocolo -> admin (si aplica)
         if fee > 0 {
             let admin = Self::get_admin(&env)?;
-            usdc.transfer(&tourist, &admin, &fee);
+            usdc.transfer(&payer, &admin, &fee);
         }
 
-        // Actualiza estadísticas del barrio
-        barrio.tx_count += 1;
-        let seen_key = DataKey::TouristSeen(barrio_id.clone(), tourist.clone());
+        // Actualiza estadísticas del territorio
+        territory.tx_count += 1;
+        let seen_key = DataKey::PayerSeen(territory_id.clone(), payer.clone());
         if !env.storage().persistent().has(&seen_key) {
-            barrio.unique_tourists += 1;
+            territory.unique_payers += 1;
             env.storage().persistent().set(&seen_key, &true);
         }
         env.storage()
             .persistent()
-            .set(&DataKey::Barrio(barrio_id.clone()), &barrio);
+            .set(&DataKey::Territory(territory_id.clone()), &territory);
 
-        // Cross-contract: acumula puntos en Rewards (proporcional al tip).
+        // Cross-contract: acumula puntos en Rewards (proporcional al aporte).
         // Rewards verifica que el caller es este Pool — por eso pasamos
         // current_contract_address() como primer arg.
-        if tip > 0 {
+        if contribution > 0 {
             let rewards_addr: Address = env
                 .storage()
                 .instance()
                 .get(&DataKey::RewardsContract)
                 .ok_or(Error::NotInitialized)?;
             let rewards = rewards_contract::Client::new(&env, &rewards_addr);
-            rewards.accrue_points(&env.current_contract_address(), &tourist, &tip);
+            rewards.accrue_points(&env.current_contract_address(), &payer, &contribution);
         }
 
         // Evento
         env.events().publish(
-            (symbol_short!("payment"), barrio_id.clone()),
-            (tourist, merchant, amount, tip),
+            (symbol_short!("payment"), territory_id.clone()),
+            (payer, merchant, amount, contribution),
         );
 
         Ok(())
     }
 
-    /// Transfiere fondos del pool a un beneficiario. Solo el Treasury del barrio puede llamar.
+    /// Transfiere fondos del pool a un beneficiario. Solo el Treasury del territorio puede llamar.
     /// Lo usa Treasury.execute_proposal tras un voto aprobado.
     pub fn withdraw_to(
         env: Env,
         caller: Address,
-        barrio_id: BytesN<32>,
+        territory_id: BytesN<32>,
         recipient: Address,
         amount: i128,
     ) -> Result<(), Error> {
         caller.require_auth();
 
-        let mut barrio: BarrioData = env
+        let mut territory: TerritoryData = env
             .storage()
             .persistent()
-            .get(&DataKey::Barrio(barrio_id.clone()))
-            .ok_or(Error::BarrioNotFound)?;
+            .get(&DataKey::Territory(territory_id.clone()))
+            .ok_or(Error::TerritoryNotFound)?;
 
-        // Solo el treasury registrado para este barrio puede retirar
-        if caller != barrio.treasury_contract {
+        // Solo el treasury registrado para este territorio puede retirar
+        if caller != territory.treasury_contract {
             return Err(Error::Unauthorized);
         }
-        if amount <= 0 || amount > barrio.pool_balance {
+        if amount <= 0 || amount > territory.pool_balance {
             return Err(Error::InvalidAmount);
         }
 
@@ -480,10 +480,10 @@ impl PoolContract {
         let pool_addr = env.current_contract_address();
         usdc.transfer(&pool_addr, &recipient, &amount);
 
-        barrio.pool_balance -= amount;
+        territory.pool_balance -= amount;
         env.storage()
             .persistent()
-            .set(&DataKey::Barrio(barrio_id), &barrio);
+            .set(&DataKey::Territory(territory_id), &territory);
         Ok(())
     }
 
@@ -491,37 +491,37 @@ impl PoolContract {
 
     /// Deposita fondos ociosos del pool en la fuente de yield vía el adapter.
     ///
-    /// Solo puede llamar el admin del protocolo O el treasury del barrio.
+    /// Solo puede llamar el admin del protocolo O el treasury del territorio.
     ///
     /// Flujo: `usdc.transfer(pool → adapter, amount)` — llamada DIRECTA al SAC
     /// (invoker auth, sin `authorize_as_current_contract`: a diferencia de
     /// DeFindex, aquí Pool mismo mueve los fondos, no el adapter) — seguido de
-    /// `adapter.deposit(pool_addr, barrio_id, amount)`. El
+    /// `adapter.deposit(pool_addr, territory_id, amount)`. El
     /// `authorize_as_current_contract` para la sub-invocación a Blend vive
     /// ahora DENTRO del adapter, no en Pool.
     ///
     /// Valida el colchón líquido ANTES de mover fondos: tras depositar, el
-    /// saldo idle restante del barrio debe seguir representando al menos
+    /// saldo idle restante del territorio debe seguir representando al menos
     /// `cushion_bps` del valor total (idle + invertido).
     pub fn deposit_idle_to_vault(
         env: Env,
         caller: Address,
-        barrio_id: BytesN<32>,
+        territory_id: BytesN<32>,
         amount: i128,
     ) -> Result<(), Error> {
         caller.require_auth();
 
         let admin = Self::get_admin(&env)?;
-        let mut barrio: BarrioData = env
+        let mut territory: TerritoryData = env
             .storage()
             .persistent()
-            .get(&DataKey::Barrio(barrio_id.clone()))
-            .ok_or(Error::BarrioNotFound)?;
+            .get(&DataKey::Territory(territory_id.clone()))
+            .ok_or(Error::TerritoryNotFound)?;
 
-        if caller != admin && caller != barrio.treasury_contract {
+        if caller != admin && caller != territory.treasury_contract {
             return Err(Error::Unauthorized);
         }
-        if amount <= 0 || amount > barrio.pool_balance {
+        if amount <= 0 || amount > territory.pool_balance {
             return Err(Error::InvalidAmount);
         }
 
@@ -544,9 +544,9 @@ impl PoolContract {
             .instance()
             .get(&DataKey::CushionBps)
             .unwrap_or(DEFAULT_CUSHION_BPS);
-        let current_value = adapter_client.value_of(&barrio_id);
-        let remaining_liquid = barrio.pool_balance - amount;
-        let total_value = barrio.pool_balance + current_value;
+        let current_value = adapter_client.value_of(&territory_id);
+        let remaining_liquid = territory.pool_balance - amount;
+        let total_value = territory.pool_balance + current_value;
         if remaining_liquid * BPS_DENOMINATOR < total_value * (cushion_bps as i128) {
             return Err(Error::InsufficientLiquidity);
         }
@@ -557,15 +557,15 @@ impl PoolContract {
         // directo), SIN authorize_as_current_contract — eso vive en el adapter.
         usdc.transfer(&pool_addr, &adapter_addr, &amount);
 
-        let shares = adapter_client.deposit(&pool_addr, &barrio_id, &amount);
+        let shares = adapter_client.deposit(&pool_addr, &territory_id, &amount);
 
-        barrio.pool_balance -= amount;
+        territory.pool_balance -= amount;
         env.storage()
             .persistent()
-            .set(&DataKey::Barrio(barrio_id.clone()), &barrio);
+            .set(&DataKey::Territory(territory_id.clone()), &territory);
 
         env.events().publish(
-            (symbol_short!("vault_dep"), barrio_id),
+            (symbol_short!("vault_dep"), territory_id),
             (amount, shares),
         );
         Ok(())
@@ -574,25 +574,25 @@ impl PoolContract {
     /// Rescata shares de la fuente de yield vía el adapter de vuelta a
     /// `pool_balance` (realizando el yield).
     ///
-    /// Solo puede llamar el admin del protocolo O el treasury del barrio. El
-    /// adapter valida `shares <= shares_of(barrio_id)` — corrige el bug
-    /// pre-F1 de rescatar shares contablemente ajenas a otro barrio.
+    /// Solo puede llamar el admin del protocolo O el treasury del territorio. El
+    /// adapter valida `shares <= shares_of(territory_id)` — corrige el bug
+    /// pre-F1 de rescatar shares contablemente ajenas a otro territorio.
     pub fn redeem_from_vault(
         env: Env,
         caller: Address,
-        barrio_id: BytesN<32>,
+        territory_id: BytesN<32>,
         shares: i128,
     ) -> Result<(), Error> {
         caller.require_auth();
 
         let admin = Self::get_admin(&env)?;
-        let mut barrio: BarrioData = env
+        let mut territory: TerritoryData = env
             .storage()
             .persistent()
-            .get(&DataKey::Barrio(barrio_id.clone()))
-            .ok_or(Error::BarrioNotFound)?;
+            .get(&DataKey::Territory(territory_id.clone()))
+            .ok_or(Error::TerritoryNotFound)?;
 
-        if caller != admin && caller != barrio.treasury_contract {
+        if caller != admin && caller != territory.treasury_contract {
             return Err(Error::Unauthorized);
         }
         if shares <= 0 {
@@ -607,15 +607,15 @@ impl PoolContract {
 
         let pool_addr = env.current_contract_address();
         let adapter_client = yield_adapter_client::Client::new(&env, &adapter_addr);
-        let got = adapter_client.withdraw(&pool_addr, &barrio_id, &shares, &pool_addr);
+        let got = adapter_client.withdraw(&pool_addr, &territory_id, &shares, &pool_addr);
 
-        barrio.pool_balance += got;
+        territory.pool_balance += got;
         env.storage()
             .persistent()
-            .set(&DataKey::Barrio(barrio_id.clone()), &barrio);
+            .set(&DataKey::Territory(territory_id.clone()), &territory);
 
         env.events().publish(
-            (symbol_short!("vault_red"), barrio_id),
+            (symbol_short!("vault_red"), territory_id),
             (shares, got),
         );
         Ok(())
@@ -623,39 +623,39 @@ impl PoolContract {
 
     // ── Lecturas ──────────────────────────────────────────────────────────
 
-    pub fn get_pool_balance(env: Env, barrio_id: BytesN<32>) -> i128 {
+    pub fn get_pool_balance(env: Env, territory_id: BytesN<32>) -> i128 {
         env.storage()
             .persistent()
-            .get::<DataKey, BarrioData>(&DataKey::Barrio(barrio_id))
+            .get::<DataKey, TerritoryData>(&DataKey::Territory(territory_id))
             .map(|b| b.pool_balance)
             .unwrap_or(0)
     }
 
-    /// Shares que tiene este barrio en la fuente de yield actual (delega en
+    /// Shares que tiene este territorio en la fuente de yield actual (delega en
     /// el adapter — Pool ya no guarda shares propias). 0 si no hay adapter.
-    pub fn get_vault_shares(env: Env, barrio_id: BytesN<32>) -> i128 {
+    pub fn get_vault_shares(env: Env, territory_id: BytesN<32>) -> i128 {
         let adapter_addr: Address = match env.storage().instance().get(&DataKey::YieldAdapter) {
             Some(addr) => addr,
             None => return 0,
         };
-        yield_adapter_client::Client::new(&env, &adapter_addr).shares_of(&barrio_id)
+        yield_adapter_client::Client::new(&env, &adapter_addr).shares_of(&territory_id)
     }
 
-    /// Valor USDC actual de las shares del barrio (delega en el adapter).
+    /// Valor USDC actual de las shares del territorio (delega en el adapter).
     /// 0 si no hay adapter configurado.
-    pub fn get_vault_value(env: Env, barrio_id: BytesN<32>) -> i128 {
+    pub fn get_vault_value(env: Env, territory_id: BytesN<32>) -> i128 {
         let adapter_addr: Address = match env.storage().instance().get(&DataKey::YieldAdapter) {
             Some(addr) => addr,
             None => return 0,
         };
-        yield_adapter_client::Client::new(&env, &adapter_addr).value_of(&barrio_id)
+        yield_adapter_client::Client::new(&env, &adapter_addr).value_of(&territory_id)
     }
 
-    pub fn get_barrio(env: Env, barrio_id: BytesN<32>) -> Result<BarrioData, Error> {
+    pub fn get_territory(env: Env, territory_id: BytesN<32>) -> Result<TerritoryData, Error> {
         env.storage()
             .persistent()
-            .get(&DataKey::Barrio(barrio_id))
-            .ok_or(Error::BarrioNotFound)
+            .get(&DataKey::Territory(territory_id))
+            .ok_or(Error::TerritoryNotFound)
     }
 
     pub fn get_merchant(env: Env, merchant: Address) -> Result<MerchantData, Error> {
@@ -665,12 +665,12 @@ impl PoolContract {
             .ok_or(Error::MerchantNotFound)
     }
 
-    /// Lista los comercios de un barrio. Alimenta el mapa de Mapbox.
-    pub fn list_merchants(env: Env, barrio_id: BytesN<32>) -> Vec<MerchantData> {
+    /// Lista los comercios de un territorio. Alimenta el mapa de Mapbox.
+    pub fn list_merchants(env: Env, territory_id: BytesN<32>) -> Vec<MerchantData> {
         let addresses: Vec<Address> = env
             .storage()
             .persistent()
-            .get(&DataKey::BarrioMerchants(barrio_id))
+            .get(&DataKey::TerritoryMerchants(territory_id))
             .unwrap_or(Vec::new(&env));
         let mut out: Vec<MerchantData> = Vec::new(&env);
         for addr in addresses.iter() {
@@ -685,17 +685,17 @@ impl PoolContract {
         out
     }
 
-    /// Devuelve todos los `barrio_id` registrados, en orden de inserción.
-    /// Solo lectura, sin autenticación. Permite que la app descubra barrios
+    /// Devuelve todos los `territory_id` registrados, en orden de inserción.
+    /// Solo lectura, sin autenticación. Permite que la app descubra territorios
     /// dinámicamente sin hardcodear la lista en el cliente.
     ///
-    /// NOTA: los barrios registrados ANTES de que se añadiera `DataKey::AllBarrios`
+    /// NOTA: los territorios registrados ANTES de que se añadiera `DataKey::AllTerritories`
     /// (este cambio) no aparecerán hasta un re-despliegue + re-seed. La app debe
     /// mantener un fallback (deployments.json / lista hardcodeada) mientras tanto.
-    pub fn list_barrios(env: Env) -> Vec<BytesN<32>> {
+    pub fn list_territories(env: Env) -> Vec<BytesN<32>> {
         env.storage()
             .persistent()
-            .get(&DataKey::AllBarrios)
+            .get(&DataKey::AllTerritories)
             .unwrap_or(Vec::new(&env))
     }
 
