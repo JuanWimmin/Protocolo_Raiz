@@ -446,7 +446,9 @@ Protocolo_Raiz/
 
 ## Licencia
 
-MIT — ver [`LICENSE`](LICENSE).
+Apache 2.0 — ver [`LICENSE`](LICENSE) y [`NOTICE`](NOTICE). Las versiones v0.4.0 y anteriores se publicaron bajo MIT.
+
+Cómo contribuir: [`CONTRIBUTING.md`](CONTRIBUTING.md). Cómo reportar una vulnerabilidad: [`SECURITY.md`](SECURITY.md).
 
 ---
 

@@ -1,0 +1,12 @@
+# Dependabot: actualizaciones de las acciones de GitHub.
+# Las versiones de Rust (soroban-sdk) y de Gradle (SDK de Stellar, Kotlin, KSP, Hilt) están
+# fijadas a propósito y acopladas entre sí: se suben a mano. Las alertas de seguridad de
+# Dependabot cubren esos ecosistemas sin necesidad de este archivo.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
