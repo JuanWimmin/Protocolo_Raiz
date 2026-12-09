@@ -17,7 +17,17 @@
 //!   - Quórum: (votes_for + votes_against) ≥ 30% del Census del territorio.
 //!   - Mayoría simple: votes_for > votes_against.
 //!   - Duración de propuesta: configurable, entre 3 y 14 días.
+//!
+//! Quién puede qué (sección 4.1 del plan del SOW 2):
+//!   - Admin: `set_operator` y `set_territory_admin`.
+//!   - Autoridad emisora (`issue_credential`): el admin del territorio si lo tiene; si
+//!     no, el operador.
+//!   - Treasury (contrato): `mark_executed`.
+//!   - Residentes: `create_proposal` y `vote`. Cualquiera: `tally`.
+//! Admin, operador y Treasury los fija el constructor. De los tres solo el operador
+//! tiene una función que lo cambie.
 
+use raiz_common::{NotAContract, OperatorIsAdmin};
 use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, symbol_short, Address, BytesN, Env,
     String, Vec,
@@ -31,18 +41,33 @@ use soroban_sdk::{
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
 pub enum Error {
-    NotInitialized = 1,
-    AlreadyInitialized = 2,
-    Unauthorized = 3,
-    TerritoryAdminNotSet = 4,
-    AlreadyResident = 5,
-    NotAResident = 6,
-    ProposalNotFound = 7,
-    InvalidDuration = 8,
-    InvalidAmount = 9,
-    AlreadyVoted = 10,
-    ProposalClosed = 11,
-    ProposalNotActive = 12,
+    // El 204 es de `NotEligible` (sección 4.3 del plan), que todavía no devuelve ninguna
+    // función.
+    Unauthorized = 201,
+    AlreadyResident = 202,
+    NotAResident = 203,
+    ProposalNotFound = 205,
+    InvalidDuration = 206,
+    InvalidAmount = 207,
+    AlreadyVoted = 208,
+    ProposalClosed = 209,
+    ProposalNotActive = 210,
+    /// El operador no puede ser el admin.
+    InvalidOperator = 211,
+    /// El Treasury tiene que ser una dirección de contrato.
+    NotAContract = 212,
+}
+
+impl From<OperatorIsAdmin> for Error {
+    fn from(_: OperatorIsAdmin) -> Self {
+        Error::InvalidOperator
+    }
+}
+
+impl From<NotAContract> for Error {
+    fn from(_: NotAContract) -> Self {
+        Error::NotAContract
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -83,13 +108,21 @@ pub struct Proposal {
     pub status: ProposalStatus,
 }
 
+/// Roles y referencia que fijó el constructor.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct GovernanceConfig {
+    pub admin: Address,
+    pub operator: Address,
+    pub treasury: Address,
+}
+
+// El admin y el operador se guardan con las claves de `raiz_common::Role`.
 #[contracttype]
 #[derive(Clone)]
 pub enum DataKey {
-    // Globales (extensiones a la spec, necesarias para gobernar quién registra
-    // admins de territorio y quién puede marcar propuestas como Executed)
-    ProtocolAdmin,
-    TreasuryContract,
+    // El contrato Treasury (instance): el único que marca propuestas como Executed.
+    Treasury,
     // Por territorio / propuesta (tal cual spec)
     TerritoryAdmin(BytesN<32>),               // territory_id -> Address admin del territorio
     Credential(Address),               // residente -> Credential
@@ -114,36 +147,38 @@ pub struct GovernanceContract;
 
 #[contractimpl]
 impl GovernanceContract {
-    /// Inicializa el contrato. Solo se llama una vez.
-    pub fn initialize(
+    /// Fija los roles y la referencia al Treasury. Se ejecuta una sola vez, al desplegar.
+    pub fn __constructor(
         env: Env,
-        protocol_admin: Address,
-        treasury_contract: Address,
+        admin: Address,
+        operator: Address,
+        treasury: Address,
     ) -> Result<(), Error> {
-        if env.storage().instance().has(&DataKey::ProtocolAdmin) {
-            return Err(Error::AlreadyInitialized);
-        }
-        protocol_admin.require_auth();
-        env.storage()
-            .instance()
-            .set(&DataKey::ProtocolAdmin, &protocol_admin);
-        env.storage()
-            .instance()
-            .set(&DataKey::TreasuryContract, &treasury_contract);
+        // `treasury` es el ID del Treasury, calculado antes de desplegarlo (los dos contratos
+        // se referencian en círculo): solo se puede comprobar que es una dirección de contrato.
+        raiz_common::ensure_contract(&treasury)?;
+        raiz_common::init_roles(&env, &admin, &operator)?;
+        env.storage().instance().set(&DataKey::Treasury, &treasury);
         env.storage()
             .persistent()
             .set(&DataKey::ProposalCount, &0u64);
         Ok(())
     }
 
-    /// Registra el admin de un territorio. Solo el protocol_admin puede hacerlo.
+    /// Cambia el operador. Solo el admin.
+    pub fn set_operator(env: Env, new_operator: Address) -> Result<(), Error> {
+        raiz_common::set_operator(&env, &new_operator)?;
+        Ok(())
+    }
+
+    /// Da a un territorio su propio admin, que emite sus credenciales en lugar del operador.
+    /// Solo el admin.
     pub fn set_territory_admin(
         env: Env,
         territory_id: BytesN<32>,
         territory_admin: Address,
     ) -> Result<(), Error> {
-        let protocol_admin = Self::get_protocol_admin(&env)?;
-        protocol_admin.require_auth();
+        raiz_common::require_admin(&env);
         env.storage()
             .persistent()
             .set(&DataKey::TerritoryAdmin(territory_id.clone()), &territory_admin);
@@ -155,24 +190,16 @@ impl GovernanceContract {
         Ok(())
     }
 
-    /// Emite una credencial de residente. Solo el admin del territorio.
+    /// Emite una credencial de residente. Solo la autoridad emisora del territorio: su
+    /// admin si lo tiene; si no, el operador. `issuer` es quien llama.
     /// No emite una segunda credencial al mismo Address (1 residente = 1 voto).
     pub fn issue_credential(
         env: Env,
-        territory_admin: Address,
+        issuer: Address,
         resident: Address,
         territory_id: BytesN<32>,
     ) -> Result<(), Error> {
-        territory_admin.require_auth();
-
-        let stored_admin: Address = env
-            .storage()
-            .persistent()
-            .get(&DataKey::TerritoryAdmin(territory_id.clone()))
-            .ok_or(Error::TerritoryAdminNotSet)?;
-        if territory_admin != stored_admin {
-            return Err(Error::Unauthorized);
-        }
+        Self::require_issuing_authority(&env, &issuer, &territory_id)?;
 
         // 1 residente = 1 voto: si ya tiene token, falla.
         if env
@@ -377,18 +404,10 @@ impl GovernanceContract {
         Ok(new_status)
     }
 
-    /// Marca una propuesta como Executed. Solo el contrato Treasury puede llamar.
+    /// Marca una propuesta como Executed. Solo el Treasury.
     /// Debe ser llamado después de `tally` que devolvió Passed.
-    pub fn mark_executed(env: Env, treasury_caller: Address, proposal_id: u64) -> Result<(), Error> {
-        treasury_caller.require_auth();
-        let stored_treasury: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::TreasuryContract)
-            .ok_or(Error::NotInitialized)?;
-        if treasury_caller != stored_treasury {
-            return Err(Error::Unauthorized);
-        }
+    pub fn mark_executed(env: Env, proposal_id: u64) -> Result<(), Error> {
+        raiz_common::require_auth_of(&env, &DataKey::Treasury);
 
         let mut proposal: Proposal = env
             .storage()
@@ -407,6 +426,14 @@ impl GovernanceContract {
     }
 
     // ── Lecturas ──────────────────────────────────────────────────────────
+
+    pub fn config(env: Env) -> GovernanceConfig {
+        GovernanceConfig {
+            admin: raiz_common::admin(&env),
+            operator: raiz_common::operator(&env),
+            treasury: raiz_common::stored_address(&env, &DataKey::Treasury),
+        }
+    }
 
     pub fn get_proposal(env: Env, proposal_id: u64) -> Result<Proposal, Error> {
         env.storage()
@@ -452,11 +479,23 @@ impl GovernanceContract {
 
     // ── Internos ──────────────────────────────────────────────────────────
 
-    fn get_protocol_admin(env: &Env) -> Result<Address, Error> {
-        env.storage()
-            .instance()
-            .get(&DataKey::ProtocolAdmin)
-            .ok_or(Error::NotInitialized)
+    /// `issuer` tiene que ser la autoridad emisora del territorio (su admin si lo tiene; si
+    /// no, el operador) y haber autorizado la llamada.
+    fn require_issuing_authority(
+        env: &Env,
+        issuer: &Address,
+        territory_id: &BytesN<32>,
+    ) -> Result<(), Error> {
+        let authority: Address = env
+            .storage()
+            .persistent()
+            .get(&DataKey::TerritoryAdmin(territory_id.clone()))
+            .unwrap_or_else(|| raiz_common::operator(env));
+        if *issuer != authority {
+            return Err(Error::Unauthorized);
+        }
+        issuer.require_auth();
+        Ok(())
     }
 }
 

@@ -1,0 +1,24 @@
+[package]
+name = "raiz-common"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "RAÍZ · Lo que comparten los cinco contratos — roles y comprobación de direcciones"
+
+# Biblioteca, no contrato: no produce Wasm propio ni se despliega. Su código acaba dentro del
+# Wasm de cada contrato que la usa.
+[lib]
+crate-type = ["rlib"]
+doctest = false
+
+[features]
+# Ayudantes para los tests de los contratos (`raiz_common::testutils`). Los contratos la piden
+# solo en sus dependencias de desarrollo: no entra en ningún Wasm.
+testutils = ["soroban-sdk/testutils"]
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

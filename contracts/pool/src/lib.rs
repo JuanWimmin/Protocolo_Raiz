@@ -11,15 +11,24 @@
 //! comercio y el aporte para el fondo comunitario, y llama
 //! cross-contract al contrato Rewards para acumular puntos.
 //!
-//! También gestiona el yield sobre fondos ociosos (F1): admin o treasury del
-//! territorio pueden depositar los fondos ociosos (`deposit_idle_to_vault`) y
-//! rescatarlos (`redeem_from_vault`) a través de un contrato `yield_adapter`
-//! intercambiable (`set_yield_adapter`) — Pool NO conoce a Blend, solo la
-//! interfaz estándar del adapter. El yield queda en `pool_balance` tras el
-//! rescate. Los nombres `deposit_idle_to_vault`/`redeem_from_vault`/
-//! `get_vault_shares`/`get_vault_value` y los eventos `vault_dep`/`vault_red`
-//! se CONSERVAN por compatibilidad con Treasury, la app y el dashboard —
-//! "vault" ahora significa "la fuente de yield tras el adapter".
+//! También gestiona el yield sobre fondos ociosos (F1): el operador o el
+//! Treasury pueden depositar los fondos ociosos (`deposit_idle_to_vault`) y
+//! rescatarlos (`redeem_from_vault`) a través del contrato `yield_adapter` —
+//! Pool NO conoce a Blend, solo la interfaz estándar del adapter. El yield
+//! queda en `pool_balance` tras el rescate. Los nombres
+//! `deposit_idle_to_vault`/`redeem_from_vault`/`get_vault_shares`/
+//! `get_vault_value` y los eventos `vault_dep`/`vault_red` se CONSERVAN por
+//! compatibilidad con Treasury, la app y el dashboard — "vault" ahora
+//! significa "la fuente de yield tras el adapter".
+//!
+//! Quién puede qué (sección 4.1 del plan del SOW 2):
+//!   - Admin: `set_operator` y `set_cushion_bps`.
+//!   - Operador: `register_territory` y `register_merchant`.
+//!   - Treasury (contrato): `withdraw_to`.
+//!   - Operador o Treasury: `deposit_idle_to_vault` y `redeem_from_vault`.
+//!   - Pagador: `pay_merchant`.
+//! Admin, operador, activo, Treasury, Rewards y adapter los fija el constructor.
+//! De todos ellos solo el operador tiene una función que lo cambie.
 //!
 //! Convenciones:
 //!   - Montos en USDC se manejan como i128 en stroops (7 decimales). 1 USDC = 10_000_000.
@@ -27,6 +36,7 @@
 //!   - territory_id = BytesN<32>.
 //!   - El token USDC se maneja vía su Stellar Asset Contract (SAC) usando la interfaz token.
 
+use raiz_common::{NotAContract, OperatorIsAdmin};
 use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, symbol_short, token, Address, BytesN,
     Env, String, Symbol, Vec,
@@ -40,21 +50,34 @@ use soroban_sdk::{
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
 pub enum Error {
-    NotInitialized = 1,
-    AlreadyInitialized = 2,
-    Unauthorized = 3,
-    MerchantNotFound = 4,
-    MerchantNotVerified = 5,
-    TerritoryNotFound = 6,
-    InvalidAmount = 7,
-    InvalidContributionBps = 8,
-    // F1: antes "VaultNotConfigured" (DeFindex). Mismo código, nuevo nombre:
-    // significa que DataKey::YieldAdapter no está seteado.
-    AdapterNotConfigured = 9,
-    // F1: nuevos errores del colchón líquido / migración de adapter.
-    InsufficientLiquidity = 10,
-    AdapterHasPositions = 11,
-    InvalidBps = 12,
+    // Los números que faltan en la serie (103, 105, 107 a 109 y 112) son de los errores de
+    // la sección 4.2 del plan que todavía no devuelve ninguna función: `TerritoryExists`,
+    // `MerchantExists`, `InvalidName`, `InvalidCoordinates`, `ConsentRequired` e `InvalidPage`.
+    Unauthorized = 101,
+    TerritoryNotFound = 102,
+    MerchantNotFound = 104,
+    InvalidAmount = 106,
+    InsufficientLiquidity = 110,
+    InvalidBps = 111,
+    /// El operador no puede ser el admin.
+    InvalidOperator = 113,
+    /// El activo, el Treasury, Rewards y el adapter tienen que ser direcciones de contrato.
+    NotAContract = 114,
+    // De v1. Se van cuando el pago y el comercio pasen a ser los de v2.
+    MerchantNotVerified = 115,
+    InvalidContributionBps = 116,
+}
+
+impl From<OperatorIsAdmin> for Error {
+    fn from(_: OperatorIsAdmin) -> Self {
+        Error::InvalidOperator
+    }
+}
+
+impl From<NotAContract> for Error {
+    fn from(_: NotAContract) -> Self {
+        Error::NotAContract
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -70,7 +93,6 @@ pub struct TerritoryData {
     pub total_collected: i128,
     pub tx_count: u64,
     pub unique_payers: u32,
-    pub treasury_contract: Address,
 }
 
 #[contracttype]
@@ -85,14 +107,30 @@ pub struct MerchantData {
     pub category: Symbol,
 }
 
-// Claves de almacenamiento
+/// Roles y referencias que fijó el constructor, y el colchón vigente.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PoolConfig {
+    pub admin: Address,
+    pub operator: Address,
+    pub asset: Address,
+    pub treasury: Address,
+    pub rewards: Address,
+    pub yield_adapter: Address,
+    pub cushion_bps: u32,
+}
+
+// Claves de almacenamiento. El admin y el operador se guardan con las claves de
+// `raiz_common::Role`.
 #[contracttype]
 #[derive(Clone)]
 pub enum DataKey {
-    Admin,
-    UsdcToken,
-    RewardsContract,
-    ProtocolFeeBps,
+    // El activo en el que se paga (instance): el contrato del USDC.
+    Asset,
+    // El contrato Treasury (instance): el único que retira del fondo.
+    Treasury,
+    // El contrato Rewards (instance).
+    Rewards,
     // F1: Address del contrato yield_adapter (instance), compartido para
     // todos los territorios. Antes era DefindexVault. La contabilidad de shares
     // por territorio YA NO vive aquí — vive en el adapter (única fuente de verdad).
@@ -130,9 +168,9 @@ mod rewards_contract {
     #[contractclient(name = "Client")]
     pub trait Rewards {
         /// Acumula puntos para `payer` proporcional a `contribution`. Rewards
-        /// verifica que `caller_pool` es el Pool registrado (require_auth +
-        /// comparación contra el address guardado en su storage).
-        fn accrue_points(env: Env, caller_pool: Address, payer: Address, contribution: i128);
+        /// exige la autorización del Pool que tiene guardado: la da este
+        /// contrato por ser quien llama.
+        fn accrue_points(env: Env, payer: Address, contribution: i128);
     }
 }
 
@@ -157,21 +195,13 @@ mod yield_adapter_client {
     #[contractclient(name = "Client")]
     pub trait YieldAdapter {
         /// Deposita `amount` (ya transferido al adapter por Pool) y devuelve
-        /// las shares acreditadas al territorio.
-        fn deposit(env: Env, caller: Address, territory_id: BytesN<32>, amount: i128) -> i128;
+        /// las shares acreditadas al territorio. Solo el Pool.
+        fn deposit(env: Env, territory_id: BytesN<32>, amount: i128) -> i128;
         /// Retira `shares` del territorio y envía el USDC resultante a `to`.
-        /// Devuelve el USDC (stroops) efectivamente enviado.
-        fn withdraw(
-            env: Env,
-            caller: Address,
-            territory_id: BytesN<32>,
-            shares: i128,
-            to: Address,
-        ) -> i128;
+        /// Devuelve el USDC (stroops) efectivamente enviado. Solo el Pool.
+        fn withdraw(env: Env, territory_id: BytesN<32>, shares: i128, to: Address) -> i128;
         /// Shares del territorio (lectura pura, sin auth).
         fn shares_of(env: Env, territory_id: BytesN<32>) -> i128;
-        /// Suma de shares de todos los territorios (invariante de migración).
-        fn total_shares(env: Env) -> i128;
         /// Valor actual en USDC stroops de las shares del territorio.
         fn value_of(env: Env, territory_id: BytesN<32>) -> i128;
     }
@@ -184,37 +214,37 @@ mod yield_adapter_client {
 const BPS_DENOMINATOR: i128 = 10_000;
 /// Colchón líquido por defecto: 20% del fondo del territorio nunca se invierte.
 const DEFAULT_CUSHION_BPS: u32 = 2_000;
+/// Comisión de protocolo de v1 (0,5 %), que v1 recibía al inicializar. El constructor de v2
+/// no la recibe, así que queda fija mientras el pago siga siendo el de v1: el pago de v2 no
+/// tiene comisión.
+const V1_PROTOCOL_FEE_BPS: i128 = 50;
 
 #[contract]
 pub struct PoolContract;
 
 #[contractimpl]
 impl PoolContract {
-    /// Inicializa el contrato. Solo se llama una vez.
-    ///
-    /// BREAKING CHANGE (F1, re-deploy): el 5° parámetro pasa a ser el contrato
-    /// `yield_adapter` (antes era `defindex_vault`). Al re-desplegar en
-    /// testnet hay que actualizar el script y deployments.json.
-    pub fn initialize(
+    /// Fija los roles y las referencias. Se ejecuta una sola vez, al desplegar.
+    pub fn __constructor(
         env: Env,
         admin: Address,
-        usdc_token: Address,
-        rewards_contract: Address,
-        protocol_fee_bps: u32,
+        operator: Address,
+        asset: Address,
+        treasury: Address,
+        rewards: Address,
         yield_adapter: Address,
     ) -> Result<(), Error> {
-        if env.storage().instance().has(&DataKey::Admin) {
-            return Err(Error::AlreadyInitialized);
-        }
-        admin.require_auth();
-        env.storage().instance().set(&DataKey::Admin, &admin);
-        env.storage().instance().set(&DataKey::UsdcToken, &usdc_token);
-        env.storage()
-            .instance()
-            .set(&DataKey::RewardsContract, &rewards_contract);
-        env.storage()
-            .instance()
-            .set(&DataKey::ProtocolFeeBps, &protocol_fee_bps);
+        // `treasury`, `rewards` y `yield_adapter` son los IDs de esos contratos, calculados
+        // antes de desplegarlos (el Pool y ellos se referencian en círculo): de las cuatro
+        // referencias solo se puede comprobar que son direcciones de contrato.
+        raiz_common::ensure_contract(&asset)?;
+        raiz_common::ensure_contract(&treasury)?;
+        raiz_common::ensure_contract(&rewards)?;
+        raiz_common::ensure_contract(&yield_adapter)?;
+        raiz_common::init_roles(&env, &admin, &operator)?;
+        env.storage().instance().set(&DataKey::Asset, &asset);
+        env.storage().instance().set(&DataKey::Treasury, &treasury);
+        env.storage().instance().set(&DataKey::Rewards, &rewards);
         env.storage()
             .instance()
             .set(&DataKey::YieldAdapter, &yield_adapter);
@@ -224,43 +254,17 @@ impl PoolContract {
         Ok(())
     }
 
-    /// Cambia el yield_adapter en caliente sin re-desplegar Pool. Solo admin
-    /// (v-actual; cuando la gobernanza pueda invocarlo, será una propuesta
-    /// votable — "¿el fondo va conservador o 70/30?").
-    ///
-    /// GUARDA: si ya había un adapter configurado, exige que no tenga
-    /// posiciones activas (`total_shares() == 0`). Migrar con posiciones
-    /// exige rescatar todo antes (vía `redeem_from_vault` por territorio). Si no
-    /// había adapter previo (primera vez), la operación es libre.
-    pub fn set_yield_adapter(env: Env, admin: Address, adapter: Address) -> Result<(), Error> {
-        let stored_admin = Self::get_admin(&env)?;
-        admin.require_auth();
-        if admin != stored_admin {
-            return Err(Error::Unauthorized);
-        }
-        if let Some(current) = env
-            .storage()
-            .instance()
-            .get::<DataKey, Address>(&DataKey::YieldAdapter)
-        {
-            let current_client = yield_adapter_client::Client::new(&env, &current);
-            if current_client.total_shares() > 0 {
-                return Err(Error::AdapterHasPositions);
-            }
-        }
-        env.storage().instance().set(&DataKey::YieldAdapter, &adapter);
+    /// Cambia el operador. Solo el admin.
+    pub fn set_operator(env: Env, new_operator: Address) -> Result<(), Error> {
+        raiz_common::set_operator(&env, &new_operator)?;
         Ok(())
     }
 
     /// Colchón líquido gobernable (default 2000 bps = 20%): fracción del
     /// fondo del territorio que NUNCA se invierte, para que Treasury tenga
-    /// liquidez inmediata. Solo admin (futuro: gobernanza).
-    pub fn set_cushion_bps(env: Env, admin: Address, bps: u32) -> Result<(), Error> {
-        let stored_admin = Self::get_admin(&env)?;
-        admin.require_auth();
-        if admin != stored_admin {
-            return Err(Error::Unauthorized);
-        }
+    /// liquidez inmediata. Solo el admin.
+    pub fn set_cushion_bps(env: Env, bps: u32) -> Result<(), Error> {
+        raiz_common::require_admin(&env);
         if bps > 10_000 {
             return Err(Error::InvalidBps);
         }
@@ -268,15 +272,9 @@ impl PoolContract {
         Ok(())
     }
 
-    /// Registra un territorio. Solo admin.
-    pub fn register_territory(
-        env: Env,
-        id: BytesN<32>,
-        name: String,
-        treasury_contract: Address,
-    ) -> Result<(), Error> {
-        let admin = Self::get_admin(&env)?;
-        admin.require_auth();
+    /// Registra un territorio. Solo el operador.
+    pub fn register_territory(env: Env, id: BytesN<32>, name: String) -> Result<(), Error> {
+        raiz_common::require_operator(&env);
 
         let territory = TerritoryData {
             id: id.clone(),
@@ -285,7 +283,6 @@ impl PoolContract {
             total_collected: 0,
             tx_count: 0,
             unique_payers: 0,
-            treasury_contract,
         };
         env.storage().persistent().set(&DataKey::Territory(id.clone()), &territory);
 
@@ -310,10 +307,9 @@ impl PoolContract {
         Ok(())
     }
 
-    /// Registra y verifica un comercio. Solo admin.
+    /// Registra y verifica un comercio. Solo el operador.
     pub fn register_merchant(env: Env, data: MerchantData) -> Result<(), Error> {
-        let admin = Self::get_admin(&env)?;
-        admin.require_auth();
+        raiz_common::require_operator(&env);
 
         // El territorio debe existir
         if !env
@@ -381,21 +377,11 @@ impl PoolContract {
 
         // Calcula aporte y fee
         let contribution: i128 = amount * (contribution_bps as i128) / BPS_DENOMINATOR;
-        let fee_bps: u32 = env
-            .storage()
-            .instance()
-            .get(&DataKey::ProtocolFeeBps)
-            .unwrap_or(0);
-        let fee: i128 = amount * (fee_bps as i128) / BPS_DENOMINATOR;
+        let fee: i128 = amount * V1_PROTOCOL_FEE_BPS / BPS_DENOMINATOR;
         let to_merchant: i128 = amount - fee;
 
         // Cliente del token USDC
-        let usdc_addr: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::UsdcToken)
-            .ok_or(Error::NotInitialized)?;
-        let usdc = token::Client::new(&env, &usdc_addr);
+        let usdc = token::Client::new(&env, &Self::asset(&env));
 
         // Transferencias:
         //  1. pagador -> comercio (monto base menos fee)
@@ -409,8 +395,7 @@ impl PoolContract {
         }
         //  3. fee del protocolo -> admin (si aplica)
         if fee > 0 {
-            let admin = Self::get_admin(&env)?;
-            usdc.transfer(&payer, &admin, &fee);
+            usdc.transfer(&payer, &raiz_common::admin(&env), &fee);
         }
 
         // Actualiza estadísticas del territorio
@@ -425,16 +410,11 @@ impl PoolContract {
             .set(&DataKey::Territory(territory_id.clone()), &territory);
 
         // Cross-contract: acumula puntos en Rewards (proporcional al aporte).
-        // Rewards verifica que el caller es este Pool — por eso pasamos
-        // current_contract_address() como primer arg.
+        // Rewards exige la autorización del Pool que tiene guardado; la da este
+        // contrato por ser quien llama.
         if contribution > 0 {
-            let rewards_addr: Address = env
-                .storage()
-                .instance()
-                .get(&DataKey::RewardsContract)
-                .ok_or(Error::NotInitialized)?;
-            let rewards = rewards_contract::Client::new(&env, &rewards_addr);
-            rewards.accrue_points(&env.current_contract_address(), &payer, &contribution);
+            let rewards = rewards_contract::Client::new(&env, &Self::rewards(&env));
+            rewards.accrue_points(&payer, &contribution);
         }
 
         // Evento
@@ -446,16 +426,15 @@ impl PoolContract {
         Ok(())
     }
 
-    /// Transfiere fondos del pool a un beneficiario. Solo el Treasury del territorio puede llamar.
+    /// Transfiere fondos del pool a un beneficiario. Solo el Treasury.
     /// Lo usa Treasury.execute_proposal tras un voto aprobado.
     pub fn withdraw_to(
         env: Env,
-        caller: Address,
         territory_id: BytesN<32>,
         recipient: Address,
         amount: i128,
     ) -> Result<(), Error> {
-        caller.require_auth();
+        raiz_common::require_auth_of(&env, &DataKey::Treasury);
 
         let mut territory: TerritoryData = env
             .storage()
@@ -463,20 +442,11 @@ impl PoolContract {
             .get(&DataKey::Territory(territory_id.clone()))
             .ok_or(Error::TerritoryNotFound)?;
 
-        // Solo el treasury registrado para este territorio puede retirar
-        if caller != territory.treasury_contract {
-            return Err(Error::Unauthorized);
-        }
         if amount <= 0 || amount > territory.pool_balance {
             return Err(Error::InvalidAmount);
         }
 
-        let usdc_addr: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::UsdcToken)
-            .ok_or(Error::NotInitialized)?;
-        let usdc = token::Client::new(&env, &usdc_addr);
+        let usdc = token::Client::new(&env, &Self::asset(&env));
         let pool_addr = env.current_contract_address();
         usdc.transfer(&pool_addr, &recipient, &amount);
 
@@ -491,12 +461,12 @@ impl PoolContract {
 
     /// Deposita fondos ociosos del pool en la fuente de yield vía el adapter.
     ///
-    /// Solo puede llamar el admin del protocolo O el treasury del territorio.
+    /// Solo puede llamar el operador O el Treasury: `caller` es quien de los dos llama.
     ///
     /// Flujo: `usdc.transfer(pool → adapter, amount)` — llamada DIRECTA al SAC
     /// (invoker auth, sin `authorize_as_current_contract`: a diferencia de
     /// DeFindex, aquí Pool mismo mueve los fondos, no el adapter) — seguido de
-    /// `adapter.deposit(pool_addr, territory_id, amount)`. El
+    /// `adapter.deposit(territory_id, amount)`. El
     /// `authorize_as_current_contract` para la sub-invocación a Blend vive
     /// ahora DENTRO del adapter, no en Pool.
     ///
@@ -509,32 +479,20 @@ impl PoolContract {
         territory_id: BytesN<32>,
         amount: i128,
     ) -> Result<(), Error> {
-        caller.require_auth();
+        Self::require_operator_or_treasury(&env, &caller)?;
 
-        let admin = Self::get_admin(&env)?;
         let mut territory: TerritoryData = env
             .storage()
             .persistent()
             .get(&DataKey::Territory(territory_id.clone()))
             .ok_or(Error::TerritoryNotFound)?;
 
-        if caller != admin && caller != territory.treasury_contract {
-            return Err(Error::Unauthorized);
-        }
         if amount <= 0 || amount > territory.pool_balance {
             return Err(Error::InvalidAmount);
         }
 
-        let adapter_addr: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::YieldAdapter)
-            .ok_or(Error::AdapterNotConfigured)?;
-        let usdc_addr: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::UsdcToken)
-            .ok_or(Error::NotInitialized)?;
+        let adapter_addr = Self::yield_adapter(&env);
+        let usdc_addr = Self::asset(&env);
 
         let adapter_client = yield_adapter_client::Client::new(&env, &adapter_addr);
 
@@ -557,7 +515,7 @@ impl PoolContract {
         // directo), SIN authorize_as_current_contract — eso vive en el adapter.
         usdc.transfer(&pool_addr, &adapter_addr, &amount);
 
-        let shares = adapter_client.deposit(&pool_addr, &territory_id, &amount);
+        let shares = adapter_client.deposit(&territory_id, &amount);
 
         territory.pool_balance -= amount;
         env.storage()
@@ -574,7 +532,7 @@ impl PoolContract {
     /// Rescata shares de la fuente de yield vía el adapter de vuelta a
     /// `pool_balance` (realizando el yield).
     ///
-    /// Solo puede llamar el admin del protocolo O el treasury del territorio. El
+    /// Solo puede llamar el operador O el Treasury: `caller` es quien de los dos llama. El
     /// adapter valida `shares <= shares_of(territory_id)` — corrige el bug
     /// pre-F1 de rescatar shares contablemente ajenas a otro territorio.
     pub fn redeem_from_vault(
@@ -583,31 +541,21 @@ impl PoolContract {
         territory_id: BytesN<32>,
         shares: i128,
     ) -> Result<(), Error> {
-        caller.require_auth();
+        Self::require_operator_or_treasury(&env, &caller)?;
 
-        let admin = Self::get_admin(&env)?;
         let mut territory: TerritoryData = env
             .storage()
             .persistent()
             .get(&DataKey::Territory(territory_id.clone()))
             .ok_or(Error::TerritoryNotFound)?;
 
-        if caller != admin && caller != territory.treasury_contract {
-            return Err(Error::Unauthorized);
-        }
         if shares <= 0 {
             return Err(Error::InvalidAmount);
         }
 
-        let adapter_addr: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::YieldAdapter)
-            .ok_or(Error::AdapterNotConfigured)?;
-
         let pool_addr = env.current_contract_address();
-        let adapter_client = yield_adapter_client::Client::new(&env, &adapter_addr);
-        let got = adapter_client.withdraw(&pool_addr, &territory_id, &shares, &pool_addr);
+        let adapter_client = yield_adapter_client::Client::new(&env, &Self::yield_adapter(&env));
+        let got = adapter_client.withdraw(&territory_id, &shares, &pool_addr);
 
         territory.pool_balance += got;
         env.storage()
@@ -623,6 +571,22 @@ impl PoolContract {
 
     // ── Lecturas ──────────────────────────────────────────────────────────
 
+    pub fn config(env: Env) -> PoolConfig {
+        PoolConfig {
+            admin: raiz_common::admin(&env),
+            operator: raiz_common::operator(&env),
+            asset: Self::asset(&env),
+            treasury: Self::treasury(&env),
+            rewards: Self::rewards(&env),
+            yield_adapter: Self::yield_adapter(&env),
+            cushion_bps: env
+                .storage()
+                .instance()
+                .get(&DataKey::CushionBps)
+                .unwrap_or(DEFAULT_CUSHION_BPS),
+        }
+    }
+
     pub fn get_pool_balance(env: Env, territory_id: BytesN<32>) -> i128 {
         env.storage()
             .persistent()
@@ -631,24 +595,15 @@ impl PoolContract {
             .unwrap_or(0)
     }
 
-    /// Shares que tiene este territorio en la fuente de yield actual (delega en
-    /// el adapter — Pool ya no guarda shares propias). 0 si no hay adapter.
+    /// Shares que tiene este territorio en la fuente de yield (delega en el
+    /// adapter — Pool no guarda shares propias).
     pub fn get_vault_shares(env: Env, territory_id: BytesN<32>) -> i128 {
-        let adapter_addr: Address = match env.storage().instance().get(&DataKey::YieldAdapter) {
-            Some(addr) => addr,
-            None => return 0,
-        };
-        yield_adapter_client::Client::new(&env, &adapter_addr).shares_of(&territory_id)
+        yield_adapter_client::Client::new(&env, &Self::yield_adapter(&env)).shares_of(&territory_id)
     }
 
     /// Valor USDC actual de las shares del territorio (delega en el adapter).
-    /// 0 si no hay adapter configurado.
     pub fn get_vault_value(env: Env, territory_id: BytesN<32>) -> i128 {
-        let adapter_addr: Address = match env.storage().instance().get(&DataKey::YieldAdapter) {
-            Some(addr) => addr,
-            None => return 0,
-        };
-        yield_adapter_client::Client::new(&env, &adapter_addr).value_of(&territory_id)
+        yield_adapter_client::Client::new(&env, &Self::yield_adapter(&env)).value_of(&territory_id)
     }
 
     pub fn get_territory(env: Env, territory_id: BytesN<32>) -> Result<TerritoryData, Error> {
@@ -701,11 +656,30 @@ impl PoolContract {
 
     // ── Internos ──────────────────────────────────────────────────────────
 
-    fn get_admin(env: &Env) -> Result<Address, Error> {
-        env.storage()
-            .instance()
-            .get(&DataKey::Admin)
-            .ok_or(Error::NotInitialized)
+    /// Para las funciones que admiten a dos direcciones: `caller` tiene que ser el operador
+    /// o el Treasury, y haber autorizado la llamada.
+    fn require_operator_or_treasury(env: &Env, caller: &Address) -> Result<(), Error> {
+        if *caller != raiz_common::operator(env) && *caller != Self::treasury(env) {
+            return Err(Error::Unauthorized);
+        }
+        caller.require_auth();
+        Ok(())
+    }
+
+    fn asset(env: &Env) -> Address {
+        raiz_common::stored_address(env, &DataKey::Asset)
+    }
+
+    fn treasury(env: &Env) -> Address {
+        raiz_common::stored_address(env, &DataKey::Treasury)
+    }
+
+    fn rewards(env: &Env) -> Address {
+        raiz_common::stored_address(env, &DataKey::Rewards)
+    }
+
+    fn yield_adapter(env: &Env) -> Address {
+        raiz_common::stored_address(env, &DataKey::YieldAdapter)
     }
 }
 

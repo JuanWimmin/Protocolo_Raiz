@@ -6,19 +6,24 @@
 //! en producción y ejercita el flujo completo:
 //!
 //!   pago con aporte → pool tiene balance → propuesta → voto → tally → execute → cobro.
+//!
+//! Aquí el Treasury es un contrato de verdad, así que es donde se prueba que el Pool y
+//! Governance lo aceptan por ser quien los llama: los tests `ct_role_…` ejecutan sin
+//! ninguna autorización simulada.
 
 extern crate std;
 
 use super::*;
 use governance::{GovernanceContract, GovernanceContractClient};
 use pool::{MerchantData, PoolContract, PoolContractClient};
-use rewards::{RewardsContract, RewardsContractClient};
+use raiz_common::testutils::{account, sign, sign_nothing};
+use rewards::RewardsContract;
 use soroban_sdk::{
     contract, contractimpl, contracttype,
     testutils::{Address as _, BytesN as _, Ledger},
-    token, Address, BytesN, Env, Map, String, Symbol, Vec,
+    token, Address, BytesN, Env, IntoVal, InvokeError, Map, String, Symbol, Val, Vec,
 };
-use yield_adapter::{BlendAdapter, BlendAdapterClient};
+use yield_adapter::BlendAdapter;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MockBlendPool (duplicado de pool/src/test.rs; `yield_adapter::test` y
@@ -265,63 +270,85 @@ struct Stack<'a> {
     governance: GovernanceContractClient<'a>,
     usdc: token::Client<'a>,
     usdc_admin: token::StellarAssetClient<'a>,
-    protocol_admin: Address,
-    treasury_addr: Address,
-    pool_addr: Address,
-    governance_addr: Address,
-    adapter_addr: Address,
+    admin: Address,
+    operator: Address,
+    stranger: Address,
     blend_addr: Address,
 }
 
+/// Registra los seis contratos (los cinco de RAÍZ y MockBlendPool), cada uno con su
+/// constructor, y simula todas las autorizaciones: los tests de roles las quitan después.
+///
+/// Los de RAÍZ se referencian en círculo (el Pool con Rewards, con el adapter y con el
+/// Treasury; el Treasury con Governance), así que sus direcciones se eligen antes de
+/// registrar ninguno, igual que en el despliegue los IDs se calculan antes de desplegar.
 fn build_stack<'a>(env: &'a Env) -> Stack<'a> {
     env.mock_all_auths();
 
-    let protocol_admin = Address::generate(env);
+    let admin = Address::generate(env);
+    let operator = Address::generate(env);
+    let stranger = Address::generate(env);
 
     // USDC SAC
-    let sac = env.register_stellar_asset_contract_v2(protocol_admin.clone());
+    let sac = env.register_stellar_asset_contract_v2(admin.clone());
     let usdc_addr = sac.address();
     let usdc = token::Client::new(env, &usdc_addr);
     let usdc_admin = token::StellarAssetClient::new(env, &usdc_addr);
     // BLND SAC (solo lo necesita MockBlendPool.initialize; no se usa en estos tests).
-    let blnd_sac = env.register_stellar_asset_contract_v2(protocol_admin.clone());
+    let blnd_sac = env.register_stellar_asset_contract_v2(admin.clone());
     let blnd_addr_token = blnd_sac.address();
 
-    // 6 contratos (4 de RAÍZ + yield_adapter real + MockBlendPool)
-    let rewards_addr = env.register(RewardsContract, ());
-    let governance_addr = env.register(GovernanceContract, ());
     let blend_addr = env.register(MockBlendPool, ());
-    let adapter_addr = env.register(BlendAdapter, ());
-    let pool_addr = env.register(PoolContract, ());
-    let treasury_addr = env.register(TreasuryContract, ());
+    MockBlendPoolClient::new(env, &blend_addr).initialize(&usdc_addr, &blnd_addr_token);
 
-    let pool = PoolContractClient::new(env, &pool_addr);
-    let governance = GovernanceContractClient::new(env, &governance_addr);
-    let treasury = TreasuryContractClient::new(env, &treasury_addr);
-    let rewards = RewardsContractClient::new(env, &rewards_addr);
-    let blend = MockBlendPoolClient::new(env, &blend_addr);
-    let adapter = BlendAdapterClient::new(env, &adapter_addr);
+    let rewards_addr = Address::generate(env);
+    let governance_addr = Address::generate(env);
+    let adapter_addr = Address::generate(env);
+    let pool_addr = Address::generate(env);
+    let treasury_addr = Address::generate(env);
 
-    // Wire: initialize cada uno.
-    blend.initialize(&usdc_addr, &blnd_addr_token);
-    adapter.initialize(&protocol_admin, &pool_addr, &blend_addr, &usdc_addr);
-    rewards.initialize(&protocol_admin, &pool_addr);
-    // initialize toma yield_adapter como 5° arg (F1; antes defindex_vault).
-    pool.initialize(&protocol_admin, &usdc_addr, &rewards_addr, &50u32, &adapter_addr);
-    governance.initialize(&protocol_admin, &treasury_addr);
-    treasury.initialize(&pool_addr, &governance_addr);
+    env.register_at(
+        &adapter_addr,
+        BlendAdapter,
+        (&admin, &pool_addr, &blend_addr, &usdc_addr),
+    );
+    env.register_at(
+        &rewards_addr,
+        RewardsContract,
+        (&admin, &operator, &pool_addr),
+    );
+    env.register_at(
+        &pool_addr,
+        PoolContract,
+        (
+            &admin,
+            &operator,
+            &usdc_addr,
+            &treasury_addr,
+            &rewards_addr,
+            &adapter_addr,
+        ),
+    );
+    env.register_at(
+        &governance_addr,
+        GovernanceContract,
+        (&admin, &operator, &treasury_addr),
+    );
+    env.register_at(
+        &treasury_addr,
+        TreasuryContract,
+        (&admin, &pool_addr, &governance_addr),
+    );
 
     Stack {
-        treasury,
-        pool,
-        governance,
+        treasury: TreasuryContractClient::new(env, &treasury_addr),
+        pool: PoolContractClient::new(env, &pool_addr),
+        governance: GovernanceContractClient::new(env, &governance_addr),
         usdc,
         usdc_admin,
-        protocol_admin,
-        treasury_addr,
-        pool_addr,
-        governance_addr,
-        adapter_addr,
+        admin,
+        operator,
+        stranger,
         blend_addr,
     }
 }
@@ -340,12 +367,9 @@ fn setup_territory<'a>(
 ) -> (BytesN<32>, std::vec::Vec<Address>) {
     let bid = territory_id(env);
 
-    // Pool: registra territorio con Treasury como treasury_contract autorizado.
-    s.pool.register_territory(
-        &bid,
-        &String::from_str(env, "Centro Historico"),
-        &s.treasury_addr,
-    );
+    // Pool: registra el territorio.
+    s.pool
+        .register_territory(&bid, &String::from_str(env, "Centro Historico"));
 
     // Pool: registra un comercio verificado.
     let merchant_addr = Address::generate(env);
@@ -411,16 +435,201 @@ fn create_and_vote<'a>(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Tests
+// Constructor
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
-fn test_initialize_idempotent() {
+fn ct_ctor_01_config_returns_what_the_constructor_received() {
     let env = Env::default();
     let s = build_stack(&env);
-    let result = s.treasury.try_initialize(&s.pool_addr, &s.governance_addr);
-    assert!(result.is_err());
+    assert_eq!(
+        s.treasury.config(),
+        TreasuryConfig {
+            admin: s.admin.clone(),
+            pool: s.pool.address.clone(),
+            governance: s.governance.address.clone(),
+        }
+    );
 }
+
+#[test]
+#[should_panic(expected = "Error(Contract, #302)")] // NotAContract
+fn ct_ctor_03_rejects_a_pool_that_is_not_a_contract() {
+    let env = Env::default();
+    let admin = Address::generate(&env);
+    let governance = Address::generate(&env);
+    env.register(TreasuryContract, (&admin, &account(&env, 1), &governance));
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #302)")] // NotAContract
+fn ct_ctor_03_rejects_a_governance_that_is_not_a_contract() {
+    let env = Env::default();
+    let admin = Address::generate(&env);
+    let pool = Address::generate(&env);
+    env.register(TreasuryContract, (&admin, &pool, &account(&env, 1)));
+}
+
+#[test]
+fn ct_ctor_03_the_admin_can_be_an_account() {
+    let env = Env::default();
+    let admin = account(&env, 1);
+    let pool = Address::generate(&env);
+    let governance = Address::generate(&env);
+    let id = env.register(TreasuryContract, (&admin, &pool, &governance));
+    assert_eq!(TreasuryContractClient::new(&env, &id).config().admin, admin);
+}
+
+#[test]
+fn ct_ctor_04_there_is_no_initialize() {
+    let env = Env::default();
+    let s = build_stack(&env);
+    // Control: así se llama a una función que sí existe.
+    let config = env.try_invoke_contract::<TreasuryConfig, Error>(
+        &s.treasury.address,
+        &Symbol::new(&env, "config"),
+        ().into_val(&env),
+    );
+    assert_eq!(config, Ok(Ok(s.treasury.config())));
+
+    // Los argumentos de v1. Con el contrato de v1 esta llamada llega a su función, que no
+    // pedía la autorización de nadie.
+    let initialize = env.try_invoke_contract::<Val, Error>(
+        &s.treasury.address,
+        &Symbol::new(&env, "initialize"),
+        (&s.stranger, &s.stranger).into_val(&env),
+    );
+    assert_eq!(initialize.unwrap_err(), Err(InvokeError::Abort));
+    assert_eq!(s.treasury.config().pool, s.pool.address);
+    assert_eq!(s.treasury.config().governance, s.governance.address);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Roles
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// `execute_proposal` no pide la autorización de nadie, y lo que el Treasury hace en el
+/// Pool y en Governance tampoco necesita ninguna: los dos lo aceptan por ser quien los
+/// llama. Con parte del fondo invertida la cadena es más larga: Treasury → Pool → adapter
+/// → Blend.
+#[test]
+fn ct_role_01_executing_needs_nobodys_authorization() {
+    for invested in [false, true] {
+        let env = Env::default();
+        let s = build_stack(&env);
+        let (bid, residents) = setup_territory(&env, &s, 10);
+        if invested {
+            // 16 de los 20 millones: el 20 % que queda líquido es justo el colchón.
+            s.pool
+                .deposit_idle_to_vault(&s.operator, &bid, &16_000_000i128);
+        }
+        let recipient = Address::generate(&env);
+        let id = create_and_vote(&env, &s, &bid, &residents, &recipient, 10_000_000, 4, 0);
+        env.ledger().with_mut(|l| l.timestamp += 4 * DAY);
+
+        sign_nothing(&env);
+        s.treasury.execute_proposal(&id);
+
+        assert_eq!(s.usdc.balance(&recipient), 10_000_000, "{invested}");
+        assert_eq!(s.pool.get_pool_balance(&bid), 10_000_000, "{invested}");
+        assert_eq!(s.pool.get_vault_shares(&bid), 0, "{invested}");
+        assert_eq!(
+            s.governance.get_proposal(&id).status,
+            governance::ProposalStatus::Executed,
+            "{invested}"
+        );
+    }
+}
+
+/// Lo que el Treasury hace en el Pool y en Governance no lo puede hacer nadie más
+/// llamándolos directamente, tampoco el admin ni el operador.
+#[test]
+fn ct_role_02_nobody_takes_the_place_of_the_treasury() {
+    let env = Env::default();
+    let s = build_stack(&env);
+    let (bid, residents) = setup_territory(&env, &s, 10);
+    let recipient = Address::generate(&env);
+    let id = create_and_vote(&env, &s, &bid, &residents, &recipient, 10_000_000, 4, 0);
+    env.ledger().with_mut(|l| l.timestamp += 4 * DAY);
+    assert_eq!(s.governance.tally(&id), governance::ProposalStatus::Passed);
+
+    for signer in [&s.admin, &s.operator, &s.stranger, &recipient] {
+        sign(
+            &env,
+            signer,
+            &s.pool.address,
+            "withdraw_to",
+            (&bid, &recipient, 10_000_000i128).into_val(&env),
+        );
+        assert_eq!(
+            s.pool.try_withdraw_to(&bid, &recipient, &10_000_000i128),
+            Err(Err(InvokeError::Abort))
+        );
+        sign(
+            &env,
+            signer,
+            &s.governance.address,
+            "mark_executed",
+            (id,).into_val(&env),
+        );
+        assert_eq!(
+            s.governance.try_mark_executed(&id),
+            Err(Err(InvokeError::Abort))
+        );
+    }
+    assert_eq!(s.usdc.balance(&recipient), 0);
+    assert_eq!(s.pool.get_pool_balance(&bid), 20_000_000);
+    assert_eq!(
+        s.governance.get_proposal(&id).status,
+        governance::ProposalStatus::Passed
+    );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Errores
+// ─────────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn ct_err_01_error_numbers_are_in_the_300_series() {
+    assert_eq!(Error::ProposalNotPassed as u32, 301);
+    assert_eq!(Error::NotAContract as u32, 302);
+}
+
+/// Un error de otro contrato atraviesa el Treasury con el número de quien lo dio. Los cinco
+/// contratos numeran en centenas distintas para que ese número diga de quién es: con la
+/// numeración de v1 este era el 7 del Pool, y el 3 del Pool (`Unauthorized`) se leía aquí
+/// como `ProposalNotPassed`.
+#[test]
+fn ct_err_02_an_error_from_the_pool_arrives_with_the_number_of_the_pool() {
+    let env = Env::default();
+    let s = build_stack(&env);
+    let (bid, residents) = setup_territory(&env, &s, 10);
+    let recipient = Address::generate(&env);
+    // Se aprueba pagar 30 millones de un fondo que tiene 20.
+    let id = create_and_vote(&env, &s, &bid, &residents, &recipient, 30_000_000, 4, 0);
+    env.ledger().with_mut(|l| l.timestamp += 4 * DAY);
+
+    assert_eq!(
+        s.treasury.try_execute_proposal(&id),
+        Err(Err(InvokeError::Contract(
+            pool::Error::InvalidAmount as u32
+        )))
+    );
+    assert_eq!(pool::Error::InvalidAmount as u32, 106);
+
+    // Y no cambió nada: ni el fondo, ni la propuesta, ni el registro de ejecuciones.
+    assert_eq!(s.usdc.balance(&recipient), 0);
+    assert_eq!(s.pool.get_pool_balance(&bid), 20_000_000);
+    assert_eq!(
+        s.governance.get_proposal(&id).status,
+        governance::ProposalStatus::Active
+    );
+    assert_eq!(s.treasury.get_execution_count(&bid), 0);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Tests
+// ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
 fn test_execute_proposal_end_to_end() {
@@ -481,7 +690,7 @@ fn test_execute_rejects_unpassed_proposal() {
 
     // Treasury debe rechazar la ejecución.
     let result = s.treasury.try_execute_proposal(&id);
-    assert!(result.is_err());
+    assert_eq!(result, Err(Ok(Error::ProposalNotPassed)));
     // Pool intacto
     assert_eq!(s.pool.get_pool_balance(&bid), 20_000_000);
 }
@@ -501,27 +710,9 @@ fn test_double_execute_fails() {
 
     // Segunda ejecución: el status ya es Executed (no Passed) → falla.
     let result = s.treasury.try_execute_proposal(&id);
-    assert!(result.is_err());
+    assert_eq!(result, Err(Ok(Error::ProposalNotPassed)));
     // Recipient no recibió más
     assert_eq!(s.usdc.balance(&recipient), 5_000_000);
-}
-
-#[test]
-fn test_anyone_can_execute_passed_proposal() {
-    // El protocolo es trustless: cualquier address puede disparar execute
-    // sobre una propuesta Passed. Aquí solo verificamos que mock_all_auths
-    // permite cualquier caller (no hay require_auth en execute_proposal).
-    let env = Env::default();
-    let s = build_stack(&env);
-    let (bid, residents) = setup_territory(&env, &s, 10);
-    let recipient = Address::generate(&env);
-    let id = create_and_vote(&env, &s, &bid, &residents, &recipient, 1_000_000, 4, 0);
-    env.ledger().with_mut(|l| l.timestamp += 4 * DAY);
-
-    // No hace falta firmar como nadie — execute_proposal no requiere auth.
-    s.treasury.execute_proposal(&id);
-    assert_eq!(s.usdc.balance(&recipient), 1_000_000);
-    let _ = (s.protocol_admin, s.governance_addr); // silencia warnings de unused
 }
 
 /// Flujo completo con yield del yield_adapter (F1):
@@ -545,11 +736,11 @@ fn test_execute_proposal_with_vault_shares_and_yield() {
     assert_eq!(pool_initial, 20_000_000);
 
     // Sin colchón para este test (ver DECISIÓN en el doc del test).
-    s.pool.set_cushion_bps(&s.protocol_admin, &0u32);
+    s.pool.set_cushion_bps(&0u32);
 
-    // Admin deposita TODO el idle al adapter (pool_balance queda en 0).
+    // El operador deposita TODO el idle al adapter (pool_balance queda en 0).
     s.pool
-        .deposit_idle_to_vault(&s.protocol_admin, &bid, &pool_initial);
+        .deposit_idle_to_vault(&s.operator, &bid, &pool_initial);
     assert_eq!(s.pool.get_pool_balance(&bid), 0);
     let shares = s.pool.get_vault_shares(&bid);
     assert_eq!(shares, 20_000_000); // 1:1 al b_rate inicial
@@ -591,6 +782,4 @@ fn test_execute_proposal_with_vault_shares_and_yield() {
     );
     // Treasury tiene 1 execution registrada
     assert_eq!(s.treasury.get_execution_count(&bid), 1);
-
-    let _ = (s.governance_addr, s.adapter_addr); // silencia warnings
 }

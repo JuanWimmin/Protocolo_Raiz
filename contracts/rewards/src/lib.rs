@@ -17,7 +17,14 @@
 //!   - Los puntos NO son transferibles entre pagadores.
 //!   - `redeem` quema puntos y decrementa stock atómicamente.
 //!   - `claim_redemption` solo lo puede llamar el artesano dueño del reward.
+//!
+//! Quién puede qué:
+//!   - Admin: `set_operator`.
+//!   - Operador: `register_reward`.
+//!   - Pool (contrato): `accrue_points`.
+//! Admin, operador y Pool los fija el constructor. Ninguna función cambia el admin ni el Pool.
 
+use raiz_common::{NotAContract, OperatorIsAdmin};
 use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, symbol_short, Address, BytesN, Env,
     String, Vec,
@@ -31,15 +38,29 @@ use soroban_sdk::{
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
 pub enum Error {
-    NotInitialized = 1,
-    AlreadyInitialized = 2,
-    Unauthorized = 3,
-    RewardNotFound = 4,
-    InsufficientPoints = 5,
-    OutOfStock = 6,
-    RedemptionNotFound = 7,
-    AlreadyClaimed = 8,
-    InvalidParams = 9,
+    Unauthorized = 401,
+    RewardNotFound = 402,
+    InsufficientPoints = 403,
+    OutOfStock = 404,
+    RedemptionNotFound = 405,
+    AlreadyClaimed = 406,
+    InvalidParams = 407,
+    /// El operador no puede ser el admin.
+    InvalidOperator = 408,
+    /// El Pool tiene que ser una dirección de contrato.
+    NotAContract = 409,
+}
+
+impl From<OperatorIsAdmin> for Error {
+    fn from(_: OperatorIsAdmin) -> Self {
+        Error::InvalidOperator
+    }
+}
+
+impl From<NotAContract> for Error {
+    fn from(_: NotAContract) -> Self {
+        Error::NotAContract
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -68,11 +89,20 @@ pub struct Redemption {
     pub claimed: bool,
 }
 
+/// Roles y referencia que fijó el constructor.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RewardsConfig {
+    pub admin: Address,
+    pub operator: Address,
+    pub pool: Address,
+}
+
+/// El admin y el operador se guardan con las claves de `raiz_common::Role`.
 #[contracttype]
 #[derive(Clone)]
 pub enum DataKey {
-    Admin,
-    PoolContract,
+    Pool,
     Points(Address),
     Reward(u64),
     RewardCount,
@@ -94,20 +124,18 @@ pub struct RewardsContract;
 
 #[contractimpl]
 impl RewardsContract {
-    /// Inicializa el contrato. Solo se llama una vez.
-    pub fn initialize(
+    /// Fija los roles y la referencia al Pool. Se ejecuta una sola vez, al desplegar.
+    pub fn __constructor(
         env: Env,
         admin: Address,
-        pool_contract: Address,
+        operator: Address,
+        pool: Address,
     ) -> Result<(), Error> {
-        if env.storage().instance().has(&DataKey::Admin) {
-            return Err(Error::AlreadyInitialized);
-        }
-        admin.require_auth();
-        env.storage().instance().set(&DataKey::Admin, &admin);
-        env.storage()
-            .instance()
-            .set(&DataKey::PoolContract, &pool_contract);
+        // `pool` es el ID del Pool, calculado antes de desplegarlo: solo se puede comprobar
+        // que es una dirección de contrato.
+        raiz_common::ensure_contract(&pool)?;
+        raiz_common::init_roles(&env, &admin, &operator)?;
+        env.storage().instance().set(&DataKey::Pool, &pool);
         env.storage()
             .persistent()
             .set(&DataKey::RewardCount, &0u64);
@@ -117,7 +145,13 @@ impl RewardsContract {
         Ok(())
     }
 
-    /// Registra una nueva artesanía. Solo el admin del protocolo.
+    /// Cambia el operador. Solo el admin.
+    pub fn set_operator(env: Env, new_operator: Address) -> Result<(), Error> {
+        raiz_common::set_operator(&env, &new_operator)?;
+        Ok(())
+    }
+
+    /// Registra una nueva artesanía. Solo el operador.
     pub fn register_reward(
         env: Env,
         territory_id: BytesN<32>,
@@ -127,8 +161,7 @@ impl RewardsContract {
         stock: u32,
         image_ref: String,
     ) -> Result<u64, Error> {
-        let admin = Self::get_admin(&env)?;
-        admin.require_auth();
+        raiz_common::require_operator(&env);
         if points_cost == 0 || stock == 0 {
             return Err(Error::InvalidParams);
         }
@@ -167,25 +200,9 @@ impl RewardsContract {
         Ok(id)
     }
 
-    /// Acumula puntos a un pagador. Solo el contrato Pool registrado puede llamar.
-    /// `caller_pool` debe ser la Address del Pool y autorizar la llamada
-    /// (Soroban autoriza automáticamente cuando un contrato se referencia a sí
-    /// mismo en un cross-contract call vía `env.current_contract_address()`).
-    pub fn accrue_points(
-        env: Env,
-        caller_pool: Address,
-        payer: Address,
-        contribution: i128,
-    ) -> Result<(), Error> {
-        caller_pool.require_auth();
-        let stored_pool: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::PoolContract)
-            .ok_or(Error::NotInitialized)?;
-        if caller_pool != stored_pool {
-            return Err(Error::Unauthorized);
-        }
+    /// Acumula puntos a un pagador. Solo el Pool.
+    pub fn accrue_points(env: Env, payer: Address, contribution: i128) -> Result<(), Error> {
+        raiz_common::require_auth_of(&env, &DataKey::Pool);
         if contribution <= 0 {
             return Ok(()); // aporte 0: no-op silencioso
         }
@@ -297,6 +314,14 @@ impl RewardsContract {
 
     // ── Lecturas ──────────────────────────────────────────────────────────
 
+    pub fn config(env: Env) -> RewardsConfig {
+        RewardsConfig {
+            admin: raiz_common::admin(&env),
+            operator: raiz_common::operator(&env),
+            pool: raiz_common::stored_address(&env, &DataKey::Pool),
+        }
+    }
+
     pub fn get_points(env: Env, payer: Address) -> u64 {
         env.storage()
             .persistent()
@@ -335,15 +360,6 @@ impl RewardsContract {
             }
         }
         out
-    }
-
-    // ── Internos ──────────────────────────────────────────────────────────
-
-    fn get_admin(env: &Env) -> Result<Address, Error> {
-        env.storage()
-            .instance()
-            .get(&DataKey::Admin)
-            .ok_or(Error::NotInitialized)
     }
 }
 

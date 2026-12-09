@@ -1,38 +1,50 @@
 #![cfg(test)]
 
 //! Tests del contrato Rewards.
-//! Cubre: initialize, register_reward, accrue_points (solo Pool puede),
+//! Cubre: constructor, roles (admin, operador y Pool), register_reward, accrue_points,
 //! redeem (puntos, stock, atomicidad), claim_redemption (solo artesano).
+//!
+//! Los tests de comportamiento simulan todas las autorizaciones (`mock_all_auths`). Los de
+//! roles (`ct_role_…`) no: cada llamada lleva la autorización de una sola dirección.
 
 extern crate std;
 
 use super::*;
+use raiz_common::{
+    testutils::{account, sign},
+    OperatorSet,
+};
 use soroban_sdk::{
-    testutils::{Address as _, BytesN as _},
-    Address, BytesN, Env, String,
+    testutils::{Address as _, BytesN as _, Events as _},
+    Address, BytesN, Env, Event as _, IntoVal, InvokeError, String, Symbol, Val,
 };
 
 struct Ctx<'a> {
     client: RewardsContractClient<'a>,
     admin: Address,
-    pool: Address,        // Address que simula al contrato Pool
+    operator: Address,
+    /// Hace de Pool: una dirección de contrato en la que no hay ningún contrato. El camino
+    /// real, con el Pool llamando, lo cubren los tests del Pool.
+    pool: Address,
+    stranger: Address,
 }
 
 fn setup<'a>(env: &Env) -> Ctx<'a> {
     let admin = Address::generate(env);
-    // En tests, "pool" es un Address generado. En producción es el contract id real.
-    // Con mock_all_auths, el require_auth de caller_pool en accrue_points
-    // acepta cualquier address — lo crítico que validamos es la igualdad
-    // con stored_pool.
+    let operator = Address::generate(env);
     let pool = Address::generate(env);
+    let stranger = Address::generate(env);
 
-    let contract_id = env.register(RewardsContract, ());
+    let contract_id = env.register(RewardsContract, (&admin, &operator, &pool));
     let client = RewardsContractClient::new(env, &contract_id);
 
-    env.mock_all_auths();
-    client.initialize(&admin, &pool);
-
-    Ctx { client, admin, pool }
+    Ctx {
+        client,
+        admin,
+        operator,
+        pool,
+        stranger,
+    }
 }
 
 fn territory_id(env: &Env) -> BytesN<32> {
@@ -59,17 +71,276 @@ fn make_reward<'a>(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Initialize y register_reward
+// Constructor
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
-fn test_initialize_idempotent() {
+fn ct_ctor_01_config_returns_what_the_constructor_received() {
+    let env = Env::default();
+    let ctx = setup(&env);
+    assert_eq!(
+        ctx.client.config(),
+        RewardsConfig {
+            admin: ctx.admin.clone(),
+            operator: ctx.operator.clone(),
+            pool: ctx.pool.clone(),
+        }
+    );
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #408)")] // InvalidOperator
+fn ct_ctor_02_rejects_an_operator_that_is_the_admin() {
+    let env = Env::default();
+    let admin = Address::generate(&env);
+    let pool = Address::generate(&env);
+    env.register(RewardsContract, (&admin, &admin, &pool));
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #409)")] // NotAContract
+fn ct_ctor_03_rejects_a_pool_that_is_not_a_contract() {
+    let env = Env::default();
+    let admin = Address::generate(&env);
+    let operator = Address::generate(&env);
+    env.register(RewardsContract, (&admin, &operator, &account(&env, 1)));
+}
+
+#[test]
+fn ct_ctor_03_admin_and_operator_can_be_accounts() {
+    let env = Env::default();
+    let admin = account(&env, 1);
+    let operator = account(&env, 2);
+    let pool = Address::generate(&env);
+    let id = env.register(RewardsContract, (&admin, &operator, &pool));
+    let config = RewardsContractClient::new(&env, &id).config();
+    assert_eq!((config.admin, config.operator), (admin, operator));
+}
+
+#[test]
+fn ct_ctor_04_there_is_no_initialize() {
     let env = Env::default();
     env.mock_all_auths();
     let ctx = setup(&env);
-    let result = ctx.client.try_initialize(&ctx.admin, &ctx.pool);
-    assert!(result.is_err());
+    // Control: así se llama a una función que sí existe.
+    let config = env.try_invoke_contract::<RewardsConfig, Error>(
+        &ctx.client.address,
+        &Symbol::new(&env, "config"),
+        ().into_val(&env),
+    );
+    assert_eq!(config, Ok(Ok(ctx.client.config())));
+
+    // Los argumentos de v1. Con el contrato de v1 esta llamada llega a `initialize`.
+    let result = env.try_invoke_contract::<Val, Error>(
+        &ctx.client.address,
+        &Symbol::new(&env, "initialize"),
+        (&ctx.stranger, &ctx.stranger).into_val(&env),
+    );
+    assert_eq!(result.unwrap_err(), Err(InvokeError::Abort));
+    assert_eq!(ctx.client.config().admin, ctx.admin);
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Roles
+// ─────────────────────────────────────────────────────────────────────────────
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Who {
+    Admin,
+    Operator,
+    Pool,
+    Stranger,
+}
+
+const EVERYONE: [Who; 4] = [Who::Admin, Who::Operator, Who::Pool, Who::Stranger];
+
+fn address_of(ctx: &Ctx, who: Who) -> Address {
+    match who {
+        Who::Admin => ctx.admin.clone(),
+        Who::Operator => ctx.operator.clone(),
+        Who::Pool => ctx.pool.clone(),
+        Who::Stranger => ctx.stranger.clone(),
+    }
+}
+
+/// Lo que devuelve un intento: `Ok(())` si la llamada pasó; si no, su error.
+type Attempt = Result<(), Result<Error, InvokeError>>;
+
+/// Repite `attempt` con cada dirección de `EVERYONE` como única firmante, cada vez en un
+/// entorno nuevo, y exige que pase con `allowed` y que con las demás la corte el host.
+fn assert_only(allowed: Who, attempt: impl Fn(&Env, &Ctx, &Address) -> Attempt) {
+    for who in EVERYONE {
+        let env = Env::default();
+        let ctx = setup(&env);
+        let result = attempt(&env, &ctx, &address_of(&ctx, who));
+        if who == allowed {
+            assert_eq!(result, Ok(()), "{who:?} tiene que poder");
+        } else {
+            assert_eq!(result, Err(Err(InvokeError::Abort)), "{who:?} no puede");
+        }
+    }
+}
+
+#[test]
+fn ct_role_01_only_the_admin_sets_the_operator() {
+    assert_only(Who::Admin, |env, ctx, signer| {
+        let new_operator = Address::generate(env);
+        sign(
+            env,
+            signer,
+            &ctx.client.address,
+            "set_operator",
+            (&new_operator,).into_val(env),
+        );
+        ctx.client
+            .try_set_operator(&new_operator)
+            .map(|r| r.unwrap())
+    });
+}
+
+#[test]
+fn ct_role_01_only_the_operator_registers_rewards() {
+    assert_only(Who::Operator, |env, ctx, signer| {
+        let territory = territory_id(env);
+        let name = String::from_str(env, "Mochila wayuu");
+        let artisan = Address::generate(env);
+        let image = String::from_str(env, "https://images.test/mochila.png");
+        sign(
+            env,
+            signer,
+            &ctx.client.address,
+            "register_reward",
+            (&territory, &name, &artisan, 100u64, 5u32, &image).into_val(env),
+        );
+        ctx.client
+            .try_register_reward(&territory, &name, &artisan, &100u64, &5u32, &image)
+            .map(|r| assert_eq!(r.unwrap(), 0))
+    });
+}
+
+#[test]
+fn ct_role_01_only_the_pool_accrues_points() {
+    assert_only(Who::Pool, |env, ctx, signer| {
+        let payer = Address::generate(env);
+        sign(
+            env,
+            signer,
+            &ctx.client.address,
+            "accrue_points",
+            (&payer, 2_000_000i128).into_val(env),
+        );
+        let result = ctx.client.try_accrue_points(&payer, &2_000_000i128);
+        let expected = if result.is_ok() { 20 } else { 0 };
+        assert_eq!(ctx.client.get_points(&payer), expected);
+        result.map(|r| r.unwrap())
+    });
+}
+
+#[test]
+fn ct_role_02_the_payer_cannot_credit_their_own_points() {
+    let env = Env::default();
+    let ctx = setup(&env);
+    let payer = Address::generate(&env);
+    sign(
+        &env,
+        &payer,
+        &ctx.client.address,
+        "accrue_points",
+        (&payer, 2_000_000i128).into_val(&env),
+    );
+    assert_eq!(
+        ctx.client.try_accrue_points(&payer, &2_000_000i128),
+        Err(Err(InvokeError::Abort))
+    );
+    assert_eq!(ctx.client.get_points(&payer), 0);
+}
+
+#[test]
+fn ct_role_03_set_operator_moves_the_role_and_says_so() {
+    let env = Env::default();
+    let ctx = setup(&env);
+    let new_operator = Address::generate(&env);
+    sign(
+        &env,
+        &ctx.admin,
+        &ctx.client.address,
+        "set_operator",
+        (&new_operator,).into_val(&env),
+    );
+    ctx.client.set_operator(&new_operator);
+    assert_eq!(
+        env.events().all(),
+        std::vec![OperatorSet {
+            operator: new_operator.clone()
+        }
+        .to_xdr(&env, &ctx.client.address)]
+    );
+    assert_eq!(ctx.client.config().operator, new_operator);
+    assert_eq!(ctx.client.config().admin, ctx.admin);
+
+    // El operador anterior ya no registra premios; el nuevo sí.
+    let territory = territory_id(&env);
+    let name = String::from_str(&env, "Mochila wayuu");
+    let artisan = Address::generate(&env);
+    let image = String::from_str(&env, "https://images.test/mochila.png");
+    for (signer, passes) in [(&ctx.operator, false), (&new_operator, true)] {
+        sign(
+            &env,
+            signer,
+            &ctx.client.address,
+            "register_reward",
+            (&territory, &name, &artisan, 100u64, 5u32, &image).into_val(&env),
+        );
+        let result = ctx
+            .client
+            .try_register_reward(&territory, &name, &artisan, &100u64, &5u32, &image);
+        assert_eq!(result.is_ok(), passes);
+    }
+}
+
+#[test]
+fn ct_role_04_the_admin_cannot_be_named_operator() {
+    let env = Env::default();
+    let ctx = setup(&env);
+    sign(
+        &env,
+        &ctx.admin,
+        &ctx.client.address,
+        "set_operator",
+        (&ctx.admin,).into_val(&env),
+    );
+    assert_eq!(
+        ctx.client.try_set_operator(&ctx.admin),
+        Err(Ok(Error::InvalidOperator))
+    );
+    assert_eq!(ctx.client.config().operator, ctx.operator);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Errores
+// ─────────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn ct_err_01_error_numbers_are_in_the_400_series() {
+    let numbers = [
+        (Error::Unauthorized, 401),
+        (Error::RewardNotFound, 402),
+        (Error::InsufficientPoints, 403),
+        (Error::OutOfStock, 404),
+        (Error::RedemptionNotFound, 405),
+        (Error::AlreadyClaimed, 406),
+        (Error::InvalidParams, 407),
+        (Error::InvalidOperator, 408),
+        (Error::NotAContract, 409),
+    ];
+    for (error, number) in numbers {
+        assert_eq!(error as u32, number, "{error:?}");
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// register_reward
+// ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
 fn test_register_reward_invalid_params() {
@@ -137,25 +408,12 @@ fn test_accrue_points_from_pool() {
 
     let payer = Address::generate(&env);
     // aporte = 2_000_000 stroops (0.2 USDC) → 20 puntos
-    ctx.client.accrue_points(&ctx.pool, &payer, &2_000_000i128);
+    ctx.client.accrue_points(&payer, &2_000_000i128);
     assert_eq!(ctx.client.get_points(&payer), 20);
 
     // Acumulación: otro aporte de 5_000_000 stroops (0.5 USDC) → 50 puntos más = 70
-    ctx.client.accrue_points(&ctx.pool, &payer, &5_000_000i128);
+    ctx.client.accrue_points(&payer, &5_000_000i128);
     assert_eq!(ctx.client.get_points(&payer), 70);
-}
-
-#[test]
-fn test_accrue_points_rejects_non_pool() {
-    let env = Env::default();
-    env.mock_all_auths();
-    let ctx = setup(&env);
-
-    let attacker = Address::generate(&env);
-    let payer = Address::generate(&env);
-    let result = ctx.client.try_accrue_points(&attacker, &payer, &2_000_000i128);
-    assert!(result.is_err());
-    assert_eq!(ctx.client.get_points(&payer), 0);
 }
 
 #[test]
@@ -166,7 +424,7 @@ fn test_accrue_points_zero_contribution_is_noop() {
 
     let payer = Address::generate(&env);
     // aporte = 0 no debe errar, simplemente no añade puntos
-    ctx.client.accrue_points(&ctx.pool, &payer, &0i128);
+    ctx.client.accrue_points(&payer, &0i128);
     assert_eq!(ctx.client.get_points(&payer), 0);
 }
 
@@ -183,7 +441,7 @@ fn test_redeem_happy_path() {
     let (reward_id, _artisan, _bid) = make_reward(&env, &ctx, 100, 3);
     let payer = Address::generate(&env);
     // Acumula 150 puntos (necesita 100)
-    ctx.client.accrue_points(&ctx.pool, &payer, &15_000_000i128);
+    ctx.client.accrue_points(&payer, &15_000_000i128);
     assert_eq!(ctx.client.get_points(&payer), 150);
 
     let red_id = ctx.client.redeem(&payer, &reward_id);
@@ -208,7 +466,7 @@ fn test_redeem_insufficient_points() {
     let (reward_id, _, _) = make_reward(&env, &ctx, 100, 3);
     let payer = Address::generate(&env);
     // Solo 50 puntos, necesita 100
-    ctx.client.accrue_points(&ctx.pool, &payer, &5_000_000i128);
+    ctx.client.accrue_points(&payer, &5_000_000i128);
 
     let result = ctx.client.try_redeem(&payer, &reward_id);
     assert!(result.is_err());
@@ -226,8 +484,8 @@ fn test_redeem_out_of_stock() {
     let (reward_id, _, _) = make_reward(&env, &ctx, 100, 1);
     let alice = Address::generate(&env);
     let bob = Address::generate(&env);
-    ctx.client.accrue_points(&ctx.pool, &alice, &10_000_000i128);
-    ctx.client.accrue_points(&ctx.pool, &bob, &10_000_000i128);
+    ctx.client.accrue_points(&alice, &10_000_000i128);
+    ctx.client.accrue_points(&bob, &10_000_000i128);
 
     // Alice canjea el único stock
     ctx.client.redeem(&alice, &reward_id);
@@ -252,7 +510,7 @@ fn test_claim_redemption_by_artisan() {
 
     let (reward_id, artisan, _) = make_reward(&env, &ctx, 100, 3);
     let payer = Address::generate(&env);
-    ctx.client.accrue_points(&ctx.pool, &payer, &10_000_000i128);
+    ctx.client.accrue_points(&payer, &10_000_000i128);
     let red_id = ctx.client.redeem(&payer, &reward_id);
 
     ctx.client.claim_redemption(&artisan, &red_id);
@@ -267,7 +525,7 @@ fn test_claim_redemption_rejects_non_artisan() {
 
     let (reward_id, _artisan, _) = make_reward(&env, &ctx, 100, 3);
     let payer = Address::generate(&env);
-    ctx.client.accrue_points(&ctx.pool, &payer, &10_000_000i128);
+    ctx.client.accrue_points(&payer, &10_000_000i128);
     let red_id = ctx.client.redeem(&payer, &reward_id);
 
     let attacker = Address::generate(&env);
@@ -284,7 +542,7 @@ fn test_claim_redemption_no_double_claim() {
 
     let (reward_id, artisan, _) = make_reward(&env, &ctx, 100, 3);
     let payer = Address::generate(&env);
-    ctx.client.accrue_points(&ctx.pool, &payer, &10_000_000i128);
+    ctx.client.accrue_points(&payer, &10_000_000i128);
     let red_id = ctx.client.redeem(&payer, &reward_id);
 
     ctx.client.claim_redemption(&artisan, &red_id);

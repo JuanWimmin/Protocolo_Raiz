@@ -21,7 +21,7 @@ propuestas → treasury ejecuta trustless si pasa → dashboard muestra todo on-
 
 | Capa | Tecnología | Notas |
 |---|---|---|
-| Contratos | Rust + `soroban-sdk` 30.0.0 | 5 crates en un workspace bajo `contracts/` · Rust pineado 1.97.1 (`contracts/rust-toolchain.toml`) · CI en `.github/workflows/contracts.yml` |
+| Contratos | Rust + `soroban-sdk` 30.0.0 | 5 contratos y la biblioteca `raiz-common` en un workspace bajo `contracts/` · Rust pineado 1.97.1 (`contracts/rust-toolchain.toml`) · CI en `.github/workflows/contracts.yml` |
 | App | Android nativo, Kotlin, Jetpack Compose | minSdk 26, target 35, Material 3, Hilt |
 | Stellar SDK | `kmp-stellar-sdk` (Soneso) | Horizon, Soroban RPC, smart accounts |
 | Mapas | Mapbox Maps SDK 11.x + maps-compose | Ver `docs/raiz_mapbox_setup.md` |
@@ -37,6 +37,7 @@ propuestas → treasury ejecuta trustless si pasa → dashboard muestra todo on-
 Protocolo_Raiz/
 ├── contracts/                  # Workspace Cargo (Rust pineado 1.97.1 vía rust-toolchain.toml)
 │   ├── Cargo.toml              # workspace + soroban-sdk dep
+│   ├── raiz-common/            # biblioteca (no se despliega): roles y comprobación de direcciones
 │   ├── pool/                   # pagos y fondo del barrio
 │   ├── governance/             # soulbound + votación
 │   ├── treasury/               # ejecución trustless
