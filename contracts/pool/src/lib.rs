@@ -34,8 +34,17 @@
 //!   - Los eventos no llevan al pagador. Los del token sí: el pago no es privado.
 //!   - Un comentario `///` sobre algo exportado (función, tipo, variante de error, evento)
 //!     viaja dentro del Wasm: una línea corta como mucho. El porqué va en comentarios `//`.
+//!
+//! TTL (D-24 y sección 7.2.7 del plan; ayudantes en `raiz-common`): el constructor deja
+//! instancia y Wasm en el máximo. Lo que cambia estado los extiende al terminar bien: al nivel
+//! del operador lo del admin y el operador; al de usuario `pay_merchant` y `withdraw_to` (la
+//! llama el Treasury dentro de `execute_proposal`). Las funciones con dos autoridades
+//! (`deregister_merchant`, `deposit_idle_to_vault`, `redeem_from_vault`) usan el nivel de quien
+//! llama de verdad, y las dos de inversión extienden con él también la instancia y el Wasm del
+//! adapter, que no sabe quién empezó el flujo. Todas las entradas persistentes deben seguir
+//! vivas: cada una sube un paso por llamada que la lee o la escribe, también en las lecturas.
 
-use raiz_common::{NotAContract, OperatorIsAdmin};
+use raiz_common::{Level, NotAContract, OperatorIsAdmin};
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, panic_with_error, token,
     unwrap::UnwrapOptimized, Address, BytesN, Env, String, Symbol, Vec,
@@ -158,6 +167,26 @@ pub enum DataKey {
     // Índice global de territorios registrados (persistent Vec<BytesN<32>>), en orden
     // de registro. Permite que la app descubra territorios sin llevar la lista escrita.
     AllTerritories,
+}
+
+// La clase de cada clave (sección 7.2.7 del plan; `contracts/key-classes.json`). Sin rama `_`:
+// una variante nueva sin clasificar no compila. Fuera del Wasm: no ocupa bytes en cadena.
+#[cfg(not(target_family = "wasm"))]
+impl DataKey {
+    pub fn class(&self) -> raiz_common::keys::KeyClass {
+        use raiz_common::keys::{INSTANCE, MUST_LIVE};
+        match self {
+            DataKey::Asset
+            | DataKey::Treasury
+            | DataKey::Rewards
+            | DataKey::YieldAdapter
+            | DataKey::CushionBps => INSTANCE,
+            DataKey::Territory(_)
+            | DataKey::Merchant(_)
+            | DataKey::TerritoryMerchants(_)
+            | DataKey::AllTerritories => MUST_LIVE,
+        }
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -343,12 +372,14 @@ impl PoolContract {
         env.storage()
             .instance()
             .set(&DataKey::CushionBps, &DEFAULT_CUSHION_BPS);
+        raiz_common::bump_shared_to_max(&env);
         Ok(())
     }
 
     /// Cambia el operador. Solo el admin.
     pub fn set_operator(env: Env, new_operator: Address) -> Result<(), Error> {
         raiz_common::set_operator(&env, &new_operator)?;
+        raiz_common::bump_shared_operator(&env);
         Ok(())
     }
 
@@ -361,6 +392,7 @@ impl PoolContract {
             return Err(Error::InvalidBps);
         }
         env.storage().instance().set(&DataKey::CushionBps, &bps);
+        raiz_common::bump_shared_operator(&env);
         Ok(())
     }
 
@@ -386,17 +418,17 @@ impl PoolContract {
             total_collected: 0,
             payment_count: 0,
         };
-        env.storage().persistent().set(&key, &territory);
+        raiz_common::set_entry(&env, &key, &territory);
 
+        // Lo que esta llamada lee y además escribe se extiende una sola vez: al escribirlo.
         let mut all = Self::territory_ids(&env);
         all.push_back(id.clone());
-        env.storage()
-            .persistent()
-            .set(&DataKey::AllTerritories, &all);
+        raiz_common::set_entry(&env, &DataKey::AllTerritories, &all);
 
         // El índice de comercios nace vacío con el territorio: así existe para todo
         // territorio de `AllTerritories`, tenga comercios o no.
-        env.storage().persistent().set(
+        raiz_common::set_entry(
+            &env,
             &DataKey::TerritoryMerchants(id.clone()),
             &Vec::<Address>::new(&env),
         );
@@ -406,6 +438,7 @@ impl PoolContract {
             name,
         }
         .publish(&env);
+        raiz_common::bump_shared_operator(&env);
         Ok(())
     }
 
@@ -432,13 +465,11 @@ impl PoolContract {
             return Err(Error::ConsentRequired);
         }
 
-        if !env
-            .storage()
-            .persistent()
-            .has(&DataKey::Territory(territory_id.clone()))
-        {
+        let territory_key = DataKey::Territory(territory_id.clone());
+        if !env.storage().persistent().has(&territory_key) {
             return Err(Error::TerritoryNotFound);
         }
+        raiz_common::bump_entry(&env, &territory_key);
         // Nada se sobrescribe: para cambiar los datos de un comercio se lo da de baja y se
         // lo registra de nuevo.
         let key = DataKey::Merchant(merchant.clone());
@@ -456,7 +487,7 @@ impl PoolContract {
             consent: consent.clone(),
             registered_at: env.ledger().timestamp(),
         };
-        env.storage().persistent().set(&key, &data);
+        raiz_common::set_entry(&env, &key, &data);
 
         // El índice es una sola entrada que se reescribe entera en cada alta y en cada baja,
         // y una entrada de datos no pasa de 64 KiB: un territorio admite como mucho 1 486
@@ -466,7 +497,7 @@ impl PoolContract {
         let index_key = DataKey::TerritoryMerchants(territory_id.clone());
         let mut index = Self::merchant_addresses(&env, &index_key);
         index.push_back(merchant.clone());
-        env.storage().persistent().set(&index_key, &index);
+        raiz_common::set_entry(&env, &index_key, &index);
 
         MerchantRegistered {
             territory: territory_id,
@@ -477,14 +508,16 @@ impl PoolContract {
             consent,
         }
         .publish(&env);
+        raiz_common::bump_shared_operator(&env);
         Ok(())
     }
 
     /// Da de baja un comercio. `caller` es el propio comercio o el operador.
     pub fn deregister_merchant(env: Env, caller: Address, merchant: Address) -> Result<(), Error> {
         let by_merchant = caller == merchant;
-        Self::require_operator_or(&env, &caller, &merchant)?;
+        let level = Self::require_operator_or(&env, &caller, &merchant)?;
 
+        // El comercio se borra: no se extiende.
         let key = DataKey::Merchant(merchant.clone());
         let data: MerchantData = env
             .storage()
@@ -501,7 +534,7 @@ impl PoolContract {
         if let Some(position) = index.first_index_of(&merchant) {
             index.remove(position);
         }
-        env.storage().persistent().set(&index_key, &index);
+        raiz_common::set_entry(&env, &index_key, &index);
 
         MerchantRemoved {
             territory: data.territory_id,
@@ -509,6 +542,7 @@ impl PoolContract {
             by_merchant,
         }
         .publish(&env);
+        raiz_common::bump_shared(&env, level);
         Ok(())
     }
 
@@ -528,17 +562,13 @@ impl PoolContract {
             return Err(Error::InvalidAmount);
         }
 
-        let merchant_data: MerchantData = env
-            .storage()
-            .persistent()
-            .get(&DataKey::Merchant(merchant.clone()))
-            .ok_or(Error::MerchantNotFound)?;
+        // Se extienden al leerlas, una vez: la escritura del territorio no lo vuelve a extender.
+        let merchant_data: MerchantData =
+            raiz_common::get_entry(&env, &DataKey::Merchant(merchant.clone()))
+                .ok_or(Error::MerchantNotFound)?;
         let territory_key = DataKey::Territory(merchant_data.territory_id.clone());
-        let mut territory: TerritoryData = env
-            .storage()
-            .persistent()
-            .get(&territory_key)
-            .ok_or(Error::TerritoryNotFound)?;
+        let mut territory: TerritoryData =
+            raiz_common::get_entry(&env, &territory_key).ok_or(Error::TerritoryNotFound)?;
 
         // c = piso(P × 200 / 10 000). Con el aporte encendido y un precio de menos de 50
         // stroops, c es 0: el pago vale y no hay segunda transferencia. Un precio tan grande
@@ -590,11 +620,12 @@ impl PoolContract {
         }
         .publish(&env);
 
+        raiz_common::bump_shared_user(&env);
         Ok(contribution)
     }
 
     /// Paga del fondo del territorio a `recipient`. Solo el Treasury.
-    // Lo usa `Treasury.execute_proposal` tras un voto aprobado.
+    // Lo usa `Treasury.execute_proposal` tras un voto aprobado: nivel de usuario.
     pub fn withdraw_to(
         env: Env,
         territory_id: BytesN<32>,
@@ -603,11 +634,7 @@ impl PoolContract {
     ) -> Result<(), Error> {
         raiz_common::require_auth_of(&env, &DataKey::Treasury);
 
-        let mut territory: TerritoryData = env
-            .storage()
-            .persistent()
-            .get(&DataKey::Territory(territory_id.clone()))
-            .ok_or(Error::TerritoryNotFound)?;
+        let mut territory = Self::territory(&env, &territory_id)?;
 
         if amount <= 0 || amount > territory.pool_balance {
             return Err(Error::InvalidAmount);
@@ -621,6 +648,7 @@ impl PoolContract {
         env.storage()
             .persistent()
             .set(&DataKey::Territory(territory_id), &territory);
+        raiz_common::bump_shared_user(&env);
         Ok(())
     }
 
@@ -644,13 +672,9 @@ impl PoolContract {
         territory_id: BytesN<32>,
         amount: i128,
     ) -> Result<(), Error> {
-        Self::require_operator_or(&env, &caller, &Self::treasury(&env))?;
+        let level = Self::require_operator_or(&env, &caller, &Self::treasury(&env))?;
 
-        let mut territory: TerritoryData = env
-            .storage()
-            .persistent()
-            .get(&DataKey::Territory(territory_id.clone()))
-            .ok_or(Error::TerritoryNotFound)?;
+        let mut territory = Self::territory(&env, &territory_id)?;
 
         if amount <= 0 || amount > territory.pool_balance {
             return Err(Error::InvalidAmount);
@@ -693,6 +717,7 @@ impl PoolContract {
             shares,
         }
         .publish(&env);
+        Self::bump_with_adapter(&env, &adapter_addr, level);
         Ok(())
     }
 
@@ -707,20 +732,17 @@ impl PoolContract {
         territory_id: BytesN<32>,
         shares: i128,
     ) -> Result<(), Error> {
-        Self::require_operator_or(&env, &caller, &Self::treasury(&env))?;
+        let level = Self::require_operator_or(&env, &caller, &Self::treasury(&env))?;
 
-        let mut territory: TerritoryData = env
-            .storage()
-            .persistent()
-            .get(&DataKey::Territory(territory_id.clone()))
-            .ok_or(Error::TerritoryNotFound)?;
+        let mut territory = Self::territory(&env, &territory_id)?;
 
         if shares <= 0 {
             return Err(Error::InvalidAmount);
         }
 
         let pool_addr = env.current_contract_address();
-        let adapter_client = yield_adapter_client::Client::new(&env, &Self::yield_adapter(&env));
+        let adapter_addr = Self::yield_adapter(&env);
+        let adapter_client = yield_adapter_client::Client::new(&env, &adapter_addr);
         let got = adapter_client.withdraw(&territory_id, &shares, &pool_addr);
 
         territory.pool_balance += got;
@@ -734,10 +756,13 @@ impl PoolContract {
             shares,
         }
         .publish(&env);
+        Self::bump_with_adapter(&env, &adapter_addr, level);
         Ok(())
     }
 
     // ── Lecturas ──────────────────────────────────────────────────────────
+    // Extienden lo que leen, no la instancia ni el Wasm. Simuladas no escriben nada; dentro de
+    // una transacción, sí.
 
     pub fn config(env: Env) -> PoolConfig {
         PoolConfig {
@@ -757,9 +782,7 @@ impl PoolContract {
     }
 
     pub fn get_pool_balance(env: Env, territory_id: BytesN<32>) -> i128 {
-        env.storage()
-            .persistent()
-            .get::<DataKey, TerritoryData>(&DataKey::Territory(territory_id))
+        Self::territory(&env, &territory_id)
             .map(|b| b.pool_balance)
             .unwrap_or(0)
     }
@@ -776,17 +799,11 @@ impl PoolContract {
     }
 
     pub fn get_territory(env: Env, id: BytesN<32>) -> Result<TerritoryData, Error> {
-        env.storage()
-            .persistent()
-            .get(&DataKey::Territory(id))
-            .ok_or(Error::TerritoryNotFound)
+        Self::territory(&env, &id)
     }
 
     pub fn get_merchant(env: Env, merchant: Address) -> Result<MerchantData, Error> {
-        env.storage()
-            .persistent()
-            .get(&DataKey::Merchant(merchant))
-            .ok_or(Error::MerchantNotFound)
+        raiz_common::get_entry(&env, &DataKey::Merchant(merchant)).ok_or(Error::MerchantNotFound)
     }
 
     /// Comercios del territorio en orden de registro, desde `start`; `limit` <= 50.
@@ -801,18 +818,18 @@ impl PoolContract {
         if limit > MAX_PAGE {
             panic_with_error!(&env, Error::InvalidPage);
         }
-        let index = Self::merchant_addresses(&env, &DataKey::TerritoryMerchants(territory_id));
+        let index: Vec<Address> =
+            raiz_common::get_entry(&env, &DataKey::TerritoryMerchants(territory_id))
+                .unwrap_or(Vec::new(&env));
         // Una página más corta que `limit` es la última. Pasado el final no hay nada.
         let end = start.saturating_add(limit).min(index.len());
         let mut page: Vec<MerchantData> = Vec::new(&env);
         for position in start..end {
             // El índice y los comercios se escriben y se borran juntos: todo el que está en
-            // el índice existe.
-            let merchant: MerchantData = env
-                .storage()
-                .persistent()
-                .get(&DataKey::Merchant(index.get_unchecked(position)))
-                .unwrap_optimized();
+            // el índice existe. Cada comercio de la página se extiende.
+            let merchant: MerchantData =
+                raiz_common::get_entry(&env, &DataKey::Merchant(index.get_unchecked(position)))
+                    .unwrap_optimized();
             page.push_back(merchant);
         }
         page
@@ -821,19 +838,37 @@ impl PoolContract {
     /// Los territorios registrados, en orden de registro.
     // Permite que la app descubra los territorios sin llevar la lista escrita.
     pub fn list_territories(env: Env) -> Vec<BytesN<32>> {
-        Self::territory_ids(&env)
+        raiz_common::get_entry(&env, &DataKey::AllTerritories).unwrap_or(Vec::new(&env))
     }
 
     // ── Internos ──────────────────────────────────────────────────────────
 
     /// Para las funciones que admiten a dos direcciones: `caller` tiene que ser el operador
-    /// u `other`, y haber autorizado la llamada.
-    fn require_operator_or(env: &Env, caller: &Address, other: &Address) -> Result<(), Error> {
-        if caller != other && *caller != raiz_common::operator(env) {
+    /// u `other`, y haber autorizado la llamada. Devuelve el nivel de TTL de quien llama: el
+    /// del operador si es el operador, y el de usuario si es `other` (el comercio, o el
+    /// Treasury dentro de `execute_proposal`).
+    fn require_operator_or(env: &Env, caller: &Address, other: &Address) -> Result<Level, Error> {
+        let level = if *caller == raiz_common::operator(env) {
+            Level::Operator
+        } else if caller == other {
+            Level::User
+        } else {
             return Err(Error::Unauthorized);
-        }
+        };
         caller.require_auth();
-        Ok(())
+        Ok(level)
+    }
+
+    /// El territorio `id`, extendido (las lecturas y lo que la llamada luego reescribe).
+    fn territory(env: &Env, id: &BytesN<32>) -> Result<TerritoryData, Error> {
+        raiz_common::get_entry(env, &DataKey::Territory(id.clone())).ok_or(Error::TerritoryNotFound)
+    }
+
+    /// Extiende instancia y Wasm de este contrato y del adapter al nivel `level`: el adapter
+    /// no sabe quién empezó el flujo que lo llama (su interfaz no lo dice).
+    fn bump_with_adapter(env: &Env, adapter: &Address, level: Level) {
+        raiz_common::bump_shared(env, level);
+        raiz_common::bump_shared_of(env, adapter, level);
     }
 
     /// Acepta un nombre vacío o de 2 a 40 caracteres. No comprueba que sea UTF-8 bien
@@ -858,6 +893,8 @@ impl PoolContract {
         }
     }
 
+    // Estas dos leen sin extender: quien las llama reescribe el índice con `set_entry`, que lo
+    // extiende una vez.
     fn territory_ids(env: &Env) -> Vec<BytesN<32>> {
         env.storage()
             .persistent()

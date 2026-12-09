@@ -3700,3 +3700,6 @@ fn test_list_territories_no_duplicates_on_re_register() {
         String::from_str(&env, "Centro")
     );
 }
+
+// TTL (sección 7.2.7 del plan), en su propio archivo: `test/ttl.rs`.
+mod ttl;

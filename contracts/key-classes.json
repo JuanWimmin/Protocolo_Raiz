@@ -1,0 +1,365 @@
+{
+  "schema": "raiz-key-classes/1",
+  "notes": [
+    "Generado por el test `vectors` de contracts/vectors. No se edita a mano: UPDATE_VECTORS=1 cargo test -p raiz-vectors.",
+    "De qué clase es cada clave de almacenamiento de los cinco contratos (sección 7.2.7 del plan). La CLI de TTL (10.2) comprueba contra este archivo su manifiesto: una entrada por cada clase de aquí, y ninguna más.",
+    "classes: las variantes de raiz_common::Role que guarda el contrato (en cadena, Admin y Operator son claves como las de DataKey) y después las de su DataKey, en el orden en que se declaran. args: los tipos de los argumentos de la variante, como en la especificación del contrato.",
+    "durability: instance (la clave vive dentro de la entrada de instancia del contrato y se extiende con ella) o persistent (una entrada propia, con su TTL). lifecycle: debe-vivir (el contrato la extiende un paso en cada llamada que termina bien y la lee o la escribe) o puede-archivarse (ninguna llamada la extiende; archivada, la restaura la transacción que la toque y la paga quien firma).",
+    "instance y wasm: la entrada de instancia del contrato (ContractData con la clave LedgerKeyContractInstance) y la de su código (ContractCode, por el hash del Wasm). El constructor las deja en el máximo, y cada llamada que cambia estado las sube un paso al nivel de quien la paga. Las del yield_adapter las sube también el Pool, en deposit_idle_to_vault y redeem_from_vault."
+  ],
+  "contracts": {
+    "pool": {
+      "instance": {
+        "durability": "persistent",
+        "lifecycle": "debe-vivir"
+      },
+      "wasm": {
+        "durability": "persistent",
+        "lifecycle": "debe-vivir"
+      },
+      "classes": [
+        {
+          "variant": "Admin",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Operator",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Asset",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Treasury",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Rewards",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "YieldAdapter",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "CushionBps",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Territory",
+          "args": [
+            "BytesN<32>"
+          ],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Merchant",
+          "args": [
+            "Address"
+          ],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "TerritoryMerchants",
+          "args": [
+            "BytesN<32>"
+          ],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "AllTerritories",
+          "args": [],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir"
+        }
+      ]
+    },
+    "governance": {
+      "instance": {
+        "durability": "persistent",
+        "lifecycle": "debe-vivir"
+      },
+      "wasm": {
+        "durability": "persistent",
+        "lifecycle": "debe-vivir"
+      },
+      "classes": [
+        {
+          "variant": "Admin",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Operator",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Treasury",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "TerritoryAdmin",
+          "args": [
+            "BytesN<32>"
+          ],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Credential",
+          "args": [
+            "Address"
+          ],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Proposal",
+          "args": [
+            "u64"
+          ],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "ProposalCount",
+          "args": [],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Census",
+          "args": [
+            "BytesN<32>"
+          ],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "TerritoryProposals",
+          "args": [
+            "BytesN<32>"
+          ],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Vote",
+          "args": [
+            "u64",
+            "Address"
+          ],
+          "durability": "persistent",
+          "lifecycle": "puede-archivarse"
+        }
+      ]
+    },
+    "treasury": {
+      "instance": {
+        "durability": "persistent",
+        "lifecycle": "debe-vivir"
+      },
+      "wasm": {
+        "durability": "persistent",
+        "lifecycle": "debe-vivir"
+      },
+      "classes": [
+        {
+          "variant": "Admin",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Pool",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Governance",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Execution",
+          "args": [
+            "u64"
+          ],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "ExecutionCount",
+          "args": [
+            "BytesN<32>"
+          ],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "TerritoryExecutions",
+          "args": [
+            "BytesN<32>"
+          ],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "TotalExecutions",
+          "args": [],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir"
+        }
+      ]
+    },
+    "rewards": {
+      "instance": {
+        "durability": "persistent",
+        "lifecycle": "debe-vivir"
+      },
+      "wasm": {
+        "durability": "persistent",
+        "lifecycle": "debe-vivir"
+      },
+      "classes": [
+        {
+          "variant": "Admin",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Operator",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Pool",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Points",
+          "args": [
+            "Address"
+          ],
+          "durability": "persistent",
+          "lifecycle": "puede-archivarse"
+        },
+        {
+          "variant": "Reward",
+          "args": [
+            "u64"
+          ],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "RewardCount",
+          "args": [],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Redemption",
+          "args": [
+            "u64"
+          ],
+          "durability": "persistent",
+          "lifecycle": "puede-archivarse"
+        },
+        {
+          "variant": "RedemptionCount",
+          "args": [],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "TerritoryRewards",
+          "args": [
+            "BytesN<32>"
+          ],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir"
+        }
+      ]
+    },
+    "yield_adapter": {
+      "instance": {
+        "durability": "persistent",
+        "lifecycle": "debe-vivir"
+      },
+      "wasm": {
+        "durability": "persistent",
+        "lifecycle": "debe-vivir"
+      },
+      "classes": [
+        {
+          "variant": "Admin",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Pool",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "BlendPool",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Asset",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Shares",
+          "args": [
+            "BytesN<32>"
+          ],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "TotalShares",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        }
+      ]
+    }
+  }
+}

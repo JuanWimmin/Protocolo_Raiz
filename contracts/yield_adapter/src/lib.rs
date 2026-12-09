@@ -14,6 +14,13 @@
 //!   - Pool (contrato): `deposit` y `withdraw`.
 //!   - Admin: `claim_blnd`.
 //!
+//! TTL (D-24 y sección 7.2.7 del plan; ayudantes en `raiz-common`): el constructor deja
+//! instancia y Wasm en el máximo, y `claim_blnd` los extiende al nivel del operador.
+//! `deposit` y `withdraw` no: el adapter no sabe quién empezó el flujo (el operador o el
+//! Treasury dentro de `execute_proposal`), y su interfaz no lo dice. Los extiende el Pool al
+//! terminar, al nivel de quien lo llamó a él. `Shares(territorio)` debe seguir viva: sube un
+//! paso por llamada que la lee o la escribe, también en las lecturas.
+//!
 //! ## Invariante de contabilidad
 //! `shares` ≡ bTokens de Blend, sin capa extra de contabilidad. La posición
 //! en Blend está a nombre de ESTE contrato (`env.current_contract_address()`),
@@ -131,6 +138,19 @@ pub enum DataKey {
     Asset,              // Address del USDC SAC de Blend (instance)
     Shares(BytesN<32>), // territory_id -> bTokens del territorio (persistent)
     TotalShares,    // suma de bTokens de todos los territorios (instance)
+}
+
+// La clase de cada clave (sección 7.2.7 del plan; `contracts/key-classes.json`). Sin rama `_`:
+// una variante nueva sin clasificar no compila. Fuera del Wasm: no ocupa bytes en cadena.
+#[cfg(not(target_family = "wasm"))]
+impl DataKey {
+    pub fn class(&self) -> raiz_common::keys::KeyClass {
+        use raiz_common::keys::{INSTANCE, MUST_LIVE};
+        match self {
+            DataKey::Pool | DataKey::BlendPool | DataKey::Asset | DataKey::TotalShares => INSTANCE,
+            DataKey::Shares(_) => MUST_LIVE,
+        }
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -267,6 +287,7 @@ impl BlendAdapter {
         env.storage().instance().set(&DataKey::BlendPool, &blend_pool);
         env.storage().instance().set(&DataKey::Asset, &asset);
         env.storage().instance().set(&DataKey::TotalShares, &0i128);
+        raiz_common::bump_shared_to_max(&env);
         Ok(())
     }
 
@@ -337,9 +358,10 @@ impl BlendAdapter {
         let after: i128 = new_positions.supply.get(idx).unwrap_or(0);
         let minted = after - before;
 
+        // Puede no existir todavía: se lee sin extender y se extiende al escribirla.
         let shares_key = DataKey::Shares(territory_id.clone());
         let prev: i128 = env.storage().persistent().get(&shares_key).unwrap_or(0);
-        env.storage().persistent().set(&shares_key, &(prev + minted));
+        raiz_common::set_entry(&env, &shares_key, &(prev + minted));
 
         let total: i128 = env.storage().instance().get(&DataKey::TotalShares).unwrap_or(0);
         env.storage()
@@ -383,8 +405,9 @@ impl BlendAdapter {
     ) -> Result<i128, Error> {
         raiz_common::require_auth_of(&env, &DataKey::Pool);
 
+        // Se extiende al leerla, una vez: la escritura de abajo no la vuelve a extender.
         let shares_key = DataKey::Shares(territory_id.clone());
-        let territory_shares: i128 = env.storage().persistent().get(&shares_key).unwrap_or(0);
+        let territory_shares: i128 = raiz_common::get_entry(&env, &shares_key).unwrap_or(0);
         if shares <= 0 || shares > territory_shares {
             return Err(Error::InsufficientShares);
         }
@@ -455,10 +478,13 @@ impl BlendAdapter {
         let token_id = idx * 2 + 1;
         let me = env.current_contract_address();
         let claimed = blend.claim(&me, &vec![&env, token_id], &to);
+        raiz_common::bump_shared_operator(&env);
         Ok(claimed)
     }
 
     // ── Lecturas puras (sin auth) ────────────────────────────────────────
+    // Extienden las shares que leen, no la instancia ni el Wasm. Simuladas no escriben nada;
+    // dentro de una transacción, sí.
 
     pub fn config(env: Env) -> AdapterConfig {
         AdapterConfig {
@@ -470,10 +496,7 @@ impl BlendAdapter {
     }
 
     pub fn shares_of(env: Env, territory_id: BytesN<32>) -> i128 {
-        env.storage()
-            .persistent()
-            .get(&DataKey::Shares(territory_id))
-            .unwrap_or(0)
+        raiz_common::get_entry(&env, &DataKey::Shares(territory_id)).unwrap_or(0)
     }
 
     pub fn total_shares(env: Env) -> i128 {
@@ -486,11 +509,8 @@ impl BlendAdapter {
     /// Valor actual en USDC stroops: `shares × b_rate / 1e12`, con `b_rate`
     /// acumulado al ledger actual (`get_reserve` de Blend ya hace el accrual).
     pub fn value_of(env: Env, territory_id: BytesN<32>) -> i128 {
-        let shares: i128 = env
-            .storage()
-            .persistent()
-            .get(&DataKey::Shares(territory_id))
-            .unwrap_or(0);
+        let shares: i128 =
+            raiz_common::get_entry(&env, &DataKey::Shares(territory_id)).unwrap_or(0);
         if shares == 0 {
             return 0;
         }

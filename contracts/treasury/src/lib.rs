@@ -18,6 +18,11 @@
 //! autorización de nadie. El Pool y Governance aceptan las llamadas de los pasos 3 y 5
 //! porque quien los llama es este contrato, que es el Treasury que tienen guardado. El
 //! admin, el Pool y Governance los fija el constructor y ninguna función los cambia.
+//!
+//! TTL (D-24 y sección 7.2.7 del plan; ayudantes en `raiz-common`): el constructor deja
+//! instancia y Wasm en el máximo, y `execute_proposal` los extiende al nivel de usuario. Todas
+//! las entradas persistentes deben seguir vivas: cada una sube un paso por llamada que la lee o
+//! la escribe, también en las lecturas.
 
 use raiz_common::NotAContract;
 use soroban_sdk::{
@@ -153,6 +158,22 @@ pub enum DataKey {
     TotalExecutions,                // contador global de execution_ids
 }
 
+// La clase de cada clave (sección 7.2.7 del plan; `contracts/key-classes.json`). Sin rama `_`:
+// una variante nueva sin clasificar no compila. Fuera del Wasm: no ocupa bytes en cadena.
+#[cfg(not(target_family = "wasm"))]
+impl DataKey {
+    pub fn class(&self) -> raiz_common::keys::KeyClass {
+        use raiz_common::keys::{INSTANCE, MUST_LIVE};
+        match self {
+            DataKey::Pool | DataKey::Governance => INSTANCE,
+            DataKey::Execution(_)
+            | DataKey::ExecutionCount(_)
+            | DataKey::TerritoryExecutions(_)
+            | DataKey::TotalExecutions => MUST_LIVE,
+        }
+    }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Contrato
 // ─────────────────────────────────────────────────────────────────────────────
@@ -180,9 +201,8 @@ impl TreasuryContract {
         env.storage()
             .instance()
             .set(&DataKey::Governance, &governance);
-        env.storage()
-            .persistent()
-            .set(&DataKey::TotalExecutions, &0u64);
+        raiz_common::set_entry(&env, &DataKey::TotalExecutions, &0u64);
+        raiz_common::bump_shared_to_max(&env);
         Ok(())
     }
 
@@ -220,12 +240,9 @@ impl TreasuryContract {
             &proposal.amount,
         );
 
-        // 4. Registra la Execution.
-        let exec_id: u64 = env
-            .storage()
-            .persistent()
-            .get(&DataKey::TotalExecutions)
-            .unwrap_or(0);
+        // 4. Registra la Execution. Lo que esta llamada lee y además escribe se extiende una
+        // sola vez: al leerlo, con `get_entry`, o al escribirlo, con `set_entry`.
+        let exec_id: u64 = raiz_common::get_entry(&env, &DataKey::TotalExecutions).unwrap_or(0);
         let executed_at = env.ledger().timestamp();
         let ref_hash = Self::compute_ref_hash(&env, proposal_id, &proposal.territory_id, executed_at);
 
@@ -237,9 +254,7 @@ impl TreasuryContract {
             executed_at,
             ref_hash,
         };
-        env.storage()
-            .persistent()
-            .set(&DataKey::Execution(exec_id), &execution);
+        raiz_common::set_entry(&env, &DataKey::Execution(exec_id), &execution);
         env.storage()
             .persistent()
             .set(&DataKey::TotalExecutions, &(exec_id + 1));
@@ -247,7 +262,7 @@ impl TreasuryContract {
         // Contador e índice por territorio
         let count_key = DataKey::ExecutionCount(proposal.territory_id.clone());
         let count: u64 = env.storage().persistent().get(&count_key).unwrap_or(0);
-        env.storage().persistent().set(&count_key, &(count + 1));
+        raiz_common::set_entry(&env, &count_key, &(count + 1));
 
         let index_key = DataKey::TerritoryExecutions(proposal.territory_id.clone());
         let mut index: Vec<u64> = env
@@ -256,7 +271,7 @@ impl TreasuryContract {
             .get(&index_key)
             .unwrap_or(Vec::new(&env));
         index.push_back(exec_id);
-        env.storage().persistent().set(&index_key, &index);
+        raiz_common::set_entry(&env, &index_key, &index);
 
         // 5. Marca la propuesta como Executed en Governance.
         governance.mark_executed(&proposal_id);
@@ -270,6 +285,7 @@ impl TreasuryContract {
         }
         .publish(&env);
 
+        raiz_common::bump_shared_user(&env);
         Ok(())
     }
 
@@ -281,20 +297,17 @@ impl TreasuryContract {
         }
     }
 
+    // Las lecturas extienden lo que leen, no la instancia ni el Wasm. Simuladas no escriben
+    // nada; dentro de una transacción, sí.
+
     /// Devuelve todas las ejecuciones de un territorio (para el dashboard).
     pub fn get_execution_log(env: Env, territory_id: BytesN<32>) -> Vec<Execution> {
-        let ids: Vec<u64> = env
-            .storage()
-            .persistent()
-            .get(&DataKey::TerritoryExecutions(territory_id))
-            .unwrap_or(Vec::new(&env));
+        let ids: Vec<u64> =
+            raiz_common::get_entry(&env, &DataKey::TerritoryExecutions(territory_id))
+                .unwrap_or(Vec::new(&env));
         let mut out: Vec<Execution> = Vec::new(&env);
         for id in ids.iter() {
-            if let Some(e) = env
-                .storage()
-                .persistent()
-                .get::<DataKey, Execution>(&DataKey::Execution(id))
-            {
+            if let Some(e) = raiz_common::get_entry::<_, Execution>(&env, &DataKey::Execution(id)) {
                 out.push_back(e);
             }
         }
@@ -302,16 +315,11 @@ impl TreasuryContract {
     }
 
     pub fn get_execution(env: Env, execution_id: u64) -> Option<Execution> {
-        env.storage()
-            .persistent()
-            .get(&DataKey::Execution(execution_id))
+        raiz_common::get_entry(&env, &DataKey::Execution(execution_id))
     }
 
     pub fn get_execution_count(env: Env, territory_id: BytesN<32>) -> u64 {
-        env.storage()
-            .persistent()
-            .get(&DataKey::ExecutionCount(territory_id))
-            .unwrap_or(0)
+        raiz_common::get_entry(&env, &DataKey::ExecutionCount(territory_id)).unwrap_or(0)
     }
 
     // ── Internos ──────────────────────────────────────────────────────────

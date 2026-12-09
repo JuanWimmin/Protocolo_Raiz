@@ -593,3 +593,6 @@ fn test_claim_redemption_no_double_claim() {
     let result = ctx.client.try_claim_redemption(&artisan, &red_id);
     assert!(result.is_err());
 }
+
+// TTL (sección 7.2.7 del plan), en su propio archivo: `test/ttl.rs`.
+mod ttl;
