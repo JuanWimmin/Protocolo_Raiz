@@ -5,6 +5,12 @@ name: verify-apk
 # privadas de Stellar en todos sus archivos. El resultado queda en el resumen de la ejecucion,
 # que cualquiera puede leer sin instalar nada. Mismo script que se corre en local:
 #   python scripts/verify_apk_no_secrets.py <ruta o URL del APK>
+#
+# Que Release se verifica:
+#   - al publicarse uno, ese. Si no trae APK (una version solo de contratos, como la alpha
+#     del E2), el resumen lo dice, el paso de busqueda se salta y la ejecucion no falla;
+#   - a mano con un tag, ese, y si no trae APK la ejecucion falla: se pidio ese;
+#   - sin tag (a mano o al cambiar el script en main), el publicado mas reciente que trae APK.
 
 on:
   release:
@@ -12,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag del Release a verificar (vacio = el ultimo publicado)"
+        description: "Tag del Release a verificar (vacio = el ultimo publicado que trae APK)"
         required: false
         default: ""
   push:
@@ -26,7 +32,9 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Demuestra que el buscador SI encuentra una clave cuando la hay: planta una clave
       # aleatoria en un APK de mentira (bytecode, UTF-16, zip anidado) y exige detectarla.
@@ -42,11 +50,23 @@ jobs:
         run: |
           TAG="${TAG_INPUT:-$TAG_RELEASE}"
           if [ -z "$TAG" ]; then
-            TAG=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+            # Los 100 Releases mas recientes bastan: el repo tiene pocos y crece de uno en uno.
+            TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq '[.[] | select(.draft | not) | select(any(.assets[]; .name | endswith(".apk")))] | sort_by(.published_at) | last | .tag_name // ""')
+            if [ -z "$TAG" ]; then
+              echo "Ninguno de los 100 Releases publicados mas recientes trae un APK." >&2
+              exit 1
+            fi
           fi
           URL=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
             --jq '[.assets[] | select(.name | endswith(".apk"))][0].url // ""')
           if [ -z "$URL" ]; then
+            if [ "$GITHUB_EVENT_NAME" = "release" ]; then
+              echo "El Release $TAG no trae ningun APK: no hay nada que verificar."
+              printf '### verify-apk\n\nEl Release `%s` no trae ningun APK (por ejemplo, una version solo de contratos): no hay nada que verificar y la busqueda no se ha hecho.\n' "$TAG" >> "$GITHUB_STEP_SUMMARY"
+              echo "url=" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             echo "El Release $TAG no tiene ningun APK adjunto." >&2
             exit 1
           fi
@@ -55,6 +75,7 @@ jobs:
           echo "url=$URL" >> "$GITHUB_OUTPUT"
 
       - name: Buscar claves privadas de Stellar en el APK
+        if: steps.apk.outputs.url != ''
         env:
           APK_URL: ${{ steps.apk.outputs.url }}
         run: |
