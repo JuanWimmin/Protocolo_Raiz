@@ -1,0 +1,56 @@
+# CI de tools/metric (plan del SOW 2, 9.5; E3, D1). No usa secretos ni toca la red de Stellar.
+#
+#   metric   typecheck y tests de tools/metric, y `verify` de la métrica archivada en
+#            evidence/e3/metric/ contra deployments.json: el contrato y la red de la métrica son
+#            los del despliegue, y el valor sale de los eventos crudos archivados. Sin métrica
+#            archivada todavía, verify lo dice y pasa.
+#
+# El job que mide en testnet y compara con el relayer (9.5, "Job metric") necesita el relayer
+# 0.5.0 y el rango declarado: llega después, con D2.
+#
+# Corre en cada pull request y en cada push a main, sin filtro de rutas, como contracts.yml.
+name: metric
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: metric-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  metric:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: tools/metric
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: tools/metric/.nvmrc
+
+      - name: Instalar dependencias (sin scripts de instalación)
+        run: npm ci --ignore-scripts
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Tests
+        run: npm test
+
+      # --deployments siempre: ata la métrica archivada al Pool y a la red del despliegue.
+      - name: verify de la métrica archivada
+        run: node src/cli.ts verify --dir ../../evidence/e3/metric/ --deployments ../../deployments.json
