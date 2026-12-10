@@ -16,6 +16,11 @@
 # el toolchain por defecto de la imagen (RUSTUP_TOOLCHAIN=1.100.1 en la de la 30.0.1), no con
 # el de contracts/rust-toolchain.toml. Monta contracts/ en /source: la ruta del anfitrión no
 # entra en la compilación.
+#
+# En Linux, como root (los workflows usan `sudo -E env "PATH=${PATH}"`): la CLI lanza el
+# contenedor con el uid:gid de quien la ejecuta, sin forma de cambiarlo, y en la imagen oficial
+# el registro de cargo (/stellar/.cargo) solo lo escribe root. Con otro usuario, cargo no puede
+# descargar las dependencias. Con Docker Desktop (macOS, Windows) no hace falta.
 set -euo pipefail
 
 # Etiqueta 30.0.1 de docker.io/stellar/stellar-cli: digest de la lista de manifiestos

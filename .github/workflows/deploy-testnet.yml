@@ -105,8 +105,14 @@ jobs:
 
       - name: Compilar los cinco Wasm en la imagen fijada
         id: build
+        # Como root: en Linux, stellar-cli 30.0.1 lanza el contenedor con el uid de quien la
+        # ejecuta (--user uid:gid, sin forma de cambiarlo), y en la imagen oficial el registro de
+        # cargo (/stellar/.cargo) solo lo escribe root. Con el usuario del runner, cargo no puede
+        # descargar las dependencias (Permission denied). sudo -E conserva CARGO_HOME y
+        # RUSTUP_HOME para el `cargo metadata` que la CLI corre en el anfitrión; PATH va aparte
+        # porque sudo lo reinicia. Los Wasm quedan de root, con permiso de lectura para todos.
         run: |
-          bash contracts/scripts/build-wasm.sh
+          sudo -E env "PATH=${PATH}" bash contracts/scripts/build-wasm.sh
           {
             echo "image=$(bash contracts/scripts/build-wasm.sh --print-image)"
             echo "cli-version=$(bash contracts/scripts/build-wasm.sh --print-cli-version)"

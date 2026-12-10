@@ -220,6 +220,8 @@ además del workflow firmante y el commit.
 
 Necesita Docker (para compilar como el despliegue), `stellar` 30.0.1, el Pool con la interfaz de
 la sección 4 y `contracts/key-classes.json`; sin ellos, `deploy` se detiene antes de tocar la red.
+En Linux, `build-wasm.sh` se ejecuta como root (`sudo -E env "PATH=$PATH" bash …`): lo explica
+la cabecera del script.
 
 ```bash
 # Desde la raíz del repositorio.
