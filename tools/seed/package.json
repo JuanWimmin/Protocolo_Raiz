@@ -1,0 +1,24 @@
+{
+  "name": "raiz-seed",
+  "version": "0.1.0",
+  "description": "Siembra del territorio de la demo de RAÍZ: registra el fixture por el relayer, con el alta del territorio firmada por una llave registry del operador (E3, D3).",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.11.0 <25"
+  },
+  "scripts": {
+    "seed": "node src/cli.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}

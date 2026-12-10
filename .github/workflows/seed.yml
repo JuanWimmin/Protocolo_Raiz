@@ -1,0 +1,52 @@
+# CI de tools/seed (plan del SOW 2, 9.6; E3, D3). No usa secretos ni toca ninguna red.
+#
+#   seed   typecheck y tests de tools/seed: el fixture de La Candelaria (id del territorio,
+#          nombres, categorías, celdas dentro del polígono, direcciones), la firma de las
+#          peticiones del operador contra el vector del relayer, y la siembra de punta a punta
+#          contra un relayer falso en 127.0.0.1 (idempotencia, 429, reintentos, la clave secreta
+#          fuera de toda salida).
+#
+# La siembra de verdad es seed-territory.yml, a mano y con el entorno testnet.
+#
+# Corre en cada pull request y en cada push a main, sin filtro de rutas, como metric.yml.
+name: seed
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: seed-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  seed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: tools/seed
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: tools/seed/.nvmrc
+
+      - name: Instalar dependencias (sin scripts de instalación)
+        run: npm ci --ignore-scripts
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Tests
+        run: npm test

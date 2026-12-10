@@ -1,0 +1,31 @@
+{
+  "schema": "raiz-territory-fixture/1",
+  "network": "testnet",
+  "notice": "Datos sintéticos para la demo en testnet: ni nombres reales ni direcciones postales. Los comercios son de muestra. Sus direcciones G… salen de pares de llaves generados en memoria y descartados, así que nadie tiene su clave secreta: se ven en el mapa y en la cadena, pero ninguno puede crear la trustline ni cobrar. Un pago de prueba se le hace a un comercio que su dueño registró desde la app.",
+  "territory": {
+    "slug": "la-candelaria",
+    "id": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8",
+    "name": "La Candelaria",
+    "polygonNote": "Aproximado: trazado a mano, con pocos vértices en milésimas de grado (unos 111 m), a partir de la geografía pública del centro histórico de Bogotá. No es el límite oficial de la localidad ni sale de datos con licencia.",
+    "polygon": [
+      { "latE3": 4601, "lngE3": -74078 },
+      { "latE3": 4603, "lngE3": -74071 },
+      { "latE3": 4604, "lngE3": -74066 },
+      { "latE3": 4597, "lngE3": -74064 },
+      { "latE3": 4590, "lngE3": -74066 },
+      { "latE3": 4589, "lngE3": -74076 },
+      { "latE3": 4593, "lngE3": -74081 }
+    ]
+  },
+  "merchants": [
+    { "address": "GDKAH5RN7246G36H4W4N2AKGA34GGSXDIM4LNJ4N42EJDK2WNWMCM3SK", "name": "Café de muestra Uno", "category": "cafe", "latE3": 4598, "lngE3": -74074 },
+    { "address": "GD6D5PP4SOOR3KXPJJVMV3SMCSQ75KE244NB6H3OCKAZ3LK3TK2X2RBH", "name": "Restaurante de muestra Dos", "category": "restaurante", "latE3": 4597, "lngE3": -74070 },
+    { "address": "GCP24EPWUZTVKHFIAHWK6WYPEUDH6JLWVBUZGTYGI5ANDV37QKYD6MGM", "name": "Artesanías de muestra Tres", "category": "artesania", "latE3": 4596, "lngE3": -74068 },
+    { "address": "GAADKZJAVRTVT6HV2CMMS6ZTLVJIFABSQMXQILK3XC36H777XX5YCBM3", "name": "Tienda de muestra Cuatro", "category": "tienda", "latE3": 4599, "lngE3": -74076 },
+    { "address": "GBYDZPAGJV7PHFVTBZILS4KQAA533FWPNNQBSCBWJJEL7TJCEEJV5TX3", "name": "Centro cultural de muestra Cinco", "category": "cultura", "latE3": 4597, "lngE3": -74073 },
+    { "address": "GAKVMRVJASB4LDSRDCP2XEZJPLJB4HUI7JY5QJC6NCXKUR6IPT3MNARR", "name": "Hostal de muestra Seis", "category": "hospedaje", "latE3": 4595, "lngE3": -74071 },
+    { "address": "GAKEWCHZUQOLTH25R766FPCGXIYJ7INCSINOZTYDO4PMK6MMJ2JMH4WN", "name": "Café de muestra Siete", "category": "cafe", "latE3": 4600, "lngE3": -74072 },
+    { "address": "GDKNQ3XP7TBF2W56BC6RERICD7XRZC7DX3W24GT3EJ4TGJX6VPPZCM4C", "name": "Taller de muestra Ocho", "category": "artesania", "latE3": 4593, "lngE3": -74070 },
+    { "address": "GD23Q6LQQZTRV3NYEL4I5ZZUVZN6YU2EDWGUFCQUWIXEHT5T3UFCHDM4", "name": "Librería de muestra Nueve", "category": "tienda", "latE3": 4594, "lngE3": -74075 }
+  ]
+}
