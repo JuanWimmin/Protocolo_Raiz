@@ -170,18 +170,17 @@ class WalletManager @Inject constructor(
         return runCatching { UserRole.valueOf(name) }.getOrNull()
     }
 
-    // ── Barrio del residente pendiente de verificación on-chain ────────────
+    // ── Territorio de la credencial de residente ──────────────────────────
 
     /**
-     * Persiste el barrio (hex) que el usuario eligió al entrar como residente
-     * en el onboarding. Se lee luego en ProposalsScreen para mintear el
-     * ResidentToken al barrio correcto cuando pulsa "Verificar como residente".
-     * Delega en [SecureWalletStore.savePendingResidentBarrio].
+     * Guarda el territorio (hex) de la credencial de residente de [address], el que confirmó el
+     * relayer al canjear su código de invitación (`ui/invite/`). Lo lee ProposalsScreen.
+     * Delega en [SecureWalletStore.saveResidentTerritory].
      */
-    fun savePendingResidentBarrio(hex: String) = store.savePendingResidentBarrio(hex)
+    fun saveResidentTerritory(address: String, territoryId: String) = store.saveResidentTerritory(address, territoryId)
 
-    /** Barrio (hex) elegido por el residente pendiente, o null si no eligió. */
-    fun pendingResidentBarrio(): String? = store.pendingResidentBarrio()
+    /** El territorio de la credencial de [address] guardado al canjear, o null si no canjeó. */
+    fun residentTerritory(address: String): String? = store.residentTerritory(address)
 
     /**
      * true si no hay ninguna wallet real guardada en el dispositivo (ni

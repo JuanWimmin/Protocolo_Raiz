@@ -60,6 +60,7 @@ import com.raiz.app.ui.dashboard.DashboardScreen
 import com.raiz.app.ui.deposit.DepositScreen
 import com.raiz.app.ui.governance.CreateProposalScreen
 import com.raiz.app.ui.governance.ProposalsScreen
+import com.raiz.app.ui.invite.RedeemInviteScreen
 import com.raiz.app.ui.map.BarrioMapScreen
 import com.raiz.app.ui.pay.PayScreen
 import com.raiz.app.ui.profile.ProfileScreen
@@ -128,10 +129,6 @@ class MainActivity : FragmentActivity() {
                             },
                             isDemoMode = walletManager.isDemoMode,
                             onSetPreferredRole = { role -> walletManager.setPreferredRole(role) },
-                            // Persiste el barrio elegido en el onboarding de residente.
-                            onSavePendingResidentBarrio = { hex ->
-                                walletManager.savePendingResidentBarrio(hex)
-                            },
                             // Address del wallet activo para resolver el rol on-chain tras login.
                             getAccountId = { walletManager.currentAccountId() },
                             // Resolución on-chain: delega en RoleResolver (Hilt singleton).
@@ -211,8 +208,6 @@ private fun RaizApp(
     initialRole: UserRole = UserRole.TOURIST,
     isDemoMode: Boolean = false,
     onSetPreferredRole: (UserRole) -> Unit = {},
-    /** Persiste el barrio (hex) elegido en el onboarding de residente. */
-    onSavePendingResidentBarrio: (String) -> Unit = {},
     /** Address del wallet activo (para resolver el rol on-chain tras login). */
     getAccountId: () -> String? = { null },
     /** Suspend lambda que consulta el rol on-chain a partir del address. */
@@ -390,10 +385,10 @@ private fun RaizApp(
          * Selección de rol en el onboarding.
          *
          *   Turista   → persiste TOURIST → entra directo en la app.
-         *   Residente → navega a BECOME_RESIDENT para elegir barrio; ahí se
-         *               persiste RESIDENT + el barrio elegido y entra a la app.
-         *               El token soulbound lo mintea el admin al pulsar
-         *               "Verificar como residente" en Propuestas.
+         *   Residente → navega a BECOME_RESIDENT, que cuenta cómo se obtiene la
+         *               credencial; ahí se persiste RESIDENT y entra a la app.
+         *               La credencial se emite al canjear el código de
+         *               invitación desde Propuestas (REDEEM_INVITE).
          *   Comerciante → navega a BECOME_MERCHANT_ONBOARDING; la app SOLO
          *                 persiste MERCHANT y entra si el registro on-chain
          *                 termina con éxito. Si el usuario cancela vuelve aquí.
@@ -413,23 +408,22 @@ private fun RaizApp(
                     nav.navigate(Routes.BECOME_MERCHANT_ONBOARDING)
                 },
                 onResident = {
-                    // Navega a la pantalla de elección de barrio sin sacar
-                    // ChooseRole del backstack — si cancela, vuelve aquí.
+                    // Navega a la pantalla de residente sin sacar ChooseRole
+                    // del backstack — si cancela, vuelve aquí.
                     nav.navigate(Routes.BECOME_RESIDENT)
                 },
             )
         }
 
-        // Onboarding de residente: elige barrio → persiste RESIDENT + barrio
-        // pendiente y entra a la app. El admin mintea el soulbound más tarde,
-        // cuando el usuario pulsa "Verificar como residente" en Propuestas.
+        // Onboarding de residente: persiste RESIDENT y entra a la app. El
+        // territorio sale de la invitación: la credencial se obtiene después,
+        // canjeando el código desde Propuestas (REDEEM_INVITE).
         composable(Routes.BECOME_RESIDENT) {
             BecomeResidentScreen(
                 onBack = { nav.popBackStack() },
-                onConfirm = { barrioId ->
+                onConfirm = {
                     onSetPreferredRole(UserRole.RESIDENT)
                     currentRole = UserRole.RESIDENT
-                    onSavePendingResidentBarrio(barrioId)
                     nav.navigate(Routes.WALLET) {
                         // CHOOSE_ROLE es la raíz del onboarding presente en el
                         // backstack (WELCOME ya fue removido al entrar aquí), así
@@ -567,7 +561,21 @@ private fun RaizApp(
                 onNavigateMap     = { goTo(Routes.MAP) },
                 onNavigateProfile = { goTo(Routes.PROFILE) },
                 onCreateProposal  = { nav.navigate(Routes.CREATE_PROPOSAL) },
+                onRedeemInvite    = { nav.navigate(Routes.REDEEM_INVITE) },
                 currentRole = currentRole,
+            )
+        }
+        // Canje del código de invitación, desde el aviso de Propuestas. Con el
+        // canje hecho se abre Propuestas de nuevo (la de antes aún cree que la
+        // persona no es residente): sale del backstack y entra una nueva.
+        composable(Routes.REDEEM_INVITE) {
+            RedeemInviteScreen(
+                onBack = { nav.popBackStack() },
+                onDone = {
+                    nav.navigate(Routes.PROPOSALS) {
+                        popUpTo(Routes.PROPOSALS) { inclusive = true }
+                    }
+                },
             )
         }
         composable(Routes.CREATE_PROPOSAL) {
@@ -722,11 +730,13 @@ private object Routes {
     const val BECOME_MERCHANT            = "become_merchant"
     const val BECOME_MERCHANT_ONBOARDING = "become_merchant_onboarding"
 
-    // Onboarding de residente — elegir barrio
+    // Onboarding de residente
     const val BECOME_RESIDENT            = "become_resident"
 
     // Pantallas de rol
     const val PROPOSALS                  = "proposals"
     const val CREATE_PROPOSAL            = "proposals/create"
+    // Canje del código de invitación (credencial de residente)
+    const val REDEEM_INVITE              = "proposals/redeem_invite"
     const val COBROS                     = "cobros"
 }

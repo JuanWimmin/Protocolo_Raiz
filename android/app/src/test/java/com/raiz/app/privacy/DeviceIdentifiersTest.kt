@@ -134,28 +134,33 @@ class DeviceIdentifiersTest {
 
         client.registerMerchant(MERCHANT, TERRITORY, "Café Luna", "cafe", cell, CONSENT)
         client.registerMerchant(MERCHANT, TERRITORY, null, "cafe", cell, CONSENT)
-        client.mintResident(MERCHANT, TERRITORY)
+        client.redeemInvite(INVITE_CODE, MERCHANT)
         client.faucet(MERCHANT)
         client.vaultDeposit(TERRITORY, 20_000_000L)
         client.vaultRedeem(TERRITORY, 1_234L)
         client.health()
 
         assertEquals(
-            listOf("/v1/register-merchant", "/v1/register-merchant", "/v1/mint-resident", "/v1/faucet", "/v1/vault/deposit", "/v1/vault/redeem", "/v1/health"),
+            listOf("/v1/register-merchant", "/v1/register-merchant", "/v1/invites/redeem", "/v1/faucet", "/v1/vault/deposit", "/v1/vault/redeem", "/v1/health"),
             sent.map { it.path },
         )
         for (request in sent) checkHeaders("${request.method} ${request.path}", request.headers, RELAYER_HEADERS)
         // Control: las cabeceras que la app sí pone llegan aquí, así que la captura no es ciega.
         val posts = sent.filter { it.method == "POST" }
-        assertTrue(posts.all { "idempotency-key" in it.headers && "content-type" in it.headers })
-        val keys = posts.map { it.headers.getValue("idempotency-key").single() }
+        assertTrue(posts.all { "content-type" in it.headers })
+        // El canje no lleva idempotency-key: el relayer no la lee, y repetir es mandar el mismo cuerpo.
+        val redeem = posts.single { it.path == "/v1/invites/redeem" }
+        assertTrue("el canje no lleva idempotency-key", "idempotency-key" !in redeem.headers)
+        val keyed = posts - redeem
+        assertTrue(keyed.all { "idempotency-key" in it.headers })
+        val keys = keyed.map { it.headers.getValue("idempotency-key").single() }
         assertEquals("una llave nueva por intento, no una fija del aparato", keys.size, keys.toSet().size)
 
         // Los cuerpos: las claves de cada ruta con lo que se le pasó, y nada más.
         val expected = listOf(
             mapOf("address" to MERCHANT, "territoryId" to TERRITORY, "name" to "Café Luna", "category" to "cafe", "latE3" to "10422", "lngE3" to "-75548", "consent" to CONSENT),
             mapOf("address" to MERCHANT, "territoryId" to TERRITORY, "category" to "cafe", "latE3" to "10422", "lngE3" to "-75548", "consent" to CONSENT),
-            mapOf("address" to MERCHANT, "barrioId" to TERRITORY),
+            mapOf("code" to INVITE_CODE, "address" to MERCHANT),
             mapOf("address" to MERCHANT),
             mapOf("barrioId" to TERRITORY, "amountStroops" to "20000000"),
             mapOf("barrioId" to TERRITORY, "shares" to "1234"),
@@ -370,6 +375,8 @@ class DeviceIdentifiersTest {
         const val NOW = 1_765_000_000L
         const val LATEST = 1_000L
         val CONSENT = "5e".repeat(32)
+        /** Un código de los vectores del Anexo A (`raiz-invite-v1.json`), normalizado. */
+        const val INVITE_CODE = "04HMASW9NF6YY0938NKM"
         val OK = """{"ok":true,"txHash":"${"cd".repeat(32)}","ledger":1,"amountStroops":"200000000","method":"payment"}"""
         val HEALTH = """
             {"ok":true,"network":"testnet","protocolVersion":23,"admin":"${V2Fixtures.ADMIN}","contracts":{},

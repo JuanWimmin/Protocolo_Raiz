@@ -37,7 +37,15 @@ fun RaizErrorCode.textRes(): Int = when (this) {
     RaizErrorCode.PROPOSAL_NOT_PASSED -> R.string.error_proposal_not_passed
     RaizErrorCode.REWARD_NOT_FOUND -> R.string.error_reward_not_found
     RaizErrorCode.NO_TRUSTLINE -> R.string.error_no_trustline
-    RaizErrorCode.INVITE_REQUIRED -> R.string.error_invite_required
+    RaizErrorCode.INVITE_MALFORMED -> R.string.error_invite_malformed
+    RaizErrorCode.INVITE_NOT_FOUND -> R.string.error_invite_not_found
+    RaizErrorCode.INVITE_REVOKED -> R.string.error_invite_revoked
+    RaizErrorCode.INVITE_EXPIRED -> R.string.error_invite_expired
+    RaizErrorCode.INVITE_ISSUER_RETIRED -> R.string.error_invite_issuer_retired
+    RaizErrorCode.INVITE_ALREADY_REDEEMED -> R.string.error_invite_already_redeemed
+    RaizErrorCode.INVITE_IN_USE -> R.string.error_invite_in_use
+    RaizErrorCode.ALREADY_RESIDENT -> R.string.error_already_resident
+    RaizErrorCode.NOT_ISSUING_AUTHORITY -> R.string.error_not_issuing_authority
 
     // C4
     RaizErrorCode.CONSENT_NOT_ALLOWED -> R.string.error_consent_not_allowed

@@ -1,0 +1,19 @@
+{
+  "format": "raiz-invite-v1",
+  "alphabet": "0123456789ABCDEFGHJKMNPQRSTVWXYZ",
+  "dataSymbols": 19,
+  "checkSymbols": 1,
+  "hash": "SHA-256(\"raiz-invite-v1\\0\" || normalizado en ASCII)",
+  "vectors": [
+    { "entropyHex": "000000000000000000000000", "code": "00000-00000-00000-00000", "normalized": "00000000000000000000", "sha256": "de9cf88cce263f99a5d5b5eaf85dc09dc3531ce293b2efce3be077d10f91f576" },
+    { "entropyHex": "ffffffffffffffffffffffff", "code": "ZZZZZ-ZZZZZ-ZZZZZ-ZZZZK", "normalized": "ZZZZZZZZZZZZZZZZZZZK", "sha256": "acbc5be609cc2604ba4023dbc5a4b8cb6f84be4c70745525382bae749f124782" },
+    { "entropyHex": "0123456789abcdef01234567", "code": "04HMA-SW9NF-6YY09-38NKM", "normalized": "04HMASW9NF6YY0938NKM", "sha256": "209fcfc30859fb2b9fb3d7b153151e0095b1d37e1fe94ab3774a8bb4a4a91758" },
+    { "entropyHex": "deadbeefcafebabe00112233", "code": "VTPVX-VYAZT-XBW00-H48SY", "normalized": "VTPVXVYAZTXBW00H48SY", "sha256": "3843fb5434315e8d9b6d67ee8435ef67ed2c48a9cc1797af7f7ff07f6cb1c42f" },
+    { "entropyHex": "8f1c2a7b9d3e4f5061728394", "code": "HWE2M-YWX7S-7N0RB-JGEAS", "normalized": "HWE2MYWX7S7N0RBJGEAS", "sha256": "8d43d81b8762e70764f0217e9ac96b3013c871a5cf2bd8311266f666c34072c1" }
+  ],
+  "equivalents": [
+    { "typed": "04hma-sw9nf-6yy09-38nkm", "normalized": "04HMASW9NF6YY0938NKM" },
+    { "typed": "o4hmasw9nf6yyo938nkm", "normalized": "04HMASW9NF6YY0938NKM" },
+    { "typed": " 04HMA SW9NF 6YY09 38NKM ", "normalized": "04HMASW9NF6YY0938NKM" }
+  ]
+}

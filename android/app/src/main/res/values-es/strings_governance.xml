@@ -26,11 +26,8 @@
     <string name="governance_card_vote_error_no_keypair">No hay keypair de residente disponible. Revisa local.properties.</string>
 
     <string name="governance_pending_title">Aún no eres residente verificado</string>
-    <string name="governance_pending_body">Para proponer y votar necesitas un token de residencia on-chain (soulbound). En esta demo el relayer del barrio lo aprueba al instante.</string>
-    <string name="governance_pending_verify">Verificar como residente de %1$s</string>
-    <string name="governance_pending_no_territory">Aún no has elegido tu barrio. Vuelve a entrar como residente desde tu perfil para elegirlo y poder verificarte.</string>
-    <string name="governance_pending_error_no_wallet">No hay wallet activa.</string>
-    <string name="governance_pending_error_choose_territory">Elige tu barrio primero (vuelve a entrar como residente).</string>
+    <string name="governance_pending_body">Para proponer y votar necesitas una credencial de residente. La obtienes con el código de invitación que te da quien coordina tu territorio.</string>
+    <string name="governance_pending_redeem">Canjear código de invitación</string>
 
     <string name="governance_create_title">Nueva propuesta</string>
     <string name="governance_create_intro">Propón cómo usar el fondo del barrio. Los residentes votarán y, si se alcanza el quórum y mayoría, la tesorería ejecuta la transferencia automáticamente.</string>

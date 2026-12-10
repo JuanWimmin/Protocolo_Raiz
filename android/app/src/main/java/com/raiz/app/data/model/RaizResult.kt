@@ -82,13 +82,39 @@ enum class RaizErrorCode {
     /** Token `TrustlineMissingError` (#13): una de las cuentas no tiene línea de confianza con el activo. */
     NO_TRUSTLINE,
 
-    // ── Relayer 0.4.0 (B3). ──
+    // ── Canje del código de invitación (C3): `POST /v1/invites/redeem` del relayer. ──
+    // Sus textos, en `strings_errors.xml`; la pantalla del canje (`ui/invite/`) afina algunos con lo
+    // que trae `details` (los segundos de `RATE_LIMITED`, el motivo de `NOT_ISSUING_AUTHORITY`).
+
+    /** `400 INVITE_MALFORMED`: no tiene la forma de un código o su símbolo de control no cuadra. */
+    INVITE_MALFORMED,
+
+    /** `404 INVITE_NOT_FOUND`: un código bien formado que nadie emitió. */
+    INVITE_NOT_FOUND,
+
+    /** `410 INVITE_REVOKED`: el operador revocó el código. */
+    INVITE_REVOKED,
+
+    /** `410 INVITE_EXPIRED`: el código venció. */
+    INVITE_EXPIRED,
+
+    /** `410 INVITE_ISSUER_RETIRED`: se retiró la llave del operador que lo emitió. */
+    INVITE_ISSUER_RETIRED,
+
+    /** `409 INVITE_ALREADY_REDEEMED`: lo canjeó otra dirección. */
+    INVITE_ALREADY_REDEEMED,
+
+    /** `409 INVITE_IN_USE`: otra dirección lo está canjeando ahora mismo. Reintentable. */
+    INVITE_IN_USE,
+
+    /** `409 ALREADY_RESIDENT`: la dirección ya tiene credencial. El código no se gasta. */
+    ALREADY_RESIDENT,
 
     /**
-     * El relayer respondió `403 INVITE_REQUIRED`: `POST /v1/mint-resident` está retirado y la
-     * credencial de residente solo se obtiene canjeando un código de invitación (el canje es C3).
+     * `403 NOT_ISSUING_AUTHORITY` (esquema 2): el relayer no es quien emite las credenciales de ese
+     * territorio (`details.reason`: `territory_admin` u `operator_changed`). El código no se gasta.
      */
-    INVITE_REQUIRED,
+    NOT_ISSUING_AUTHORITY,
 
     // C4
     // Errores de `POST /v1/register-merchant` (relayer R3) que solo tienen sentido en esa ruta; los

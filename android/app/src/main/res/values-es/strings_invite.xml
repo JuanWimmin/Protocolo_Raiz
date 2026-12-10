@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El canje del código de invitación (ui/invite), en español. -->
+<resources>
+    <string name="invite_redeem_title">Canjea tu invitación</string>
+    <string name="invite_redeem_intro">Escribe el código que te dio quien coordina tu territorio: 20 letras y números, en cuatro grupos de cinco. El territorio sale de la invitación.</string>
+    <string name="invite_redeem_code_label">Código de invitación</string>
+    <string name="invite_redeem_code_placeholder">XXXXX-XXXXX-XXXXX-XXXXX</string>
+    <string name="invite_redeem_code_preview">Se lee: %1$s</string>
+    <string name="invite_redeem_secret_note">El código sirve una sola vez y quien lo tenga puede usarlo: no lo compartas.</string>
+    <string name="invite_redeem_submit">Canjear código</string>
+    <string name="invite_redeem_retry">Volver a intentar</string>
+    <string name="invite_redeem_sending">Canjeando tu invitación… puede tardar hasta 1 minuto</string>
+
+    <string name="invite_redeem_check_empty">Escribe el código de tu invitación.</string>
+    <string name="invite_redeem_check_too_long">Es demasiado largo para ser un código: un código tiene 20 letras y números.</string>
+    <string name="invite_redeem_check_characters">Un código solo tiene letras y números (sin la U). Puedes escribirlo con guiones o espacios.</string>
+    <!-- many: millones exactos; lo escrito no pasa de 64 caracteres, pero el plural lo pide. -->
+    <plurals name="invite_redeem_check_length">
+        <item quantity="one">Tiene %1$d letra o número, y un código tiene 20.</item>
+        <item quantity="many">Tiene %1$d letras y números, y un código tiene 20.</item>
+        <item quantity="other">Tiene %1$d letras y números, y un código tiene 20.</item>
+    </plurals>
+    <string name="invite_redeem_check_symbol">Alguna letra o número está mal escrito: revisa el código. No se envió nada.</string>
+
+    <string name="invite_redeem_error_no_wallet">No hay una wallet activa que reciba la credencial.</string>
+    <string name="invite_redeem_error_network">El canje no se pudo completar por un problema de red. Vuelve a intentarlo con el mismo código: si ya se hizo, recibirás el mismo resultado.</string>
+    <plurals name="invite_redeem_error_wait_seconds">
+        <item quantity="one">Demasiados intentos. Vuelve a intentarlo en %1$d segundo.</item>
+        <item quantity="many">Demasiados intentos. Vuelve a intentarlo en %1$d segundos.</item>
+        <item quantity="other">Demasiados intentos. Vuelve a intentarlo en %1$d segundos.</item>
+    </plurals>
+    <plurals name="invite_redeem_error_wait_minutes">
+        <item quantity="one">Demasiados intentos. Vuelve a intentarlo en %1$d minuto.</item>
+        <item quantity="many">Demasiados intentos. Vuelve a intentarlo en %1$d minutos.</item>
+        <item quantity="other">Demasiados intentos. Vuelve a intentarlo en %1$d minutos.</item>
+    </plurals>
+    <string name="invite_redeem_error_territory_not_found">El territorio de esta invitación todavía no está registrado. Tu código no se gastó: avisa a quien coordina tu territorio.</string>
+    <string name="invite_redeem_error_territory_admin">Las credenciales de este territorio las emite su propia coordinación, no este relayer. Tu código no se gastó.</string>
+    <string name="invite_redeem_error_operator_changed">El relayer que emite las credenciales está mal configurado. Tu código no se gastó: avisa a quien coordina tu territorio.</string>
+    <string name="invite_redeem_error_unavailable">Este relayer todavía no canjea invitaciones.</string>
+
+    <string name="invite_redeem_done_title">¡Ya eres residente!</string>
+    <string name="invite_redeem_done_body">Tu credencial de residente quedó emitida. Ya puedes proponer y votar en tu territorio.</string>
+    <string name="invite_redeem_done_confirmed">La credencial ya figura en la red.</string>
+    <string name="invite_redeem_done_pending">La red todavía no la muestra: puede tardar unos segundos.</string>
+    <string name="invite_redeem_done_proposals">Ver propuestas</string>
+</resources>

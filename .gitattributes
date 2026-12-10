@@ -38,6 +38,9 @@ android/app/src/test/resources/raiz-v2/**/*.json text eol=lf
 docs/consent/*.md text eol=lf
 docs/consent/*.json text eol=lf
 android/app/src/main/assets/consent/* text eol=lf
+# Los vectores del código de invitación (Anexo A): byte a byte el blob de docs/vectors/ del relayer,
+# con LF. Su test fija el SHA-256 de esos bytes, que tiene que ser el mismo en Windows y en Linux.
+android/app/src/test/resources/raiz-invite-v1.json text eol=lf
 
 # Evidencia del despliegue de v2 siempre LF: verify exige la forma canónica de los JSON y
 # compara REPORT.md byte a byte, también en un checkout de Windows.

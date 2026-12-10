@@ -1,5 +1,6 @@
 package com.raiz.app.data.relayer
 
+import com.raiz.app.data.log.AppLog
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.v2.GeoPointE3
@@ -9,6 +10,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.HttpRequestData
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
@@ -46,12 +48,20 @@ class RelayerClientTest {
 
     private fun jsonHeaders() = headersOf(HttpHeaders.ContentType, listOf("application/json"))
 
-    private fun buildClient(engine: MockEngine, baseUrl: String = BASE_URL): RelayerClient {
+    private fun buildClient(engine: MockEngine, baseUrl: String = BASE_URL, log: AppLog = AppLog.Logcat): RelayerClient {
         val http = HttpClient(engine) {
             // Mismo Json que el HttpClient de producción (DataModule) — una sola definición.
             install(ContentNegotiation) { json(RelayerJson) }
         }
-        return RelayerClient(http, baseUrl = baseUrl)
+        return RelayerClient(http, baseUrl = baseUrl, log = log)
+    }
+
+    /** El registro, para leerlo: en los tests JVM `android.util.Log` no escribe nada. */
+    private class RecordingLog : AppLog {
+        val lines = mutableListOf<String>()
+        override fun i(message: String) { lines += message }
+        override fun w(message: String) { lines += message }
+        override fun e(message: String) { lines += message }
     }
 
     /** Body JSON tal como sale por el cable (lo que verá el zod del relayer). */
@@ -188,16 +198,6 @@ class RelayerClientTest {
     // ── Éxitos idempotentes (409) ────────────────────────────────────────
 
     @Test
-    fun mintResident409AlreadyResidentEsSuccessNull() = runTest {
-        val client = buildClient(errorEngine(HttpStatusCode.Conflict, "ALREADY_RESIDENT", "Ya es residente"))
-
-        val result = client.mintResident("GABCDEF", barrioId)
-
-        assertTrue(result is RaizResult.Success)
-        assertNull((result as RaizResult.Success).data)
-    }
-
-    @Test
     fun registerMerchant409MerchantExistsEsSuccessNull() = runTest {
         val client = buildClient(
             errorEngine(HttpStatusCode.Conflict, "MERCHANT_EXISTS", "El comercio ya está registrado"),
@@ -299,21 +299,6 @@ class RelayerClientTest {
             // No es "transacción en vuelo": reintentar con la misma key no lo arregla.
             assertFalse(code, RelayerClient.isPendingTransactionError(error))
         }
-    }
-
-    @Test
-    fun mintResident403InviteRequiredMapeaAInviteRequired() = runTest {
-        // Relayer 0.4.0: /v1/mint-resident está retirado y responde siempre 403 INVITE_REQUIRED.
-        // La app muestra el texto de su código, no el mensaje del servidor.
-        val client = buildClient(
-            errorEngine(HttpStatusCode.Forbidden, "INVITE_REQUIRED", "mensaje del relayer"),
-        )
-
-        val error = client.mintResident("GABCDEF", barrioId) as RaizResult.Error
-
-        assertEquals(RaizErrorCode.INVITE_REQUIRED, error.code)
-        assertEquals("mensaje del relayer", error.message)
-        assertFalse(RelayerClient.isPendingTransactionError(error))
     }
 
     @Test
@@ -502,37 +487,265 @@ class RelayerClientTest {
         // propia en ningún endpoint. Vigila que no reaparezca la cabecera de clave de aplicación
         // retirada (vivía bajo el prefijo propio `x-raiz-`) ni ninguna otra.
         val headersPorRuta = linkedMapOf<String, Set<String>>()
+        // El tipo del cuerpo no va en `request.headers`: Ktor lo lleva en el contenido (`body.contentType`).
+        val tipoDelCuerpoPorRuta = linkedMapOf<String, ContentType?>()
         val engine = MockEngine { request ->
             headersPorRuta[request.url.encodedPath] = request.headers.names().map { it.lowercase() }.toSet()
+            tipoDelCuerpoPorRuta[request.url.encodedPath] = request.body.contentType?.withoutParameters()
             // La respuesta da igual: aquí solo se mira lo que SALE hacia el relayer.
             respond(content = """{"ok":true,"txHash":"abc123","ledger":1}""", status = HttpStatusCode.OK, headers = jsonHeaders())
         }
         val client = buildClient(engine)
 
         client.registerMerchant("GABCDEF", barrioId, "Cafe Don Aurelio", "cafe", cell, consent)
-        client.mintResident("GABCDEF", barrioId)
+        client.redeemInvite(INVITE_CODE, ADDRESS)
         client.faucet("GABCDEF")
         client.vaultDeposit(barrioId, 1L)
         client.vaultRedeem(barrioId, 1L)
         client.health()
 
-        val rutasPost = setOf(
+        // El canje no manda idempotency-key: el relayer no la lee (la llave es el par código, dirección).
+        val rutasConLlave = setOf(
             "/v1/register-merchant",
-            "/v1/mint-resident",
             "/v1/faucet",
             "/v1/vault/deposit",
             "/v1/vault/redeem",
         )
-        assertEquals(rutasPost + "/v1/health", headersPorRuta.keys)
+        assertEquals(rutasConLlave + REDEEM_PATH + "/v1/health", headersPorRuta.keys)
         for ((ruta, nombres) in headersPorRuta) {
             assertTrue("$ruta lleva cabeceras propias x-raiz-*: $nombres", nombres.none { it.startsWith("x-raiz-") })
             // Nada fuera de negociación de contenido e idempotencia: ni Authorization, ni cookies, ni claves.
             assertEquals("$ruta lleva cabeceras inesperadas", emptySet<String>(), nombres - CABECERAS_PERMITIDAS)
             // Control: las cabeceras que el cliente sí añade llegan al engine (la captura no es ciega).
-            if (ruta in rutasPost) {
+            if (ruta in rutasConLlave) {
                 assertTrue("$ruta debería llevar $IDEMPOTENCY_HEADER: $nombres", IDEMPOTENCY_HEADER in nombres)
             }
         }
+        assertFalse("$REDEEM_PATH lleva $IDEMPOTENCY_HEADER", IDEMPOTENCY_HEADER in headersPorRuta.getValue(REDEEM_PATH))
+        // El canje sí manda su cuerpo como JSON.
+        assertEquals("$REDEEM_PATH: tipo del cuerpo", ContentType.Application.Json, tipoDelCuerpoPorRuta[REDEEM_PATH])
+    }
+
+    // ── POST /v1/invites/redeem ──────────────────────────────────────────
+
+    private val territoryId = "c0ffee".repeat(10) + "0042"
+
+    private fun redeemOk(txHash: String? = txHash64, ledger: Long? = 42L, territory: String? = territoryId): String {
+        val fields = buildList {
+            add(""""ok":true""")
+            add(""""txHash":${txHash?.let { "\"$it\"" } ?: "null"}""")
+            add(""""ledger":${ledger ?: "null"}""")
+            if (territory != null) add(""""territoryId":"$territory"""")
+        }
+        return fields.joinToString(",", "{", "}")
+    }
+
+    @Test
+    fun redeemInviteEnviaSoloCodeYAddressALaRutaDelCanje() = runTest {
+        var body: JsonObject? = null
+        var path: String? = null
+        val engine = MockEngine { request ->
+            body = bodyOf(request)
+            path = request.url.encodedPath
+            respond(content = redeemOk(), status = HttpStatusCode.OK, headers = jsonHeaders())
+        }
+        val client = buildClient(engine)
+
+        client.redeemInvite(INVITE_CODE, ADDRESS)
+
+        assertEquals(REDEEM_PATH, path)
+        val json = requireNotNull(body)
+        // Claves EXACTAS del schema de /v1/invites/redeem: el territorio no va, sale de la invitación.
+        assertEquals(setOf("code", "address"), json.keys)
+        assertEquals(INVITE_CODE, json.getValue("code").jsonPrimitive.content)
+        assertEquals(ADDRESS, json.getValue("address").jsonPrimitive.content)
+    }
+
+    @Test
+    fun redeemInvite200DevuelveElTerritorioDeLaInvitacion() = runTest {
+        val client = buildClient(okEngine(redeemOk()))
+
+        val result = client.redeemInvite(INVITE_CODE, ADDRESS)
+
+        assertEquals(InviteRedemption.Redeemed(territoryId, txHash64, 42L), result)
+    }
+
+    @Test
+    fun redeemInviteRepetidoResponde200SinTxHashYTambienEsElCanje() = runTest {
+        // El mismo código con la misma dirección responde por el canje que ya se hizo.
+        val client = buildClient(okEngine(redeemOk(txHash = null, ledger = null)))
+
+        val result = client.redeemInvite(INVITE_CODE, ADDRESS)
+
+        assertEquals(InviteRedemption.Redeemed(territoryId, null, null), result)
+    }
+
+    @Test
+    fun redeemInviteTerritorioEnMayusculasLlegaEnMinusculas() = runTest {
+        val client = buildClient(okEngine(redeemOk(territory = territoryId.uppercase())))
+
+        val result = client.redeemInvite(INVITE_CODE, ADDRESS)
+
+        assertEquals(InviteRedemption.Redeemed(territoryId, txHash64, 42L), result)
+    }
+
+    @Test
+    fun redeemInvite200SinUnTerritorioValidoEsParseErrorNoReintentable() = runTest {
+        // La credencial está emitida pero la app no sabe de qué territorio: repetir devolvería lo mismo.
+        for (territory in listOf(null, "", "xyz", "a".repeat(63), "a".repeat(65), "g".repeat(64))) {
+            val client = buildClient(okEngine(redeemOk(territory = territory)))
+
+            val result = client.redeemInvite(INVITE_CODE, ADDRESS)
+
+            assertEquals("territoryId=$territory", InviteRedemption.Failed(RaizErrorCode.PARSE_ERROR, retryable = false), result)
+        }
+    }
+
+    @Test
+    fun redeemInviteMapeaCadaCodigoDelRelayerSinSuMensaje() = runTest {
+        val casos = listOf(
+            Triple(HttpStatusCode.BadRequest, "INVITE_MALFORMED", RaizErrorCode.INVITE_MALFORMED),
+            Triple(HttpStatusCode.NotFound, "INVITE_NOT_FOUND", RaizErrorCode.INVITE_NOT_FOUND),
+            Triple(HttpStatusCode.Gone, "INVITE_REVOKED", RaizErrorCode.INVITE_REVOKED),
+            Triple(HttpStatusCode.Gone, "INVITE_EXPIRED", RaizErrorCode.INVITE_EXPIRED),
+            Triple(HttpStatusCode.Gone, "INVITE_ISSUER_RETIRED", RaizErrorCode.INVITE_ISSUER_RETIRED),
+            Triple(HttpStatusCode.Conflict, "INVITE_ALREADY_REDEEMED", RaizErrorCode.INVITE_ALREADY_REDEEMED),
+            Triple(HttpStatusCode.Conflict, "INVITE_IN_USE", RaizErrorCode.INVITE_IN_USE),
+            Triple(HttpStatusCode.Conflict, "ALREADY_RESIDENT", RaizErrorCode.ALREADY_RESIDENT),
+            Triple(HttpStatusCode.NotFound, "TERRITORY_NOT_FOUND", RaizErrorCode.TERRITORY_NOT_FOUND),
+            Triple(HttpStatusCode.Forbidden, "NOT_ISSUING_AUTHORITY", RaizErrorCode.NOT_ISSUING_AUTHORITY),
+            // Esquema 1: el barrio no tiene admin, o el relayer no es su admin. Como el 403 del esquema 2.
+            Triple(HttpStatusCode.NotFound, "BARRIO_ADMIN_NOT_SET", RaizErrorCode.NOT_ISSUING_AUTHORITY),
+            Triple(HttpStatusCode.BadGateway, "UNAUTHORIZED_ADMIN", RaizErrorCode.NOT_ISSUING_AUTHORITY),
+            Triple(HttpStatusCode.TooManyRequests, "RATE_LIMITED", RaizErrorCode.RATE_LIMITED),
+            // Un relayer sin llaves de operador para invitaciones: la ruta "no existe".
+            Triple(HttpStatusCode.NotFound, "NOT_FOUND", RaizErrorCode.NOT_FOUND),
+            Triple(HttpStatusCode.BadRequest, "VALIDATION_ERROR", RaizErrorCode.PARSE_ERROR),
+            Triple(HttpStatusCode.PayloadTooLarge, "PAYLOAD_TOO_LARGE", RaizErrorCode.PARSE_ERROR),
+            Triple(HttpStatusCode.ServiceUnavailable, "RPC_UNREACHABLE", RaizErrorCode.NETWORK_ERROR),
+            Triple(HttpStatusCode.ServiceUnavailable, "QUEUE_FULL", RaizErrorCode.NETWORK_ERROR),
+            Triple(HttpStatusCode.ServiceUnavailable, "RESTORE_REQUIRED", RaizErrorCode.NETWORK_ERROR),
+            Triple(HttpStatusCode.ServiceUnavailable, "TX_TIMEOUT", RaizErrorCode.NETWORK_ERROR),
+            Triple(HttpStatusCode.ServiceUnavailable, "TX_EXPIRED", RaizErrorCode.NETWORK_ERROR),
+            Triple(HttpStatusCode.ServiceUnavailable, "RELAYER_RESTARTED", RaizErrorCode.NETWORK_ERROR),
+            Triple(HttpStatusCode.ServiceUnavailable, "TX_OUTCOME_UNKNOWN", RaizErrorCode.NETWORK_ERROR),
+            Triple(HttpStatusCode.UnprocessableEntity, "CONTRACT_ERROR", RaizErrorCode.SIMULATION_FAILED),
+            Triple(HttpStatusCode.BadGateway, "TX_FAILED", RaizErrorCode.SIMULATION_FAILED),
+            Triple(HttpStatusCode.InternalServerError, "INTERNAL", RaizErrorCode.UNKNOWN),
+            Triple(HttpStatusCode.Forbidden, "CODIGO_NUEVO_QUE_LA_APP_NO_CONOCE", RaizErrorCode.UNKNOWN),
+            // Cualquier 401, sea cual sea su código.
+            Triple(HttpStatusCode.Unauthorized, "INVITE_IN_USE", RaizErrorCode.UNAUTHORIZED),
+        )
+        // Los que el relayer marca reintentables (src/errors.ts, RETRYABLE), más ninguno.
+        val reintentables = setOf(
+            "INVITE_IN_USE", "RATE_LIMITED", "RPC_UNREACHABLE", "QUEUE_FULL", "RESTORE_REQUIRED", "TX_TIMEOUT",
+            "TX_EXPIRED", "RELAYER_RESTARTED",
+        )
+        for ((status, code, esperado) in casos) {
+            val client = buildClient(errorEngine(status, code, "mensaje del relayer para $code"))
+
+            val result = client.redeemInvite(INVITE_CODE, ADDRESS)
+
+            val failed = result as? InviteRedemption.Failed ?: throw AssertionError("$code: $result")
+            assertEquals(code, esperado, failed.code)
+            assertEquals(code, status != HttpStatusCode.Unauthorized && code in reintentables, failed.retryable)
+            assertNull(code, failed.retryAfterSeconds)
+            assertNull(code, failed.reason)
+            // Ningún mensaje del servidor llega a la app: el resultado ni lo lleva.
+            assertFalse(code, result.toString().contains("mensaje del relayer"))
+        }
+    }
+
+    @Test
+    fun redeemInviteRateLimitedTraeLosSegundosDeEspera() = runTest {
+        val client = buildClient(
+            errorEngine(
+                HttpStatusCode.TooManyRequests,
+                "RATE_LIMITED",
+                "Cupo agotado (redeem_failures_por_ip). Reintenta en 1800 s.",
+                details = """{"limit":"redeem_failures_por_ip","retryAfterSeconds":1800}""",
+            ),
+        )
+
+        val result = client.redeemInvite(INVITE_CODE, ADDRESS)
+
+        assertEquals(InviteRedemption.Failed(RaizErrorCode.RATE_LIMITED, retryable = true, retryAfterSeconds = 1800L), result)
+    }
+
+    @Test
+    fun redeemInviteNotIssuingAuthorityTraeElMotivo() = runTest {
+        val casos = mapOf(
+            "territory_admin" to NotIssuingReason.TERRITORY_ADMIN,
+            "operator_changed" to NotIssuingReason.OPERATOR_CHANGED,
+            "un_motivo_nuevo" to null,
+        )
+        for ((reason, esperado) in casos) {
+            val client = buildClient(
+                errorEngine(HttpStatusCode.Forbidden, "NOT_ISSUING_AUTHORITY", "mensaje", details = """{"reason":"$reason"}"""),
+            )
+
+            val result = client.redeemInvite(INVITE_CODE, ADDRESS)
+
+            assertEquals(
+                reason,
+                InviteRedemption.Failed(RaizErrorCode.NOT_ISSUING_AUTHORITY, retryable = false, reason = esperado),
+                result,
+            )
+        }
+    }
+
+    @Test
+    fun redeemInviteSinRespuestaEsReintentable() = runTest {
+        // La respuesta no llegó, o no se pudo leer: puede que el canje se haya hecho. Repetirlo con el
+        // mismo código y la misma dirección devuelve lo que pasó, así que se ofrece reintentar.
+        val engines = mapOf(
+            "timeout" to MockEngine { throw HttpRequestTimeoutException("$BASE_URL$REDEEM_PATH", 95_000L) },
+            "sin red" to MockEngine { throw IOException("no hay red") },
+            "502 del proxy" to MockEngine {
+                respond(
+                    content = "<html><body><h1>502 Bad Gateway</h1></body></html>",
+                    status = HttpStatusCode.BadGateway,
+                    headers = headersOf(HttpHeaders.ContentType, listOf("text/html")),
+                )
+            },
+            "200 vacío" to okEngine(content = ""),
+        )
+        for ((name, engine) in engines) {
+            val result = buildClient(engine).redeemInvite(INVITE_CODE, ADDRESS)
+
+            assertEquals(name, InviteRedemption.Failed(RaizErrorCode.NETWORK_ERROR, retryable = true), result)
+        }
+    }
+
+    @Test
+    fun redeemInviteNoEscribeElCodigoEnElRegistro() = runTest {
+        val log = RecordingLog()
+        val respuestas = listOf(
+            HttpStatusCode.OK to redeemOk(),
+            HttpStatusCode.OK to redeemOk(territory = null),
+            HttpStatusCode.Gone to """{"ok":false,"error":{"code":"INVITE_REVOKED","message":"x","retryable":false}}""",
+            HttpStatusCode.BadGateway to "<html>502</html>",
+        )
+        for ((status, content) in respuestas) {
+            val engine = MockEngine { respond(content = content, status = status, headers = jsonHeaders()) }
+            buildClient(engine, log = log).redeemInvite(INVITE_CODE, ADDRESS)
+        }
+        buildClient(MockEngine { throw IOException("no hay red") }, log = log).redeemInvite(INVITE_CODE, ADDRESS)
+
+        // Control: el cliente sí escribe en el registro (la captura no es ciega).
+        assertTrue(log.lines.toString(), log.lines.size >= respuestas.size + 1)
+        for (line in log.lines) {
+            assertFalse(line, line.contains(INVITE_CODE))
+            assertFalse(line, line.contains(INVITE_CODE.chunked(5).joinToString("-")))
+        }
+    }
+
+    @Test
+    fun laPeticionDelCanjeNoMuestraElCodigoEnSuTexto() {
+        val request = RedeemInviteRequest(INVITE_CODE, ADDRESS)
+
+        assertFalse(request.toString(), request.toString().contains(INVITE_CODE))
+        assertTrue(request.toString(), request.toString().contains(ADDRESS))
     }
 
     @Test
@@ -592,6 +805,11 @@ class RelayerClientTest {
     companion object {
         private const val BASE_URL = "https://relayer.test"
         private const val IDEMPOTENCY_HEADER = "idempotency-key"
+        private const val REDEEM_PATH = "/v1/invites/redeem"
+
+        /** Un vector del Anexo A (`raiz-invite-v1.json`), normalizado. */
+        private const val INVITE_CODE = "04HMASW9NF6YY0938NKM"
+        private const val ADDRESS = "GBLS7PL5Y65DHQIPMJO6HVQLX4FXEEHQDWHGSBUTGT4V6ZV2IOACYC2P"
 
         /**
          * Únicas cabeceras que la app puede mandar al relayer (en minúsculas): negociación de
