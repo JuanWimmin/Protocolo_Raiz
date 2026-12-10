@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lo que ve la persona cuando algo falla, en español: un texto por RaizErrorCode. -->
+<resources>
+    <string name="error_insufficient_balance">No hay saldo suficiente para esta operación.</string>
+    <string name="error_insufficient_points">No tienes puntos suficientes.</string>
+    <string name="error_out_of_stock">Este premio está agotado.</string>
+    <string name="error_not_a_resident">Necesitas ser residente para hacer esto.</string>
+    <string name="error_already_voted">Ya votaste en esta propuesta.</string>
+    <string name="error_proposal_closed">La votación de esta propuesta ya cerró.</string>
+    <string name="error_quorum_not_reached">La propuesta no alcanzó el quórum.</string>
+    <string name="error_unauthorized">No se pudo autorizar la operación.</string>
+    <string name="error_network_error">Hubo un problema con la red. Si estabas enviando una operación, comprueba si se completó antes de repetirla.</string>
+    <string name="error_simulation_failed">La red rechazó la operación.</string>
+    <string name="error_parse_error">Algunos datos no son válidos o no se pudieron leer.</string>
+    <string name="error_not_found">No se encontraron los datos necesarios.</string>
+    <string name="error_unknown">La operación no se completó.</string>
+    <string name="error_rate_limited">Demasiadas solicitudes. Espera un momento y vuelve a intentarlo.</string>
+</resources>

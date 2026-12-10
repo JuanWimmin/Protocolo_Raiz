@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lo que ve la persona cuando algo falla: un texto por RaizErrorCode, con la clave
+     error_<código en minúsculas> (ui/i18n/ErrorTexts.kt). El mensaje técnico del error va solo al
+     registro. -->
+<resources>
+    <string name="error_insufficient_balance">Not enough balance for this operation.</string>
+    <string name="error_insufficient_points">Not enough points.</string>
+    <string name="error_out_of_stock">This reward is out of stock.</string>
+    <string name="error_not_a_resident">You need to be a resident to do this.</string>
+    <string name="error_already_voted">You already voted on this proposal.</string>
+    <string name="error_proposal_closed">Voting on this proposal is closed.</string>
+    <string name="error_quorum_not_reached">The proposal did not reach quorum.</string>
+    <string name="error_unauthorized">The operation could not be authorized.</string>
+    <!-- La transacción puede haber salido (TX_TIMEOUT del relayer): que no la repita a ciegas. -->
+    <string name="error_network_error">There was a network problem. If you were sending something, check whether it went through before trying again.</string>
+    <string name="error_simulation_failed">The network rejected the operation.</string>
+    <string name="error_parse_error">Some data is invalid or could not be read.</string>
+    <string name="error_not_found">The required data was not found.</string>
+    <!-- También cuando la persona cancela la passkey. -->
+    <string name="error_unknown">The operation was not completed.</string>
+    <string name="error_rate_limited">Too many requests. Wait a moment and try again.</string>
+</resources>

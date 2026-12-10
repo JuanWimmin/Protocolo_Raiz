@@ -1,0 +1,152 @@
+# CI de la app Android: tests JVM y comprobaciones de los textos ES/EN (D-32). No usa secretos:
+# compila sin local.properties (token de Mapbox, wallets demo y passkey vacíos, como admite el
+# build) y el repositorio Maven de Mapbox sirve el SDK sin credenciales.
+#
+# Corre cuando cambian la app, este workflow o el script de literales. Con ese filtro, "android"
+# no sirve como check requerido: un PR que no toque esas rutas lo esperaría para siempre.
+name: android
+
+on:
+  pull_request:
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+      - "scripts/check_ui_literals.py"
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+      - "scripts/check_ui_literals.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: test (tests JVM)
+    # Imagen fija: el SDK de Android que trae cambia de una imagen a otra.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Caché de Gradle (~/.gradle/caches y el wrapper) con setup-java. Su clave sale de los
+      # archivos de build de android/, catálogo de versiones incluido: el proveedor "basic" de
+      # setup-gradle solo mira gradle/*.versions.toml en la raíz, y un cambio de versiones no
+      # cambiaba su clave. Se escribe desde main y los PR la leen. Los dos jobs comparten la
+      # clave: la guarda el primero que termina.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle*
+            android/**/gradle-wrapper.properties
+            android/gradle.properties
+            android/gradle/libs.versions.toml
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      # Valida el gradle-wrapper.jar. La caché la lleva setup-java ("external": esta acción no
+      # guarda ni restaura Gradle User Home).
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: external
+
+      - name: SDK de Android con la plataforma 35
+        run: |
+          ls "${ANDROID_HOME}/platforms" "${ANDROID_HOME}/build-tools"
+          if [ ! -d "${ANDROID_HOME}/platforms/android-35" ]; then
+            echo "::error::La imagen del runner no trae la plataforma 35 del SDK de Android (compileSdk 35)."
+            exit 1
+          fi
+
+      # gradlew está versionado sin permiso de ejecución: se llama con bash.
+      - name: Tests JVM del módulo app
+        run: bash ./gradlew :app:testDebugUnitTest
+
+      - name: Guardar el informe de tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: informe-tests
+          path: android/app/build/reports/tests/
+          retention-days: 7
+
+  # Textos fuera del código y completos en los dos idiomas. Cada comprobación corre aunque falle
+  # la anterior, para ver todos los fallos de una vez.
+  i18n:
+    name: i18n (textos ES/EN)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Caché y wrapper, como en el job test.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle*
+            android/**/gradle-wrapper.properties
+            android/gradle.properties
+            android/gradle/libs.versions.toml
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: external
+
+      - name: SDK de Android con la plataforma 35
+        run: |
+          if [ ! -d "${ANDROID_HOME}/platforms/android-35" ]; then
+            echo "::error::La imagen del runner no trae la plataforma 35 del SDK de Android (compileSdk 35)."
+            exit 1
+          fi
+
+      - name: Autoprueba del script de literales
+        run: python3 -I scripts/check_ui_literals.py --self-test
+
+      - name: Ningún texto visible en el código migrado
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/check_ui_literals.py --summary "${GITHUB_STEP_SUMMARY}"
+
+      # Lint solo con MissingTranslation y ExtraTranslation (-Praiz.lint.i18n=true, ver
+      # android/app/build.gradle.kts) y los tests de ui/i18n: completitud de los recursos de
+      # texto, textos de error y formato de montos.
+      - name: Lint de traducciones y test de completitud
+        if: ${{ !cancelled() }}
+        working-directory: android
+        run: >-
+          bash ./gradlew :app:lintDebug :app:testDebugUnitTest --tests "com.raiz.app.ui.i18n.*"
+          -Praiz.lint.i18n=true --continue
+
+      - name: Guardar los informes de lint y de tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: informe-i18n
+          path: |
+            android/app/build/reports/lint-results-debug.*
+            android/app/build/reports/tests/
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textos que comparten varias pantallas, en español. -->
+<resources>
+    <!-- Un monto en USDC. %1$s: el número ya formateado con el idioma (ui/i18n/UsdcFormat.kt). -->
+    <string name="common_amount_usdc">%1$s USDC</string>
+
+    <!-- Categorías de comercio: los mismos textos que MerchantCategory.label. -->
+    <string name="common_category_cafe">Café</string>
+    <string name="common_category_restaurant">Restaurante</string>
+    <string name="common_category_crafts">Artesanía</string>
+    <string name="common_category_shop">Tienda</string>
+    <string name="common_category_culture">Cultura</string>
+    <string name="common_category_lodging">Hospedaje</string>
+    <string name="common_category_other">Otro</string>
+
+    <!-- Cápsula del aporte en la animación de éxito: los textos que la app ya mostraba. -->
+    <string name="common_success_contribution_icon">Aporte al barrio</string>
+    <string name="common_success_contribution_amount">+%1$s al barrio</string>
+    <string name="common_success_contribution_message">Tu pago hace crecer el barrio</string>
+</resources>

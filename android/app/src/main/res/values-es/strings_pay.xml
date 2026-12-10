@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pantalla de pago (ui/pay), en español: los textos que la app ya mostraba. -->
+<resources>
+    <string name="pay_loading_message">Buscando comercio…</string>
+
+    <string name="pay_editing_title">Pagar</string>
+    <string name="pay_editing_verified">Verificado</string>
+    <string name="pay_editing_request_title">Orden de cobro</string>
+    <string name="pay_editing_tip_toggle">Aportar 2% al barrio</string>
+    <!-- many: millones exactos (1000000). -->
+    <plurals name="pay_editing_tip_summary">
+        <item quantity="one">Ganas %1$d punto · +%2$s USDC al pool</item>
+        <item quantity="many">Ganas %1$d puntos · +%2$s USDC al pool</item>
+        <item quantity="other">Ganas %1$d puntos · +%2$s USDC al pool</item>
+    </plurals>
+    <string name="pay_editing_tip_off">Sin aporte al barrio</string>
+    <string name="pay_editing_to_merchant">Al comercio</string>
+    <string name="pay_editing_tip_row">Tip barrio (2%)</string>
+    <string name="pay_editing_total">Total a pagar</string>
+    <string name="pay_editing_confirm">Confirmar pago</string>
+    <string name="pay_editing_biometric_title">Confirmar pago</string>
+    <string name="pay_editing_biometric_subtitle">Autoriza con huella, rostro o PIN</string>
+
+    <string name="pay_success_title">¡Pago exitoso!</string>
+    <string name="pay_success_subtitle">%1$s a %2$s</string>
+    <plurals name="pay_success_points">
+        <item quantity="one">+%1$d punto</item>
+        <item quantity="many">+%1$d puntos</item>
+        <item quantity="other">+%1$d puntos</item>
+    </plurals>
+    <string name="pay_success_view_merchant">Ver comercio en Stellar Expert</string>
+    <string name="pay_success_done">Volver al inicio</string>
+
+    <string name="pay_error_title">Pago no completado</string>
+    <string name="pay_error_no_wallet">No hay wallet configurada para firmar pagos.</string>
+    <string name="pay_error_back">Volver</string>
+</resources>

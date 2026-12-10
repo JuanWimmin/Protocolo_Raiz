@@ -37,8 +37,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.raiz.app.R
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import kotlinx.coroutines.delay
@@ -60,8 +62,8 @@ import kotlinx.coroutines.launch
  *
  * @param titulo         Línea principal. Ej: "¡Pago exitoso!"
  * @param subtitulo      Segunda línea opcional. Ej: "5.00 USDC a Café Don Aurelio"
- * @param tipBarrioUsdc  Monto del tip ya formateado (usar [Long.formatUsdc]).
- *                       Ej: "0.10 USDC". Null si no hay tip activo.
+ * @param tipBarrioUsdc  Monto del aporte ya formateado con su unidad, en el idioma de la pantalla
+ *                       (`usdcText()`, ui/i18n/UsdcFormat.kt). Ej: "0.1 USDC". Null si no hay aporte.
  * @param modifier       Modificador externo para posicionar el composable.
  */
 @Composable
@@ -252,18 +254,18 @@ private fun BarrioContribucionCard(tipBarrioUsdc: String) {
     ) {
         Icon(
             imageVector = Icons.Outlined.Eco,
-            contentDescription = "Aporte al barrio",
+            contentDescription = stringResource(R.string.common_success_contribution_icon),
             tint = RaizGreen,
             modifier = Modifier.size(28.dp),
         )
         Column {
             Text(
-                text = "+$tipBarrioUsdc al barrio",
+                text = stringResource(R.string.common_success_contribution_amount, tipBarrioUsdc),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 color = RaizGreen,
             )
             Text(
-                text = "Tu pago hace crecer el barrio",
+                text = stringResource(R.string.common_success_contribution_message),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizGreen.copy(alpha = 0.75f),
             )

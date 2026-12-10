@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.math.RoundingMode
 import javax.inject.Inject
 
 /**
@@ -105,33 +106,46 @@ class CobrosViewModel @Inject constructor(
     /**
      * Actualiza el monto que quiere cobrar el comerciante.
      *
-     * Sanea el texto (solo dígitos + un punto decimal), convierte a stroops y
-     * actualiza el estado. El QR en la UI se regenera automáticamente vía
-     * [CobrosUiState.qrContent].
+     * Sanea el texto ([sanitizeAmountInput]: dígitos y un separador decimal, coma o punto; con
+     * dos, se queda el monto anterior), convierte a stroops ([amountInputToStroops]) y actualiza
+     * el estado. El QR en la UI se regenera automáticamente vía [CobrosUiState.qrContent].
      *
      * @param texto Texto tal como lo escribe el usuario en el TextField (USDC).
      */
     fun onMontoCambiado(texto: String) {
-        val sanitizado = sanitizarMonto(texto)
-        val usdc = sanitizado.toDoubleOrNull() ?: 0.0
-        val stroops = (usdc * RaizConstants.USDC_STROOPS_PER_UNIT).toLong()
-        _state.update { it.copy(montoCobro = sanitizado, montoStroops = stroops) }
-    }
-
-    /**
-     * Filtra el texto a solo dígitos y un punto decimal.
-     * Garantiza que no haya más de un separador decimal.
-     */
-    private fun sanitizarMonto(texto: String): String {
-        val filtrado = texto.filter { it.isDigit() || it == '.' }
-        val partes = filtrado.split('.')
-        return when {
-            partes.size <= 1 -> filtrado
-            else -> "${partes[0]}.${partes.drop(1).joinToString("")}"
+        _state.update {
+            val monto = sanitizeAmountInput(texto, anterior = it.montoCobro)
+            it.copy(montoCobro = monto, montoStroops = amountInputToStroops(monto))
         }
     }
 
     private companion object {
         const val TAG = "RAIZ"
     }
+}
+
+/**
+ * El monto tecleado, con solo dígitos y a lo sumo un separador decimal, que queda como punto.
+ *
+ * Un separador, coma o punto, es el decimal, como en `DepositViewModel.onAmountChange`: con
+ * `KeyboardType.Decimal`, los teclados es-CO/es-ES (Gboard, Samsung) emiten ',' y Compose no la
+ * traduce; descartarla convertía "4,5" en un cobro de 45 USDC. Con dos separadores o más
+ * ("1,234.5", "1.234,5") no se adivina cuál es el decimal ni se funden: vuelve [anterior], así que
+ * la tecla no cambia nada. En inglés, una coma de miles se lee como decimal ("1,000" es 1 USDC);
+ * la pantalla enseña el monto ya formateado ("Cobro · 1 USDC") antes de cobrar.
+ */
+internal fun sanitizeAmountInput(texto: String, anterior: String): String {
+    val filtrado = texto.replace(',', '.').filter { it.isDigit() || it == '.' }
+    return if (filtrado.count { it == '.' } > 1) anterior else filtrado
+}
+
+/**
+ * Stroops del texto ya saneado; 0 si no hay número (cobro abierto). Con `BigDecimal`, no con
+ * `Double`: 0.57 daba 5 699 999 stroops. Lo que pasa de siete decimales se trunca, y un monto que
+ * no cabe en un `Long` se queda en el máximo, como hacía la conversión de antes.
+ */
+internal fun amountInputToStroops(sanitizado: String): Long {
+    val usdc = sanitizado.toBigDecimalOrNull() ?: return 0L
+    val stroops = usdc.movePointRight(RaizConstants.USDC_DECIMALS).setScale(0, RoundingMode.DOWN)
+    return if (stroops > Long.MAX_VALUE.toBigDecimal()) Long.MAX_VALUE else stroops.toLong()
 }
