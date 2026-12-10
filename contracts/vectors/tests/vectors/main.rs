@@ -14,11 +14,13 @@
 //! común (red, activo, territorio y direcciones) y `json`, cómo se escribe.
 //!
 //! Con el mismo mecanismo, `key_classes` genera `contracts/key-classes.json`: el inventario de
-//! claves de los cinco contratos (7.2.7), para la CLI de TTL del E4.
+//! claves de los cinco contratos (7.2.7), para la CLI de TTL del E4. `keys_md` comprueba que la
+//! tabla de clases de `docs/contracts/keys.md` tiene una fila por cada una de esas clases.
 
 mod governance;
 mod json;
 mod key_classes;
+mod keys_md;
 mod pool;
 mod rewards;
 mod stage;
@@ -96,6 +98,11 @@ fn errors_json() {
 #[test]
 fn key_classes_json() {
     check("key-classes.json", key_classes::document());
+}
+
+#[test]
+fn keys_md_has_one_row_per_class() {
+    keys_md::check(&key_classes::document());
 }
 
 /// Compara el documento generado con el archivo versionado `file` (relativo a `contracts/`), o

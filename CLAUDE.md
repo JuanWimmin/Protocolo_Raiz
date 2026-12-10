@@ -21,7 +21,7 @@ propuestas → treasury ejecuta trustless si pasa → dashboard muestra todo on-
 
 | Capa | Tecnología | Notas |
 |---|---|---|
-| Contratos | Rust + `soroban-sdk` 30.0.0 | 5 contratos y la biblioteca `raiz-common` en un workspace bajo `contracts/` · Rust pineado 1.97.1 (`contracts/rust-toolchain.toml`) · CI en `.github/workflows/contracts.yml` |
+| Contratos | Rust + `soroban-sdk` 30.0.0 | 5 contratos y la biblioteca `raiz-common` en un workspace bajo `contracts/` · Rust pineado 1.97.1 (`contracts/rust-toolchain.toml`) · CI en `.github/workflows/contracts.yml` · Documentación de v2 en `docs/contracts/` (referencia, claves y TTL, roles, límites) |
 | App | Android nativo, Kotlin, Jetpack Compose | minSdk 26, target 35, Material 3, Hilt |
 | Stellar SDK | `kmp-stellar-sdk` (Soneso) | Horizon, Soroban RPC, smart accounts |
 | Mapas | Mapbox Maps SDK 11.x + maps-compose | Ver `docs/raiz_mapbox_setup.md` |
@@ -155,14 +155,18 @@ Lánzalos con la herramienta Agent cuando la tarea calce:
 Comandos directos útiles:
 
 ```bash
-# Build de un contrato puntual (desde contracts/; NUNCA cargo build --target wasm32-unknown-unknown para deploy)
-stellar contract build --package pool
+# Build de un contrato puntual (desde contracts/; NUNCA cargo build --target wasm32-unknown-unknown para deploy).
+# El Wasm optimizado es el de --out-dir, como en scripts/test.sh y en el job wasm de CI;
+# con --out-dir, el que queda en target/wasm32v1-none/release/ está sin optimizar y tiene otro SHA-256
+stellar contract build --locked --package pool --out-dir target/wasm
 
 # Test de un contrato puntual
 cargo test -p pool
 
 # Stellar CLI: con soroban-sdk 30 hace falta la 30 o posterior para compilar el Wasm (CI fija la 30.0.1)
-stellar contract deploy --wasm target/wasm32v1-none/release/pool.wasm --network testnet
+# Despliegue de prueba desde la carpeta de --out-dir; en v2 los argumentos del constructor van después de `--`.
+# El despliegue de v2 con manifiesto y evidencia es el workflow deploy-testnet (C7): compila con contracts/scripts/build-wasm.sh
+stellar contract deploy --wasm target/wasm/pool.wasm --source-account <cuenta> --network testnet -- <argumentos del constructor>
 ```
 
 ---

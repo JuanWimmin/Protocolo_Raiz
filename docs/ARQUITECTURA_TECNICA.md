@@ -49,7 +49,7 @@ de Soneso, no un backend de RAÍZ.
 |---|---|---|
 | Contratos | Rust + `soroban-sdk` | **26.1.1**, `#![no_std]`, workspace Cargo con 5 crates (`pool`, `governance`, `treasury`, `rewards`, `yield_adapter`) |
 | Toolchain | rustc/cargo **1.97.1 pineado** (`contracts/rust-toolchain.toml`) · stellar-cli **23.2.1** | upgrade a stellar-cli 27.1.0 recomendado, pendiente |
-| CI | GitHub Actions (`.github/workflows/contracts.yml`) | `cargo test --workspace` en cada push/PR que toque `contracts/` |
+| CI | GitHub Actions (`.github/workflows/contracts.yml`) | En cada PR, en cada push a `main` y a mano, sin filtro de rutas, con stellar-cli 30.0.1 fijada por versión y SHA-256. Job `test`: `scripts/test.sh` (compila los dos juegos de Wasm, el que se despliega y el de `upgrade-fixture`, y corre `cargo test --workspace --locked`). Job `wasm`: prueba la puerta de tamaño (`scripts/wasm-size.test.sh`), compila los cinco Wasm con `stellar contract build --locked --out-dir`, los guarda como artefacto `wasm` y publica su tamaño y su SHA-256; falla si alguno pasa de su presupuesto (`contracts/wasm-budget.txt`, v1 más un 15 %) |
 | Red | Stellar **Testnet** (Protocol 29) + Soroban RPC | Horizon + RPC público |
 | Token | USDC de **Blend** testnet vía **Stellar Asset Contract (SAC)** | `USDC:GATALTGT…`, SAC `CAQCFVLO…RCJU` — no es un asset propio; se fondea con el faucet de Blend |
 | Yield | **Blend v2 directo tras `YieldAdapter`** (desplegado 2026-07-31) | ver §12 |

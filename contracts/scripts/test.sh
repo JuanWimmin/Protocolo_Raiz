@@ -8,7 +8,7 @@
 # tal cual, por ejemplo `bash scripts/test.sh -p raiz-upgrade`.
 #
 # Los dos juegos de Wasm:
-#   target/wasm/          los que se despliegan (stellar contract build --locked)
+#   target/wasm/          los cinco contratos (stellar contract build --locked)
 #   target/wasm-fixture/  los mismos con la feature upgrade-fixture, que solo cambia version()
 #
 # Los tests de actualización (CT-UPG, crate upgrade/) registran cada contrato desde el primero y
@@ -18,8 +18,8 @@
 # usa la versión fijada en .github/workflows/contracts.yml.
 #
 # Los dos juegos se compilan en target/wasm32v1-none/release antes de copiarse a su carpeta. El
-# que se despliega va al final para que ahí quede ese, que es la ruta del comando de despliegue de
-# CLAUDE.md.
+# de target/wasm/ va al final, para que en esa carpeta quede el código sin la feature. El despliegue
+# de v2 no usa ninguno de los dos: compila en la imagen fijada con scripts/build-wasm.sh.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."

@@ -1,0 +1,285 @@
+# Roles y permisos
+
+Quién puede llamar a cada función de los cinco contratos v2, qué significa tener cada clave y dos procedimientos para quien tiene la del admin. Todo sale del código de `main`, comprobado contra `raiz_common::require_admin`, `raiz_common::require_operator`, `raiz_common::require_auth_of` y `GovernanceContract::require_issuing_authority`.
+
+Lo primero, tal como lo piden 7.2.6 y la sección 13 del plan:
+
+- **Quien tenga la clave del admin puede cambiar el código y las reglas de los cinco contratos, sin retardo ni segunda firma.** `upgrade` (`raiz_common::upgrade`) solo exige la autorización del admin guardado. No hay espera ni otra firma.
+- **Por eso el admin va en frío (D-26), y su clave nunca entra en CI ni en el relayer.**
+  - El constructor no pide la firma del admin: solo guarda su dirección (`raiz_common::init_roles` o `init_admin`). El despliegue lo puede hacer otra cuenta.
+  - Ninguna función cambia el admin una vez desplegado el contrato.
+- **La cuenta del operador registra comercios y emite y revoca credenciales.** Es la cuenta por la que firma el relayer, en caliente.
+- **Quien emite las credenciales decide quién vota en las propuestas futuras.** En un territorio sin admin propio, emite el operador.
+
+## Los roles
+
+| Rol | Qué es | Dónde vive su clave (4.1 y D-26) | Cómo lo comprueba el código |
+|---|---|---|---|
+| Admin | La dirección que recibe el constructor, en los cinco contratos | En frío. Nunca en CI ni en el relayer | `raiz_common::require_admin` |
+| Operador | La dirección que recibe el constructor en el Pool, Governance y Rewards; la cambia el admin con `set_operator`. El Treasury y el adaptador no tienen operador | El relayer: es la cuenta por la que firma | `raiz_common::require_operator`, y `PoolContract::require_operator_or` donde también vale otra dirección |
+| Admin de un territorio | La dirección que el admin nombra con `set_territory_admin` en Governance. Desde entonces es la autoridad emisora del territorio, en lugar del operador | Quien designe el admin | `GovernanceContract::require_issuing_authority` |
+| Pagador, comercio, residente, artesano | Quien firma su propia llamada | Su wallet | `require_auth` sobre el argumento (`payer`, `caller`, `proposer`, `resident`, `artisan`) |
+| Cualquiera | Sin firma | — | — |
+
+Además, dos contratos actúan como rol de otros:
+
+- el Treasury en el Pool y en Governance;
+- el Pool en Rewards y en el adaptador.
+
+Lo comprueba `raiz_common::require_auth_of`, que lee la dirección guardada en el constructor: la llamada tiene que venir de ese contrato.
+
+La palabra "operador" nombra dos cosas distintas (4.1, línea 178):
+
+- **la cuenta del operador**, el rol en cadena de esta página;
+- **la llave emisora del operador** del E1 (D-13), con la que una persona firma las peticiones de emisión y revocación de invitaciones al relayer.
+
+Son claves distintas, con custodias distintas. Rotar la cuenta del operador no cambia la llave emisora.
+
+## Función por función
+
+Las funciones que cambian estado. Las lecturas (`version`, `config`, `get_*`, `list_*`, `shares_of`, `total_shares`, `value_of` y `apy_hint`) las puede llamar cualquiera y no cambian nada.
+
+| Contrato | Función | Quién | Comprobación | Test |
+|---|---|---|---|---|
+| Los cinco | `upgrade` | admin | `raiz_common::upgrade` → `require_admin` | CT-UPG-01 a 05 (`contracts/upgrade/tests/upgrade/main.rs`) |
+| Pool, Governance, Rewards | `set_operator` | admin | `raiz_common::set_operator` → `require_admin` | `ct_role_01_only_the_admin_sets_the_operator` |
+| Pool | `set_cushion_bps` | admin | `require_admin` | `ct_role_01_only_the_admin_sets_the_cushion` |
+| Governance | `set_territory_admin` | admin | `require_admin` | `ct_role_01_only_the_admin_names_a_territory_admin` |
+| Adaptador | `claim_blnd` | admin | `require_admin` | `ct_role_01_only_the_admin_claims_blnd` |
+| Pool | `register_territory` | operador | `require_operator` | `ct_role_01_only_the_operator_registers_territories` |
+| Pool | `register_merchant` | operador | `require_operator` | `ct_role_01_only_the_operator_registers_merchants` |
+| Pool | `deregister_merchant` | operador o el propio comercio | `require_operator_or` | `ct_role_01_only_the_merchant_or_the_operator_deregister_a_merchant` |
+| Pool | `deposit_idle_to_vault` | operador o el Treasury | `require_operator_or` | `ct_role_01_only_operator_or_treasury_deposit_idle_funds` |
+| Pool | `redeem_from_vault` | operador o el Treasury | `require_operator_or` | `ct_role_01_only_operator_or_treasury_redeem_from_the_vault` |
+| Governance | `issue_credential`, `revoke_credential` | La autoridad emisora del territorio: su admin si lo tiene; si no, el operador | `require_issuing_authority` | `ct_role_01_without_a_territory_admin_only_the_operator_issues`, `ct_role_01_with_a_territory_admin_only_that_admin_issues`, `ct_role_02_a_territory_admin_issues_only_in_their_territory`, `ct_cred_01_*` |
+| Rewards | `register_reward` | operador | `require_operator` | `ct_role_01_only_the_operator_registers_rewards` |
+| Pool | `withdraw_to` | el Treasury | `require_auth_of` | `ct_role_01_only_the_treasury_withdraws` |
+| Governance | `mark_executed` | el Treasury | `require_auth_of` | `ct_role_01_only_the_treasury_marks_a_proposal_executed` |
+| Rewards | `accrue_points` | el Pool | `require_auth_of` | `ct_role_01_only_the_pool_accrues_points`, `ct_role_02_the_payer_cannot_credit_their_own_points` |
+| Adaptador | `deposit`, `withdraw` | el Pool | `require_auth_of` | `ct_role_01_only_the_pool_deposits`, `ct_role_01_only_the_pool_withdraws` |
+| Pool | `pay_merchant` | el pagador | `payer.require_auth()` | `ct_pay_05_the_payer_signs_the_merchant_the_price_and_the_flag`, `ct_role_05_a_payment_needs_only_the_payer_and_reaches_rewards` |
+| Governance | `create_proposal`, `vote` | un residente con credencial del territorio | `require_auth` y la credencial | `test_create_proposal_non_resident_rejected`, `test_vote_rejects_non_resident` |
+| Rewards | `redeem` | el pagador que tiene los puntos | `payer.require_auth()` | `test_redeem_happy_path`, `test_redeem_insufficient_points` |
+| Rewards | `claim_redemption` | el artesano del premio | `artisan.require_auth()` y la comparación con el premio | `test_claim_redemption_by_artisan`, `test_claim_redemption_rejects_non_artisan` |
+| Governance | `tally` | cualquiera | — | `test_tally_*` |
+| Treasury | `execute_proposal` | cualquiera | — | `ct_role_01_executing_needs_nobodys_authorization` |
+
+Nombrar a otro como `caller` o `issuer` no presta su rol: la dirección nombrada tiene que firmar. Lo comprueban:
+
+- `ct_role_02_naming_another_caller_does_not_lend_their_role` y `ct_role_02_naming_the_merchant_or_the_operator_does_not_deregister`, en el Pool;
+- `ct_role_02_naming_the_issuing_authority_does_not_lend_its_role`, en Governance;
+- `ct_role_02_nobody_takes_the_place_of_the_treasury`, en el Treasury.
+
+## Lo que puede el admin
+
+- **`upgrade` en los cinco contratos.** Cambia el código, y con él cualquier regla: el aporte del 2 %, que es una constante del Pool; el quórum; quién puede mover el fondo. El estado y las referencias siguen (CT-UPG-06). Ver [reference.md](reference.md#común-a-los-cinco).
+- **`set_operator` en el Pool, Governance y Rewards.** Nombra al operador. La sección 4.1 (línea 171) dice "en cada contrato", pero el Treasury y el adaptador no tienen operador; 7.2.3 (línea 796) dice lo mismo que el código.
+- **`set_territory_admin` en Governance.** Nombra a la autoridad emisora de un territorio, es decir, a quien decide quién vota allí.
+- **`set_cushion_bps` en el Pool.** Fija el colchón, de 0 a 10 000 bps.
+- **`claim_blnd` en el adaptador.** Envía las emisiones de BLND del adaptador a la dirección que elija.
+
+Ninguna función del admin transfiere el fondo de un territorio. Lo que sale del fondo sale por `withdraw_to`, que solo acepta al Treasury, y el Treasury solo paga propuestas aprobadas. Pero el admin puede cambiar ese código con `upgrade`, y en ningún sitio hay retardo ni segunda firma.
+
+## Un relayer comprometido
+
+Quien controle la cuenta del operador puede hacer, según el código:
+
+- **Registrar territorios y comercios falsos.** Un pago va a la dirección del comercio que elige el pagador.
+- **Dar de baja comercios legítimos.** Se pueden volver a registrar.
+- **Emitir y revocar credenciales en los territorios sin admin propio.**
+  - Una credencial emitida antes de crear una propuesta vota en ella (`GovernanceContract::vote`).
+  - Con credenciales suyas en número suficiente, sus titulares crean una propuesta y la aprueban: el quórum es el 30 % del censo al crearla, y basta la mayoría simple.
+  - Cualquiera la ejecuta cuando cierra, como pronto a los 3 días, y el Treasury paga del fondo del territorio a quien diga la propuesta.
+  - Revocar después no lo evita: los votos emitidos siguen contando y el censo de la propuesta no cambia (`ct_cred_04_votes_cast_by_a_revoked_credential_still_count`, `ct_cred_05_*`).
+- **Registrar premios.** No hay función para borrarlos.
+- **Mover fondos entre el Pool y el adaptador,** dentro del colchón (`deposit_idle_to_vault`, `redeem_from_vault`). El dinero queda en el Pool, el adaptador y Blend, a cuenta del mismo territorio.
+
+No puede:
+
+- `upgrade`, `set_operator`, `set_cushion_bps`, `set_territory_admin` ni `claim_blnd`, que son del admin;
+- pagar del fondo fuera de una propuesta aprobada;
+- emitir ni revocar en un territorio con admin propio.
+
+D-26 (línea 124 del plan) resume lo peor como "registrar comercios falsos y emitir o revocar credenciales". El código deja algo más, como dice 4.1 (línea 172): registrar territorios y premios, dar de baja comercios y mover fondos entre el Pool y el adaptador. Y emitir credenciales es decidir quién vota (7.2.5, línea 839).
+
+**Cómo lo corta el admin.** Con `set_operator` en el Pool, en Governance y en Rewards, hacia una cuenta nueva: es el [procedimiento (a)](#a-rotar-el-operador). Desde ese momento, la cuenta anterior no puede llamar a nada del operador. Lo que ya hizo se queda:
+
+- Los comercios falsos los da de baja el operador nuevo.
+- Las credenciales las revoca la autoridad emisora.
+- Los premios no se pueden borrar.
+- Una propuesta ya creada sigue su curso: no hay función para anularla.
+
+Para un territorio concreto, el admin puede además nombrarle admin propio con `set_territory_admin`. Desde entonces el operador ya no emite ni revoca en ese territorio.
+
+## Procedimientos para quien tiene la clave del admin
+
+**No ejecutados contra la red.** Cada comando se comprobó contra `--help` de stellar-cli 30.0.1, sin red. En testnet no se ha probado ninguno, ni lo que cuestan.
+
+Convenciones:
+
+- `$ADMIN` es la dirección `G…` del admin. `$POOL`, `$GOVERNANCE`, `$REWARDS`, `$TREASURY` y `$ADAPTER` son los IDs de los contratos, que estarán en `deployments.json`, esquema 2, tras la primera ejecución del workflow `deploy-testnet` de C7. `$PAGA` es cualquier cuenta que pague comisiones.
+- El argumento de una función va como `--<nombre> <valor>` después de `--`. Un `BytesN<32>`, en hexadecimal.
+- La firma del admin se hace en cuatro pasos, para que la clave no toque una máquina con red:
+  1. construir la transacción;
+  2. simularla para que lleve recursos y autorizaciones;
+  3. firmarla en la máquina en frío, o con un Ledger;
+  4. enviarla.
+
+  El admin es la cuenta origen de la transacción: la firma del sobre cubre la autorización que pide el contrato.
+
+```bash
+# En la máquina con red: construir y simular
+stellar contract invoke --id "$C" --source-account "$ADMIN" --network testnet --build-only \
+  -- <función> <argumentos> > tx.xdr
+stellar tx simulate --source-account "$ADMIN" --network testnet tx.xdr > tx.sim.xdr
+
+# En la máquina en frío: firmar (o --sign-with-key <identidad> en lugar del Ledger)
+stellar tx sign --sign-with-ledger --network testnet tx.sim.xdr > tx.firmada.xdr
+
+# De vuelta en la máquina con red: enviar
+stellar tx send --network testnet tx.firmada.xdr
+```
+
+Las lecturas se simulan, sin firmar ni enviar:
+
+```bash
+stellar contract invoke --id "$C" --source-account "$ADMIN" --network testnet --send=no -- config
+```
+
+Con `--send=no` la CLI solo simula. Sin esa opción, `stellar contract invoke` envía la transacción si la simulación dice que escribe, publica eventos o pide firmas (`--send` en su `--help`), y una lectura que trae una restauración escribe.
+
+### (a) Rotar el operador
+
+El operador está en tres contratos: el Pool, Governance y Rewards (7.2.3, línea 796). Rotarlo son tres transacciones del admin.
+
+**Antes:**
+
+1. Anota el ledger actual (`stellar ledger latest --network testnet`): desde ahí se buscarán los eventos.
+2. Lee `config` de los tres contratos y apunta el `operator` actual. Los demás campos no deben cambiar.
+3. Ten lista la cuenta nueva, que no puede ser el admin: el contrato la rechazaría con `InvalidOperator` (113 en el Pool, 211 en Governance, 408 en Rewards).
+
+**Rotar,** para `C` = `$POOL`, `$GOVERNANCE` y `$REWARDS`, con el procedimiento de cuatro pasos de arriba:
+
+```bash
+stellar contract invoke --id "$C" --source-account "$ADMIN" --network testnet --build-only \
+  -- set_operator --new_operator "$NUEVO_OPERADOR" > tx.xdr
+# después: tx simulate, tx sign y tx send, como arriba
+```
+
+**Después:**
+
+1. `config` de los tres muestra el operador nuevo, y nada más ha cambiado.
+2. Cada uno publicó `operator_set`, con el operador nuevo en los datos. El filtro es el `Symbol` `operator_set` en XDR base64:
+
+   ```bash
+   stellar events --id "$C" --start-ledger <ledger anotado> \
+     --topic "AAAADwAAAAxvcGVyYXRvcl9zZXQ=" --network testnet --output json
+   ```
+
+3. El operador anterior ya no puede actuar. Una llamada suya falla:
+   - con `Error(Auth, InvalidAction)` del host, en las funciones que piden la firma del operador guardado (`register_territory`, `register_merchant`, `register_reward`);
+   - con `Unauthorized` (101 o 201), en las que reciben a quien llama (`deregister_merchant`, `deposit_idle_to_vault`, `redeem_from_vault`, `issue_credential`, `revoke_credential`).
+4. El relayer tiene que firmar con la cuenta nueva. Hasta que lo haga, sus llamadas de operador fallan igual que las del operador anterior. La configuración del relayer está en su repo, no en este.
+
+**Si se corta a mitad:**
+
+- Cada `set_operator` es una transacción aparte, y entra entera o no entra.
+- Si se cortó entre contratos, los que no se rotaron siguen con el operador anterior, que todavía puede actuar en ellos. Por ejemplo, sin rotar Governance sigue emitiendo credenciales.
+- Lee `config` de los tres y repite `set_operator` donde falte. Repetirlo con el mismo operador nuevo está permitido: solo se rechaza al admin, y vuelve a publicar `operator_set`.
+- Si no sabes si una transacción entró, lee `config` antes de repetirla.
+
+### (b) Actualizar un contrato
+
+Lo que significa: el contrato sigue en la misma dirección y con el mismo estado, pero lo ejecuta otro código. En el entorno de test solo se probó un Wasm que cambia `version()`: no se probó un cambio de interfaz ni de esquema de almacenamiento (PR #16).
+
+**Antes:**
+
+1. Anota el ledger actual (`stellar ledger latest --network testnet`).
+2. Lee `version` (hoy 2) y `config` del contrato.
+3. Apunta el hash del Wasm que ejecuta hoy:
+
+   ```bash
+   stellar contract info hash --contract-id "$C" --network testnet
+   ```
+
+**Pasos:**
+
+1. **Compilar con `--locked`,** desde `contracts/` y en el commit que se va a desplegar:
+
+   ```bash
+   stellar contract build --locked --package <contrato> --out-dir target/wasm
+   ```
+
+   El Wasm que vale es el de `target/wasm/`, el optimizado. Con `--out-dir`, la CLI 30.0.1 copia el Wasm a esa carpeta y optimiza la copia; el de `target/wasm32v1-none/release/` queda sin optimizar, con otro tamaño y otro SHA-256 (`cmd/soroban-cli/src/commands/contract/build.rs`). Si la CLI se instaló sin la feature `additional-libs`, no optimiza: avisa "Optimization skipped" y el SHA-256 no coincidirá con el de CI.
+
+2. **Comparar el SHA-256 con el del job `wasm` de CI** ("wasm (tamaño y SHA-256)", `.github/workflows/contracts.yml`) en el mismo commit:
+
+   ```bash
+   sha256sum target/wasm/<contrato>.wasm
+   gh run list --workflow contracts.yml --commit <sha> --json databaseId,conclusion
+   gh run download <databaseId> --name wasm --dir wasm-ci
+   sha256sum wasm-ci/<contrato>.wasm
+   ```
+
+   El resumen de ese job también lista el SHA-256 de cada contrato. GitHub conserva artefactos y registros un tiempo limitado. Si no coinciden, no sigas.
+
+   En b828ee0, la compilación local en Windows del Pool y del Treasury dio el mismo SHA-256 que el job `wasm` de CI (ejecución 48448955996). Los otros tres no se compararon. Es una observación, no una garantía de reproducibilidad: la sección 13 del plan (línea 1238) solo la admite para los Wasm "si el job `verify-build` lo comprueba", y ese job no mira esta compilación (nota siguiente).
+
+   **Nota: los Wasm que despliega C7.** El workflow `deploy-testnet` de C7 (PR #21) no despliega los Wasm de este paso:
+   - compila con `contracts/scripts/build-wasm.sh`: `stellar contract build --locked --image <imagen de stellar-cli 30.0.1 fijada por digest> --out-dir wasm-out`;
+   - dentro de la imagen se usa su toolchain, 1.100.1 según el comentario del script, y no el de `contracts/rust-toolchain.toml` (1.97.1), que es el del job `wasm`;
+   - sus SHA-256 quedan en `manifest.json`, y `verify-build` (`.github/workflows/evidence.yml`) recompila con esa imagen y los compara.
+
+   No se comprobó si coinciden con los del job `wasm`. Qué compilación sube el `upgrade` de un contrato desplegado así, y contra qué SHA-256 se compara, no lo dicen ni el plan ni C7: está por decidir.
+
+3. **Subir el Wasm.** Lo puede pagar cualquier cuenta, no hace falta el admin:
+
+   ```bash
+   stellar contract upload --wasm target/wasm/<contrato>.wasm --source-account "$PAGA" --network testnet
+   ```
+
+   - Imprime el hash: tiene que ser el SHA-256 del paso 2.
+   - Si ese Wasm ya está en la red, la CLI no lo vuelve a subir (código de `stellar contract upload` 30.0.1).
+   - El Wasm subido nace con el TTL mínimo de la red, 7 días en testnet: conviene actualizar poco después.
+
+4. **`upgrade`,** firmado por el admin con el procedimiento de cuatro pasos:
+
+   ```bash
+   stellar contract invoke --id "$C" --source-account "$ADMIN" --network testnet --build-only \
+     -- upgrade --new_wasm_hash <hash del paso 3> > tx.xdr
+   # después: tx simulate, tx sign y tx send, como arriba
+   ```
+
+5. **Comprobar `version()` y el evento `upgraded`:**
+   - `stellar contract info hash --contract-id "$C" --network testnet` da el hash nuevo;
+   - `version` da lo que diga el código nuevo;
+   - `config` no cambió (CT-UPG-06);
+   - el contrato publicó `upgraded` con el hash nuevo:
+
+   ```bash
+   stellar events --id "$C" --start-ledger <ledger anotado> \
+     --topic "AAAADwAAAAh1cGdyYWRlZA==" --network testnet --output json
+   ```
+
+6. **Vigilar el TTL del Wasm nuevo.** `upgrade` lo sube un paso de operador: queda con unos 14 días en testnet (240 589 ledgers si se actualizó en el mismo ledger de la subida; ver [keys.md](keys.md#upgrade-y-el-wasm-nuevo)). Cada llamada del admin o del operador le suma otro paso, y cada llamada de usuario un día, hasta 30.
+
+   ```bash
+   stellar ledger entry fetch contract-code --wasm-hash <hash> --network testnet --output json-formatted
+   ```
+
+   La respuesta trae `liveUntilLedgerSeq` y `latestLedger` (campos de `FullLedgerEntries` en `stellar-rpc-client` 30.0.0, que usa la CLI). Su diferencia es lo que le queda, en ledgers; un día son 17 280. Para alargarlo, lo puede pagar cualquier cuenta. Las estimaciones de coste están en [keys.md](keys.md#coste).
+
+   ```bash
+   stellar contract extend --wasm-hash <hash> --ledgers-to-extend <ledgers> \
+     --source-account "$PAGA" --network testnet
+   ```
+
+   La CLI de TTL del E4 cubrirá esta vigilancia.
+
+**Si se corta a mitad:**
+
+- **Tras compilar o comparar:** nada ha tocado la red.
+- **Tras subir y antes de `upgrade`:** el contrato sigue con el código anterior. El Wasm subido queda en la red y, si nadie lo extiende, se archiva a los 7 días; no afecta al contrato.
+- **`upgrade` es una sola transacción:** o cambió el código y se publicó `upgraded`, o nada cambió. Si no sabes si entró, mira `stellar contract info hash --contract-id` antes de repetir.
+- **Un hash que no se subió:** el host rechaza la llamada con `Error(Storage, MissingValue)`, y nada cambia (`ct_upg_a_wasm_that_was_never_uploaded_changes_nothing`).
+- **Varios contratos:** cada `upgrade` es una transacción aparte. Si el proceso se corta entre uno y otro, conviven versiones distintas, y que sean compatibles entre sí no lo comprueba ningún test.
