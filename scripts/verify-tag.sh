@@ -18,11 +18,10 @@
 #      principal, no del tag: un tag no puede traer consigo la llave que lo da por bueno.
 #   4. Lo firmado es ese tag: el objeto firmado lleva ese mismo nombre y apunta a un commit. La
 #      firma de un alpha, una beta o una candidata no vale para otro tag.
-#   5. Dice la versión de su commit:
-#      - un alpha es el despliegue de los contratos: el tag es el campo "release" de
-#        deployments.json y de manifest.json;
-#      - en una beta, una candidata o la final, X.Y.Z es el versionName de la app
-#        (android/app/build.gradle.kts).
+#   5. Si es un alpha, dice la versión de su commit: un alpha es el despliegue de los contratos,
+#      y el tag es el campo "release" de deployments.json y de manifest.json. Una beta, una
+#      candidata o la final son de la app, que toma del tag su versionName y su versionCode al
+#      compilar (plan, 9.2): su commit no tiene una versión que comparar.
 #   6. El commit del tag está en la rama principal.
 #
 # Sale con 0 si todo se cumple, con 1 en cuanto algo no y con 2 si falta el tag. En GitHub
@@ -72,38 +71,6 @@ json_release() {
       return 0
     elif ! [[ "$line" =~ $simple ]]; then
       return 1
-    fi
-  done <<< "$text"
-  return 1
-}
-
-# Lee el versionName de android/app/build.gradle.kts sin un intérprete de Kotlin: da por bueno
-# solo un literal en su sitio y, ante cualquier otra forma, no dice nada y sale con 1.
-#   - "versionName" está una sola vez en todo el archivo, sin distinguir mayúsculas: ni
-#     versionNameSuffix, ni setVersionName, ni un comentario que lo nombre.
-#   - Está en su propia línea, como versionName = "X.Y.Z": un texto entre comillas sin $ ni
-#     barras, con un comentario // detrás si se quiere, y no una expresión que lo calcule (por
-#     ejemplo, desde el tag).
-#   - Está directamente en el bloque defaultConfig: entre "defaultConfig {" y su línea no se
-#     abre ni se cierra ningún otro bloque.
-gradle_version_name() {
-  local text="$1" lower="${1,,}" rest line in_block=""
-  local opening='^[[:space:]]*defaultConfig[[:space:]]*\{[[:space:]]*$'
-  local wanted='^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([0-9A-Za-z.+-]+)"[[:space:]]*(//.*)?$'
-  rest="${lower#*versionname}"
-  if [ "$rest" = "$lower" ]; then return 1; fi
-  case "$rest" in *versionname*) return 1 ;; esac
-  while IFS= read -r line; do
-    if [[ "$line" =~ $opening ]]; then
-      in_block=1
-    elif [[ "${line,,}" == *versionname* ]]; then
-      if [ -n "$in_block" ] && [[ "$line" =~ $wanted ]]; then
-        printf '%s' "${BASH_REMATCH[1]}"
-        return 0
-      fi
-      return 1
-    elif [[ "$line" == *[{}]* ]]; then
-      in_block=""
     fi
   done <<< "$text"
   return 1
@@ -221,18 +188,10 @@ if [ "$kind" = alpha ]; then
   version="$base"
   source="el tag es la release de deployments.json y de manifest.json"
 else
-  # Una beta, una candidata o la final son de la app: X.Y.Z es su versionName.
-  gradle="android/app/build.gradle.kts"
-  if ! content="$(git cat-file blob "$commit:$gradle" 2> /dev/null)"; then
-    fail "no hay $gradle en el commit del tag $tag"
-  fi
-  if ! version="$(gradle_version_name "$content")"; then
-    fail "no se puede leer sin ambigüedad el versionName de $gradle en el commit del tag $tag: tiene que ser un literal, versionName = \"X.Y.Z\" en su propia línea dentro de defaultConfig, y \"versionName\" no puede aparecer más veces en el archivo (ni versionNameSuffix, ni setVersionName, ni en un comentario); si sale del tag o de otra expresión, este script no la adivina"
-  fi
-  if [ "$version" != "$base" ]; then
-    fail "el tag $tag no corresponde al versionName $version de $gradle en su commit"
-  fi
-  source="el versionName de $gradle"
+  # Una beta, una candidata o la final son de la app, que toma del tag su versionName y su
+  # versionCode al compilar (android-release.yml, plan 9.2): no hay nada del commit que comparar.
+  version="$base"
+  source="la app la toma del tag al compilar"
 fi
 
 if ! git merge-base --is-ancestor "$commit" "$main_commit"; then

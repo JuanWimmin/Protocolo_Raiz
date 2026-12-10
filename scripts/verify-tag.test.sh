@@ -10,9 +10,9 @@
 # Sale con 1 si alguna comprobación falla.
 #
 # El repositorio de prueba queda como el del workflow, o peor: HEAD es un commit que no está en
-# la rama principal, y la carpeta de trabajo trae otro versionName, otra release y otra lista de
-# llaves. El script no puede fiarse de nada de eso: todo lo lee del objeto del tag, de su commit
-# y de la rama principal.
+# la rama principal, y la carpeta de trabajo trae otra release y otra lista de llaves. El script
+# no puede fiarse de nada de eso: todo lo lee del objeto del tag, de su commit y de la rama
+# principal.
 set -uo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -108,15 +108,6 @@ deployments_v1_json() {
   printf '{\n  "network": "testnet",\n  "admin": "GAAA",\n  "pool": "CCCC",\n  "protocol_fee_bps": 50\n}\n'
 }
 
-# android/app/build.gradle.kts con el bloque defaultConfig como el de la app y el versionName que
-# se diga. El segundo argumento, si lo hay, va dentro de defaultConfig en lugar de la línea del
-# versionName, y el tercero, al final del bloque android.
-gradle_kts() {
-  local version_line="${2:-        versionName = \"$1\"}"
-  printf 'android {\n    namespace = "com.raiz.app"\n    compileSdk = 35\n\n    defaultConfig {\n        applicationId = "com.raiz.app"\n        minSdk = 26\n        versionCode = 5\n%s\n\n        vectorDrawables { useSupportLibrary = true }\n    }\n%s}\n' \
-    "$version_line" "${3:-}"
-}
-
 # --- Ayudas para correr el script.
 
 # Corre el script desde $repo y deja el código en $code, la salida en $out, los errores en $err y
@@ -202,7 +193,6 @@ git init -q -b main "$repo" || die "git init"
 g config core.autocrlf false
 
 # El primer commit no tiene lista de llaves.
-gradle_kts 0.5.0 > "$(at android/app/build.gradle.kts)"
 deployments_json v0.5.0-alpha.1 > "$(at deployments.json)"
 manifest_json v0.5.0-alpha.1 > "$(at manifest.json)"
 commit_all "sin llaves todavía"
@@ -219,9 +209,7 @@ signed_tag v0.5.0-beta.1 mantenedora "$released"
 signed_tag v0.5.0-rc.1 mantenedora "$released"
 signed_tag v0.5.0 mantenedora "$released"
 signed_tag v0.5.0-alpha.2 mantenedora "$released" # firmado, pero el despliegue es la release v0.5.0-alpha.1
-signed_tag v0.6.0-beta.1 mantenedora "$released"  # firmado, pero la app dice 0.5.0
-signed_tag v0.6.0-rc.1 mantenedora "$released"
-signed_tag v0.6.0 mantenedora "$released"
+signed_tag v0.6.0-beta.1 mantenedora "$released"  # otra versión sobre el mismo commit: la app la toma del tag
 gi tag -a v0.5.0-rc.2 -m "anotado y sin firma" "$released" || die "git tag -a"
 g tag v0.5.0-rc.3 "$released" || die "git tag (ligero)"
 signed_tag v0.5.0-rc.4 otra-persona "$released" # firma válida, de una llave que no está en la lista
@@ -260,29 +248,6 @@ self_signed="$last"
 signed_tag v0.5.0-rc.6 otra-persona "$self_signed"
 g checkout -q main || die "git checkout main"
 
-# build.gradle.kts de los que no se puede leer el versionName sin adivinar. Están en la rama
-# principal y los firma quien debe: lo único que falla en ellos es cómo dicen su versión.
-gradle_variant() {
-  printf '%s\n' "$2" > "$(at android/app/build.gradle.kts)"
-  commit_all "build.gradle.kts raro ($1)"
-  signed_tag "$1" mantenedora "$last"
-}
-gradle_variant v0.5.0-rc.11 "$(gradle_kts x '        versionName = tagVersion')"
-gradle_variant v0.5.0-rc.12 "$(gradle_kts 0.5.0 "" $'    buildTypes {\n        release {\n            versionNameSuffix = "-beta"\n        }\n    }\n')"
-gradle_variant v0.5.0-rc.13 "$(gradle_kts x '        // la versión va en el sabor' $'    productFlavors {\n        create("demo") {\n            versionName = "0.5.0"\n        }\n    }\n')"
-gradle_variant v0.5.0-rc.15 "$(gradle_kts x '        versionName = "0.5.$patch"')"
-gradle_variant v0.5.0-rc.16 "$(gradle_kts x $'        // versionName: lo sube la pista de la app\n        versionName = "0.5.0"')"
-gradle_variant v0.5.0-rc.18 "$(gradle_kts x '        versionName = "0.5.0" + suffix')"
-gradle_variant v0.5.0-rc.19 "$(gradle_kts 0.5.0 "" $'    defaultConfig.setVersionName("0.6.0")\n')"
-# Este sí se lee: un comentario de línea detrás del literal no cambia la versión.
-gradle_variant v0.5.0-rc.20 "$(gradle_kts x '        versionName = "0.5.0" // sube con la app')"
-commented="$last"
-git -C "$repo" rm -q android/app/build.gradle.kts || die "git rm build.gradle.kts"
-commit_all "sin build.gradle.kts"
-signed_tag v0.5.0-rc.17 mantenedora "$last"
-gradle_kts 0.5.0 > "$(at android/app/build.gradle.kts)"
-commit_all "build.gradle.kts otra vez"
-
 # Despliegues cuyo deployments.json o manifest.json no dicen el tag, o no lo dicen sin ambigüedad.
 # release_variant <tag> <deployments.json o "-" para borrarlo> <manifest.json o "-">
 release_variant() {
@@ -316,9 +281,8 @@ commit_all "el despliegue otra vez"
 tip="$last"
 
 # Como en el workflow, o peor: HEAD en un commit de fuera de la rama principal, y en la carpeta de
-# trabajo otra versión, otra release (sin confirmar) y la lista de llaves con la de otra persona.
+# trabajo otra release (sin confirmar) y la lista de llaves con la de otra persona.
 g checkout -q --detach "$self_signed" || die "git checkout --detach"
-gradle_kts 0.6.0 > "$(at android/app/build.gradle.kts)"
 deployments_json v0.6.0-alpha.1 > "$(at deployments.json)"
 
 # --- Las comprobaciones.
@@ -329,16 +293,15 @@ if g merge-base --is-ancestor HEAD refs/heads/main; then
 else
   ok "HEAD no está en la rama principal"
 fi
-expect_in "en la carpeta de trabajo hay otro versionName" 'versionName = "0.6.0"' "$(cat "$repo/android/app/build.gradle.kts")"
 expect_in "en la carpeta de trabajo hay otra release" '"release": "v0.6.0-alpha.1"' "$(cat "$repo/deployments.json")"
 expect_in "en la carpeta de trabajo, la lista de llaves trae la de otra persona" "otra-persona namespaces=" "$(cat "$repo/allowed_signers")"
 
 # Lo que vale: las cuatro formas de D-49, firmadas por una llave de la lista, con su versión y en
 # la rama principal.
 deployed="el tag es la release de deployments.json y de manifest.json"
-app="el versionName de android/app/build.gradle.kts"
+app="la app la toma del tag al compilar"
 accepts "un alpha, que es la release del despliegue" v0.5.0-alpha.1 main alpha 0.5.0 true "$deployed" "$released"
-accepts "una beta, con el versionName de la app" v0.5.0-beta.1 main beta 0.5.0 true "$app" "$released"
+accepts "una beta, que toma su versión del tag" v0.5.0-beta.1 main beta 0.5.0 true "$app" "$released"
 accepts "una candidata" v0.5.0-rc.1 main rc 0.5.0 true "$app" "$released"
 accepts "la versión final, que no es un prelanzamiento" v0.5.0 main final 0.5.0 false "$app" "$released"
 
@@ -389,24 +352,10 @@ rejects "su deployments.json lleva un \\u en un texto, aunque no sea un escape" 
 rejects "su manifest.json lleva dos veces la clave release" \
   "no se puede leer sin ambigüedad el campo \"release\" de manifest.json en el commit del tag v0.5.0-alpha.12" v0.5.0-alpha.12 main
 
-# La versión de una beta, una candidata o la final: el versionName de la app.
-rejects "es una beta de otra versión que la de la app" \
-  "el tag v0.6.0-beta.1 no corresponde al versionName 0.5.0 de android/app/build.gradle.kts en su commit" v0.6.0-beta.1 main
-rejects "es una candidata de otra versión que la de la app" "no corresponde al versionName 0.5.0" v0.6.0-rc.1 main
-rejects "es la final de otra versión que la de la app" "el tag v0.6.0 no corresponde al versionName 0.5.0" v0.6.0 main
-unreadable="no se puede leer sin ambigüedad el versionName de android/app/build.gradle.kts en el commit del tag"
-rejects "el versionName sale de una expresión y no de un literal" "$unreadable v0.5.0-rc.11" v0.5.0-rc.11 main
-rejects "el archivo lleva además un versionNameSuffix" "$unreadable v0.5.0-rc.12" v0.5.0-rc.12 main
-rejects "el versionName no está en defaultConfig, sino en un bloque dentro" "$unreadable v0.5.0-rc.13" v0.5.0-rc.13 main
-rejects "el versionName lleva una plantilla" "$unreadable v0.5.0-rc.15" v0.5.0-rc.15 main
-rejects "un comentario nombra también el versionName" "$unreadable v0.5.0-rc.16" v0.5.0-rc.16 main
-rejects "el versionName es un literal con algo más detrás" "$unreadable v0.5.0-rc.18" v0.5.0-rc.18 main
-rejects "otra línea cambia el versionName con setVersionName" "$unreadable v0.5.0-rc.19" v0.5.0-rc.19 main
-run v0.5.0-rc.11 main
-expect_in "si el versionName sale de una expresión, el motivo dice que el script no la adivina" \
-  "si sale del tag o de otra expresión, este script no la adivina" "$err"
-accepts "un comentario // detrás del versionName no cambia la versión" v0.5.0-rc.20 main rc 0.5.0 true "$app" "$commented"
-rejects "no hay build.gradle.kts de la app" "no hay android/app/build.gradle.kts en el commit del tag v0.5.0-rc.17" v0.5.0-rc.17 main
+# La versión de una beta, una candidata o la final: la app la toma del tag al compilar (9.2), así
+# que el script no lee nada de la app; en el repositorio de prueba ni siquiera hay app.
+accepts "una beta de otra versión sobre el mismo commit, porque la versión es la del tag" \
+  v0.6.0-beta.1 main beta 0.6.0 true "$app" "$released"
 
 # La rama principal.
 rejects "su commit no está en la rama principal" "el commit del tag v0.5.0-rc.5 ($aside) no está en main" v0.5.0-rc.5 main
@@ -457,14 +406,13 @@ run
 expect_code "sin argumentos: sale con 2" 2
 expect_in "sin argumentos: explica cómo se usa" "Uso: bash scripts/verify-tag.sh <tag>" "$err"
 
-# --- Con los archivos de este repositorio: lo que el script sabe leer es lo que escriben la app y
+# --- Con los archivos de este repositorio: lo que el script sabe leer es lo que escribe
 # tools/evidence de verdad, no solo lo que fabrica este test.
 repo="$tmp/real"
 git init -q -b main "$repo" || die "git init (real)"
 g config core.autocrlf false
 # Como los guarda git: con `* text=auto`, sin CRLF aunque la copia de trabajo sea de Windows.
 sed 's/\r$//' "$root/allowed_signers" > "$(at allowed_signers)"
-sed 's/\r$//' "$root/android/app/build.gradle.kts" > "$(at android/app/build.gradle.kts)"
 for file in deployments.json manifest.json; do
   if [ -f "$root/$file" ]; then sed 's/\r$//' "$root/$file" > "$(at "$file")"; fi
 done
@@ -479,18 +427,6 @@ rejects "lo firma una llave que no está en el allowed_signers de este repositor
 { echo; printf '%s\n' "$maintainer"; } >> "$repo/allowed_signers"
 commit_all "los archivos de este repositorio, con la llave de este test"
 real="$last"
-
-# El versionName como lo lee cualquiera, sin las reglas del script.
-real_version="$(sed -n 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"\([^"]*\)"[[:space:]]*$/\1/p' "$repo/android/app/build.gradle.kts" | head -n 1)"
-if [ -z "$real_version" ]; then
-  ko "el build.gradle.kts de este repositorio escribe el versionName como un literal" \
-    "ya no lo hace: verify-tag.sh no puede comprobar las betas, las candidatas ni la final (D-49) hasta que se decida de dónde sale la versión"
-else
-  signed_tag "v$real_version-rc.90" mantenedora "$real"
-  run "v$real_version-rc.90" main
-  expect_code "con el build.gradle.kts de este repositorio, una candidata de su versión vale" 0
-  expect_in "con el build.gradle.kts de este repositorio, lee el mismo versionName que cualquiera" "versión:  $real_version ($app)" "$out"
-fi
 
 # La release como la lee cualquiera. Hasta que llega el despliegue de v2, deployments.json es el
 # de v1, sin release: un alpha no pasa, y el script dice por qué.

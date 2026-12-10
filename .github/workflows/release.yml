@@ -7,10 +7,10 @@
 #          pull request y en cada push a main, sin filtro de rutas, y en un tag van antes de
 #          fiarse de ella.
 #   tag    el tag tiene una forma de D-49, lo firma una llave de `allowed_signers` (el de la rama
-#          principal), su commit está en la rama principal y dice la versión de ese commit: un
-#          alpha, la `release` de deployments.json y de manifest.json; una beta, una candidata o
-#          la final, el `versionName` de la app. Es scripts/verify-tag.sh, el mismo que corre
-#          quien recibe la versión.
+#          principal), su commit está en la rama principal y, en un alpha, el tag es la `release`
+#          de deployments.json y de manifest.json de ese commit (una beta, una candidata o la
+#          final toman su versión del tag al compilar). Es scripts/verify-tag.sh, el mismo que
+#          corre quien recibe la versión.
 #   alpha  solo en un alpha (vX.Y.Z-alpha.N), que es el despliegue de los contratos. En el commit
 #          del tag están deployments.json, manifest.json y evidence/e2/; `verify --check` de
 #          tools/evidence pasa, sin red; los cinco Wasm, recompilados como en verify-build de

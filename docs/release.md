@@ -10,7 +10,7 @@ releases inmutables) y D-49 (una sola línea de versiones para contratos y app).
 | Tag | Qué es | Qué tiene que decir su commit | Qué hace `release` |
 |---|---|---|---|
 | `v0.5.0-alpha.1` (E2) | El despliegue de los contratos en testnet | La `release` de `deployments.json` y de `manifest.json` es el tag | Comprueba el tag, la evidencia y los Wasm, y deja un Release en borrador |
-| `v0.5.0-beta.1` (E3), `v0.5.0-rc.1` (E4), `v0.5.0` | La app | El `versionName` de `android/app/build.gradle.kts` es `0.5.0` | Solo comprueba el tag: el APK y su Release son de `android-release.yml` (plan, 9.2) |
+| `v0.5.0-beta.1` (E3), `v0.5.0-rc.1` (E4), `v0.5.0` | La app | Nada: la app toma del tag su `versionName` y su `versionCode` al compilar (plan, 9.2) | Solo comprueba el tag: el APK y su Release son de `android-release.yml` |
 
 Hace falta `git` 2.34 o posterior con `ssh-keygen`. Los ejemplos usan `v0.5.0-alpha.1` y
 `<dueño>/Protocolo_Raiz` por el repositorio en GitHub.
@@ -49,7 +49,8 @@ no que siga siendo de fiar.
 
 Un alpha se etiqueta cuando el PR que abre `deploy-testnet` ya está en `main`: su commit trae
 `deployments.json`, `manifest.json` y `evidence/e2/`, y la `release` de los dos JSON es el tag.
-Una beta, una candidata o la final, cuando el `versionName` de `main` ya dice `X.Y.Z`.
+Una beta, una candidata o la final, cuando `main` tiene lo que va en esa versión: la app toma la
+suya del tag al compilar.
 
 ```bash
 git fetch origin "+refs/heads/main:refs/remotes/origin/main"
@@ -97,9 +98,9 @@ bash scripts/verify-tag.sh v0.5.0-alpha.1
 
 Sale con 0 solo si el tag tiene una de las formas de D-49, es anotado, su única firma es SSH y de
 una llave del `allowed_signers` de la rama principal (no del tag), lo firmado es ese tag y apunta a
-un commit, ese commit dice la versión (la `release` de los dos JSON en un alpha, el `versionName`
-en lo demás) y está en la rama principal. Lee los archivos sin un lector de JSON ni de Kotlin: si
-no puede leer la versión sin ambigüedad, falla y dice por qué. Lo que prueba es que quien tiene la
+un commit de la rama principal y, en un alpha, ese commit dice la versión: la `release` de los dos
+JSON. Los lee sin un lector de JSON: si no puede leer la versión sin ambigüedad, falla y dice por
+qué. Lo que prueba es que quien tiene la
 clave secreta de una llave de la lista firmó ese tag sobre ese commit; no prueba quién controla el
 repositorio, porque quien puede escribir en `main` puede cambiar la lista.
 
