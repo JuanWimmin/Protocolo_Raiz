@@ -39,3 +39,27 @@ text https?://\S*
 # tal cual en los dos idiomas.
 const PayViewModel\.DEMO_MERCHANT_NAME
 const ProposalsUiState\.DEMO_BARRIO_NAME
+
+# B1
+# Nombres propios de los tres territorios sembrados en testnet (scripts/seed_testnet.sh), que el
+# canje de residente y el registro de comercio listan: son datos y se muestran tal cual en los dos
+# idiomas.
+const ResidentTerritoryNames\.CENTRO_HISTORICO
+const ResidentTerritoryNames\.BARRIO_NORTE
+const ResidentTerritoryNames\.COSTA_VIEJA
+const MerchantTerritoryNames\.CENTRO_HISTORICO
+const MerchantTerritoryNames\.BARRIO_NORTE
+const MerchantTerritoryNames\.COSTA_VIEJA
+
+# Geocodificación de Mapbox en el registro de comercio (BecomeMerchantViewModel.searchAddress): el
+# método de la petición HTTP y los campos que se leen de la respuesta JSON.
+text GET
+call (feat\.)?getJSONArray
+
+# Saneo del nombre del comercio (BecomeMerchantViewModel.CONTROL_CHARS): la clase de caracteres de
+# control de una expresión regular.
+text \\p\{Cntrl\}
+
+# Contenido del QR de una orden de cobro (CobrosUiState.qrContent): lo lee el escáner de la app
+# (WalletScreen), no la persona.
+text raiz:pay\?to=\$\{\}&amount=\$\{\}

@@ -38,22 +38,35 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.raiz.app.R
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizPurple
 import com.raiz.app.ui.theme.RaizWhite
 import com.raiz.app.ui.theme.RaizYellow
 
 /**
+ * Nombres propios de los territorios sembrados en testnet (`scripts/seed_testnet.sh`). Son datos de
+ * demostración, no textos de la interfaz: se muestran tal cual en los dos idiomas (excepciones
+ * `const` en `android/i18n-exceptions.txt`).
+ */
+private object ResidentTerritoryNames {
+    const val CENTRO_HISTORICO = "Centro Histórico"
+    const val BARRIO_NORTE = "Barrio Norte"
+    const val COSTA_VIEJA = "Costa Vieja"
+}
+
+/**
  * Barrios disponibles para residir (hex de 32 bytes → nombre legible).
  * Coincide con el seed (`scripts/seed_testnet.sh`) y con [RoleResolver].
  */
 private val RESIDENT_BARRIOS: Map<String, String> = linkedMapOf(
-    "ce47120000000000000000000000000000000000000000000000000000000001" to "Centro Histórico",
-    "bba17e0000000000000000000000000000000000000000000000000000000002" to "Barrio Norte",
-    "c057a9000000000000000000000000000000000000000000000000000000000a" to "Costa Vieja",
+    "ce47120000000000000000000000000000000000000000000000000000000001" to ResidentTerritoryNames.CENTRO_HISTORICO,
+    "bba17e0000000000000000000000000000000000000000000000000000000002" to ResidentTerritoryNames.BARRIO_NORTE,
+    "c057a9000000000000000000000000000000000000000000000000000000000a" to ResidentTerritoryNames.COSTA_VIEJA,
 )
 
 /**
@@ -87,23 +100,23 @@ fun BecomeResidentScreen(
             // ── Cabecera ───────────────────────────────────────────────────
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.Outlined.ArrowBack, contentDescription = "Atrás", tint = RaizBlack)
+                    Icon(Icons.Outlined.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = RaizBlack)
                 }
                 Text(
-                    "Soy residente",
+                    stringResource(R.string.become_resident_form_title),
                     style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                     color = RaizBlack,
                 )
             }
 
             Text(
-                text = "Elige el barrio donde resides. Podrás proponer y votar cómo se usa su fondo comunitario.",
+                text = stringResource(R.string.become_resident_form_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.7f),
             )
 
             Text(
-                "Tu barrio",
+                stringResource(R.string.become_resident_form_territory_label),
                 style = MaterialTheme.typography.labelLarge,
                 color = RaizBlack,
             )
@@ -147,8 +160,8 @@ fun BecomeResidentScreen(
                 Icon(Icons.Outlined.HowToVote, contentDescription = null)
                 Spacer(modifier = Modifier.size(8.dp))
                 Text(
-                    text = barrio?.let { "Entrar como residente de ${RESIDENT_BARRIOS[it]}" }
-                        ?: "Elige tu barrio",
+                    text = barrio?.let { stringResource(R.string.become_resident_form_confirm, RESIDENT_BARRIOS[it].orEmpty()) }
+                        ?: stringResource(R.string.become_resident_form_choose),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
@@ -199,7 +212,7 @@ private fun BarrioOption(
         )
         Icon(
             imageVector = if (selected) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-            contentDescription = if (selected) "Seleccionado" else null,
+            contentDescription = if (selected) stringResource(R.string.become_resident_form_selected) else null,
             tint = if (selected) RaizPurple else RaizBlack.copy(alpha = 0.3f),
         )
     }
@@ -217,7 +230,7 @@ private fun DemoNote() {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "Demo: el relayer del barrio aprueba tu residencia al instante (el admin firma en el servidor, no en tu teléfono) cuando pulses \"Verificar\" en Propuestas. En producción pasaría por validación de documentos de residencia.",
+            stringResource(R.string.become_resident_form_demo_note),
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
             color = RaizBlack.copy(alpha = 0.7f),
         )

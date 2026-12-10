@@ -17,4 +17,8 @@
     <string name="common_success_contribution_icon">Aporte al barrio</string>
     <string name="common_success_contribution_amount">+%1$s al barrio</string>
     <string name="common_success_contribution_message">Tu pago hace crecer el barrio</string>
+
+    <!-- B1 -->
+    <string name="common_back">Atrás</string>
+    <string name="common_usdc_suffix">USDC</string>
 </resources>

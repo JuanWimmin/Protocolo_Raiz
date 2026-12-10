@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Registro de comercio (ui/become_merchant), en español: los textos que la app ya mostraba. -->
+<resources>
+    <string name="become_merchant_form_title">Soy comerciante</string>
+    <string name="become_merchant_form_demo_note">Demo: el registro lo aprueba al instante el relayer del barrio (admin firma server-side). En producción pasaría por revisión del admin del barrio.</string>
+
+    <string name="become_merchant_info_step">Paso 1 de 2 · Datos del negocio</string>
+    <string name="become_merchant_info_intro">Registra tu negocio en RAÍZ. Tus clientes podrán pagarte en USDC y, con cada pago con Tip Barrio, aportar al fondo de tu zona.</string>
+    <string name="become_merchant_info_name_label">Nombre del negocio</string>
+    <string name="become_merchant_info_name_placeholder">Ej: Café Don Aurelio</string>
+    <string name="become_merchant_info_category_label">Categoría</string>
+    <string name="become_merchant_info_territory_label">Barrio</string>
+    <string name="become_merchant_info_next">Siguiente: Elegir ubicación</string>
+
+    <string name="become_merchant_location_step">Paso 2 de 2 · Ubicación del negocio</string>
+    <string name="become_merchant_location_intro">Toca el mapa para fijar el pin o escribe la dirección y pulsa Buscar.</string>
+    <string name="become_merchant_location_address_placeholder">Ej: Calle del Cuartel 36, Cartagena</string>
+    <string name="become_merchant_location_search">Buscar dirección</string>
+    <string name="become_merchant_location_map_hint">Toca el mapa para fijar la ubicación</string>
+    <string name="become_merchant_location_pinned">Ubicación fijada</string>
+    <string name="become_merchant_location_verifying">Verificando con el barrio… puede tardar hasta 1 minuto</string>
+    <string name="become_merchant_location_submit">Registrarme como comerciante</string>
+    <string name="become_merchant_location_geocoding_failed">No se pudo geocodificar (HTTP %1$d). Toca el mapa.</string>
+    <string name="become_merchant_location_address_not_found">No se encontró esa dirección. Toca el mapa para fijar la ubicación.</string>
+    <string name="become_merchant_location_geocoding_network_error">Error de red al buscar la dirección.</string>
+    <string name="become_merchant_location_relayer_missing">Relayer no configurado (raiz.relayer.url en local.properties)</string>
+    <string name="become_merchant_location_no_wallet">No hay wallet activa.</string>
+
+    <string name="become_merchant_success_title">¡Negocio registrado!</string>
+    <string name="become_merchant_success_message">Tu address ya es un comercio RAÍZ. Cualquier turista podrá escanear tu QR (Perfil → Mi QR) y pagarte en USDC.</string>
+    <!-- Citado tal cual en docs/evidencia_sow/d1/regresion_dispositivo.md. -->
+    <string name="become_merchant_success_already_registered">Este comercio ya estaba registrado</string>
+    <string name="become_merchant_success_view_tx">Ver transacción en Stellar Expert →</string>
+    <string name="become_merchant_success_done">Volver al perfil</string>
+</resources>

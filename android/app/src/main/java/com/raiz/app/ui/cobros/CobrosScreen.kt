@@ -41,18 +41,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.raiz.app.R
 import com.raiz.app.data.model.PaymentRecord
 import com.raiz.app.data.model.UserRole
-import com.raiz.app.data.model.formatUsdc
 import com.raiz.app.ui.components.QrCard
 import com.raiz.app.ui.components.RaizBottomNav
 import com.raiz.app.ui.components.RaizDestination
+import com.raiz.app.ui.i18n.UiText
+import com.raiz.app.ui.i18n.resolve
+import com.raiz.app.ui.i18n.usdcNumber
+import com.raiz.app.ui.i18n.usdcText
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizWhite
@@ -85,7 +91,7 @@ fun CobrosScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Mis cobros",
+                        text = stringResource(R.string.cobros_bar_title),
                         style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                         color = RaizBlack,
                     )
@@ -94,7 +100,7 @@ fun CobrosScreen(
                     IconButton(onClick = viewModel::load) {
                         Icon(
                             imageVector = Icons.Outlined.Refresh,
-                            contentDescription = "Actualizar cobros",
+                            contentDescription = stringResource(R.string.cobros_bar_refresh),
                             tint = RaizBlack,
                         )
                     }
@@ -128,7 +134,7 @@ fun CobrosScreen(
         ) {
             when {
                 state.loading -> LoadingBox()
-                state.error != null -> ErrorBox(message = state.error!!)
+                state.error != null -> ErrorBox(text = state.error!!)
                 else -> CobrosContent(state = state, onMontoCambiado = viewModel::onMontoCambiado)
             }
         }
@@ -164,7 +170,7 @@ private fun CobrosContent(
             QrCard(
                 content = state.qrContent,
                 caption = if (state.montoStroops > 0L)
-                    "Cobro · ${state.montoStroops.formatUsdc()}"
+                    stringResource(R.string.cobros_qr_caption, usdcText(state.montoStroops))
                 else
                     "${state.accountId.take(12)}…${state.accountId.takeLast(8)}",
                 sizeDp = 240,
@@ -183,7 +189,7 @@ private fun CobrosContent(
         if (state.ultimosCobros.isNotEmpty()) {
             item {
                 Text(
-                    text = "Últimos cobros",
+                    text = stringResource(R.string.cobros_list_title),
                     style = MaterialTheme.typography.labelLarge,
                     color = RaizBlack,
                 )
@@ -200,7 +206,7 @@ private fun CobrosContent(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "Aún no tienes cobros. Comparte tu QR con los turistas.",
+                        text = stringResource(R.string.cobros_list_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = RaizBlack.copy(alpha = 0.5f),
                     )
@@ -228,18 +234,18 @@ private fun SalesSummaryCard(totalStroops: Long, count: Int) {
             )
             Spacer(modifier = Modifier.size(8.dp))
             Text(
-                text = "Ventas recibidas",
+                text = stringResource(R.string.cobros_summary_title),
                 style = MaterialTheme.typography.labelLarge,
                 color = RaizWhite.copy(alpha = 0.7f),
             )
         }
         Text(
-            text = totalStroops.formatUsdc(),
+            text = usdcText(totalStroops),
             style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
             color = RaizGreen,
         )
         Text(
-            text = "$count cobros en total",
+            text = pluralStringResource(R.plurals.cobros_summary_count, count, count),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizWhite.copy(alpha = 0.5f),
         )
@@ -263,17 +269,21 @@ private fun CobroRow(cobro: PaymentRecord) {
                 .background(RaizGreen.copy(alpha = 0.1f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Outlined.ArrowDownward, contentDescription = "Cobro recibido", tint = RaizGreen)
+            Icon(
+                Icons.Outlined.ArrowDownward,
+                contentDescription = stringResource(R.string.cobros_row_icon),
+                tint = RaizGreen,
+            )
         }
         Spacer(modifier = Modifier.size(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Recibido · ${cobro.assetCode}",
+                text = stringResource(R.string.cobros_row_received, cobro.assetCode),
                 style = MaterialTheme.typography.labelLarge,
                 color = RaizBlack,
             )
             Text(
-                text = "De ${cobro.from.take(8)}…${cobro.from.takeLast(6)}",
+                text = stringResource(R.string.cobros_row_from, "${cobro.from.take(8)}…${cobro.from.takeLast(6)}"),
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace,
@@ -282,7 +292,7 @@ private fun CobroRow(cobro: PaymentRecord) {
             )
         }
         Text(
-            text = "+${cobro.amountStroops.formatUsdc()}",
+            text = "+${usdcText(cobro.amountStroops)}",
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
             color = RaizGreen,
         )
@@ -311,17 +321,18 @@ private fun MontoCobroCard(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = "Monto a cobrar",
+            text = stringResource(R.string.cobros_amount_label),
             style = MaterialTheme.typography.labelLarge,
             color = RaizBlack,
         )
         OutlinedTextField(
             value = montoCobro,
             onValueChange = onMontoChange,
-            placeholder = { Text("0.00", color = RaizBlack.copy(alpha = 0.35f)) },
+            // Con el separador decimal del idioma: "0.00" en inglés, "0,00" en español.
+            placeholder = { Text(usdcNumber(0L, minDecimals = 2), color = RaizBlack.copy(alpha = 0.35f)) },
             suffix = {
                 Text(
-                    text = "USDC",
+                    text = stringResource(R.string.common_usdc_suffix),
                     style = MaterialTheme.typography.bodyMedium,
                     color = RaizBlack.copy(alpha = 0.6f),
                 )
@@ -340,9 +351,9 @@ private fun MontoCobroCard(
         // toggle de Tip Barrio; el pago solo se ejecuta cuando pulsa "Confirmar pago".
         Text(
             text = if (montoStroops > 0L)
-                "El turista escaneará este QR, verá el resumen de ${montoStroops.formatUsdc()} y confirmará el pago."
+                stringResource(R.string.cobros_amount_hint_fixed, usdcText(montoStroops))
             else
-                "Deja vacío para cobro abierto — el turista ingresa el monto antes de confirmar.",
+                stringResource(R.string.cobros_amount_hint_open),
             style = MaterialTheme.typography.bodyMedium,
             color = if (montoStroops > 0L) RaizGreen else RaizBlack.copy(alpha = 0.5f),
         )
@@ -366,7 +377,7 @@ private fun LoadingBox() {
 }
 
 @Composable
-private fun ErrorBox(message: String) {
+private fun ErrorBox(text: UiText) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -374,7 +385,7 @@ private fun ErrorBox(message: String) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "No se pudieron cargar los cobros.\n$message",
+            text = stringResource(R.string.cobros_error_message, text.resolve()),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.7f),
         )

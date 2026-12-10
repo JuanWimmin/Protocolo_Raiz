@@ -22,4 +22,10 @@
     <!-- %1$s: el aporte con su unidad, ya formateado (usdcText). -->
     <string name="common_success_contribution_amount">+%1$s to the territory</string>
     <string name="common_success_contribution_message">Your payment helps the territory grow</string>
+
+    <!-- B1 -->
+    <!-- Descripción del botón de volver atrás de una cabecera, para lectores de pantalla. -->
+    <string name="common_back">Back</string>
+    <!-- Unidad al lado de un campo donde se teclea un monto: igual en los dos idiomas. -->
+    <string name="common_usdc_suffix">USDC</string>
 </resources>

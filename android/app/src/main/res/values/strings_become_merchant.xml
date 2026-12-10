@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Registro de comercio (ui/become_merchant), en dos pasos: datos (info) y ubicación (location).
+     Claves: become_merchant_<pantalla>_<elemento>; "form", lo de los dos pasos. Los nombres de los
+     territorios y las categorías no están aquí: son datos y strings_common.xml. -->
+<resources>
+    <!-- Cabecera y aviso de modo demo de los dos pasos. -->
+    <string name="become_merchant_form_title">I\'m a merchant</string>
+    <string name="become_merchant_form_demo_note">Demo: the territory\'s relayer approves the registration instantly (the admin signs on the server). In production, the territory\'s admin would review it.</string>
+
+    <!-- Paso 1: datos del negocio. -->
+    <string name="become_merchant_info_step">Step 1 of 2 · Business details</string>
+    <string name="become_merchant_info_intro">Register your business on RAÍZ. Your customers can pay you in USDC and, with each payment that includes a contribution, support your territory\'s fund.</string>
+    <string name="become_merchant_info_name_label">Business name</string>
+    <!-- El nombre del ejemplo es un nombre propio: queda igual. -->
+    <string name="become_merchant_info_name_placeholder">E.g. Café Don Aurelio</string>
+    <string name="become_merchant_info_category_label">Category</string>
+    <string name="become_merchant_info_territory_label">Territory</string>
+    <string name="become_merchant_info_next">Next: Choose location</string>
+
+    <!-- Paso 2: ubicación del negocio. -->
+    <string name="become_merchant_location_step">Step 2 of 2 · Business location</string>
+    <string name="become_merchant_location_intro">Tap the map to drop the pin, or type the address and tap Search.</string>
+    <!-- La dirección del ejemplo es un lugar real: queda igual. -->
+    <string name="become_merchant_location_address_placeholder">E.g. Calle del Cuartel 36, Cartagena</string>
+    <!-- Descripción del botón de buscar, para lectores de pantalla. -->
+    <string name="become_merchant_location_search">Search address</string>
+    <!-- Sobre el mapa, mientras no hay ubicación fijada. -->
+    <string name="become_merchant_location_map_hint">Tap the map to set the location</string>
+    <!-- Descripción del icono junto a la ubicación fijada, para lectores de pantalla. -->
+    <string name="become_merchant_location_pinned">Location set</string>
+    <string name="become_merchant_location_verifying">Verifying with the territory… it may take up to 1 minute</string>
+    <string name="become_merchant_location_submit">Register as a merchant</string>
+    <!-- Errores de la búsqueda de la dirección. %1$d: el código HTTP de la geocodificación de Mapbox. -->
+    <string name="become_merchant_location_geocoding_failed">Geocoding failed (HTTP %1$d). Tap the map.</string>
+    <string name="become_merchant_location_address_not_found">Address not found. Tap the map to set the location.</string>
+    <string name="become_merchant_location_geocoding_network_error">Network error while searching for the address.</string>
+    <!-- Falta raiz.relayer.url en local.properties: aviso y error para quien compila la app. -->
+    <string name="become_merchant_location_relayer_missing">Relayer not configured (raiz.relayer.url in local.properties)</string>
+    <string name="become_merchant_location_no_wallet">No active wallet.</string>
+
+    <!-- Registro hecho. -->
+    <string name="become_merchant_success_title">Business registered!</string>
+    <!-- "Profile → My QR": la pestaña del perfil (ui/profile). -->
+    <string name="become_merchant_success_message">Your address is now a RAÍZ merchant. Any payer can scan your QR (Profile → My QR) and pay you in USDC.</string>
+    <!-- El relayer respondió 409 MERCHANT_EXISTS: éxito sin transacción nueva que enlazar. -->
+    <string name="become_merchant_success_already_registered">This merchant was already registered</string>
+    <string name="become_merchant_success_view_tx">View transaction on Stellar Expert →</string>
+    <string name="become_merchant_success_done">Back to profile</string>
+</resources>

@@ -1,1 +1,0 @@
-android/app/src/main/java/com/raiz/app/ui/become_resident/BecomeResidentScreen.kt

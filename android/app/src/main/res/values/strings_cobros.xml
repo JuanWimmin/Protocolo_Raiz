@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pantalla de cobros del comercio (ui/cobros): su QR, el resumen de ventas y los últimos cobros.
+     Claves: cobros_<parte>_<elemento>. -->
+<resources>
+    <!-- Barra superior. -->
+    <string name="cobros_bar_title">My charges</string>
+    <!-- Descripción del botón de recargar, para lectores de pantalla. -->
+    <string name="cobros_bar_refresh">Refresh charges</string>
+
+    <!-- El monto que el comercio quiere cobrar y la ayuda bajo el campo. -->
+    <string name="cobros_amount_label">Amount to charge</string>
+    <!-- %1$s: el monto con su unidad, ya formateado (usdcText). -->
+    <string name="cobros_amount_hint_fixed">The payer will scan this QR, see the summary for %1$s and confirm the payment.</string>
+    <string name="cobros_amount_hint_open">Leave empty for an open charge — the payer enters the amount before confirming.</string>
+
+    <!-- Pie del QR cuando lleva monto. %1$s: el monto con su unidad (usdcText). -->
+    <string name="cobros_qr_caption">Charge · %1$s</string>
+
+    <!-- Resumen de ventas. -->
+    <string name="cobros_summary_title">Sales received</string>
+    <plurals name="cobros_summary_count">
+        <item quantity="one">%1$d charge in total</item>
+        <item quantity="other">%1$d charges in total</item>
+    </plurals>
+
+    <!-- Últimos cobros. -->
+    <string name="cobros_list_title">Latest charges</string>
+    <string name="cobros_list_empty">No charges yet. Share your QR with payers.</string>
+    <!-- Descripción del icono de cada cobro, para lectores de pantalla. -->
+    <string name="cobros_row_icon">Payment received</string>
+    <!-- %1$s: el código del activo recibido (USDC). -->
+    <string name="cobros_row_received">Received · %1$s</string>
+    <!-- %1$s: la dirección del pagador, recortada. -->
+    <string name="cobros_row_from">From %1$s</string>
+
+    <!-- No se pudo leer el historial. %1$s: el texto del error (strings_errors.xml). -->
+    <string name="cobros_error_message">Couldn\'t load your charges.\n%1$s</string>
+</resources>

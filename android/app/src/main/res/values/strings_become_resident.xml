@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pantalla "Soy residente" (ui/become_resident): la persona elige su territorio. Claves:
+     become_resident_<pantalla>_<elemento>. Los nombres de los territorios son datos: no están aquí. -->
+<resources>
+    <string name="become_resident_form_title">I\'m a resident</string>
+    <string name="become_resident_form_intro">Choose the territory where you live. You\'ll be able to propose and vote on how its community fund is used.</string>
+    <string name="become_resident_form_territory_label">Your territory</string>
+    <!-- Descripción del icono de la opción elegida, para lectores de pantalla. -->
+    <string name="become_resident_form_selected">Selected</string>
+    <!-- "Verify" es el botón de la pantalla de propuestas (ui/governance). -->
+    <string name="become_resident_form_demo_note">Demo: the territory\'s relayer approves your residency instantly (the admin signs on the server, not on your phone) when you tap \"Verify\" in Proposals. In production, residency documents would be checked first.</string>
+    <!-- Botón de confirmar. %1$s: el nombre del territorio elegido. -->
+    <string name="become_resident_form_confirm">Continue as a resident of %1$s</string>
+    <!-- El mismo botón, desactivado, mientras no hay territorio elegido. -->
+    <string name="become_resident_form_choose">Choose your territory</string>
+</resources>
