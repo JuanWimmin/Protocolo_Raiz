@@ -12,14 +12,20 @@
 #   target/wasm-fixture/  los mismos con la feature upgrade-fixture, que solo cambia version()
 #
 # Los tests de actualización (CT-UPG, crate upgrade/) registran cada contrato desde el primero y
-# lo actualizan al segundo. Sin ellos, esos tests fallan diciendo qué Wasm falta. Hace falta
-# stellar-cli 30 o posterior; CI usa la versión fijada en .github/workflows/contracts.yml.
+# lo actualizan al segundo. Sin ellos, esos tests fallan diciendo qué Wasm falta. Si los dos
+# juegos fueran iguales, también fallan: después de actualizar, cada contrato tiene que responder
+# 3 a version(), y el Wasm que se despliega responde 2. Hace falta stellar-cli 30 o posterior; CI
+# usa la versión fijada en .github/workflows/contracts.yml.
+#
+# Los dos juegos se compilan en target/wasm32v1-none/release antes de copiarse a su carpeta. El
+# que se despliega va al final para que ahí quede ese, que es la ruta del comando de despliegue de
+# CLAUDE.md.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-stellar contract build --locked --out-dir target/wasm
 stellar contract build --locked --features upgrade-fixture --out-dir target/wasm-fixture
+stellar contract build --locked --out-dir target/wasm
 
 if [ "$#" -eq 0 ]; then
   set -- --workspace

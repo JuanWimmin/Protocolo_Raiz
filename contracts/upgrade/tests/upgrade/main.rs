@@ -16,8 +16,8 @@ use blend::{MockBlendPool, MockBlendPoolClient};
 use governance::GovernanceContractClient;
 use pool::PoolContractClient;
 use raiz_common::testutils::{
-    code_ttl, events_of, instance_ttl, jump, max_ttl, sign, sign_nothing, testnet_ttl, wire_event,
-    WireEvent,
+    code_ttl, events_of, instance_ttl, jump, max_ttl, new_entry_ttl, operator_step, sign,
+    sign_nothing, testnet_ttl, wire_event, WireEvent,
 };
 use rewards::RewardsContractClient;
 use soroban_sdk::{
@@ -88,6 +88,8 @@ struct World {
     merchant: Address,
     payer: Address,
     residents: [Address; 3],
+    /// El admin del territorio, que emite sus credenciales desde que se nombró.
+    territory_admin: Address,
     /// Una propuesta aprobada y ejecutada.
     executed: u64,
     /// Una propuesta que sigue abierta, con un voto.
@@ -100,7 +102,8 @@ impl World {
     /// Despliega los cinco desde `target/wasm/` y escribe en cada uno estado representativo:
     /// - en el Pool, un territorio, un comercio y un pago;
     /// - en Rewards, puntos, un premio y un canje;
-    /// - en Governance, tres credenciales, una propuesta ejecutada y otra abierta con un voto;
+    /// - en Governance, tres credenciales, el admin del territorio, una propuesta ejecutada y otra
+    ///   abierta con un voto;
     /// - en el Treasury, una ejecución;
     /// - en el adapter, un depósito.
     fn new() -> World {
@@ -194,6 +197,9 @@ impl World {
         for resident in &residents {
             governance_client.issue_credential(&operator, resident, &territory);
         }
+        // Desde aquí, las credenciales del territorio las emite su admin y no el operador.
+        let territory_admin = Address::generate(&env);
+        governance_client.set_territory_admin(&territory, &territory_admin);
         let recipient = Address::generate(&env);
         let executed = governance_client.create_proposal(
             &residents[0],
@@ -241,6 +247,7 @@ impl World {
             merchant,
             payer,
             residents,
+            territory_admin,
             executed,
             open,
             reward,
@@ -302,6 +309,8 @@ impl World {
                 std::vec![
                     scval(env, c.config()),
                     scval(env, c.get_credential(&self.residents[0])),
+                    scval(env, c.get_credential(&self.residents[1])),
+                    scval(env, c.get_credential(&self.residents[2])),
                     scval(env, c.get_census(territory)),
                     scval(env, c.get_proposal(&self.executed)),
                     scval(env, c.get_proposal(&self.open)),
@@ -334,6 +343,7 @@ impl World {
                     scval(env, c.shares_of(territory)),
                     scval(env, c.total_shares()),
                     scval(env, c.value_of(territory)),
+                    scval(env, c.apy_hint()),
                 ]
             }
             _ => unreachable!("{contract} no es un contrato de RAÍZ"),
@@ -502,6 +512,7 @@ fn ct_upg_06_after_upgrading_the_five_references_and_roles_stay() {
     let w = World::new();
     let env = &w.env;
     let before: std::vec::Vec<ScVal> = CONTRACTS.iter().map(|c| w.config(c)).collect();
+    let first_execution = scval(env, w.treasury_client().get_execution(&0));
     for contract in CONTRACTS {
         let wasm_hash = w.upload_fixture(contract);
         assert_eq!(
@@ -578,6 +589,54 @@ fn ct_upg_06_after_upgrading_the_five_references_and_roles_stay() {
     env.ledger().with_mut(|ledger| ledger.timestamp += 11 * DAY);
     w.treasury_client().execute_proposal(&w.open);
     assert_eq!(w.treasury_client().get_execution_count(&w.territory), 2);
+    // La ejecución de antes sigue igual, y la nueva es la de la propuesta abierta.
+    assert_eq!(
+        scval(env, w.treasury_client().get_execution(&0)),
+        first_execution
+    );
+    let second = w
+        .treasury_client()
+        .get_execution(&1)
+        .expect("la ejecución 1");
+    assert_eq!(second.proposal_id, w.open);
+
+    // Los contadores siguen donde estaban: una propuesta y un premio nuevos llevan el número
+    // siguiente al último de antes de actualizar.
+    let next = w.governance_client().create_proposal(
+        &w.residents[2],
+        &w.territory,
+        &String::from_str(env, "Huerta comunitaria"),
+        &1_000_000,
+        &Address::generate(env),
+        &3,
+    );
+    assert_eq!(next, w.open + 1);
+    let reward = w.rewards_client().register_reward(
+        &w.territory,
+        &String::from_str(env, "Taza de barro"),
+        &Address::generate(env),
+        &10,
+        &1,
+        &String::from_str(env, "ipfs://taza"),
+    );
+    assert_eq!(reward, w.reward + 1);
+    assert_eq!(
+        w.rewards_client().redeem(&w.payer, &reward),
+        w.redemption + 1
+    );
+
+    // El admin del territorio, nombrado antes de actualizar, sigue emitiendo sus credenciales,
+    // y el operador sigue sin poder.
+    let newcomer = Address::generate(env);
+    let census = w.governance_client().get_census(&w.territory);
+    assert_eq!(
+        w.governance_client()
+            .try_issue_credential(&w.operator, &newcomer, &w.territory),
+        Err(Ok(governance::Error::Unauthorized))
+    );
+    w.governance_client()
+        .issue_credential(&w.territory_admin, &newcomer, &w.territory);
+    assert_eq!(w.governance_client().get_census(&w.territory), census + 1);
 }
 
 /// Actualizar a un hash que nadie subió falla en el host y no cambia nada.
@@ -597,11 +656,12 @@ fn ct_upg_a_wasm_that_was_never_uploaded_changes_nothing() {
     }
 }
 
-/// `upgrade` deja la instancia y el Wasm nuevo en el máximo, como el constructor, y no toca la
-/// entrada del Wasm anterior. El host apunta la instancia al Wasm nuevo en el momento, así que la
-/// extensión del final de la llamada ya es la de ese Wasm, que nació con el TTL mínimo de la red.
+/// `upgrade` es una llamada del admin: sube la instancia y el Wasm nuevo un paso de operador
+/// (D-24 a), y no toca la entrada del Wasm anterior. El host apunta la instancia al Wasm nuevo en
+/// el momento, así que la extensión del final de la llamada ya es la de ese Wasm, que nació con el
+/// TTL mínimo de la red.
 #[test]
-fn ct_upg_ttl_upgrade_leaves_the_instance_and_the_new_wasm_at_the_max() {
+fn ct_upg_ttl_upgrade_extends_the_instance_and_the_new_wasm_one_operator_step() {
     let w = World::new();
     let env = &w.env;
     // Otro Treasury con el mismo Wasm comparte la entrada de código del primero: con él se lee el
@@ -618,8 +678,17 @@ fn ct_upg_ttl_upgrade_leaves_the_instance_and_the_new_wasm_at_the_max() {
 
     let wasm_hash = w.upload_fixture("treasury");
     assert_eq!(w.upgrade("treasury", Some(&w.admin), &wasm_hash), Ok(()));
-    assert_eq!(instance_ttl(env, &w.treasury), max, "instancia");
-    assert_eq!(code_ttl(env, &w.treasury), max, "Wasm nuevo");
+    let step = operator_step(env);
+    assert_eq!(
+        instance_ttl(env, &w.treasury),
+        max - max / 2 + step,
+        "instancia"
+    );
+    assert_eq!(
+        code_ttl(env, &w.treasury),
+        new_entry_ttl(env) + step,
+        "Wasm nuevo"
+    );
     assert_eq!(
         code_ttl(env, &twin),
         old_wasm,

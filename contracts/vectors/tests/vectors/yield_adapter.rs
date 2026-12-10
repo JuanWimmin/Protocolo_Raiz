@@ -1,5 +1,6 @@
 //! Vectores del adaptador de rendimiento: sus errores y su `upgraded`, con el mismo formato que
-//! los eventos del Pool (ver `pool::events`). Es su único evento.
+//! los eventos del Pool (ver `pool::events`). Sus eventos de v1 (`supply` y `withdrw`) no van:
+//! la sección 4 del plan no los lista.
 
 use crate::json::{self, Json};
 use crate::{pool, stage};

@@ -159,13 +159,13 @@ pub fn upgrade(env: &Env, new_wasm_hash: &BytesN<32>) {
         wasm_hash: new_wasm_hash.clone(),
     }
     .publish(env);
-    // Instancia y Wasm al máximo, como en el constructor, y no un paso de operador. El host
-    // apunta la instancia al Wasm nuevo en el momento (la llamada en curso sigue con el código
-    // anterior), así que lo que se extiende aquí es la entrada de código del Wasm nuevo. Esa
-    // entrada nació con el TTL mínimo de la red al subirla. Con un paso de operador viviría unas
-    // dos semanas, mientras la instancia sigue con meses, y un código archivado deja a la app
-    // sin lecturas simuladas. Lo fija `ct_upg_ttl` en contracts/upgrade.
-    bump_shared_to_max(env);
+    // Instancia y Wasm suben un paso de operador, como en toda llamada del admin (D-24 a). El
+    // host apunta la instancia al Wasm nuevo en el momento (la llamada en curso sigue con el
+    // código anterior), así que lo que se extiende aquí es la entrada de código del Wasm nuevo.
+    // Esa entrada nació con el TTL mínimo de la red al subirla: queda con unas dos semanas en
+    // testnet, y cada llamada del admin o del operador la sube otro paso. Lo fija `ct_upg_ttl`
+    // en contracts/upgrade.
+    bump_shared_operator(env);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -232,9 +232,8 @@ pub fn ensure_contract(address: &Address) -> Result<(), NotAContract> {
 /// Quién paga una llamada que cambia estado: decide cuánto extiende instancia y Wasm (D-24).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Level {
-    /// Quien despliega, en el constructor, y el admin cuando cambia el código (`upgrade`):
-    /// hasta el máximo de una vez. Un contrato recién desplegado, y un Wasm recién subido,
-    /// nacen con el TTL mínimo (7 días en testnet).
+    /// Quien despliega, en el constructor: hasta el máximo de una vez. Un contrato recién
+    /// desplegado nace con el TTL mínimo (7 días en testnet).
     Deploy,
     /// El admin, el operador o el admin de un territorio: un paso de max/26 hacia el máximo.
     Operator,
@@ -243,8 +242,7 @@ pub enum Level {
     User,
 }
 
-/// Deja instancia y Wasm del contrato que llama en el máximo. Solo para el constructor y para
-/// `upgrade`.
+/// Deja instancia y Wasm del contrato que llama en el máximo. Solo para el constructor.
 pub fn bump_shared_to_max(env: &Env) {
     bump_shared(env, Level::Deploy)
 }

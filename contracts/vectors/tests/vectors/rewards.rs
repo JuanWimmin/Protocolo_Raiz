@@ -1,5 +1,6 @@
 //! Vectores de Rewards: sus errores y su `upgraded`, con el mismo formato que los eventos del
-//! Pool (ver `pool::events`). Su `operator_set` es el mismo que el del Pool.
+//! Pool (ver `pool::events`). Su `operator_set` es el mismo que el del Pool. Sus eventos de v1
+//! (`redeem` y `claim`) no van: la sección 4 del plan no los lista.
 
 use crate::json::{self, Json};
 use crate::{pool, stage};
