@@ -1,0 +1,13 @@
+# Llaves SSH que firman las versiones de Protocolo_Raiz: los tags vX.Y.Z-alpha.N, vX.Y.Z-beta.N,
+# vX.Y.Z-rc.N y vX.Y.Z (D-02 y D-49 del plan del SOW 2).
+#
+# Lo leen `git verify-tag` y scripts/verify-tag.sh, siempre de la rama principal:
+# un tag no puede traer consigo la llave que lo da por bueno.
+#
+# Una línea por llave, con el formato de ssh-keygen (ALLOWED SIGNERS):
+#
+#   <quién, sin espacios> namespaces="git" ssh-ed25519 AAAA…
+#
+# Solo claves PÚBLICAS. Mientras no haya ninguna, ningún tag pasa la comprobación
+# y no se publica ninguna versión. Cómo se crea la llave, cómo se retira (se borra
+# su línea: `valid-before` no la retira) y cómo se comprueba un tag: docs/release.md.
