@@ -83,3 +83,17 @@ const VaultErrorNames\.UNAUTHORIZED
 # Huella del cuerpo de un depósito o un rescate del vault (YieldViewModel.attemptKeyFor): decide si
 # un reintento reutiliza la idempotency-key; no se muestra.
 text (deposit|redeem)\|\$\{\}\|\$\{\}
+
+# B5
+# Esquema de las URL que abre la Custom Tab del depósito (CustomTabs.open): solo se abre https, como
+# exige SEP-24. Se compara con el de la URL; no se muestra.
+const CustomTabs\.HTTPS_SCHEME
+
+# Código del USDC del fondo (Blend), destino de la conversión del depósito: un dato de la red que va
+# en la cotización y en la transacción (DepositViewModel.quote y convert); no se muestra.
+const DepositViewModel\.FUND_USDC_CODE
+
+# Mensaje de la excepción cuando no se guarda el diario de una transacción del depósito
+# (DepositViewModel.journalFor): la capa de datos lo recoge y lo manda al registro; la pantalla
+# muestra el texto del código del error.
+const DepositViewModel\.JOURNAL_NOT_SAVED
