@@ -1,7 +1,7 @@
 package com.raiz.app.data.relayer
 
-import android.util.Log
 import com.raiz.app.BuildConfig
+import com.raiz.app.data.log.AppLog
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.v2.GeoPointE3
@@ -66,14 +66,18 @@ import kotlinx.serialization.json.longOrNull
  * key con body distinto → `422 IDEMPOTENCY_MISMATCH`: si el usuario cambia el
  * formulario, toca key nueva (ver `attemptKey` en los ViewModels).
  *
+ * El canje del código de invitación ([redeemInvite]) no usa esa cabecera: el
+ * relayer no la lee, porque la llave de un canje es el par (código, dirección).
+ *
  * @param http HttpClient inyectado con `@Named("relayer")` (CIO + JSON,
  *   timeout 95 s — ver `di/DataModule.kt`).
  * @param baseUrl URL base del relayer, sin `/` final. Parámetro del constructor
  *   primario (en vez de leerlo directo de [BuildConfig] en el cuerpo de la
  *   clase) para poder inyectar una URL de prueba con `MockEngine` en tests JVM
  *   sin tocar `BuildConfig`.
+ * @param log el registro (Logcat en la app); los tests ponen uno que pueden leer.
  *
- * Hilt usa el constructor secundario `@Inject` (solo el HttpClient): Dagger no
+ * Hilt usa el constructor secundario `@Inject` (sin la URL): Dagger no
  * entiende los valores por defecto de Kotlin y pediría un binding para
  * `String` si el `@Inject` estuviera en el primario.
  */
@@ -81,12 +85,14 @@ import kotlinx.serialization.json.longOrNull
 class RelayerClient(
     private val http: HttpClient,
     private val baseUrl: String,
+    private val log: AppLog = AppLog.Logcat,
 ) {
 
     @Inject
-    constructor(@Named("relayer") http: HttpClient) : this(
+    constructor(@Named("relayer") http: HttpClient, log: AppLog) : this(
         http = http,
         baseUrl = BuildConfig.RELAYER_URL.trimEnd('/'),
+        log = log,
     )
 
     /** Resultado exitoso de `POST /v1/faucet`. */
@@ -110,7 +116,7 @@ class RelayerClient(
     /**
      * `GET /v1/health` (sin autenticación). Cachea 30 s en memoria — pensado
      * como feature-flag para mostrar/ocultar los flujos admin (faucet,
-     * volverse comercio, verificar residente, yield). Un 503 no se cachea
+     * volverse comercio, yield). Un 503 no se cachea
      * (el relayer tampoco cachea ese caso): el siguiente `health()` reintenta.
      *
      * Timeout propio y corto (10 s request / 5 s connect): el relayer corta su
@@ -144,13 +150,13 @@ class RelayerClient(
                 val envelope = response.decodeOrNull(RelayerEnvelope.serializer())
                 val message = envelope?.error?.message
                     ?: "El relayer no está disponible (HTTP ${response.status.value})"
-                Log.w(TAG, "RelayerClient.health: HTTP ${response.status.value} code=${envelope?.error?.code}")
+                log.w("RelayerClient.health: HTTP ${response.status.value} code=${envelope?.error?.code}")
                 RaizResult.Error(RaizErrorCode.NETWORK_ERROR, message)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "RelayerClient.health: excepción ${e.message}")
+            log.w("RelayerClient.health: excepción ${e.message}")
             RaizResult.Error(RaizErrorCode.NETWORK_ERROR, MSG_RELAYER_UNREACHABLE)
         }
     }
@@ -199,27 +205,113 @@ class RelayerClient(
         ).toOptionalTxHash()
 
     /**
-     * `POST /v1/mint-resident` → `Governance.mint_resident(barrio_admin, resident, barrio_id)`.
+     * `POST /v1/invites/redeem` → la credencial de residente de [address] a cambio del código de
+     * invitación ([code], ya normalizado y comprobado en el teléfono con `InviteCode`). El territorio
+     * no se manda: sale de la invitación, y vuelve en la respuesta.
      *
-     * `409 ALREADY_RESIDENT` se trata como éxito idempotente — el estado final
-     * deseado (el address ya puede votar/proponer) ya se cumple, igual que
-     * hacía `SorobanClient.mintResident` con el error `#5` de Governance.
-     * En ese caso devuelve `Success(null)` (no hay `txHash` porque no se
-     * envió transacción nueva).
+     * Sin `idempotency-key`: la llave del canje es el par (código, dirección). Repetir el mismo canje
+     * devuelve lo que pasó con él (un `200` con el territorio, a veces sin `txHash` ni `ledger`) y
+     * nunca emite dos credenciales. Por eso una respuesta que no llega o no se puede leer (timeout,
+     * sin red, la página de error de un proxy, un cuerpo vacío) es un fallo reintentable: reintentar
+     * es mandar lo mismo.
      *
-     * @param idempotencyKey key del intento de usuario; ver KDoc de la clase.
+     * El código solo sale de aquí en el cuerpo de la petición: no va al registro, ni al resultado, ni
+     * al `toString` de [RedeemInviteRequest]. Del error del relayer se queda su código (con los
+     * segundos de `RATE_LIMITED` y el motivo de `NOT_ISSUING_AUTHORITY`), nunca su mensaje.
      */
-    suspend fun mintResident(
-        address: String,
-        barrioId: String,
-        idempotencyKey: String = newIdempotencyKey(),
-    ): RaizResult<String?> =
-        postEnvelope(
-            path = "mint-resident",
-            requestBody = MintResidentRequest(address, barrioId),
-            idempotencyKey = idempotencyKey,
-            idempotentCodes = setOf("ALREADY_RESIDENT"),
-        ).toOptionalTxHash()
+    suspend fun redeemInvite(code: String, address: String): InviteRedemption = try {
+        val response = http.post("$baseUrl/v1/$REDEEM_PATH") {
+            contentType(ContentType.Application.Json)
+            setBody(RedeemInviteRequest(code, address))
+        }
+        val envelope = response.decodeOrNull(RelayerEnvelope.serializer())
+        when {
+            envelope == null -> {
+                log.w("RelayerClient.$REDEEM_PATH: HTTP ${response.status.value} sin envelope JSON; se puede repetir")
+                InviteRedemption.Failed(RaizErrorCode.NETWORK_ERROR, retryable = true)
+            }
+            response.status.isSuccess() && envelope.ok -> redeemed(envelope)
+            else -> {
+                log.w("RelayerClient.$REDEEM_PATH: HTTP ${response.status.value} code=${envelope.error?.code}")
+                redeemFailure(response.status, envelope.error)
+            }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // Solo el tipo: el mensaje de una excepción de transporte puede citar la petición.
+        log.w("RelayerClient.$REDEEM_PATH: sin respuesta (${e.javaClass.simpleName}); se puede repetir")
+        InviteRedemption.Failed(RaizErrorCode.NETWORK_ERROR, retryable = true)
+    }
+
+    /**
+     * Un `200` del canje: la credencial está emitida y [RelayerEnvelope.territoryId] es su territorio,
+     * en minúsculas. Sin un territorio de 64 hexadecimales es [RaizErrorCode.PARSE_ERROR] y no se
+     * repite: la credencial está emitida, pero la app no sabe de qué territorio, y repetir devolvería
+     * la misma respuesta.
+     */
+    private fun redeemed(envelope: RelayerEnvelope): InviteRedemption {
+        val territory = envelope.territoryId?.takeIf { HEX_64.matches(it) }?.lowercase()
+        if (territory == null) {
+            log.e("RelayerClient.$REDEEM_PATH: 200 sin un territoryId de 64 hexadecimales")
+            return InviteRedemption.Failed(RaizErrorCode.PARSE_ERROR, retryable = false)
+        }
+        log.i(
+            "RelayerClient.$REDEEM_PATH: credencial emitida (territorio ${territory.take(8)}…, " +
+                "tx ${envelope.txHash?.take(8) ?: "ninguna: canje repetido"})",
+        )
+        return InviteRedemption.Redeemed(territory, envelope.txHash, envelope.ledger)
+    }
+
+    /**
+     * El error de un canje: el [RaizErrorCode] de su código, si se puede repetir con el mismo código
+     * (los reintentables del relayer, [REDEEM_RETRYABLE]) y lo que la pantalla usa del detalle. Un
+     * `401` es [RaizErrorCode.UNAUTHORIZED] sea cual sea su código, como en [mapRelayerError].
+     */
+    private fun redeemFailure(status: HttpStatusCode, error: RelayerErrorBody?): InviteRedemption.Failed {
+        if (status == HttpStatusCode.Unauthorized) return InviteRedemption.Failed(RaizErrorCode.UNAUTHORIZED, retryable = false)
+        val wire = error?.code
+        val code = when (wire) {
+            "INVITE_MALFORMED" -> RaizErrorCode.INVITE_MALFORMED
+            "INVITE_NOT_FOUND" -> RaizErrorCode.INVITE_NOT_FOUND
+            "INVITE_REVOKED" -> RaizErrorCode.INVITE_REVOKED
+            "INVITE_EXPIRED" -> RaizErrorCode.INVITE_EXPIRED
+            "INVITE_ISSUER_RETIRED" -> RaizErrorCode.INVITE_ISSUER_RETIRED
+            "INVITE_ALREADY_REDEEMED" -> RaizErrorCode.INVITE_ALREADY_REDEEMED
+            "INVITE_IN_USE" -> RaizErrorCode.INVITE_IN_USE
+            "ALREADY_RESIDENT" -> RaizErrorCode.ALREADY_RESIDENT
+            "TERRITORY_NOT_FOUND" -> RaizErrorCode.TERRITORY_NOT_FOUND
+            // Esquema 1: el barrio no tiene admin, o el relayer no es su admin. Como el 403 del
+            // esquema 2: este relayer no emite la credencial de ese territorio, y el código no se gasta.
+            "NOT_ISSUING_AUTHORITY", "BARRIO_ADMIN_NOT_SET", "UNAUTHORIZED_ADMIN" -> RaizErrorCode.NOT_ISSUING_AUTHORITY
+            "RATE_LIMITED" -> RaizErrorCode.RATE_LIMITED
+            // Un relayer sin llaves de operador para invitaciones responde que la ruta no existe.
+            "NOT_FOUND" -> RaizErrorCode.NOT_FOUND
+            "VALIDATION_ERROR", "PAYLOAD_TOO_LARGE" -> RaizErrorCode.PARSE_ERROR
+            // La red o la cola del relayer. TX_OUTCOME_UNKNOWN también, pero no se repite: no se sabe si
+            // la credencial se emitió.
+            "RPC_UNREACHABLE", "QUEUE_FULL", "RESTORE_REQUIRED", "TX_TIMEOUT", "TX_EXPIRED", "RELAYER_RESTARTED",
+            "TX_OUTCOME_UNKNOWN",
+            -> RaizErrorCode.NETWORK_ERROR
+            "CONTRACT_ERROR", "TX_FAILED" -> RaizErrorCode.SIMULATION_FAILED
+            else -> RaizErrorCode.UNKNOWN
+        }
+        val details = error?.details
+        return InviteRedemption.Failed(
+            code = code,
+            retryable = wire in REDEEM_RETRYABLE,
+            retryAfterSeconds = if (wire == "RATE_LIMITED") {
+                (details?.get("retryAfterSeconds") as? JsonPrimitive)?.longOrNull?.takeIf { it > 0 }
+            } else {
+                null
+            },
+            reason = if (wire == "NOT_ISSUING_AUTHORITY") {
+                NotIssuingReason.of((details?.get("reason") as? JsonPrimitive)?.contentOrNull)
+            } else {
+                null
+            },
+        )
+    }
 
     /**
      * `POST /v1/faucet` → 20 USDC de Blend a `address`. G… recibe un
@@ -321,7 +413,7 @@ class RelayerClient(
     ): RaizResult<RelayerEnvelope> {
         if (idempotencyKey.isBlank() || idempotencyKey.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
             // Bug de programación del llamador; se devuelve error en vez de lanzar para no tumbar el ViewModel.
-            Log.e(TAG, "RelayerClient.$path: idempotency-key inválida (len=${idempotencyKey.length})")
+            log.e("RelayerClient.$path: idempotency-key inválida (len=${idempotencyKey.length})")
             return RaizResult.Error(
                 RaizErrorCode.PARSE_ERROR,
                 "idempotency-key inválida (vacía o de más de $MAX_IDEMPOTENCY_KEY_LENGTH caracteres)",
@@ -336,16 +428,16 @@ class RelayerClient(
             val envelope = response.decodeOrNull(RelayerEnvelope.serializer())
             when {
                 envelope == null -> {
-                    Log.w(TAG, "RelayerClient.$path: HTTP ${response.status.value} sin envelope JSON")
+                    log.w("RelayerClient.$path: HTTP ${response.status.value} sin envelope JSON")
                     RaizResult.Error(RaizErrorCode.NETWORK_ERROR, invalidBodyMessage(response.status))
                 }
                 response.status.isSuccess() && envelope.ok -> RaizResult.Success(envelope)
                 envelope.error?.code in idempotentCodes -> {
-                    Log.i(TAG, "RelayerClient.$path: ${envelope.error?.code} tratado como éxito idempotente")
+                    log.i("RelayerClient.$path: ${envelope.error?.code} tratado como éxito idempotente")
                     RaizResult.Success(envelope)
                 }
                 else -> {
-                    Log.w(TAG, "RelayerClient.$path: HTTP ${response.status.value} code=${envelope.error?.code}")
+                    log.w("RelayerClient.$path: HTTP ${response.status.value} code=${envelope.error?.code}")
                     val routeCode = envelope.error?.code?.let(routeErrors::get)
                     if (routeCode != null && response.status != HttpStatusCode.Unauthorized) {
                         RaizResult.Error(routeCode, envelope.error?.message ?: "Error del relayer (HTTP ${response.status.value})")
@@ -357,7 +449,7 @@ class RelayerClient(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "RelayerClient.$path: excepción ${e.javaClass.simpleName}: ${e.message}")
+            log.w("RelayerClient.$path: excepción ${e.javaClass.simpleName}: ${e.message}")
             mapTransportException(e)
         }
     }
@@ -365,12 +457,16 @@ class RelayerClient(
     /**
      * Decodifica el body con [RelayerJson]; `null` si está vacío o no es el JSON
      * esperado (p. ej. la página HTML de error de un proxy).
+     *
+     * El registro dice el tipo del fallo y no su mensaje: el de kotlinx.serialization cita el
+     * cuerpo de la respuesta, y un relayer o un proxy que devolviera la petición la citaría entera
+     * (en el canje, con el código de invitación).
      */
     private suspend fun <T> HttpResponse.decodeOrNull(deserializer: DeserializationStrategy<T>): T? {
         val text = bodyAsText()
         if (text.isBlank()) return null
         return runCatching { RelayerJson.decodeFromString(deserializer, text) }
-            .onFailure { Log.w(TAG, "RelayerClient: body no decodificable (HTTP ${status.value}): ${it.message}") }
+            .onFailure { log.w("RelayerClient: body no decodificable (HTTP ${status.value}): ${it.javaClass.simpleName}") }
             .getOrNull()
     }
 
@@ -427,11 +523,10 @@ class RelayerClient(
             "TX_TIMEOUT" -> RaizResult.Error(RaizErrorCode.NETWORK_ERROR, txTimeoutMessage(message, body?.details))
             "RPC_UNREACHABLE", "QUEUE_FULL", "RESTORE_REQUIRED" ->
                 RaizResult.Error(RaizErrorCode.NETWORK_ERROR, message)
-            // 0.4.0: /v1/mint-resident está retirado; la credencial se obtiene canjeando un código.
-            "INVITE_REQUIRED" -> RaizResult.Error(RaizErrorCode.INVITE_REQUIRED, message)
-            // MERCHANT_EXISTS / ALREADY_RESIDENT los absorbe su endpoint (idempotentCodes); si llegan aquí
-            // es desde otro endpoint y no hay tratamiento especial. IDEMPOTENCY_MISMATCH = bug de reutilización de key.
-            "MERCHANT_EXISTS", "ALREADY_RESIDENT", "IDEMPOTENCY_MISMATCH", "INTERNAL" ->
+            // MERCHANT_EXISTS lo absorbe su endpoint (idempotentCodes); si llega aquí es desde otro endpoint
+            // y no hay tratamiento especial. IDEMPOTENCY_MISMATCH = bug de reutilización de key. Los códigos
+            // del canje de invitaciones los traduce redeemFailure.
+            "MERCHANT_EXISTS", "IDEMPOTENCY_MISMATCH", "INTERNAL" ->
                 RaizResult.Error(RaizErrorCode.UNKNOWN, message)
             else -> RaizResult.Error(RaizErrorCode.UNKNOWN, message)
         }
@@ -465,11 +560,26 @@ class RelayerClient(
         if (hash.length <= 12) hash else hash.take(8) + "…" + hash.takeLast(4)
 
     companion object {
-        private const val TAG = "RAIZ"
         private const val HEALTH_CACHE_MS = 30_000L
         private const val HEALTH_REQUEST_TIMEOUT_MS = 10_000L
         private const val HEALTH_CONNECT_TIMEOUT_MS = 5_000L
         private const val HEADER_IDEMPOTENCY_KEY = "idempotency-key"
+
+        /** La ruta del canje del código de invitación, bajo `/v1/`. */
+        private const val REDEEM_PATH = "invites/redeem"
+
+        /** Un `territoryId`: 32 bytes en hexadecimal. */
+        private val HEX_64 = Regex("[0-9a-fA-F]{64}")
+
+        /**
+         * Los códigos del canje que se pueden repetir con el mismo código: los `RETRYABLE` del relayer
+         * (`src/errors.ts`). `TX_OUTCOME_UNKNOWN` no está, como en el relayer: no se sabe si la
+         * credencial se emitió.
+         */
+        private val REDEEM_RETRYABLE = setOf(
+            "INVITE_IN_USE", "RATE_LIMITED", "RPC_UNREACHABLE", "QUEUE_FULL", "RESTORE_REQUIRED", "TX_TIMEOUT",
+            "TX_EXPIRED", "RELAYER_RESTARTED",
+        )
 
         /** Límite del relayer para `idempotency-key` (README § Idempotencia). */
         const val MAX_IDEMPOTENCY_KEY_LENGTH = 64

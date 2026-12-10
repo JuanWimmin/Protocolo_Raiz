@@ -144,21 +144,22 @@ class SecureWalletStore @Inject constructor(
      */
     fun preferredRole(): String? = prefs.getString(KEY_PREFERRED_ROLE, null)
 
-    // ── Barrio del residente pendiente de verificación ────────────────────
+    // ── Territorio de la credencial de residente ──────────────────────────
 
     /**
-     * Guarda el hex (64 chars) del barrio que el usuario eligió al entrar como
-     * "residente" en el onboarding, ANTES de que el admin le mintee el
-     * ResidentToken. Se lee luego en ProposalsScreen para saber a qué barrio
-     * mintear al pulsar "Verificar como residente". No es sensible; se limpia
-     * con [clear] al hacer logout.
+     * Guarda el territorio (hex de 64) de la credencial de residente de [address]: el que devolvió
+     * el relayer al canjear su código de invitación. Va donde antes iba el barrio que la persona
+     * elegía en el onboarding, que ya no existe: con v2 el territorio sale de la invitación. Se lee
+     * en ProposalsScreen. No es sensible; se limpia con [clear] al hacer logout.
+     *
+     * El código de invitación no se guarda nunca: es un secreto al portador.
      */
-    fun savePendingResidentBarrio(hex: String) {
-        prefs.edit().putString(KEY_PENDING_RESIDENT_BARRIO, hex).apply()
+    fun saveResidentTerritory(address: String, territoryId: String) {
+        prefs.edit().putString(KEY_RESIDENT_TERRITORY + address, territoryId).apply()
     }
 
-    /** Hex del barrio elegido por el residente pendiente, o null si no eligió. */
-    fun pendingResidentBarrio(): String? = prefs.getString(KEY_PENDING_RESIDENT_BARRIO, null)
+    /** El territorio de la credencial de [address] que se guardó al canjear su invitación, o null. */
+    fun residentTerritory(address: String): String? = prefs.getString(KEY_RESIDENT_TERRITORY + address, null)
 
     // ── Cuenta de depósito (wallets passkey) ──────────────────────────────
     //
@@ -368,8 +369,10 @@ class SecureWalletStore @Inject constructor(
         const val KEY_PASSKEY_CONTRACT_ID = "passkey_contract_id"
         // Rol preferido (no sensible — se limpia con .clear() en logout)
         const val KEY_PREFERRED_ROLE = "preferred_role"
-        // Barrio elegido por el residente pendiente de verificación on-chain
-        const val KEY_PENDING_RESIDENT_BARRIO = "pending_resident_barrio"
+        // Territorio de la credencial de residente, con la dirección como sufijo (canje de la
+        // invitación). Sustituye a "pending_resident_barrio", el barrio elegido en el onboarding
+        // de v1, que ya no se escribe ni se lee (lo que quede de él se va con el logout).
+        const val KEY_RESIDENT_TERRITORY = "resident_territory:"
         const val TAG = "RAIZ"
     }
 }

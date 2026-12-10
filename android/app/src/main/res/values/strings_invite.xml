@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El canje del código de invitación (ui/invite): la persona escribe el código que le dieron y recibe
+     la credencial de residente del territorio de la invitación. Claves: invite_<pantalla>_<elemento>.
+     Los textos de los códigos de error del relayer están en strings_errors.xml; aquí, los que el canje
+     afina con lo que trae el error. -->
+<resources>
+    <string name="invite_redeem_title">Redeem your invitation</string>
+    <string name="invite_redeem_intro">Type the code you got from your territory\'s coordinator: 20 letters and numbers, in four groups of five. Your territory comes from the invitation.</string>
+    <string name="invite_redeem_code_label">Invitation code</string>
+    <!-- La forma de un código, de ejemplo: cuatro grupos de cinco. Igual en los dos idiomas. -->
+    <string name="invite_redeem_code_placeholder">XXXXX-XXXXX-XXXXX-XXXXX</string>
+    <!-- Debajo del campo: lo escrito, como lo leerá el relayer. %1$s: el código en grupos de cinco. -->
+    <string name="invite_redeem_code_preview">Reads as: %1$s</string>
+    <!-- El código es al portador. -->
+    <string name="invite_redeem_secret_note">The code works only once, and whoever has it can use it: don\'t share it.</string>
+    <string name="invite_redeem_submit">Redeem code</string>
+    <!-- El mismo botón después de un fallo que se puede repetir con el mismo código. -->
+    <string name="invite_redeem_retry">Try again</string>
+    <!-- Mientras el relayer emite la credencial. -->
+    <string name="invite_redeem_sending">Redeeming your invitation… it may take up to 1 minute</string>
+
+    <!-- Lo que se comprueba en el teléfono, antes de enviar nada. -->
+    <string name="invite_redeem_check_empty">Type the code from your invitation.</string>
+    <string name="invite_redeem_check_too_long">That\'s too long to be a code: a code has 20 letters and numbers.</string>
+    <string name="invite_redeem_check_characters">A code only has letters and numbers (no U). You can type it with hyphens or spaces.</string>
+    <!-- %1$d: cuántas letras y números tiene lo escrito. -->
+    <plurals name="invite_redeem_check_length">
+        <item quantity="one">It has %1$d letter or number, and a code has 20.</item>
+        <item quantity="other">It has %1$d letters and numbers, and a code has 20.</item>
+    </plurals>
+    <!-- El símbolo de control no cuadra: un error de tecleo. -->
+    <string name="invite_redeem_check_symbol">A letter or number is mistyped: check the code. Nothing was sent.</string>
+
+    <!-- Respuestas del relayer que piden algo más que el texto de su código. -->
+    <string name="invite_redeem_error_no_wallet">There\'s no active wallet to receive the credential.</string>
+    <!-- La respuesta no llegó, o el relayer no pudo hablar con la red: se puede repetir. -->
+    <string name="invite_redeem_error_network">The redemption couldn\'t be completed because of a network problem. Try again with the same code: if it already went through, you\'ll get the same result.</string>
+    <!-- RATE_LIMITED. %1$d: los segundos que pide esperar el relayer. -->
+    <plurals name="invite_redeem_error_wait_seconds">
+        <item quantity="one">Too many attempts. Try again in %1$d second.</item>
+        <item quantity="other">Too many attempts. Try again in %1$d seconds.</item>
+    </plurals>
+    <!-- RATE_LIMITED. %1$d: los minutos que pide esperar el relayer, redondeados hacia arriba. -->
+    <plurals name="invite_redeem_error_wait_minutes">
+        <item quantity="one">Too many attempts. Try again in %1$d minute.</item>
+        <item quantity="other">Too many attempts. Try again in %1$d minutes.</item>
+    </plurals>
+    <!-- TERRITORY_NOT_FOUND: el territorio de la invitación no está en el Pool. No gasta el código. -->
+    <string name="invite_redeem_error_territory_not_found">This invitation\'s territory isn\'t registered yet. Your code was not used: let your territory\'s coordinator know.</string>
+    <!-- NOT_ISSUING_AUTHORITY, motivo territory_admin: el territorio tiene admin propio. -->
+    <string name="invite_redeem_error_territory_admin">Credentials for this territory are issued by its own coordination, not by this relayer. Your code was not used.</string>
+    <!-- NOT_ISSUING_AUTHORITY, motivo operator_changed: el relayer está mal configurado. -->
+    <string name="invite_redeem_error_operator_changed">The relayer that issues credentials is misconfigured. Your code was not used: let your territory\'s coordinator know.</string>
+    <!-- 404 NOT_FOUND: un relayer sin llaves de operador para invitaciones. -->
+    <string name="invite_redeem_error_unavailable">This relayer doesn\'t redeem invitations yet.</string>
+
+    <!-- Canje hecho. -->
+    <string name="invite_redeem_done_title">You\'re a resident now!</string>
+    <string name="invite_redeem_done_body">Your resident credential has been issued. You can now propose and vote in your territory.</string>
+    <!-- La credencial se releyó en Governance v2. -->
+    <string name="invite_redeem_done_confirmed">The credential already shows on the network.</string>
+    <!-- Hay despliegue v2, pero la lectura todavía no la encuentra. -->
+    <string name="invite_redeem_done_pending">The network doesn\'t show it yet: it may take a few seconds.</string>
+    <string name="invite_redeem_done_proposals">See proposals</string>
+</resources>

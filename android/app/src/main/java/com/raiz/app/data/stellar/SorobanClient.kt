@@ -462,7 +462,8 @@ class SorobanClient @Inject constructor(
     // Los flujos admin (faucet, registro de comercio, soulbound, vault) viven
     // en el relayer (data/relayer/RelayerClient) desde 0.2.0: el APK ya no
     // lleva autoridad admin. Aquí vivía la escritura `mint_resident` firmada
-    // por el admin del barrio (hoy `POST /v1/mint-resident`).
+    // por el admin del barrio. Hoy la credencial de residente sale del canje
+    // del código de invitación (`POST /v1/invites/redeem`, `redeemInvite`).
 
     // ── Governance: vote (ESCRITURA firmada) ─────────────────────────────
 

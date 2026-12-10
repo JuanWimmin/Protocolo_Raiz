@@ -4,7 +4,7 @@
 # una expresión regular, siempre con su motivo en el comentario de encima. Lo que no es texto
 # visible se exime con una excepción `text`, que describe el contenido del literal, o con una
 # `const`, que nombra una constante por su nombre calificado, literal y sin comodines
-# (`ResidentTerritoryNames\.CENTRO_HISTORICO`). Ningún prefijo (`TAG`, `KEY_…`, `DEMO_…`) exime nada.
+# (`Objeto\.CONSTANTE`). Ningún prefijo (`TAG`, `KEY_…`, `DEMO_…`) exime nada.
 #
 # El script comprueba esto y nada más: que cada excepción sea `call`, `const` o `text` con una
 # expresión válida y lleve su motivo; que un `const` sea un nombre calificado literal, salvo los
@@ -13,9 +13,15 @@
 # se borra). Que una `call` o una `text` no sea más ancha de lo necesario lo revisa quien lee el PR.
 
 # Registros: los mensajes y la etiqueta de Logcat de la app ("RAIZ", sin tilde) van al registro,
-# nunca a la pantalla.
+# nunca a la pantalla. `log` es el registro inyectado (`AppLog`, data/log/), que los tests leen
+# para comprobar que un secreto no llega a Logcat.
 call (android\.util\.)?Log\.[a-z]+
+call log\.[a-z]+
 text RAIZ
+
+# Cómo se imprime el estado del canje de la invitación (RedeemInviteUiState.toString): sin el
+# código, que es un secreto al portador. Va al registro o a un informe de fallo, no a la pantalla.
+text RedeemInviteUiState\(phase=\$\{\}, error=\$\{\}, retryable=\$\{\}, relayerConfigured=\$\{\}\)
 
 # Navegación: rutas, plantillas de ruta y nombres de argumentos.
 const Routes\.[A-Z_]+
@@ -36,12 +42,6 @@ text [0-9a-f]{64}
 text https?://\S*
 
 # B1
-# Nombres propios de los tres territorios sembrados en testnet (scripts/seed_testnet.sh), que el
-# canje de residente lista: son datos y se muestran tal cual en los dos idiomas.
-const ResidentTerritoryNames\.CENTRO_HISTORICO
-const ResidentTerritoryNames\.BARRIO_NORTE
-const ResidentTerritoryNames\.COSTA_VIEJA
-
 # Geocodificación de Mapbox en el registro de comercio (MapboxAddressSearch.search): el método de
 # la petición HTTP y los campos que se leen de la respuesta JSON.
 text GET

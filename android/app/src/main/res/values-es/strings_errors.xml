@@ -25,9 +25,16 @@
     <string name="error_reward_not_found">Este premio no existe.</string>
     <string name="error_no_trustline">Una de las cuentas aún no puede recibir este activo: le falta la línea de confianza.</string>
 
-    <!-- B3 -->
-    <!-- El mensaje que el relayer 0.4.0 manda con INVITE_REQUIRED y que la app mostraba tal cual. -->
-    <string name="error_invite_required">Para obtener tu credencial de residente ahora necesitas un código de invitación. Actualiza la app y pide tu código a quien coordina tu barrio.</string>
+    <!-- C3: el canje del código de invitación. -->
+    <string name="error_invite_malformed">Eso no tiene la forma de un código de invitación: son 20 letras y números, en cuatro grupos de cinco. Revisa que esté completo y bien escrito.</string>
+    <string name="error_invite_not_found">Ese código no corresponde a ninguna invitación. Revisa que esté bien escrito.</string>
+    <string name="error_invite_revoked">Esta invitación fue anulada. Pide un código nuevo a quien coordina tu territorio.</string>
+    <string name="error_invite_expired">Esta invitación venció. Pide un código nuevo a quien coordina tu territorio.</string>
+    <string name="error_invite_issuer_retired">Esta invitación ya no vale: se retiró la llave que la emitió. Pide un código nuevo a quien coordina tu territorio.</string>
+    <string name="error_invite_already_redeemed">Este código ya se canjeó con otra wallet. Cada código sirve una sola vez.</string>
+    <string name="error_invite_in_use">Otra wallet está canjeando este código ahora mismo. Espera un momento y vuelve a intentarlo.</string>
+    <string name="error_already_resident">Esta wallet ya tiene una credencial de residente. Tu código no se gastó: puede usarlo otra persona.</string>
+    <string name="error_not_issuing_authority">Este relayer no puede emitir la credencial de este territorio. Tu código no se gastó.</string>
 
     <!-- C4 -->
     <string name="error_consent_not_allowed">El servidor no acepta esta versión del consentimiento. Inténtalo más tarde o actualiza la app.</string>

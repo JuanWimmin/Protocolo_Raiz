@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Gobernanza (ui/governance): las propuestas del territorio, el voto, la verificación de residente
-     y el formulario de una propuesta nueva. Claves: governance_<pantalla>_<elemento>. Los nombres de
-     los territorios son datos: no están aquí. -->
+<!-- Gobernanza (ui/governance): las propuestas del territorio, el voto, el aviso a quien aún no es
+     residente y el formulario de una propuesta nueva. Claves: governance_<pantalla>_<elemento>. Los
+     nombres de los territorios son datos: no están aquí. -->
 <resources>
     <!-- Lista de propuestas: barra superior. -->
     <string name="governance_proposals_title">Proposals</string>
@@ -35,14 +35,11 @@
     <!-- La wallet no tiene con qué firmar el voto (demo o semilla). -->
     <string name="governance_card_vote_error_no_keypair">No resident keypair available. Check local.properties.</string>
 
-    <!-- La cuenta aún no tiene credencial de residente. -->
+    <!-- La cuenta aún no tiene credencial de residente: se obtiene canjeando un código de invitación. -->
     <string name="governance_pending_title">You\'re not a verified resident yet</string>
-    <string name="governance_pending_body">To propose and vote you need an on-chain resident credential. In this demo, the territory\'s relayer approves it instantly.</string>
-    <!-- Botón de verificar. %1$s: el nombre del territorio elegido. -->
-    <string name="governance_pending_verify">Verify as a resident of %1$s</string>
-    <string name="governance_pending_no_territory">You haven\'t chosen your territory yet. Sign in again as a resident from your profile to choose it and get verified.</string>
-    <string name="governance_pending_error_no_wallet">No active wallet.</string>
-    <string name="governance_pending_error_choose_territory">Choose your territory first (sign in again as a resident).</string>
+    <string name="governance_pending_body">To propose and vote you need a resident credential. You get it with the invitation code your territory\'s coordinator gives you.</string>
+    <!-- Botón que abre el canje del código (ui/invite). -->
+    <string name="governance_pending_redeem">Redeem invitation code</string>
 
     <!-- Formulario de una propuesta nueva. -->
     <string name="governance_create_title">New proposal</string>

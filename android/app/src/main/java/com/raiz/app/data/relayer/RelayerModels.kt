@@ -1,5 +1,6 @@
 package com.raiz.app.data.relayer
 
+import com.raiz.app.data.model.RaizErrorCode
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -55,7 +56,52 @@ data class RelayerEnvelope(
     val method: String? = null,
     // Solo /v1/register-merchant.
     val merchant: JsonObject? = null,
+    // Solo /v1/invites/redeem: el territorio de la invitación, que es el de la credencial (hex de 64).
+    val territoryId: String? = null,
 )
+
+/**
+ * Lo que respondió el relayer a un canje (`POST /v1/invites/redeem`, [RelayerClient.redeemInvite]).
+ * No lleva el código ni el mensaje del servidor: el código es un secreto al portador y el mensaje no
+ * se muestra nunca.
+ */
+sealed interface InviteRedemption {
+    /**
+     * `200`: la credencial de [address][RelayerClient.redeemInvite] está emitida y [territoryId] es su
+     * territorio. Repetir el mismo canje devuelve lo mismo, a veces sin [txHash] ni [ledger].
+     */
+    data class Redeemed(val territoryId: String, val txHash: String?, val ledger: Long?) : InviteRedemption
+
+    /**
+     * El canje no se hizo, o la respuesta no llegó. [retryable]: repetir el MISMO código con la misma
+     * dirección puede salir bien (la respuesta se perdió, el relayer estaba ocupado, otra dirección lo
+     * tenía reservado…); el par (código, dirección) es la llave del canje, así que el relayer devuelve
+     * lo que pasó con él y nunca emite dos credenciales.
+     *
+     * [retryAfterSeconds]: los de `RATE_LIMITED`, si los trae. [reason]: el motivo de
+     * `NOT_ISSUING_AUTHORITY`, si es uno de los que la app conoce.
+     */
+    data class Failed(
+        val code: RaizErrorCode,
+        val retryable: Boolean,
+        val retryAfterSeconds: Long? = null,
+        val reason: NotIssuingReason? = null,
+    ) : InviteRedemption
+}
+
+/** El `details.reason` de `403 NOT_ISSUING_AUTHORITY`: por qué este relayer no emite en ese territorio. */
+enum class NotIssuingReason(val wire: String) {
+    /** El territorio tiene admin propio, y es él quien emite las credenciales de ese territorio. */
+    TERRITORY_ADMIN("territory_admin"),
+
+    /** El operador de Governance ya no es la cuenta del relayer: el relayer está mal configurado. */
+    OPERATOR_CHANGED("operator_changed"),
+    ;
+
+    companion object {
+        fun of(wire: String?): NotIssuingReason? = entries.firstOrNull { it.wire == wire }
+    }
+}
 
 @Serializable
 data class RelayerFaucetInfo(
@@ -106,12 +152,18 @@ data class RegisterMerchantRequest(
     val consent: String,
 )
 
-/** `POST /v1/mint-resident` → `Governance.mint_resident(barrio_admin, resident, barrio_id)`. */
+/**
+ * `POST /v1/invites/redeem`: el código de invitación y la dirección que recibe la credencial. El
+ * territorio no va: sale de la invitación. [code] es un secreto al portador, y por eso no sale en
+ * [toString].
+ */
 @Serializable
-data class MintResidentRequest(
+data class RedeemInviteRequest(
+    val code: String,
     val address: String,
-    val barrioId: String,
-)
+) {
+    override fun toString(): String = "RedeemInviteRequest(address=$address)"
+}
 
 /** `POST /v1/faucet` → 20 USDC de Blend a `address` (G… payment / C… sac_transfer). */
 @Serializable

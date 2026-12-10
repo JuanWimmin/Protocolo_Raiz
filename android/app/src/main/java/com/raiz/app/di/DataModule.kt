@@ -9,6 +9,9 @@ import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import com.raiz.app.data.relayer.relayerHttpConfig
+import com.raiz.app.data.invite.ResidencyStore
+import com.raiz.app.data.invite.WalletResidencyStore
+import com.raiz.app.data.log.AppLog
 import io.ktor.serialization.kotlinx.json.json
 import javax.inject.Named
 import javax.inject.Singleton
@@ -27,10 +30,18 @@ import kotlinx.serialization.json.Json
 @InstallIn(SingletonComponent::class)
 object DataModule {
 
+    /** El registro de la app: Logcat, detrás de [AppLog] para que los tests puedan leer lo que se escribe. */
+    @Provides
+    fun provideAppLog(): AppLog = AppLog.Logcat
+
+    /** Lo que el canje del código de invitación usa de la wallet (`ui/invite/`). */
+    @Provides
+    fun provideResidencyStore(impl: WalletResidencyStore): ResidencyStore = impl
+
     /**
-     * HttpClient dedicado a `raiz-relayer` (registro de comercios, soulbound de
-     * residentes, faucet y vault firmados server-side — ver
-     * `data/relayer/RelayerClient.kt` y `raiz-relayer/README.md`).
+     * HttpClient dedicado a `raiz-relayer` (registro de comercios, canje de
+     * invitaciones por la credencial de residente, faucet y vault firmados
+     * server-side — ver `data/relayer/RelayerClient.kt` y `raiz-relayer/README.md`).
      *
      * Se distingue con `@Named("relayer")` porque no es el mismo cliente que usa
      * el Stellar SDK internamente para Horizon/RPC (ese lo trae el SDK, no lo

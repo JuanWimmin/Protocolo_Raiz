@@ -491,7 +491,7 @@ ViewModels usan directamente los servicios singleton de `data/`.
 |---|---|
 | `SorobanClient` | Fachada de los contratos RAÍZ que la app invoca directamente (Pool, Governance, Treasury, Rewards; el `yield_adapter` se alcanza a través del Pool y de `BlendClient`). Lecturas con `signer=null` (simulación), escrituras firmadas por el usuario. Cachea un `ContractClient` por contrato (cada uno cuesta 2 round-trips al construirse). Incluye `executionEvents` (eventos `execution` del Treasury vía `getEvents`, D2). |
 | `HorizonStream` | Balances de cualquier asset clásico (polling + `distinctUntilChanged`), historial de pagos, trustlines, friendbot y cotización/envío de path payments (D3; aritmética en `SwapMath`). El faucet ya no vive aquí: es `RelayerClient.faucet`. |
-| `RelayerClient` (`data/relayer/`) | Cliente HTTP (Ktor) de `raiz-relayer`: `registerMerchant`, `mintResident`, `faucet`, `vaultDeposit` / `vaultRedeem`, `health`. Las operaciones de admin se firman en el servidor (D1). |
+| `RelayerClient` (`data/relayer/`) | Cliente HTTP (Ktor) de `raiz-relayer`: `registerMerchant`, `redeemInvite` (canje del código de invitación por la credencial de residente), `faucet`, `vaultDeposit` / `vaultRedeem`, `health`. Las operaciones de admin se firman en el servidor (D1). |
 | `AnchorClient` (`data/anchor/`) | SEP-1 (`stellar.toml`) + SEP-10 (JWT solo en memoria) + SEP-24 (depósito interactivo y polling) contra el anchor de prueba del SDF (D3). |
 | `ExecutionHashStore` (`data/local/`) | Hash real de cada ejecución por `proposal_id`: caché local (`SharedPreferences`) + archivo versionado `assets/execution_hashes.json` (D2). |
 | `WalletManager` | Custodia de claves. Prioridad: seed guardada > passkey (contractId `C…`) > demo (`BuildConfig`) > placeholder. |

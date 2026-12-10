@@ -86,6 +86,8 @@ fun ProposalsScreen(
     onNavigateMap: () -> Unit = {},
     onNavigateProfile: () -> Unit = {},
     onCreateProposal: () -> Unit = {},
+    /** Abre el canje del código de invitación (quien aún no es residente). */
+    onRedeemInvite: () -> Unit = {},
     currentRole: UserRole = UserRole.RESIDENT,
     viewModel: ProposalsViewModel = hiltViewModel(),
 ) {
@@ -166,11 +168,10 @@ fun ProposalsScreen(
             // Cargando la verificación de registro.
             state.isRegisteredOnChain == null -> LoadingBox(padding)
 
-            // No registrado on-chain como residente.
+            // No registrado on-chain como residente: puede canjear su código de invitación.
             state.isRegisteredOnChain == false -> PendingRegistrationBox(
                 padding = padding,
-                state = state,
-                onVerify = viewModel::verifyAsResident,
+                onRedeemInvite = onRedeemInvite,
             )
 
             // Registrado — muestra propuestas.
@@ -478,16 +479,13 @@ private fun ErrorBox(error: UiText) {
 /**
  * Banner cuando el usuario no está registrado on-chain como residente.
  *
- * En modo demo el admin firma por el usuario: muestra un botón "Verificar como
- * residente de [barrio]" que mintea el ResidentToken soulbound al instante
- * (mismo patrón que el alta de comerciante). Si no hay barrio elegido, guía al
- * usuario a entrar de nuevo como residente para elegirlo.
+ * La credencial de residente se obtiene canjeando un código de invitación: el botón abre la
+ * pantalla del canje (`ui/invite/`). El territorio sale de la invitación.
  */
 @Composable
 private fun PendingRegistrationBox(
     padding: PaddingValues,
-    state: ProposalsUiState,
-    onVerify: () -> Unit,
+    onRedeemInvite: () -> Unit,
 ) {
     Box(
         modifier = Modifier
@@ -522,70 +520,25 @@ private fun PendingRegistrationBox(
                 color = RaizBlack.copy(alpha = 0.7f),
             )
 
-            // Error de la última verificación, si lo hubo.
-            if (state.verifyError != null) {
-                Text(
-                    text = state.verifyError.resolve(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFFB00020),
-                )
-            }
-
-            // Relayer no configurado (local.properties incompleto) — bloquea el botón.
-            if (!state.relayerConfigured) {
-                Text(
-                    text = stringResource(R.string.common_relayer_missing),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFFB00020),
-                )
-            }
-
             Spacer(modifier = Modifier.size(4.dp))
 
-            if (state.pendingBarrioName != null) {
-                // Botón de verificación: el relayer del barrio mintea el soulbound.
-                Button(
-                    onClick = onVerify,
-                    enabled = !state.verifying && state.relayerConfigured,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = RaizPurple,
-                        contentColor = RaizWhite,
-                        disabledContainerColor = RaizPurple.copy(alpha = 0.4f),
-                        disabledContentColor = RaizWhite.copy(alpha = 0.7f),
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                ) {
-                    if (state.verifying) {
-                        CircularProgressIndicator(
-                            color = RaizWhite,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    } else {
-                        Icon(Icons.Outlined.HowToVote, contentDescription = null)
-                        Spacer(modifier = Modifier.size(8.dp))
-                        Text(
-                            stringResource(R.string.governance_pending_verify, state.pendingBarrioName),
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    }
-                }
-                if (state.verifying) {
-                    Text(
-                        text = stringResource(R.string.common_verifying_territory),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = RaizBlack.copy(alpha = 0.6f),
-                    )
-                }
-            } else {
-                // Sin barrio elegido: no podemos mintear. Guía al usuario.
+            // Abre el canje del código de invitación, que emite la credencial.
+            Button(
+                onClick = onRedeemInvite,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = RaizPurple,
+                    contentColor = RaizWhite,
+                ),
+                shape = RoundedCornerShape(14.dp),
+            ) {
+                Icon(Icons.Outlined.HowToVote, contentDescription = null)
+                Spacer(modifier = Modifier.size(8.dp))
                 Text(
-                    text = stringResource(R.string.governance_pending_no_territory),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = RaizBlack.copy(alpha = 0.7f),
+                    stringResource(R.string.governance_pending_redeem),
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         }

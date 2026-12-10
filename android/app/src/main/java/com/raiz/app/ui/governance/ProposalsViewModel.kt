@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import com.raiz.app.R
 import com.raiz.app.data.model.Proposal
 import com.raiz.app.data.model.RaizResult
-import com.raiz.app.data.relayer.RelayerClient
 import com.raiz.app.data.stellar.PasskeyWalletManager
 import com.raiz.app.data.stellar.RoleResolver
 import com.raiz.app.data.stellar.SorobanClient
@@ -52,7 +51,8 @@ sealed interface VoteStatus {
  * [residentCount] se usa junto con [Proposal.reachedQuorum] para mostrar
  * el estado de quórum de cada propuesta.
  *
- * [error] y [verifyError] son lo que se muestra; el `message` técnico de un error queda en el registro.
+ * [error] es lo que se muestra; el `message` técnico de un error queda en el registro. Quien aún no
+ * es residente canjea su código de invitación en otra pantalla (`ui/invite/`).
  */
 data class ProposalsUiState(
     val proposals: List<Proposal> = emptyList(),
@@ -66,25 +66,6 @@ data class ProposalsUiState(
     val barrioName: String? = null,
     val voteState: Map<Long, VoteStatus> = emptyMap(),
     val isDemoMode: Boolean = false,
-    /** false si falta `raiz.relayer.url` en local.properties. */
-    val relayerConfigured: Boolean = true,
-    // ── Verificación de residente (no registrado on-chain) ─────────────────
-    /** Barrio (hex) al que el usuario puede verificarse, o null si no eligió. */
-    val pendingBarrioId: String? = null,
-    /** Nombre legible del barrio pendiente, para el botón de verificación. */
-    val pendingBarrioName: String? = null,
-    /** true mientras el admin mintea el ResidentToken (mint_resident). */
-    val verifying: Boolean = false,
-    /** Texto del error de la última verificación fallida, o null. */
-    val verifyError: UiText? = null,
-    /**
-     * `idempotency-key` del intento de verificación en curso (H1): se conserva
-     * en los reintentos (misma key → el relayer devuelve el mismo resultado, no
-     * mintea dos veces) y se descarta al llegar el éxito.
-     */
-    val verifyAttemptKey: String? = null,
-    /** Huella (`address|barrio`) del body enviado con [verifyAttemptKey]; si cambia, key nueva. */
-    val verifyAttemptFingerprint: String? = null,
 ) {
     companion object {
         const val DEMO_BARRIO_ID =
@@ -107,7 +88,9 @@ data class ProposalsUiState(
  *   1. Si isDemoMode → carga el barrio demo + propuestas sin verificar registro
  *      (usa demoResidentKeyPair para votar).
  *   2. Si no → getResident(address) para obtener el barrioId real del residente.
- *      Si falla → isRegisteredOnChain = false (la UI muestra aviso pendiente).
+ *      Si falla y la dirección canjeó su invitación en esta app → el territorio que confirmó
+ *      el relayer al canjear (la lectura de v1 puede no verlo todavía).
+ *      Si falla y no canjeó → isRegisteredOnChain = false (la UI ofrece canjear el código).
  *      Si ok → carga propuestas + getResidentCount del barrio en paralelo.
  *
  * Para crear propuestas se usa CreateProposalViewModel (pantalla separada).
@@ -118,15 +101,9 @@ class ProposalsViewModel @Inject constructor(
     private val sorobanClient: SorobanClient,
     private val roleResolver: RoleResolver,
     private val passkeyWalletManager: PasskeyWalletManager,
-    private val relayerClient: RelayerClient,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(
-        ProposalsUiState(
-            isDemoMode = walletManager.isDemoMode,
-            relayerConfigured = relayerClient.isConfigured(),
-        ),
-    )
+    private val _state = MutableStateFlow(ProposalsUiState(isDemoMode = walletManager.isDemoMode))
     val state: StateFlow<ProposalsUiState> = _state.asStateFlow()
 
     init {
@@ -169,122 +146,25 @@ class ProposalsViewModel @Inject constructor(
                     loadProposalsAndCount(barrioId)
                 }
                 is RaizResult.Error -> {
-                    Log.i(TAG, "getResident falló — cuenta no registrada como residente.")
-                    // Determina a qué barrio puede verificarse:
-                    //   1) el que eligió en el onboarding (pendingResidentBarrio), o
-                    //   2) fallback: el barrio del rol detectado on-chain (p.ej. si
-                    //      ya es comerciante de un barrio).
-                    val pendingHex = walletManager.pendingResidentBarrio()
-                        ?: roleResolver.resolve(address).barrioId
-                    _state.update {
-                        it.copy(
-                            isRegisteredOnChain = false,
-                            loading = false,
-                            pendingBarrioId = pendingHex,
-                            pendingBarrioName = pendingHex?.let(::barrioNameFor),
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    /**
-     * Verifica al usuario como residente del barrio pendiente: el admin demo
-     * mintea el ResidentToken soulbound (mint_resident) firmando por él. Mismo
-     * patrón "el admin firma por el usuario" del flujo de comerciante.
-     *
-     * Al éxito refresca el estado (re-chequea getResident → isRegisteredOnChain
-     * = true) y carga las propuestas para que ya pueda votar/proponer.
-     */
-    fun verifyAsResident() {
-        viewModelScope.launch {
-            val address = walletManager.currentAccountId()
-            if (address == null) {
-                _state.update { it.copy(verifyError = UiText.Resource(R.string.governance_pending_error_no_wallet)) }
-                return@launch
-            }
-            val barrio = _state.value.pendingBarrioId
-            if (barrio == null) {
-                _state.update {
-                    it.copy(verifyError = UiText.Resource(R.string.governance_pending_error_choose_territory))
-                }
-                return@launch
-            }
-            if (!relayerClient.isConfigured()) {
-                _state.update {
-                    it.copy(verifyError = UiText.Resource(R.string.common_relayer_missing))
-                }
-                return@launch
-            }
-
-            // H1: idempotency-key por INTENTO. Un reintento con el mismo body reutiliza
-            // la key (el relayer responde lo cacheado, no mintea otra vez); si el
-            // address/barrio cambió, key nueva.
-            val fingerprint = "$address|$barrio"
-            val previous = _state.value
-            val attemptKey = previous.verifyAttemptKey?.takeIf { previous.verifyAttemptFingerprint == fingerprint }
-                ?: RelayerClient.newIdempotencyKey()
-            _state.update {
-                it.copy(
-                    verifying = true,
-                    verifyError = null,
-                    verifyAttemptKey = attemptKey,
-                    verifyAttemptFingerprint = fingerprint,
-                )
-            }
-            Log.i(
-                TAG,
-                "mint_resident (relayer): resident=$address barrio=${barrioNameFor(barrio)} attempt=${attemptKey.take(8)}",
-            )
-
-            // 409 ALREADY_RESIDENT llega como Success(null) — mismo tratamiento
-            // de éxito que un mint nuevo: el estado final deseado (puede
-            // votar/proponer) ya se cumple.
-            when (val r = relayerClient.mintResident(address, barrio, idempotencyKey = attemptKey)) {
-                is RaizResult.Success -> {
-                    Log.i(TAG, "Residente verificado vía relayer (tx=${r.data ?: "ya era residente"}).")
-                    // El rol del usuario cambió on-chain → invalida el cache.
-                    roleResolver.invalidate()
-                    // Re-chequea el registro: ahora getResident debe devolver el token.
-                    when (val rr = sorobanClient.getResident(address)) {
-                        is RaizResult.Success -> {
-                            val barrioId = rr.data.barrioId
-                            _state.update {
-                                it.copy(
-                                    verifying = false,
-                                    isRegisteredOnChain = true,
-                                    barrioId = barrioId,
-                                    barrioName = barrioNameFor(barrioId),
-                                    // Éxito definitivo: la key de este intento ya no se reutiliza.
-                                    verifyAttemptKey = null,
-                                    verifyAttemptFingerprint = null,
-                                )
-                            }
-                            loadProposalsAndCount(barrioId)
+                    // El territorio que confirmó el relayer al canjear la invitación de esta dirección
+                    // (ui/invite/). La lectura de v1 puede no verlo todavía (la red tarda en propagar)
+                    // o no verlo nunca (con el esquema 2 la credencial es de Governance v2): se da por
+                    // buena, como antes el barrio recién verificado, para no bloquear a la persona.
+                    val redeemed = walletManager.residentTerritory(address)
+                    if (redeemed != null) {
+                        Log.i(TAG, "getResident falló; la dirección canjeó su invitación: se usa ese territorio.")
+                        _state.update {
+                            it.copy(
+                                isRegisteredOnChain = true,
+                                barrioId = redeemed,
+                                barrioName = barrioNameFor(redeemed),
+                            )
                         }
-                        is RaizResult.Error -> {
-                            // Minteó pero la lectura aún no propaga: asume éxito
-                            // con el barrio elegido para no bloquear al usuario.
-                            _state.update {
-                                it.copy(
-                                    verifying = false,
-                                    isRegisteredOnChain = true,
-                                    barrioId = barrio,
-                                    barrioName = barrioNameFor(barrio),
-                                    verifyAttemptKey = null,
-                                    verifyAttemptFingerprint = null,
-                                )
-                            }
-                            loadProposalsAndCount(barrio)
-                        }
+                        loadProposalsAndCount(redeemed)
+                    } else {
+                        Log.i(TAG, "getResident falló — cuenta no registrada como residente.")
+                        _state.update { it.copy(isRegisteredOnChain = false, loading = false) }
                     }
-                }
-                // Error: se conserva verifyAttemptKey para que el reintento sea el mismo intento.
-                // Con el relayer 0.4.0 llega INVITE_REQUIRED: el canje del código es de C3.
-                is RaizResult.Error -> {
-                    Log.e(TAG, "Verificación falló: ${r.code} — ${r.message}")
-                    _state.update { it.copy(verifying = false, verifyError = r.code.toUiText()) }
                 }
             }
         }

@@ -34,10 +34,20 @@
     <!-- Error 13 del contrato del activo (TrustlineMissingError). -->
     <string name="error_no_trustline">One of the accounts cannot receive this asset yet: it needs a trustline.</string>
 
-    <!-- B3 -->
-    <!-- Relayer 0.4.0, 403 INVITE_REQUIRED: "Verificar como residente" llama a un endpoint retirado;
-         la credencial se obtiene canjeando un código de invitación. -->
-    <string name="error_invite_required">To get your resident credential you now need an invitation code. Update the app and ask your territory\'s coordinator for your code.</string>
+    <!-- C3: el canje del código de invitación (POST /v1/invites/redeem del relayer). La pantalla del
+         canje afina algunos con lo que trae el error (strings_invite.xml). -->
+    <string name="error_invite_malformed">That doesn\'t look like an invitation code: it has 20 letters and numbers, in four groups of five. Check that it\'s complete and correctly typed.</string>
+    <string name="error_invite_not_found">That code doesn\'t match any invitation. Check that it\'s correctly typed.</string>
+    <string name="error_invite_revoked">This invitation was cancelled. Ask your territory\'s coordinator for a new code.</string>
+    <string name="error_invite_expired">This invitation has expired. Ask your territory\'s coordinator for a new code.</string>
+    <string name="error_invite_issuer_retired">This invitation is no longer valid: the key that issued it was retired. Ask your territory\'s coordinator for a new code.</string>
+    <string name="error_invite_already_redeemed">This code was already redeemed with another wallet. Each code works only once.</string>
+    <!-- Reintentable: si el otro canje no se completa, el código vuelve a quedar libre. -->
+    <string name="error_invite_in_use">Another wallet is redeeming this code right now. Wait a moment and try again.</string>
+    <!-- El relayer lo comprueba antes de reservar el código: no se gasta. -->
+    <string name="error_already_resident">This wallet already has a resident credential. Your code was not used: someone else can use it.</string>
+    <!-- Esquema 2: el territorio tiene admin propio o el relayer está mal configurado. No gasta el código. -->
+    <string name="error_not_issuing_authority">This relayer can\'t issue the credential for this territory. Your code was not used.</string>
 
     <!-- C4 -->
     <!-- Registro de comercio, relayer R3: el hash del consentimiento que manda la app no está entre
