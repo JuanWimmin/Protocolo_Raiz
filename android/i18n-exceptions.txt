@@ -1,0 +1,41 @@
+# Literales de la interfaz que no son texto visible.
+#
+# Lo lee scripts/check_ui_literals.py (su cabecera explica el formato): `call`, `const` o `text` y
+# una expresión regular, siempre con su motivo en el comentario de encima. Lo que no es texto
+# visible se exime con una excepción `text`, que describe el contenido del literal, o con una
+# `const`, que nombra una constante por su nombre calificado, literal y sin comodines
+# (`PayViewModel\.DEMO_MERCHANT_NAME`). Ningún prefijo (`TAG`, `KEY_…`, `DEMO_…`) exime nada.
+#
+# El script comprueba esto y nada más: que cada excepción sea `call`, `const` o `text` con una
+# expresión válida y lleve su motivo; que un `const` sea un nombre calificado literal, salvo los
+# comodines de su lista CONST_WILDCARDS (hoy solo `Routes\.[A-Z_]+`); que ninguna exima alguno de
+# sus textos de muestra (VISIBLE_SAMPLES), y que cada una case con algún literal (la que ya no casa
+# se borra). Que una `call` o una `text` no sea más ancha de lo necesario lo revisa quien lee el PR.
+
+# Registros: los mensajes y la etiqueta de Logcat de la app ("RAIZ", sin tilde) van al registro,
+# nunca a la pantalla.
+call (android\.util\.)?Log\.[a-z]+
+text RAIZ
+
+# Navegación: rutas, plantillas de ruta y nombres de argumentos.
+const Routes\.[A-Z_]+
+call composable
+call navArgument
+call nav\.navigate
+
+# Claves de los elementos de una lista perezosa (`item(key)`).
+call item
+
+# Identificadores en snake_case: argumentos de navegación, claves de estado guardado
+# (`SavedStateHandle`) y funciones del contrato.
+text [a-z][a-z0-9]*(_[a-z0-9]+)+
+
+# Datos de la red, no texto: direcciones de Stellar, identificadores en hexadecimal y URL.
+text [GC][A-Z2-7]{55}
+text [0-9a-f]{64}
+text https?://\S*
+
+# Nombres propios de los datos de demostración (el comercio y el barrio de prueba): se muestran
+# tal cual en los dos idiomas.
+const PayViewModel\.DEMO_MERCHANT_NAME
+const ProposalsUiState\.DEMO_BARRIO_NAME

@@ -1,4 +1,6 @@
 import java.util.Properties
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 
 plugins {
     alias(libs.plugins.android.application)
@@ -108,6 +110,32 @@ android {
     testOptions {
         unitTests {
             isReturnDefaultValues = true
+            all { test ->
+                // StringResourcesTest y compañía leen res/values*/strings_*.xml del disco: sin
+                // declararlos como entrada, Gradle daría el test por al día (o lo sacaría de la
+                // caché) cuando solo cambia un texto.
+                test.inputs.dir("src/main/res")
+                    .withPropertyName("textResources")
+                    .withPathSensitivity(PathSensitivity.RELATIVE)
+                // El mensaje de un test que falla dice qué archivo y qué clave: que se vea entero.
+                test.testLogging.exceptionFormat = TestExceptionFormat.FULL
+            }
+        }
+    }
+
+    // Textos ES/EN (D-32). Una traducción que falta (MissingTranslation) o que sobra
+    // (ExtraTranslation) rompe lint; ExtraTranslation ya es fatal por defecto, que además rompe
+    // el lintVital del build release, y se deja así. Con -Praiz.lint.i18n=true (job `i18n` del
+    // CI) lint solo mira esas dos: el resto de avisos que ya tiene la app no lo rompen, y no hace
+    // falta un baseline que mantener. Sin la propiedad, lint corre como siempre.
+    lint {
+        error += "MissingTranslation"
+        fatal += "ExtraTranslation"
+        if (providers.gradleProperty("raiz.lint.i18n").orNull == "true") {
+            checkOnly += setOf("MissingTranslation", "ExtraTranslation")
+            // El detalle, en el log del CI: con textReport y sin textOutput, la tarea de lint
+            // imprime el informe entero (documentación del DSL Lint de AGP).
+            textReport = true
         }
     }
 

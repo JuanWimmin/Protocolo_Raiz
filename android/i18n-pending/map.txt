@@ -1,0 +1,2 @@
+android/app/src/main/java/com/raiz/app/ui/map/BarrioMapScreen.kt
+android/app/src/main/java/com/raiz/app/ui/map/BarrioMapViewModel.kt

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Textos que comparten varias pantallas. values/ es el inglés, el idioma por defecto. -->
+<resources>
+    <!-- La marca no se traduce. -->
+    <string name="app_name" translatable="false">RAÍZ</string>
+
+    <!-- Un monto en USDC. %1$s: el número ya formateado con el idioma (ui/i18n/UsdcFormat.kt). -->
+    <string name="common_amount_usdc">%1$s USDC</string>
+
+    <!-- Categorías de comercio (MerchantCategory). -->
+    <string name="common_category_cafe">Café</string>
+    <string name="common_category_restaurant">Restaurant</string>
+    <string name="common_category_crafts">Crafts</string>
+    <string name="common_category_shop">Shop</string>
+    <string name="common_category_culture">Culture</string>
+    <string name="common_category_lodging">Lodging</string>
+    <string name="common_category_other">Other</string>
+
+    <!-- Cápsula del aporte en la animación de éxito (ui/components/RaizSuccessAnimation.kt). -->
+    <!-- Descripción del icono, para lectores de pantalla. -->
+    <string name="common_success_contribution_icon">Contribution to the territory</string>
+    <!-- %1$s: el aporte con su unidad, ya formateado (usdcText). -->
+    <string name="common_success_contribution_amount">+%1$s to the territory</string>
+    <string name="common_success_contribution_message">Your payment helps the territory grow</string>
+</resources>

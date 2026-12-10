@@ -35,13 +35,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.raiz.app.R
 import com.raiz.app.data.model.PaymentPreview
-import com.raiz.app.data.model.formatUsdc
 import com.raiz.app.ui.components.RaizSuccessAnimation
+import com.raiz.app.ui.i18n.UiText
+import com.raiz.app.ui.i18n.resolve
+import com.raiz.app.ui.i18n.textRes
+import com.raiz.app.ui.i18n.toQuantity
+import com.raiz.app.ui.i18n.usdcNumber
+import com.raiz.app.ui.i18n.usdcText
 import com.raiz.app.ui.security.biometricConfirm
 import com.raiz.app.ui.util.StellarExpert
 import com.raiz.app.ui.theme.RaizBlack
@@ -84,7 +92,7 @@ fun PayScreen(
             ) {
                 CircularProgressIndicator(color = RaizGreen)
                 Spacer(modifier = Modifier.height(12.dp))
-                Text("Buscando comercio…", color = RaizBlack)
+                Text(stringResource(R.string.pay_loading_message), color = RaizBlack)
             }
             is PayUiState.Editing -> PayEditing(
                 state = s,
@@ -104,7 +112,7 @@ fun PayScreen(
                 contentPadding  = padding,
             )
             is PayUiState.Error -> PayError(
-                message = s.message,
+                text = s.text,
                 onDone = onDone,
                 contentPadding = padding,
             )
@@ -121,6 +129,9 @@ private fun PayEditing(
 ) {
     val preview = state.preview
     val activity = LocalContext.current as? FragmentActivity
+    // El aviso biométrico se abre desde onClick, fuera de la composición: sus textos se leen aquí.
+    val biometricTitle = stringResource(R.string.pay_editing_biometric_title)
+    val biometricSubtitle = stringResource(R.string.pay_editing_biometric_subtitle)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -129,7 +140,7 @@ private fun PayEditing(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
-            text = "Pagar",
+            text = stringResource(R.string.pay_editing_title),
             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
             color = RaizBlack,
         )
@@ -144,7 +155,7 @@ private fun PayEditing(
         TipToggle(
             enabled = state.tipEnabled,
             pointsToEarn = preview.pointsToEarn,
-            tipUsdc = preview.tipUsdc,
+            tipStroops = preview.tipStroops,
             onToggle = onToggleTip,
         )
 
@@ -157,8 +168,8 @@ private fun PayEditing(
                 if (state.requireBiometric) {
                     biometricConfirm(
                         activity = activity,
-                        title = "Confirmar pago",
-                        subtitle = "Autoriza con huella, rostro o PIN",
+                        title = biometricTitle,
+                        subtitle = biometricSubtitle,
                         onSuccess = onConfirm,
                     )
                 } else {
@@ -190,7 +201,7 @@ private fun PayEditing(
                     modifier = Modifier.padding(end = 12.dp),
                 )
                 Text(
-                    text = "Confirmar pago",
+                    text = stringResource(R.string.pay_editing_confirm),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
@@ -218,13 +229,13 @@ private fun MerchantCard(preview: PaymentPreview) {
             if (preview.merchant.verified) {
                 Icon(
                     imageVector = Icons.Outlined.Verified,
-                    contentDescription = "Verificado",
+                    contentDescription = stringResource(R.string.pay_editing_verified),
                     tint = RaizGreen,
                 )
             }
         }
         Text(
-            text = preview.merchant.category.label,
+            text = stringResource(preview.merchant.category.textRes()),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.6f),
         )
@@ -235,7 +246,7 @@ private fun MerchantCard(preview: PaymentPreview) {
 private fun TipToggle(
     enabled: Boolean,
     pointsToEarn: Long,
-    tipUsdc: Double,
+    tipStroops: Long,
     onToggle: () -> Unit,
 ) {
     Row(
@@ -250,15 +261,21 @@ private fun TipToggle(
             // P8.2: el label del toggle deja claro que el 2% se SUMA al monto
             // del comercio — no se descuenta de él. Es aditivo.
             Text(
-                text = "Aportar 2% al barrio",
+                text = stringResource(R.string.pay_editing_tip_toggle),
                 style = MaterialTheme.typography.labelLarge,
                 color = RaizBlack,
             )
             Text(
+                // El aporte con sus tres decimales fijos (0.100), como hasta ahora.
                 text = if (enabled)
-                    "Ganas $pointsToEarn puntos · +${"%.3f".format(tipUsdc)} USDC al pool"
+                    pluralStringResource(
+                        R.plurals.pay_editing_tip_summary,
+                        pointsToEarn.toQuantity(),
+                        pointsToEarn,
+                        usdcNumber(tipStroops, minDecimals = 3),
+                    )
                 else
-                    "Sin aporte al barrio",
+                    stringResource(R.string.pay_editing_tip_off),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.6f),
             )
@@ -288,13 +305,13 @@ private fun Breakdown(preview: PaymentPreview) {
     ) {
         // P8.2: "Al comercio" deja inequívoco que el merchant recibe ese importe
         // y el tip es ADICIONAL, no descontado. Total = Al comercio + Tip barrio.
-        BreakdownRow("Al comercio", preview.baseAmountStroops.formatUsdc())
+        BreakdownRow(stringResource(R.string.pay_editing_to_merchant), usdcText(preview.baseAmountStroops))
         if (preview.tipBps > 0) {
-            BreakdownRow("Tip barrio (2%)", preview.tipStroops.formatUsdc(), accent = RaizGreen)
+            BreakdownRow(stringResource(R.string.pay_editing_tip_row), usdcText(preview.tipStroops), accent = RaizGreen)
         }
         BreakdownRow(
-            label = "Total a pagar",
-            value = preview.totalStroops.formatUsdc(),
+            label = stringResource(R.string.pay_editing_total),
+            value = usdcText(preview.totalStroops),
             bold = true,
         )
     }
@@ -348,12 +365,12 @@ private fun OrdenDeCobroBanner(amountStroops: Long) {
         )
         Column {
             Text(
-                text = "Orden de cobro",
+                text = stringResource(R.string.pay_editing_request_title),
                 style = MaterialTheme.typography.labelLarge,
                 color = RaizBlack,
             )
             Text(
-                text = amountStroops.formatUsdc(),
+                text = usdcText(amountStroops),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.7f),
             )
@@ -391,17 +408,17 @@ private fun PaySuccess(
 
         // Animación principal: círculo + check + texto + cápsula barrio
         RaizSuccessAnimation(
-            titulo = "¡Pago exitoso!",
-            subtitulo = "${totalStroops.formatUsdc()} a $merchantName",
+            titulo = stringResource(R.string.pay_success_title),
+            subtitulo = stringResource(R.string.pay_success_subtitle, usdcText(totalStroops), merchantName),
             // Solo muestra la cápsula si el Tip Barrio estaba activado
-            tipBarrioUsdc = if (tipStroops > 0L) tipStroops.formatUsdc() else null,
+            tipBarrioUsdc = if (tipStroops > 0L) usdcText(tipStroops) else null,
         )
 
         // Puntos ganados — aparece bajo la animación solo si hay tip activo
         if (pointsEarned > 0L) {
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "+$pointsEarned puntos",
+                text = pluralStringResource(R.plurals.pay_success_points, pointsEarned.toQuantity(), pointsEarned),
                 style = MaterialTheme.typography.headlineMedium,
                 color = RaizPurple,
             )
@@ -424,7 +441,7 @@ private fun PaySuccess(
                     tint = RaizGreen,
                 )
                 Text(
-                    text = "Ver comercio en Stellar Expert",
+                    text = stringResource(R.string.pay_success_view_merchant),
                     style = MaterialTheme.typography.bodyMedium,
                     color = RaizGreen,
                 )
@@ -444,14 +461,14 @@ private fun PaySuccess(
             ),
             shape = RoundedCornerShape(12.dp),
         ) {
-            Text("Volver al inicio", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.pay_success_done), style = MaterialTheme.typography.labelLarge)
         }
     }
 }
 
 @Composable
 private fun PayError(
-    message: String,
+    text: UiText,
     onDone: () -> Unit,
     contentPadding: PaddingValues,
 ) {
@@ -464,13 +481,13 @@ private fun PayError(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = "Pago no completado",
+            text = stringResource(R.string.pay_error_title),
             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
             color = RaizBlack,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = message,
+            text = text.resolve(),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.7f),
         )
@@ -483,7 +500,7 @@ private fun PayError(
             ),
             shape = RoundedCornerShape(12.dp),
         ) {
-            Text("Volver", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.pay_error_back), style = MaterialTheme.typography.labelLarge)
         }
     }
 }

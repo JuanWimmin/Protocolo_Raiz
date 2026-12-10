@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.raiz.app.R
 import com.raiz.app.data.model.Merchant
 import com.raiz.app.data.model.MerchantCategory
 import com.raiz.app.data.model.PaymentPreview
@@ -15,6 +16,8 @@ import com.raiz.app.data.security.AppLock
 import com.raiz.app.data.stellar.PasskeyWalletManager
 import com.raiz.app.data.stellar.SorobanClient
 import com.raiz.app.data.stellar.WalletManager
+import com.raiz.app.ui.i18n.UiText
+import com.raiz.app.ui.i18n.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,7 +46,11 @@ sealed interface PayUiState {
         /** Dirección G… o C… del comercio — para el link a Stellar Expert en la pantalla de éxito. */
         val merchantAddress: String = "",
     ) : PayUiState
-    data class Error(val code: RaizErrorCode, val message: String) : PayUiState
+    /**
+     * El pago no se hizo. [text] es lo que se muestra: por defecto, el texto del código. El
+     * `message` técnico del error no llega aquí; queda en el registro.
+     */
+    data class Error(val code: RaizErrorCode, val text: UiText = code.toUiText()) : PayUiState
 }
 
 @HiltViewModel
@@ -85,7 +92,10 @@ class PayViewModel @Inject constructor(
             Log.i(TAG, "Cargando merchant: $merchantAddress")
             when (val r = sorobanClient.getMerchant(merchantAddress)) {
                 is RaizResult.Success -> _state.value = stateFor(r.data)
-                is RaizResult.Error -> _state.value = PayUiState.Error(r.code, r.message)
+                is RaizResult.Error -> {
+                    Log.e(TAG, "No se pudo cargar el comercio: ${r.code} — ${r.message}")
+                    _state.value = PayUiState.Error(r.code)
+                }
             }
         }
     }
@@ -151,7 +161,7 @@ class PayViewModel @Inject constructor(
                     }
                     is RaizResult.Error -> {
                         Log.e(TAG, "Pago passkey falló: ${result.code} — ${result.message}")
-                        _state.value = PayUiState.Error(result.code, result.message)
+                        _state.value = PayUiState.Error(result.code)
                     }
                 }
                 return@launch
@@ -162,7 +172,7 @@ class PayViewModel @Inject constructor(
             if (keyPair == null) {
                 _state.value = PayUiState.Error(
                     RaizErrorCode.UNAUTHORIZED,
-                    "No hay wallet configurada para firmar pagos.",
+                    UiText.Resource(R.string.pay_error_no_wallet),
                 )
                 return@launch
             }
@@ -187,7 +197,7 @@ class PayViewModel @Inject constructor(
                 }
                 is RaizResult.Error -> {
                     Log.e(TAG, "Pago falló: ${result.code} — ${result.message}")
-                    _state.value = PayUiState.Error(result.code, result.message)
+                    _state.value = PayUiState.Error(result.code)
                 }
             }
         }
@@ -196,9 +206,11 @@ class PayViewModel @Inject constructor(
     private companion object {
         const val TAG = "RAIZ"
         const val DEMO_MERCHANT_ADDR = "GA7CDZDQJVKUQGMY5ZCTYOCDOXIWEDRPE5YAGHGJZOB4QM6WMUVE4TSN"
+        // Nombre propio del comercio de demostración: es un dato, no se traduce.
+        const val DEMO_MERCHANT_NAME = "Cafe Don Aurelio"
         val demoMerchant = Merchant(
             address = DEMO_MERCHANT_ADDR,
-            name = "Cafe Don Aurelio",
+            name = DEMO_MERCHANT_NAME,
             barrioId = "ce47120000000000000000000000000000000000000000000000000000000001",
             verified = true,
             latE6 = 10_422_100,

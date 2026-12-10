@@ -1,0 +1,34 @@
+package com.raiz.app.ui.i18n
+
+import androidx.annotation.StringRes
+import com.raiz.app.R
+import com.raiz.app.data.model.RaizErrorCode
+
+/**
+ * El texto que ve la persona para cada [RaizErrorCode], de `strings_errors.xml`.
+ *
+ * El `message` de un `RaizResult.Error` es para el registro y nunca se muestra: puede venir del
+ * servidor, de una excepción o en inglés. El `when` es exhaustivo, así que un código nuevo no
+ * compila hasta tener aquí su recurso; `ErrorTextsTest` comprueba que se llama
+ * `error_<código en minúsculas>` y que está en los dos idiomas.
+ */
+@StringRes
+fun RaizErrorCode.textRes(): Int = when (this) {
+    RaizErrorCode.INSUFFICIENT_BALANCE -> R.string.error_insufficient_balance
+    RaizErrorCode.INSUFFICIENT_POINTS -> R.string.error_insufficient_points
+    RaizErrorCode.OUT_OF_STOCK -> R.string.error_out_of_stock
+    RaizErrorCode.NOT_A_RESIDENT -> R.string.error_not_a_resident
+    RaizErrorCode.ALREADY_VOTED -> R.string.error_already_voted
+    RaizErrorCode.PROPOSAL_CLOSED -> R.string.error_proposal_closed
+    RaizErrorCode.QUORUM_NOT_REACHED -> R.string.error_quorum_not_reached
+    RaizErrorCode.UNAUTHORIZED -> R.string.error_unauthorized
+    RaizErrorCode.NETWORK_ERROR -> R.string.error_network_error
+    RaizErrorCode.SIMULATION_FAILED -> R.string.error_simulation_failed
+    RaizErrorCode.PARSE_ERROR -> R.string.error_parse_error
+    RaizErrorCode.NOT_FOUND -> R.string.error_not_found
+    RaizErrorCode.UNKNOWN -> R.string.error_unknown
+    RaizErrorCode.RATE_LIMITED -> R.string.error_rate_limited
+}
+
+/** El texto del código, para el estado de un ViewModel. */
+fun RaizErrorCode.toUiText(): UiText = UiText.Resource(textRes())
