@@ -26,7 +26,7 @@ existe o ya no los tiene. El módulo modelo es el de pago (`ui/pay/`). Pasos del
    en cobros, "1,000" es 1 USDC, y la pantalla enseña el monto ya formateado antes de cobrar.
 6. **Errores.** En pantalla, `code.toUiText()` (`strings_errors.xml`); el `message`, solo en `Log`.
 7. **Lo que no es texto visible** (rutas, claves, registros, datos de demostración) va con su motivo
-   en `android/i18n-exceptions.txt`, como `text RAIZ` o `const PayViewModel\.DEMO_MERCHANT_NAME`. De
+   en `android/i18n-exceptions.txt`, como `text RAIZ` o `const ResidentTerritoryNames\.CENTRO_HISTORICO`. De
    lo ancha que sea, el script solo rechaza un `const` que no sea un nombre calificado literal
    (salvo el comodín de rutas de su lista) y la excepción que eximiría uno de sus textos de muestra;
    lo demás lo revisa quien lee el PR.

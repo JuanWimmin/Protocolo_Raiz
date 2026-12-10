@@ -12,6 +12,9 @@ import com.soneso.stellar.sdk.xdr.SCValXdr
  *
  * Como la real, [submit] exige antes de nada un firmante `G…` ([unsupportedSigner]): con un `C…`
  * devuelve el fallo de autorización sin mirar las respuestas cargadas y lo registra como [Refused].
+ *
+ * [transaction] (C2) lee una transacción por su hash: la que envió el kit de una wallet passkey.
+ * Contesta lo que cargue el test con [onTransaction] y la registra como [TransactionRead].
  */
 class FakeContractInvoker : ContractInvoker {
 
@@ -26,6 +29,9 @@ class FakeContractInvoker : ContractInvoker {
 
     data class EventsRead(val query: EventQuery) : Record
 
+    /** Una lectura de transacción por su hash. */
+    data class TransactionRead(val txHash: String) : Record
+
     val records = mutableListOf<Record>()
 
     /** Las llamadas a funciones, simuladas o enviadas, en orden (las rechazadas no salieron). */
@@ -36,6 +42,7 @@ class FakeContractInvoker : ContractInvoker {
                 is Submitted -> it.call
                 is Refused -> null
                 is EventsRead -> null
+                is TransactionRead -> null
             }
         }
 
@@ -50,6 +57,9 @@ class FakeContractInvoker : ContractInvoker {
 
     /** Respuesta a las lecturas de eventos. */
     var onEvents: ((EventQuery) -> ChainResult<EventSweep<ContractEvent>>)? = null
+
+    /** Respuesta a las lecturas de transacción por hash. */
+    var onTransaction: ((String) -> ChainResult<TxOutcome<SubmittedCall>>)? = null
 
     fun onSimulate(function: String, answer: (ContractCall) -> ChainResult<SCValXdr>) {
         simulations[function] = answer
@@ -83,6 +93,11 @@ class FakeContractInvoker : ContractInvoker {
         onEvents = { ChainResult.Ok(EventSweep(events, latestLedger, complete)) }
     }
 
+    /** La transacción del hash pedido entró en [ledger], con este valor de retorno y estos eventos. */
+    fun transactionConfirms(returnValue: SCValXdr, events: List<ContractEvent> = emptyList(), ledger: Long = LEDGER) {
+        onTransaction = { hash -> ChainResult.Ok(TxOutcome.Confirmed(SubmittedCall(returnValue, events), hash, ledger)) }
+    }
+
     override suspend fun simulate(call: ContractCall): ChainResult<SCValXdr> {
         records += Simulated(call)
         val answer = simulations[call.function] ?: anySimulation
@@ -112,6 +127,12 @@ class FakeContractInvoker : ContractInvoker {
         records += EventsRead(query)
         val answer = onEvents ?: throw AssertionError("la puerta falsa no tiene eventos cargados")
         return answer(query)
+    }
+
+    override suspend fun transaction(txHash: String): ChainResult<TxOutcome<SubmittedCall>> {
+        records += TransactionRead(txHash)
+        val answer = onTransaction ?: throw AssertionError("la puerta falsa no tiene respuesta para leer la transacción $txHash")
+        return answer(txHash)
     }
 
     companion object {

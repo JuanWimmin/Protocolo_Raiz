@@ -50,6 +50,9 @@ import kotlinx.coroutines.delay
  *   sobre y espera por hash hasta un veredicto.
  * - [events]: el barrido de `SorobanClient.executionEvents` (copiado): toda la retención del RPC,
  *   siguiendo el cursor hasta que deja de avanzar, con tope de páginas.
+ * - [transaction] (C2): `getTransaction` del hash que devolvió el kit de smart accounts, con las
+ *   mismas piezas que la espera de [submit]. El kit ya esperó el veredicto en su RPC; si este aún no
+ *   la conoce, se lee otra vez hasta [READ_POLLS] veces y después queda pendiente.
  *
  * Los eventos de una transacción enviada salen de `getTransaction`: el campo `events` (RPC 23 o
  * posterior, eventos de contrato por operación) y, si el RPC no lo trae, los metadatos de la
@@ -247,6 +250,33 @@ class SorobanContractInvoker internal constructor(
         ChainResult.Ok(EventSweep(events, latest, complete))
     }
 
+    override suspend fun transaction(txHash: String): ChainResult<TxOutcome<SubmittedCall>> {
+        if (!TX_HASH_FORMAT.matches(txHash)) {
+            return ChainResult.Failed(ChainFailure.Malformed("hash de transacción con otra forma: \"$txHash\""))
+        }
+        return guard("transaction $txHash") {
+            val server = connection().server
+            val verdict = try {
+                readVerdict(server, txHash)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                // Sin lectura no se sabe qué pasó con la transacción: nunca es un rechazo.
+                Log.w(TAG, "transaction: no se pudo leer $txHash (${e.javaClass.simpleName}: ${e.message})")
+                return ChainResult.Failed(ChainFailure.Network("no se pudo leer la transacción $txHash (${e.javaClass.simpleName})"))
+            }
+            if (verdict == null) {
+                Log.w(TAG, "transaction: el RPC aún no conoce $txHash")
+                return ChainResult.Ok(TxOutcome.Pending(txHash))
+            }
+            if (verdict.status == GetTransactionStatus.SUCCESS) {
+                ChainResult.Ok(confirmed(verdict, txHash))
+            } else {
+                ChainResult.Failed(failedTransaction(verdict, txHash))
+            }
+        }
+    }
+
     // ── Piezas ──────────────────────────────────────────────────────────────────────────────
 
     private class Connection(val server: SorobanServer, val network: Network)
@@ -335,6 +365,21 @@ class SorobanContractInvoker internal constructor(
             val networkNowSec = response?.latestLedgerCloseTime
             if (status == GetTransactionStatus.NOT_FOUND && networkNowSec != null && networkNowSec > validUntilSec) return response
             if (poll < AWAIT_POLLS - 1) delay(POLL_MS)
+        }
+        return null
+    }
+
+    /**
+     * Lee `getTransaction(hash)` de una transacción que otro envió y esperó (el kit de smart
+     * accounts): `SUCCESS` / `FAILED`, o `null` si tras [READ_POLLS] lecturas este RPC aún no la
+     * conoce. Un fallo de lectura, tras los reintentos de red, se lanza.
+     */
+    private suspend fun readVerdict(server: SorobanServer, txHash: String): GetTransactionResponse? {
+        repeat(READ_POLLS) { read ->
+            val response = withNetworkRetry { server.getTransaction(txHash) }
+            val status = response.status
+            if (status == GetTransactionStatus.SUCCESS || status == GetTransactionStatus.FAILED) return response
+            if (read < READ_POLLS - 1) delay(POLL_MS)
         }
         return null
     }
@@ -442,6 +487,12 @@ class SorobanContractInvoker internal constructor(
         const val SEND_RETRY_MS = 2_000L
         const val AWAIT_POLLS = 28
         const val POLL_MS = 2_500L
+
+        /** Lecturas de una transacción que el RPC aún no conoce, antes de darla por pendiente. */
+        const val READ_POLLS = 3
+
+        /** Un hash de transacción: 32 bytes en hexadecimal. */
+        private val TX_HASH_FORMAT = Regex("[0-9a-fA-F]{64}")
         const val EVENTS_LOOKBACK_LEDGERS = 8_000L
         const val EVENTS_LOOKBACK_FALLBACK = 600L
         const val EVENTS_RETENTION_MARGIN = 200L

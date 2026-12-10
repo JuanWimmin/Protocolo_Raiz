@@ -1,8 +1,10 @@
 package com.raiz.app.ui.pay
 
 import android.app.Activity
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -10,14 +12,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -34,39 +39,40 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.raiz.app.R
-import com.raiz.app.data.model.PaymentPreview
+import com.raiz.app.data.model.MerchantCategory
+import com.raiz.app.data.model.v2.PaymentReceipt
 import com.raiz.app.ui.components.RaizSuccessAnimation
 import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.resolve
 import com.raiz.app.ui.i18n.textRes
-import com.raiz.app.ui.i18n.toQuantity
-import com.raiz.app.ui.i18n.usdcNumber
 import com.raiz.app.ui.i18n.usdcText
 import com.raiz.app.ui.security.biometricConfirm
-import com.raiz.app.ui.util.StellarExpert
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGrayLight
 import com.raiz.app.ui.theme.RaizGreen
-import com.raiz.app.ui.theme.RaizPurple
 import com.raiz.app.ui.theme.RaizWhite
 import com.raiz.app.ui.theme.RaizYellow
+import com.raiz.app.ui.util.StellarExpert
 
 /**
- * Pantalla de pago. Recibe el merchant ya seleccionado (por ahora hardcoded
- * en el VM; futuro: vía deeplink/navegación desde QrScannerScreen).
+ * Pantalla de pago, contra el Pool v2 (C2). El comercio llega por la ruta (`merchant_address`, y el
+ * monto si viene del QR de una orden de cobro).
  *
- * Flow:
- *   1. Muestra merchant + monto + toggle Tip Barrio + total + puntos a ganar.
- *   2. Tap "Confirmar con huella" → llama SorobanClient.payMerchant.
- *   3. Muestra estado Success o Error.
+ * Flujo:
+ *   1. Comercio, interruptor del aporte (encendido por defecto) y desglose. El aporte y el total
+ *      salen de la simulación de `pay_merchant` con el estado del interruptor: la pantalla no
+ *      calcula nada, y sin una simulación válida no se puede confirmar.
+ *   2. "Confirmar pago": una cuenta G… firma por la puerta de C1; una wallet passkey, por el kit.
+ *   3. El recibo del evento `payment_v2` de la transacción; o el pago hecho sin recibo, o pendiente
+ *      (los dos con su enlace y sin invitar a pagar otra vez); o el error con su texto.
  */
 @Composable
 fun PayScreen(
@@ -78,7 +84,7 @@ fun PayScreen(
     // El Activity es necesario para que el Credential Manager pueda mostrar el
     // selector de passkey (WebAuthn). Se captura aquí (composable raíz del screen)
     // para pasarlo a la acción confirm() del ViewModel — patrón idéntico al de
-    // CreatePasskeyWalletScreen. En la rama clásica (KeyPair seed/demo) se ignora.
+    // CreatePasskeyWalletScreen. En la rama de cuenta G… se ignora.
     val context = LocalContext.current
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
@@ -96,20 +102,29 @@ fun PayScreen(
             }
             is PayUiState.Editing -> PayEditing(
                 state = s,
-                onToggleTip = viewModel::toggleTip,
-                // Pasamos el Activity al ViewModel; la rama passkey lo usa para WebAuthn,
-                // la rama clásica lo ignora (activity: Activity? = null en el ViewModel).
+                onToggleContribution = viewModel::toggleContribution,
+                onRetryQuote = viewModel::retryQuote,
                 onConfirm = { viewModel.confirm(context as? Activity) },
                 contentPadding = padding,
             )
-            is PayUiState.Success -> PaySuccess(
-                merchantName    = s.merchantName,
-                totalStroops    = s.totalStroops,
-                tipStroops      = s.tipStroops,
-                pointsEarned    = s.pointsEarned,
-                merchantAddress = s.merchantAddress,
-                onDone          = onDone,
-                contentPadding  = padding,
+            is PayUiState.Paid -> PayPaid(
+                state = s,
+                onDone = onDone,
+                contentPadding = padding,
+            )
+            is PayUiState.PaidWithoutReceipt -> PayUnconfirmed(
+                title = R.string.pay_no_receipt_title,
+                message = R.string.pay_no_receipt_message,
+                txHash = s.txHash,
+                onDone = onDone,
+                contentPadding = padding,
+            )
+            is PayUiState.Pending -> PayUnconfirmed(
+                title = R.string.pay_pending_title,
+                message = R.string.pay_pending_message,
+                txHash = s.txHash,
+                onDone = onDone,
+                contentPadding = padding,
             )
             is PayUiState.Error -> PayError(
                 text = s.text,
@@ -123,11 +138,11 @@ fun PayScreen(
 @Composable
 private fun PayEditing(
     state: PayUiState.Editing,
-    onToggleTip: () -> Unit,
+    onToggleContribution: () -> Unit,
+    onRetryQuote: () -> Unit,
     onConfirm: () -> Unit,
     contentPadding: PaddingValues,
 ) {
-    val preview = state.preview
     val activity = LocalContext.current as? FragmentActivity
     // El aviso biométrico se abre desde onClick, fuera de la composición: sus textos se leen aquí.
     val biometricTitle = stringResource(R.string.pay_editing_biometric_title)
@@ -145,21 +160,20 @@ private fun PayEditing(
             color = RaizBlack,
         )
 
-        MerchantCard(preview = preview)
+        MerchantCard(name = state.merchantName, address = state.merchantAddress, category = state.category)
 
         // Banner amarillo cuando el monto viene fijo desde el QR del comerciante
         if (state.esOrdenDeCobro) {
-            OrdenDeCobroBanner(amountStroops = preview.baseAmountStroops)
+            OrdenDeCobroBanner(amountStroops = state.price)
         }
 
-        TipToggle(
-            enabled = state.tipEnabled,
-            pointsToEarn = preview.pointsToEarn,
-            tipStroops = preview.tipStroops,
-            onToggle = onToggleTip,
+        ContributionToggle(
+            on = state.contribute,
+            enabled = !state.submitting,
+            onToggle = onToggleContribution,
         )
 
-        Breakdown(preview = preview)
+        Breakdown(state = state, onRetryQuote = onRetryQuote)
 
         Spacer(modifier = Modifier.weight(1f))
 
@@ -176,7 +190,8 @@ private fun PayEditing(
                     onConfirm()
                 }
             },
-            enabled = !state.submitting,
+            // Sin la simulación del estado actual del interruptor no se puede autorizar.
+            enabled = state.canConfirm,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp),
@@ -210,7 +225,7 @@ private fun PayEditing(
 }
 
 @Composable
-private fun MerchantCard(preview: PaymentPreview) {
+private fun MerchantCard(name: String, address: String, category: MerchantCategory) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -219,70 +234,51 @@ private fun MerchantCard(preview: PaymentPreview) {
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = preview.merchant.name,
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = RaizBlack,
-                modifier = Modifier.weight(1f),
-            )
-            if (preview.merchant.verified) {
-                Icon(
-                    imageVector = Icons.Outlined.Verified,
-                    contentDescription = stringResource(R.string.pay_editing_verified),
-                    tint = RaizGreen,
-                )
-            }
-        }
+        // En v2 el nombre es opcional: sin él, la dirección abreviada.
         Text(
-            text = stringResource(preview.merchant.category.textRes()),
+            text = name.ifBlank { shortAddress(address) },
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = RaizBlack,
+        )
+        Text(
+            text = stringResource(category.textRes()),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.6f),
         )
     }
 }
 
+/** El interruptor del aporte. Lo que aporta, en el desglose: lo devuelve el contrato. */
 @Composable
-private fun TipToggle(
+private fun ContributionToggle(
+    on: Boolean,
     enabled: Boolean,
-    pointsToEarn: Long,
-    tipStroops: Long,
     onToggle: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(if (enabled) RaizGreen.copy(alpha = 0.1f) else RaizWhite)
+            .background(if (on) RaizGreen.copy(alpha = 0.1f) else RaizWhite)
             .padding(20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            // P8.2: el label del toggle deja claro que el 2% se SUMA al monto
-            // del comercio — no se descuenta de él. Es aditivo.
             Text(
-                text = stringResource(R.string.pay_editing_tip_toggle),
+                text = stringResource(R.string.pay_editing_contribution_toggle),
                 style = MaterialTheme.typography.labelLarge,
                 color = RaizBlack,
             )
             Text(
-                // El aporte con sus tres decimales fijos (0.100), como hasta ahora.
-                text = if (enabled)
-                    pluralStringResource(
-                        R.plurals.pay_editing_tip_summary,
-                        pointsToEarn.toQuantity(),
-                        pointsToEarn,
-                        usdcNumber(tipStroops, minDecimals = 3),
-                    )
-                else
-                    stringResource(R.string.pay_editing_tip_off),
+                text = stringResource(if (on) R.string.pay_editing_contribution_on else R.string.pay_editing_contribution_off),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.6f),
             )
         }
         Switch(
-            checked = enabled,
+            checked = on,
             onCheckedChange = { onToggle() },
+            enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = RaizWhite,
                 checkedTrackColor = RaizGreen,
@@ -293,8 +289,14 @@ private fun TipToggle(
     }
 }
 
+/**
+ * Precio, aporte y total. El aporte y el total son los de la simulación del estado actual del
+ * interruptor; mientras no la hay, un guion, y debajo lo que pasa con ella.
+ */
 @Composable
-private fun Breakdown(preview: PaymentPreview) {
+private fun Breakdown(state: PayUiState.Editing, onRetryQuote: () -> Unit) {
+    val contribution = state.contribution
+    val total = state.total
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -303,17 +305,53 @@ private fun Breakdown(preview: PaymentPreview) {
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // P8.2: "Al comercio" deja inequívoco que el merchant recibe ese importe
-        // y el tip es ADICIONAL, no descontado. Total = Al comercio + Tip barrio.
-        BreakdownRow(stringResource(R.string.pay_editing_to_merchant), usdcText(preview.baseAmountStroops))
-        if (preview.tipBps > 0) {
-            BreakdownRow(stringResource(R.string.pay_editing_tip_row), usdcText(preview.tipStroops), accent = RaizGreen)
-        }
+        // "Al comercio" deja inequívoco que el comercio recibe el precio y el aporte es ADICIONAL.
+        BreakdownRow(stringResource(R.string.pay_editing_to_merchant), usdcText(state.price))
+        BreakdownRow(
+            label = stringResource(R.string.pay_editing_contribution_row),
+            value = if (contribution != null) usdcText(contribution) else NO_VALUE,
+            accent = RaizGreen,
+        )
         BreakdownRow(
             label = stringResource(R.string.pay_editing_total),
-            value = usdcText(preview.totalStroops),
+            value = if (total != null) usdcText(total) else NO_VALUE,
             bold = true,
         )
+        when (val quote = state.quote) {
+            QuoteState.Quoting -> Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(
+                    color = RaizGreen,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(14.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.pay_editing_quoting),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = RaizBlack.copy(alpha = 0.6f),
+                )
+            }
+            is QuoteState.Failed -> Column {
+                Text(
+                    text = quote.text.resolve(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = RaizBlack.copy(alpha = 0.7f),
+                )
+                Text(
+                    text = stringResource(R.string.pay_editing_quote_required),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = RaizBlack.copy(alpha = 0.6f),
+                )
+                TextButton(onClick = onRetryQuote, enabled = !state.submitting) {
+                    Text(
+                        text = stringResource(R.string.pay_editing_quote_retry),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = RaizGreen,
+                    )
+                }
+            }
+            is QuoteState.Ready -> Unit
+        }
     }
 }
 
@@ -322,7 +360,7 @@ private fun BreakdownRow(
     label: String,
     value: String,
     bold: Boolean = false,
-    accent: androidx.compose.ui.graphics.Color = RaizBlack,
+    accent: Color = RaizBlack,
 ) {
     Row(modifier = Modifier.fillMaxWidth()) {
         Text(
@@ -345,7 +383,7 @@ private fun BreakdownRow(
 
 /**
  * Banner amarillo que indica que el monto viene pre-definido en la orden de cobro
- * generada por el comerciante. Aparece entre la card del merchant y el toggle de tip.
+ * generada por el comerciante. Aparece entre la card del merchant y el interruptor del aporte.
  */
 @Composable
 private fun OrdenDeCobroBanner(amountStroops: Long) {
@@ -379,82 +417,150 @@ private fun OrdenDeCobroBanner(amountStroops: Long) {
 }
 
 /**
- * Estado de éxito del pago con animación nativa RAÍZ.
- *
- * Delega el checkmark animado y la cápsula "Tip Barrio" a [RaizSuccessAnimation].
- * Añade los puntos ganados (color púrpura), un enlace a Stellar Expert para ver
- * el comercio on-chain y el botón de retorno al inicio.
+ * Pago hecho, con la animación nativa RAÍZ y el recibo del evento `payment_v2`: precio, aporte, si
+ * el interruptor estuvo encendido, comercio, territorio y el enlace a la transacción. Si el recibo
+ * no cabe en la pantalla, se desplaza; si cabe, queda como antes, centrado sobre el botón.
  */
 @Composable
-private fun PaySuccess(
-    merchantName: String,
-    totalStroops: Long,
-    tipStroops: Long,
-    pointsEarned: Long,
-    merchantAddress: String,
+private fun PayPaid(
+    state: PayUiState.Paid,
     onDone: () -> Unit,
     contentPadding: PaddingValues,
 ) {
     val context = LocalContext.current
+    val receipt = state.receipt
+    val merchant = state.merchantName.ifBlank { shortAddress(receipt.merchant) }
+    val territory = state.territoryName ?: shortId(receipt.territoryId)
 
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(contentPadding),
+    ) {
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight)
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(modifier = Modifier.weight(1f))
+
+            // Animación principal: círculo + check + texto + cápsula del aporte, si lo hubo.
+            RaizSuccessAnimation(
+                titulo = stringResource(R.string.pay_success_title),
+                subtitulo = stringResource(R.string.pay_success_subtitle, usdcText(state.total), merchant),
+                tipBarrioUsdc = if (receipt.contribution > 0L) usdcText(receipt.contribution) else null,
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+            ReceiptCard(receipt = receipt, merchant = merchant, territory = territory)
+
+            Spacer(modifier = Modifier.height(8.dp))
+            TransactionLink(txHash = receipt.txHash, onOpen = { StellarExpert.open(context, it) })
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            Button(
+                onClick = onDone,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = RaizGreen,
+                    contentColor = RaizWhite,
+                ),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Text(stringResource(R.string.pay_success_done), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReceiptCard(receipt: PaymentReceipt, merchant: String, territory: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(RaizWhite)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.pay_success_receipt_title),
+            style = MaterialTheme.typography.labelLarge,
+            color = RaizBlack,
+        )
+        BreakdownRow(stringResource(R.string.pay_success_price), usdcText(receipt.price))
+        BreakdownRow(stringResource(R.string.pay_success_contribution), usdcText(receipt.contribution), accent = RaizGreen)
+        BreakdownRow(
+            label = stringResource(R.string.pay_success_switch),
+            value = stringResource(if (receipt.contribute) R.string.pay_success_switch_on else R.string.pay_success_switch_off),
+        )
+        BreakdownRow(stringResource(R.string.pay_success_merchant), merchant)
+        BreakdownRow(stringResource(R.string.pay_success_territory), territory)
+    }
+}
+
+/** El enlace a la transacción en el explorador de testnet que ya usa la app. */
+@Composable
+private fun TransactionLink(txHash: String, onOpen: (String) -> Unit) {
+    TextButton(onClick = { onOpen(StellarExpert.txUrl(txHash)) }) {
+        Icon(
+            imageVector = Icons.Outlined.OpenInNew,
+            contentDescription = null,
+            modifier = Modifier
+                .padding(end = 6.dp)
+                .size(16.dp),
+            tint = RaizGreen,
+        )
+        Text(
+            text = stringResource(R.string.pay_success_view_tx),
+            style = MaterialTheme.typography.bodyMedium,
+            color = RaizGreen,
+        )
+    }
+}
+
+/**
+ * La transacción salió y no hay recibo: entró pero no se pudo leer, o la red aún no la confirma.
+ * El pago está hecho o en camino; la pantalla lo dice, enlaza la transacción y no ofrece pagar.
+ */
+@Composable
+private fun PayUnconfirmed(
+    @StringRes title: Int,
+    @StringRes message: Int,
+    txHash: String,
+    onDone: () -> Unit,
+    contentPadding: PaddingValues,
+) {
+    val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(contentPadding)
-            .padding(horizontal = 24.dp, vertical = 16.dp),
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(modifier = Modifier.weight(1f))
-
-        // Animación principal: círculo + check + texto + cápsula barrio
-        RaizSuccessAnimation(
-            titulo = stringResource(R.string.pay_success_title),
-            subtitulo = stringResource(R.string.pay_success_subtitle, usdcText(totalStroops), merchantName),
-            // Solo muestra la cápsula si el Tip Barrio estaba activado
-            tipBarrioUsdc = if (tipStroops > 0L) usdcText(tipStroops) else null,
+        Text(
+            text = stringResource(title),
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+            color = RaizBlack,
         )
-
-        // Puntos ganados — aparece bajo la animación solo si hay tip activo
-        if (pointsEarned > 0L) {
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = pluralStringResource(R.plurals.pay_success_points, pointsEarned.toQuantity(), pointsEarned),
-                style = MaterialTheme.typography.headlineMedium,
-                color = RaizPurple,
-            )
-        }
-
-        // Enlace al comercio en Stellar Expert — affordance de verificación on-chain
-        if (merchantAddress.isNotBlank()) {
-            Spacer(modifier = Modifier.height(8.dp))
-            TextButton(
-                onClick = {
-                    StellarExpert.open(context, StellarExpert.addressUrl(merchantAddress))
-                },
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.OpenInNew,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .padding(end = 6.dp)
-                        .size(16.dp),
-                    tint = RaizGreen,
-                )
-                Text(
-                    text = stringResource(R.string.pay_success_view_merchant),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = RaizGreen,
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.weight(1f))
-
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = stringResource(message),
+            style = MaterialTheme.typography.bodyMedium,
+            color = RaizBlack.copy(alpha = 0.7f),
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        TransactionLink(txHash = txHash, onOpen = { StellarExpert.open(context, it) })
+        Spacer(modifier = Modifier.height(24.dp))
         Button(
             onClick = onDone,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = RaizGreen,
                 contentColor = RaizWhite,
@@ -504,3 +610,13 @@ private fun PayError(
         }
     }
 }
+
+/** Un monto que aún no se conoce: sin simulación válida no hay aporte ni total que mostrar. */
+private const val NO_VALUE = "—"
+
+/** Una dirección de Stellar abreviada, como en las demás pantallas: `GABC1234…XYZ789`. */
+private fun shortAddress(address: String): String =
+    if (address.length <= 14) address else "${address.take(8)}…${address.takeLast(6)}"
+
+/** Un identificador de territorio (64 hexadecimales) abreviado, cuando no se pudo leer su nombre. */
+private fun shortId(id: String): String = if (id.length <= 8) id else "${id.take(8)}…"

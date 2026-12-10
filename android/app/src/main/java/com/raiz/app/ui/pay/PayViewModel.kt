@@ -6,19 +6,18 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.raiz.app.R
-import com.raiz.app.data.model.Merchant
+import com.raiz.app.data.chain.PoolClient
+import com.raiz.app.data.chain.TxOutcome
 import com.raiz.app.data.model.MerchantCategory
-import com.raiz.app.data.model.PaymentPreview
-import com.raiz.app.data.model.RaizConstants
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
-import com.raiz.app.data.security.AppLock
-import com.raiz.app.data.stellar.PasskeyWalletManager
-import com.raiz.app.data.stellar.SorobanClient
-import com.raiz.app.data.stellar.WalletManager
+import com.raiz.app.data.model.v2.PaymentQuote
+import com.raiz.app.data.model.v2.PaymentReceipt
+import com.raiz.app.data.model.v2.PaymentResult
 import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,194 +27,265 @@ import javax.inject.Inject
 
 sealed interface PayUiState {
     data object Loading : PayUiState
+
+    /**
+     * Antes de pagar. El aporte y el total que se muestran son los de [validQuote]: la simulación de
+     * `pay_merchant` con este precio, este interruptor y este comercio. La pantalla no calcula nada.
+     */
     data class Editing(
-        val preview: PaymentPreview,
-        val tipEnabled: Boolean,
-        val submitting: Boolean,
+        val merchantName: String,
+        val merchantAddress: String,
+        val category: MerchantCategory,
+        val price: Long,
+        /** El interruptor del aporte: encendido por defecto. */
+        val contribute: Boolean,
+        val quote: QuoteState,
+        val submitting: Boolean = false,
         /** Si true, confirmar el pago exige biometría/PIN (lock activado). */
         val requireBiometric: Boolean = false,
         /** Si true, el monto vino pre-llenado desde un QR de orden de cobro. */
         val esOrdenDeCobro: Boolean = false,
-    ) : PayUiState
-    data class Success(
+    ) : PayUiState {
+        /** La simulación del estado actual; `null` mientras no la hay o si es de otro estado. */
+        val validQuote: PaymentQuote?
+            get() = (quote as? QuoteState.Ready)?.quote
+                ?.takeIf { it.price == price && it.contribute == contribute && it.merchant == merchantAddress }
+
+        /** El aporte que devolvió el contrato. */
+        val contribution: Long? get() = validQuote?.contribution
+
+        /** Lo que saldrá de la wallet: el precio más ese aporte. */
+        val total: Long? get() = validQuote?.total
+
+        /** Sin simulación válida no se puede autorizar. */
+        val canConfirm: Boolean get() = validQuote != null && !submitting
+    }
+
+    /** Pago hecho, con el recibo del evento `payment_v2` de la transacción. */
+    data class Paid(
+        val receipt: PaymentReceipt,
+        /** Precio + aporte del recibo. */
+        val total: Long,
         val merchantName: String,
-        val totalStroops: Long,
-        val pointsEarned: Long,
-        /** Stroops del Tip Barrio; 0 si el tip estaba desactivado al confirmar. */
-        val tipStroops: Long = 0L,
-        /** Dirección G… o C… del comercio — para el link a Stellar Expert en la pantalla de éxito. */
-        val merchantAddress: String = "",
+        /** El nombre del territorio del recibo; `null` mientras no se lee o si no se pudo leer. */
+        val territoryName: String?,
     ) : PayUiState
+
+    /** La transacción entró, pero su recibo no se pudo leer. El pago está hecho: no se repite. */
+    data class PaidWithoutReceipt(val txHash: String) : PayUiState
+
+    /** La transacción salió y no hay veredicto: puede entrar todavía. No se repite. */
+    data class Pending(val txHash: String) : PayUiState
+
     /**
-     * El pago no se hizo. [text] es lo que se muestra: por defecto, el texto del código. El
-     * `message` técnico del error no llega aquí; queda en el registro.
+     * El pago no se hizo o no se puede empezar. [text] es lo que se muestra: por defecto, el texto
+     * del código. El `message` técnico del error no llega aquí; queda en el registro.
      */
     data class Error(val code: RaizErrorCode, val text: UiText = code.toUiText()) : PayUiState
 }
 
+/** La simulación de `pay_merchant` que da el aporte antes de autorizar. */
+sealed interface QuoteState {
+    data object Quoting : QuoteState
+
+    data class Ready(val quote: PaymentQuote) : QuoteState
+
+    data class Failed(val code: RaizErrorCode, val text: UiText = code.toUiText()) : QuoteState
+}
+
+/**
+ * El pago v2 (C2): el comercio y el pagador, la simulación de `pay_merchant` con el interruptor del
+ * aporte, el pago y su recibo. El aporte nunca se calcula aquí: es el que devuelve el contrato, en la
+ * simulación y en el evento. Una cuenta `G…` firma por la puerta de C1; una wallet passkey paga por
+ * el kit de smart accounts, con su `C…` como `payer`.
+ */
 @HiltViewModel
 class PayViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val walletManager: WalletManager,
-    private val sorobanClient: SorobanClient,
-    private val appLock: AppLock,
-    private val passkeyWalletManager: PasskeyWalletManager,
+    private val pool: PoolClient,
+    private val wallet: PayerWallet,
 ) : ViewModel() {
 
-    // address del merchant, vía nav arg `merchant_address`. Si está vacío
-    // usamos el merchant demo (Cafe Don Aurelio) para compat con flow viejo.
-    private val merchantAddress: String =
-        savedStateHandle.get<String>("merchant_address").orEmpty().ifBlank { DEMO_MERCHANT_ADDR }
+    // Dirección del comercio, vía nav arg `merchant_address`.
+    private val merchantAddress: String = savedStateHandle.get<String>(ARG_MERCHANT).orEmpty()
 
     // Monto pre-llenado desde el QR de orden de cobro (stroops).
     // 0 = no vino monto en la URL → usar el default de 5 USDC.
-    private val prefilledAmountStroops: Long =
-        savedStateHandle.get<Long>("amount_stroops")?.takeIf { it > 0L } ?: 0L
+    private val prefilledPrice: Long = savedStateHandle.get<Long>(ARG_AMOUNT)?.takeIf { it > 0L } ?: 0L
 
-    private val defaultAmountStroops: Long =
-        if (prefilledAmountStroops > 0L) prefilledAmountStroops else 50_000_000L  // 5 USDC demo
+    private val price: Long = if (prefilledPrice > 0L) prefilledPrice else DEFAULT_PRICE
 
     private val _state = MutableStateFlow<PayUiState>(PayUiState.Loading)
     val state: StateFlow<PayUiState> = _state.asStateFlow()
 
+    private var payer: Payer? = null
+    private var quoteJob: Job? = null
+
     init {
-        loadMerchant()
+        load()
     }
 
-    private fun loadMerchant() {
+    private fun load() {
         viewModelScope.launch {
-            // Fast-path para el demo merchant (sin round-trip): valores conocidos.
-            if (merchantAddress == DEMO_MERCHANT_ADDR) {
-                _state.value = stateFor(demoMerchant)
+            val merchant = when (val loaded = pool.getMerchant(merchantAddress)) {
+                is RaizResult.Success -> loaded.data
+                is RaizResult.Error -> {
+                    Log.w(TAG, "pago: no se pudo cargar el comercio $merchantAddress: ${loaded.code} (${loaded.message})")
+                    _state.value = PayUiState.Error(loaded.code)
+                    return@launch
+                }
+            }
+            val payer = wallet.payer()
+            if (payer == null) {
+                _state.value = PayUiState.Error(RaizErrorCode.UNAUTHORIZED, UiText.Resource(R.string.pay_error_no_wallet))
                 return@launch
             }
-            Log.i(TAG, "Cargando merchant: $merchantAddress")
-            when (val r = sorobanClient.getMerchant(merchantAddress)) {
-                is RaizResult.Success -> _state.value = stateFor(r.data)
-                is RaizResult.Error -> {
-                    Log.e(TAG, "No se pudo cargar el comercio: ${r.code} — ${r.message}")
-                    _state.value = PayUiState.Error(r.code)
+            this@PayViewModel.payer = payer
+            _state.value = PayUiState.Editing(
+                merchantName = merchant.name,
+                merchantAddress = merchantAddress,
+                category = MerchantCategory.fromSymbol(merchant.category),
+                price = price,
+                contribute = true,
+                quote = QuoteState.Quoting,
+                requireBiometric = wallet.requiresUnlock(),
+                esOrdenDeCobro = prefilledPrice > 0L,
+            )
+            quote()
+        }
+    }
+
+    /**
+     * Simula `pay_merchant` con el estado actual (precio e interruptor) y la dirección del pagador,
+     * `G…` o `C…`. Una simulación anterior se cancela: su respuesta ya no es la de la pantalla.
+     */
+    private fun quote() {
+        val editing = _state.value as? PayUiState.Editing ?: return
+        val payer = payer ?: return
+        quoteJob?.cancel()
+        _state.value = editing.copy(quote = QuoteState.Quoting)
+        val price = editing.price
+        val contribute = editing.contribute
+        quoteJob = viewModelScope.launch {
+            val result = pool.quotePayMerchant(payer.address, merchantAddress, price, contribute)
+            if (result is RaizResult.Error) {
+                Log.w(TAG, "pago: la simulación de pay_merchant falló: ${result.code} (${result.message})")
+            }
+            _state.update { current ->
+                // Solo la respuesta del estado que se simuló; si cambió entretanto, se descarta.
+                if (current !is PayUiState.Editing || current.price != price || current.contribute != contribute) {
+                    current
+                } else {
+                    when (result) {
+                        is RaizResult.Success -> current.copy(quote = QuoteState.Ready(result.data))
+                        is RaizResult.Error -> current.copy(quote = QuoteState.Failed(result.code))
+                    }
                 }
             }
         }
     }
 
-    private fun stateFor(m: Merchant): PayUiState.Editing = PayUiState.Editing(
-        preview = PaymentPreview(m, defaultAmountStroops, RaizConstants.DEFAULT_TIP_BPS),
-        tipEnabled = true,
-        submitting = false,
-        requireBiometric = appLock.isActive(),
-        esOrdenDeCobro = prefilledAmountStroops > 0L,
-    )
+    /** Cambia el interruptor del aporte y vuelve a simular. No mientras se envía el pago. */
+    fun toggleContribution() {
+        val editing = _state.value as? PayUiState.Editing ?: return
+        if (editing.submitting) return
+        _state.value = editing.copy(contribute = !editing.contribute)
+        quote()
+    }
 
-    fun toggleTip() {
-        _state.update { current ->
-            if (current is PayUiState.Editing) {
-                val newTipBps = if (current.tipEnabled) 0 else RaizConstants.DEFAULT_TIP_BPS
-                current.copy(
-                    preview = current.preview.copy(tipBps = newTipBps),
-                    tipEnabled = !current.tipEnabled,
-                )
-            } else {
-                current
+    /** Vuelve a simular tras una simulación fallida. */
+    fun retryQuote() {
+        val editing = _state.value as? PayUiState.Editing ?: return
+        if (editing.submitting || editing.quote !is QuoteState.Failed) return
+        quote()
+    }
+
+    /**
+     * Paga con el estado de la simulación válida: sin ella no hace nada. El [activity] es obligatorio
+     * para la wallet passkey (el Credential Manager necesita un Activity para pedir la passkey); sin
+     * él, o sin el kit de su cuenta, el pago no sale y nunca se firma con otra clave. Una cuenta `G…`
+     * lo ignora.
+     */
+    fun confirm(activity: Activity? = null) {
+        val editing = _state.value as? PayUiState.Editing ?: return
+        val quote = editing.validQuote ?: return
+        if (editing.submitting) return
+        val payer = payer ?: return
+        _state.value = editing.copy(submitting = true)
+
+        viewModelScope.launch {
+            val result = when (payer) {
+                is Payer.Account -> pool.payMerchant(payer.signer, merchantAddress, quote.price, quote.contribute)
+                is Payer.SmartAccount -> {
+                    val kit = payer.caller(activity)?.takeIf { it.accountId == payer.address }
+                    if (kit == null) {
+                        Log.w(TAG, "pago con passkey: no hay kit para ${payer.address} (Activity: ${activity != null})")
+                        _state.value = PayUiState.Error(RaizErrorCode.UNAUTHORIZED)
+                        return@launch
+                    }
+                    pool.payMerchant(kit, merchantAddress, quote.price, quote.contribute)
+                }
+            }
+            when (result) {
+                is RaizResult.Error -> {
+                    Log.w(TAG, "pago: no se completó: ${result.code} (${result.message})")
+                    _state.value = PayUiState.Error(result.code)
+                }
+                is RaizResult.Success -> settle(result.data, editing.merchantName)
+            }
+        }
+    }
+
+    /** El resultado de un pago que salió: con recibo, sin recibo o pendiente. Ninguno se repite. */
+    private fun settle(outcome: TxOutcome<PaymentResult>, merchantName: String) {
+        when (outcome) {
+            is TxOutcome.Confirmed -> {
+                val receipt = outcome.value.receipt
+                val total = receipt?.let { PoolClient.totalOf(it.price, it.contribution) }
+                if (receipt == null || total == null) {
+                    Log.w(TAG, "pago: ${outcome.txHash} confirmado sin recibo legible")
+                    _state.value = PayUiState.PaidWithoutReceipt(outcome.txHash)
+                } else {
+                    _state.value = PayUiState.Paid(receipt, total, merchantName, territoryName = null)
+                    nameTerritory(receipt)
+                }
+            }
+            is TxOutcome.ConfirmedUnreadable -> {
+                Log.w(TAG, "pago: ${outcome.txHash} confirmado, sin valor legible")
+                _state.value = PayUiState.PaidWithoutReceipt(outcome.txHash)
+            }
+            is TxOutcome.Pending -> {
+                Log.w(TAG, "pago: ${outcome.txHash} enviado sin veredicto")
+                _state.value = PayUiState.Pending(outcome.txHash)
             }
         }
     }
 
     /**
-     * Confirma el pago. El [activity] es obligatorio para la rama passkey
-     * (Credential Manager necesita un Activity para mostrar WebAuthn).
-     * En la rama clásica (KeyPair seed/demo) se ignora.
+     * El nombre del territorio del recibo, leído después de mostrarlo: el pago ya está hecho y no
+     * espera a esta lectura. Si falla, el recibo se queda con el identificador.
      */
-    fun confirm(activity: Activity? = null) {
-        val editing = _state.value as? PayUiState.Editing ?: return
-        if (editing.submitting) return
-
-        _state.update { editing.copy(submitting = true) }
-
+    private fun nameTerritory(receipt: PaymentReceipt) {
         viewModelScope.launch {
-            // Rama passkey: el smart account C... firma la llamada pay_merchant vía WebAuthn.
-            // Incluye sub-auth para SAC.transfer en una sola ceremonia passkey.
-            if (walletManager.isPasskeyWallet() && activity != null) {
-                Log.i(
-                    TAG,
-                    "Pago passkey: ${editing.preview.baseAmountUsdc} USDC " +
-                    "tip=${editing.preview.tipBps}bps a ${editing.preview.merchant.name}",
-                )
-                val result = passkeyWalletManager.payMerchantWithPasskey(
-                    activity        = activity,
-                    merchantAddress = editing.preview.merchant.address,
-                    amountStroops   = editing.preview.baseAmountStroops,
-                    tipBps          = editing.preview.tipBps,
-                )
-                when (result) {
-                    is RaizResult.Success -> {
-                        Log.i(TAG, "Pago passkey OK")
-                        _state.value = PayUiState.Success(
-                            merchantName    = editing.preview.merchant.name,
-                            totalStroops    = editing.preview.totalStroops,
-                            pointsEarned    = editing.preview.pointsToEarn,
-                            tipStroops      = editing.preview.tipStroops,
-                            merchantAddress = editing.preview.merchant.address,
-                        )
-                    }
-                    is RaizResult.Error -> {
-                        Log.e(TAG, "Pago passkey falló: ${result.code} — ${result.message}")
-                        _state.value = PayUiState.Error(result.code)
-                    }
-                }
-                return@launch
-            }
-
-            // Rama clásica: firma con KeyPair ed25519 (seed BIP-39 o demo).
-            val keyPair = walletManager.currentKeyPair()
-            if (keyPair == null) {
-                _state.value = PayUiState.Error(
-                    RaizErrorCode.UNAUTHORIZED,
-                    UiText.Resource(R.string.pay_error_no_wallet),
-                )
-                return@launch
-            }
-
-            Log.i(TAG, "Pagando ${editing.preview.baseAmountUsdc} USDC tip=${editing.preview.tipBps}bps a ${editing.preview.merchant.name}")
-            val result = sorobanClient.payMerchant(
-                tourist = keyPair,
-                merchantAddress = editing.preview.merchant.address,
-                amountStroops = editing.preview.baseAmountStroops,
-                tipBps = editing.preview.tipBps,
-            )
-            when (result) {
-                is RaizResult.Success -> {
-                    Log.i(TAG, "Pago OK")
-                    _state.value = PayUiState.Success(
-                        merchantName    = editing.preview.merchant.name,
-                        totalStroops    = editing.preview.totalStroops,
-                        pointsEarned    = editing.preview.pointsToEarn,
-                        tipStroops      = editing.preview.tipStroops,
-                        merchantAddress = editing.preview.merchant.address,
-                    )
-                }
+            val name = when (val territory = pool.getTerritory(receipt.territoryId)) {
+                is RaizResult.Success -> territory.data.name.ifBlank { null }
                 is RaizResult.Error -> {
-                    Log.e(TAG, "Pago falló: ${result.code} — ${result.message}")
-                    _state.value = PayUiState.Error(result.code)
+                    Log.w(TAG, "pago: no se pudo leer el territorio ${receipt.territoryId}: ${territory.code}")
+                    null
                 }
+            } ?: return@launch
+            _state.update { current ->
+                if (current is PayUiState.Paid && current.receipt == receipt) current.copy(territoryName = name) else current
             }
         }
     }
 
     private companion object {
         const val TAG = "RAIZ"
-        const val DEMO_MERCHANT_ADDR = "GA7CDZDQJVKUQGMY5ZCTYOCDOXIWEDRPE5YAGHGJZOB4QM6WMUVE4TSN"
-        // Nombre propio del comercio de demostración: es un dato, no se traduce.
-        const val DEMO_MERCHANT_NAME = "Cafe Don Aurelio"
-        val demoMerchant = Merchant(
-            address = DEMO_MERCHANT_ADDR,
-            name = DEMO_MERCHANT_NAME,
-            barrioId = "ce47120000000000000000000000000000000000000000000000000000000001",
-            verified = true,
-            latE6 = 10_422_100,
-            lngE6 = -75_547_800,
-            category = MerchantCategory.CAFE,
-        )
+        const val ARG_MERCHANT = "merchant_address"
+        const val ARG_AMOUNT = "amount_stroops"
+
+        /** Sin monto en la ruta: 5 USDC, como hasta ahora. */
+        const val DEFAULT_PRICE = 50_000_000L
     }
 }

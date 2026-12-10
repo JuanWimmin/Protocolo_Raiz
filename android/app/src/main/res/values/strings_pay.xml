@@ -4,36 +4,48 @@
     <!-- Mientras se carga el comercio. -->
     <string name="pay_loading_message">Loading merchant…</string>
 
-    <!-- Antes de pagar: comercio, aporte, desglose y confirmación. -->
+    <!-- Antes de pagar: comercio, interruptor del aporte, desglose y confirmación. -->
     <string name="pay_editing_title">Pay</string>
-    <!-- Descripción del icono de comercio verificado, para lectores de pantalla. -->
-    <string name="pay_editing_verified">Verified</string>
     <!-- Aviso de que el monto viene fijado en el QR que generó el comercio. -->
     <string name="pay_editing_request_title">Payment request</string>
-    <string name="pay_editing_tip_toggle">Contribute 2% to the territory</string>
-    <!-- %1$d: puntos que se ganan; %2$s: el aporte, ya formateado. -->
-    <plurals name="pay_editing_tip_summary">
-        <item quantity="one">You earn %1$d point · +%2$s USDC to the fund</item>
-        <item quantity="other">You earn %1$d points · +%2$s USDC to the fund</item>
-    </plurals>
-    <string name="pay_editing_tip_off">No contribution</string>
+    <string name="pay_editing_contribution_toggle">Contribute to the territory</string>
+    <!-- Estado del interruptor. El aporte lo calcula el contrato y sale en el desglose. -->
+    <string name="pay_editing_contribution_on">On · it is added to what you pay</string>
+    <string name="pay_editing_contribution_off">Off · no contribution</string>
     <string name="pay_editing_to_merchant">To the merchant</string>
-    <string name="pay_editing_tip_row">Contribution (2%)</string>
+    <string name="pay_editing_contribution_row">Contribution</string>
     <string name="pay_editing_total">Total to pay</string>
+    <!-- Mientras se simula el pago para conocer el aporte que devuelve el contrato. -->
+    <string name="pay_editing_quoting">Asking the contract for the contribution…</string>
+    <!-- Bajo el error de la simulación: sin ella no se puede confirmar. -->
+    <string name="pay_editing_quote_required">The payment can be authorized once the contract returns the contribution.</string>
+    <string name="pay_editing_quote_retry">Try again</string>
     <string name="pay_editing_confirm">Confirm payment</string>
     <string name="pay_editing_biometric_title">Confirm payment</string>
     <string name="pay_editing_biometric_subtitle">Authorize with fingerprint, face or PIN</string>
 
-    <!-- Pago hecho. -->
+    <!-- Pago hecho, con el recibo del evento payment_v2 de la transacción. -->
     <string name="pay_success_title">Payment successful!</string>
     <!-- %1$s: el total con su unidad; %2$s: el nombre del comercio. -->
     <string name="pay_success_subtitle">%1$s to %2$s</string>
-    <plurals name="pay_success_points">
-        <item quantity="one">+%1$d point</item>
-        <item quantity="other">+%1$d points</item>
-    </plurals>
-    <string name="pay_success_view_merchant">View merchant on Stellar Expert</string>
+    <string name="pay_success_receipt_title">Receipt</string>
+    <string name="pay_success_price">Price</string>
+    <string name="pay_success_contribution">Contribution</string>
+    <string name="pay_success_switch">Contribution switch</string>
+    <string name="pay_success_switch_on">On</string>
+    <string name="pay_success_switch_off">Off</string>
+    <string name="pay_success_merchant">Merchant</string>
+    <string name="pay_success_territory">Territory</string>
+    <string name="pay_success_view_tx">View transaction on Stellar Expert</string>
     <string name="pay_success_done">Back to home</string>
+
+    <!-- La transacción entró, pero su recibo no se pudo leer: el pago está hecho. -->
+    <string name="pay_no_receipt_title">Payment made</string>
+    <string name="pay_no_receipt_message">The payment went through, but its receipt could not be read. Do not pay again: you can check it on Stellar Expert.</string>
+
+    <!-- La transacción salió y la red aún no da su veredicto: puede entrar todavía. -->
+    <string name="pay_pending_title">Payment sent</string>
+    <string name="pay_pending_message">The network has not confirmed it yet. Do not pay again: check it on Stellar Expert in a few minutes.</string>
 
     <!-- Pago no completado. El motivo sale de strings_errors.xml, salvo este. -->
     <string name="pay_error_title">Payment not completed</string>

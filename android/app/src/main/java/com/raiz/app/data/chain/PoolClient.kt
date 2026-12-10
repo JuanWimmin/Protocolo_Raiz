@@ -120,10 +120,9 @@ class PoolClient @Inject constructor(
      * Paga a [merchant] desde la cuenta de [signer] (es el `payer`). Confirmado, devuelve el aporte
      * que devolvió el contrato y el recibo armado con el evento `payment_v2` de esa transacción.
      *
-     * [signer] tiene que ser una cuenta `G…` (wallet de frase semilla). El contrato acepta cualquier
-     * dirección como `payer` (D-20), pero un `C…` de wallet passkey tiene que firmar su entrada de
-     * autorización con la passkey, y eso es de C2: hasta entonces este pago devuelve `UNAUTHORIZED`
-     * sin enviar nada. [quotePayMerchant] sí cotiza con cualquier dirección, porque no firma.
+     * [signer] tiene que ser una cuenta `G…` (wallet de frase semilla): con un `C…` la puerta devuelve
+     * `UNAUTHORIZED` sin enviar nada. Una wallet passkey paga con el otro [payMerchant], por el kit de
+     * smart accounts. [quotePayMerchant] cotiza con cualquier dirección, porque no firma.
      */
     suspend fun payMerchant(
         signer: TxSigner,
@@ -138,12 +137,29 @@ class PoolClient @Inject constructor(
             signer,
             journal,
             { payMerchantCall(it, signer.accountId, merchant, price, contribute) },
-        ) { confirmed, deployments ->
-            PaymentResult(
-                returnedContribution = ScRead.amount(confirmed.value.returnValue, "pay_merchant"),
-                receipt = receiptOf(confirmed, deployments.contracts.pool.id, merchant),
-            )
-        }
+        ) { confirmed, deployments -> paymentResult(confirmed, deployments, merchant) }
+    }
+
+    /**
+     * Paga a [merchant] desde una wallet passkey (C2): el `payer` es el smart account `C…` de
+     * [account], y el kit de smart accounts firma con la passkey y envía, con los argumentos de D-20.
+     * El resultado sale de la transacción, leída por su hash: el aporte devuelto y el recibo de su
+     * evento `payment_v2`, como en el pago de una cuenta `G…`. Si no se puede leer, decide lo que vio
+     * el kit: aplicada, [TxOutcome.ConfirmedUnreadable]; sin veredicto, [TxOutcome.Pending]. Nunca se
+     * repite.
+     */
+    suspend fun payMerchant(
+        account: SmartAccountCaller,
+        merchant: String,
+        price: Long,
+        contribute: Boolean,
+    ): RaizResult<TxOutcome<PaymentResult>> {
+        if (price <= 0L) return RaizResult.Error(RaizErrorCode.INVALID_AMOUNT, "pool.pay_merchant")
+        return calls.submitThrough(
+            "pool.pay_merchant",
+            account,
+            { payMerchantCall(it, account.accountId, merchant, price, contribute) },
+        ) { confirmed, deployments -> paymentResult(confirmed, deployments, merchant) }
     }
 
     /**
@@ -265,6 +281,13 @@ class PoolClient @Inject constructor(
                 ScWrite.address(merchant),
                 ScWrite.i128(price),
                 ScWrite.bool(contribute),
+            )
+
+        /** Un pago confirmado: el aporte que devolvió `pay_merchant` y el recibo de su evento. */
+        private fun paymentResult(confirmed: TxOutcome.Confirmed<SubmittedCall>, deployments: DeploymentsV2, merchant: String) =
+            PaymentResult(
+                returnedContribution = ScRead.amount(confirmed.value.returnValue, "pay_merchant"),
+                receipt = receiptOf(confirmed, deployments.contracts.pool.id, merchant),
             )
 
         /** Precio + aporte con aritmética comprobada; `null` si no cabe en un `Long`. */

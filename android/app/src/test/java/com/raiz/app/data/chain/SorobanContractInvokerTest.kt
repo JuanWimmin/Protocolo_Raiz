@@ -26,6 +26,7 @@ import com.soneso.stellar.sdk.xdr.ContractEventTypeXdr
 import com.soneso.stellar.sdk.xdr.ContractEventV0Xdr
 import com.soneso.stellar.sdk.xdr.ContractEventXdr
 import com.soneso.stellar.sdk.xdr.ContractIDXdr
+import com.soneso.stellar.sdk.xdr.DiagnosticEventXdr
 import com.soneso.stellar.sdk.xdr.ExtensionPointXdr
 import com.soneso.stellar.sdk.xdr.HashXdr
 import com.soneso.stellar.sdk.xdr.Int64Xdr
@@ -33,6 +34,7 @@ import com.soneso.stellar.sdk.xdr.LedgerEntryChangesXdr
 import com.soneso.stellar.sdk.xdr.LedgerEntryDataXdr
 import com.soneso.stellar.sdk.xdr.LedgerFootprintXdr
 import com.soneso.stellar.sdk.xdr.OperationMetaV2Xdr
+import com.soneso.stellar.sdk.xdr.SCErrorXdr
 import com.soneso.stellar.sdk.xdr.SCValXdr
 import com.soneso.stellar.sdk.xdr.SequenceNumberXdr
 import com.soneso.stellar.sdk.xdr.SorobanResourcesXdr
@@ -87,6 +89,8 @@ import org.junit.Test
  * Cubre el envío (pendiente y luego confirmada, duplicada, rechazada, sin respuesta al enviar,
  * vencida, sin veredicto, reintento), la precondición del firmante, la falta de despliegue, la
  * simulación y el barrido de eventos (cursor repetido, error de retención y otro error del RPC).
+ * Desde C2, también la lectura de una transacción por su hash (la que envía el kit de una wallet
+ * passkey): confirmada con sus eventos, desconocida, fallida con su error y sin respuesta del RPC.
  */
 class SorobanContractInvokerTest {
 
@@ -467,6 +471,7 @@ class SorobanContractInvokerTest {
             invoker.simulate(call),
             invoker.submit(call, FakeSigner(SIGNER), null),
             invoker.events(EventQuery(POOL, listOf(Scv.toSymbol("payment_v2")))),
+            invoker.transaction("cd".repeat(32)),
         )
         for (result in results) {
             val failure = failureOf(result)
@@ -488,6 +493,104 @@ class SorobanContractInvokerTest {
         val tx = Transaction.fromEnvelopeXdr(requests.single().params!!.getValue("transaction").jsonPrimitive.content, network)
         assertEquals(SorobanContractInvoker.SIMULATION_SOURCE, tx.sourceAccount)
         assertTrue(tx.signatures.isEmpty())
+    }
+
+    // ── Lectura por hash (C2) ───────────────────────────────────────────────────────────────
+
+    /** El hash que devolvió el kit de una wallet passkey. */
+    private val kitHash = "cd".repeat(32)
+
+    /** La transacción entró y falló: `Error(Contract, #104)` del Pool en los diagnósticos de sus metadatos. */
+    private fun failed(): String {
+        val diagnostic = DiagnosticEventXdr(
+            inSuccessfulContractCall = false,
+            event = ContractEventXdr(
+                ext = ExtensionPointXdr.Void,
+                contractId = ContractIDXdr(HashXdr(StrKey.decodeContract(POOL))),
+                type = ContractEventTypeXdr.DIAGNOSTIC,
+                body = ContractEventBodyXdr.V0(
+                    ContractEventV0Xdr(
+                        listOf(Scv.toSymbol("error"), SCValXdr.Error(SCErrorXdr.ContractCode(Uint32Xdr(104u)))),
+                        Scv.toVoid(),
+                    ),
+                ),
+            ),
+        )
+        val meta = TransactionMetaXdr.V4(
+            TransactionMetaV4Xdr(
+                ext = ExtensionPointXdr.Void,
+                txChangesBefore = LedgerEntryChangesXdr(emptyList()),
+                operations = emptyList(),
+                txChangesAfter = LedgerEntryChangesXdr(emptyList()),
+                sorobanMeta = null,
+                events = emptyList(),
+                diagnosticEvents = listOf(diagnostic),
+            ),
+        ).toXdrBase64()
+        return """{"status":"FAILED","latestLedger":${LEDGER + 3},"latestLedgerCloseTime":${NOW + 10},""" +
+            """"ledger":$LEDGER,"createdAt":${NOW + 10},"applicationOrder":1,"resultMetaXdr":"$meta"}"""
+    }
+
+    @Test
+    fun aTransactionSentByTheKitIsReadByItsHashWithItsValueAndEvents() = runTest {
+        var reads = 0
+        val invoker = invoker { request ->
+            when (request.method) {
+                // Este RPC aún no la conoce (el kit esperó el veredicto en el suyo); a la segunda, entró.
+                "getTransaction" -> if (++reads == 1) notFound(closeTime = NOW + 5) else success(eventsInMeta = true)
+                else -> unexpected(request)
+            }
+        }
+        val confirmed = confirmedOf(invoker.transaction(kitHash))
+
+        assertEquals("solo se lee: nada se simula, se firma ni se envía", listOf("getTransaction", "getTransaction"), methods())
+        assertEquals(listOf(kitHash, kitHash), polledHashes())
+        assertEquals(kitHash, confirmed.txHash)
+        assertEquals(LEDGER, confirmed.ledger)
+        assertEquals(RETURNED.toXdrBase64(), confirmed.value.returnValue.toXdrBase64())
+        assertEquals(listOf(expectedEvent), confirmed.value.events.map(::xdrOf))
+    }
+
+    @Test
+    fun aTransactionTheRpcDoesNotKnowIsPendingAfterAFewReads() = runTest {
+        val invoker = invoker { request -> if (request.method == "getTransaction") notFound(closeTime = NOW + 5) else unexpected(request) }
+
+        assertEquals(ChainResult.Ok(TxOutcome.Pending(kitHash)), invoker.transaction(kitHash))
+        assertEquals(SorobanContractInvoker.READ_POLLS, polledHashes().size)
+    }
+
+    @Test
+    fun aFailedTransactionGivesTheErrorOfItsContract() = runTest {
+        val invoker = invoker { request -> if (request.method == "getTransaction") failed() else unexpected(request) }
+        val failure = failureOf(invoker.transaction(kitHash))
+
+        assertTrue("$failure", failure is ChainFailure.Contract && failure.contractId == POOL && failure.number == 104L)
+        assertEquals(listOf(kitHash), polledHashes())
+    }
+
+    @Test
+    fun aReadWithoutAnAnswerOrWithAnRpcErrorIsANetworkFailure() = runTest {
+        val silent = invoker { request -> if (request.method == "getTransaction") throw IOException("connection reset") else unexpected(request) }
+        val noAnswer = failureOf(silent.transaction(kitHash))
+        assertTrue("$noAnswer", noAnswer is ChainFailure.Network)
+
+        requests.clear()
+        val refusing = invoker { request -> if (request.method == "getTransaction") throw RpcError(-32603, "internal error") else unexpected(request) }
+        val rpcError = failureOf(refusing.transaction(kitHash))
+        // No se sabe qué pasó con la transacción: no es un rechazo, que diría que no se pagó.
+        assertTrue("$rpcError", rpcError is ChainFailure.Network)
+        assertEquals(listOf(kitHash), polledHashes())
+    }
+
+    @Test
+    fun aHashWithAnotherShapeIsMalformedAndReachesNoOne() = runTest {
+        val invoker = invoker { request -> unexpected(request) }
+        for (hash in listOf("", "cd".repeat(31), "zz".repeat(32), "${kitHash}0")) {
+            val failure = failureOf(invoker.transaction(hash))
+            assertTrue("\"$hash\": $failure", failure is ChainFailure.Malformed)
+        }
+        assertTrue(requests.isEmpty())
+        assertEquals(0, serversCreated)
     }
 
     // ── Eventos ─────────────────────────────────────────────────────────────────────────────

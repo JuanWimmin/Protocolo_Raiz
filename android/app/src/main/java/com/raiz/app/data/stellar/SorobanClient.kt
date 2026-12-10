@@ -365,63 +365,8 @@ class SorobanClient @Inject constructor(
         )
     }
 
-    // ── Pool: pay_merchant (ESCRITURA firmada) ───────────────────────────
-
-    /**
-     * Paga del turista al comercio con Tip Barrio opcional.
-     *
-     * Dispara la cadena completa del contrato Pool:
-     *   - transfiere `amount - fee` del turista al comercio
-     *   - transfiere `tip` del turista al pool del barrio
-     *   - llama Rewards.accrue_points cross-contract (puntos para el turista)
-     *   - emite evento `payment(tourist, merchant, amount, tip, barrio_id)`
-     *
-     * Devuelve Unit en éxito porque el contrato no retorna datos. La
-     * confirmación visual de éxito viene de:
-     *   - el balance USDC del turista bajando (HorizonStream)
-     *   - el pool_balance del barrio subiendo (próximo getBarrio)
-     */
-    suspend fun payMerchant(
-        tourist: KeyPair,
-        merchantAddress: String,
-        amountStroops: Long,
-        tipBps: Int,
-    ): RaizResult<Unit> {
-        return runCatching {
-            // Reintento ante errores DNS/conexión transitorios (e.g. "Unable to resolve host
-            // 'soroban-testnet.stellar.org': No address associated with hostname").
-            // Los errores de contrato (InsufficientBalance, MerchantNotFound) no se reintentan.
-            withNetworkRetry {
-                poolClient().invoke<Unit>(
-                    functionName = "pay_merchant",
-                    arguments = mapOf(
-                        "tourist" to tourist.getAccountId(),
-                        "merchant" to merchantAddress,
-                        "amount" to amountStroops,
-                        "tip_bps" to tipBps.toUInt(),
-                    ),
-                    source = tourist.getAccountId(),
-                    signer = tourist,
-                    parseResultXdrFn = { /* void */ },
-                )
-            }
-        }.fold(
-            onSuccess = { RaizResult.Success(Unit) },
-            onFailure = { e ->
-                val msg = e.message.orEmpty()
-                val code = when {
-                    "InsufficientBalance" in msg ||
-                        "Error(Contract, #7)" in msg -> RaizErrorCode.INSUFFICIENT_BALANCE
-                    "trustline" in msg.lowercase() ||
-                        "Error(Contract, #13)" in msg -> RaizErrorCode.INSUFFICIENT_BALANCE
-                    "MerchantNotFound" in msg ||
-                        "Error(Contract, #4)" in msg -> RaizErrorCode.NOT_FOUND
-                    else -> RaizErrorCode.NETWORK_ERROR
-                }
-                RaizResult.Error(code, "payMerchant: ${e.message}")
-            },
-        )
-    }
+    // El pago (pay_merchant de v1, con tip_bps) se quitó en C2: la pantalla de pago va contra el Pool
+    // v2 con data/chain/PoolClient (quotePayMerchant y payMerchant).
 
     // ── Governance: get_resident / list_active_proposals / get_resident_count ──
 
