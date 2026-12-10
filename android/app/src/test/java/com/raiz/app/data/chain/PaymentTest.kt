@@ -90,7 +90,7 @@ class PaymentTest {
             assertEquals(name, RaizResult.Success(PaymentQuote(arg(case, "merchant"), price, returned, price + returned, contribute)), quote)
             assertSentAsVector(fake.calls.last(), case)
 
-            // El pago lo firma una cuenta G…: el C… del vector necesitaría la firma de C2.
+            // El pago lo firma una cuenta G…: el C… del vector paga por el kit (SmartAccountPaymentTest).
             fake.submitConfirms("pay_merchant", returnedXdr, events = listOf(eventOf(case)))
             val paid = pool.payMerchant(FakeSigner(SIGNER), arg(case, "merchant"), price, contribute)
             val fields = case.obj("event").obj("data").arr("fields").map { it.jsonObject }
@@ -184,7 +184,7 @@ class PaymentTest {
     /**
      * La puerta falsa aplica la precondición de la real: el pagador `C…` del vector (una wallet
      * passkey) no firma transacciones. Aunque haya una confirmación cargada, el pago no sale y la
-     * persona ve `UNAUTHORIZED`; la firma de su entrada de autorización es de C2.
+     * persona ve `UNAUTHORIZED`. Un `C…` paga por el kit de smart accounts (SmartAccountPaymentTest).
      */
     @Test
     fun aContractSignerIsRefusedAtTheGateLikeTheRealOne() = runTest {

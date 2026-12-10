@@ -64,19 +64,81 @@ internal class ChainCalls(
         }
         return when (val result = invoker.submit(call, signer, journal)) {
             is ChainResult.Failed -> failed(label, result.failure, deployments)
-            is ChainResult.Ok -> RaizResult.Success(
-                when (val outcome = result.value) {
-                    is TxOutcome.Confirmed -> try {
-                        TxOutcome.Confirmed(decode(outcome, deployments), outcome.txHash, outcome.ledger)
-                    } catch (e: ScParseException) {
-                        Log.w(TAG, "$label: la transacción ${outcome.txHash} entró, pero su valor no se pudo leer: ${e.message}")
-                        TxOutcome.ConfirmedUnreadable(outcome.txHash, outcome.ledger)
-                    }
-                    is TxOutcome.ConfirmedUnreadable -> outcome
-                    is TxOutcome.Pending -> outcome
-                },
-            )
+            is ChainResult.Ok -> RaizResult.Success(decoded(label, result.value, deployments, decode))
         }
+    }
+
+    /**
+     * Una escritura desde una wallet passkey (C2): [account], el kit de smart accounts, la firma con
+     * la passkey, la envía y espera su veredicto; después la transacción se lee aquí por su hash con
+     * [ContractInvoker.transaction] y se decodifica como en [submit]. Si no se puede leer (el RPC aún
+     * no la conoce o no contesta), decide lo que vio el kit: aplicada es
+     * [TxOutcome.ConfirmedUnreadable]; sin veredicto, [TxOutcome.Pending]; fallida, un error sin
+     * código. Nada se repite: el kit recibe la llamada una sola vez.
+     */
+    suspend fun <T> submitThrough(
+        label: String,
+        account: SmartAccountCaller,
+        build: (DeploymentsV2) -> ContractCall,
+        decode: (TxOutcome.Confirmed<SubmittedCall>, DeploymentsV2) -> T,
+    ): RaizResult<TxOutcome<T>> {
+        val deployments = when (val loaded = source.load()) {
+            is RaizResult.Success -> loaded.data
+            is RaizResult.Error -> return loaded
+        }
+        val call = try {
+            build(deployments)
+        } catch (e: IllegalArgumentException) {
+            return invalidInput(label, e)
+        }
+        val sent = when (val submission = account.call(call)) {
+            is SmartAccountSubmission.Failed -> return failed(label, submission.failure, deployments)
+            is SmartAccountSubmission.Unknown -> {
+                // Sin hash no hay con qué comprobarla: NETWORK_ERROR, cuyo texto pide comprobar antes de repetir.
+                Log.w(TAG, "$label: no se sabe si el kit envió la transacción: ${submission.diagnostic}")
+                return RaizResult.Error(RaizErrorCode.NETWORK_ERROR, label)
+            }
+            is SmartAccountSubmission.Sent -> submission
+        }
+        return when (val read = invoker.transaction(sent.txHash)) {
+            is ChainResult.Ok -> when (val outcome = read.value) {
+                is TxOutcome.Pending -> unread(label, sent, "el RPC aún no la conoce")
+                else -> RaizResult.Success(decoded(label, outcome, deployments, decode))
+            }
+            is ChainResult.Failed -> when (val failure = read.failure) {
+                is ChainFailure.Network, is ChainFailure.Malformed, is ChainFailure.Config -> unread(label, sent, failure.diagnostic)
+                // Su registro dice que entró y falló: el error de la transacción, con su código.
+                else -> failed(label, failure, deployments)
+            }
+        }
+    }
+
+    /** La transacción que envió el kit no se pudo leer aquí: decide lo que vio el kit. */
+    private fun unread(label: String, sent: SmartAccountSubmission.Sent, why: String): RaizResult<TxOutcome<Nothing>> {
+        Log.w(TAG, "$label: la transacción ${sent.txHash} no se pudo leer ($why); el kit vio ${sent.javaClass.simpleName}")
+        return when (sent) {
+            is SmartAccountSubmission.Applied -> RaizResult.Success(TxOutcome.ConfirmedUnreadable(sent.txHash, sent.ledger))
+            is SmartAccountSubmission.Unconfirmed -> RaizResult.Success(TxOutcome.Pending(sent.txHash))
+            // Entró y falló, y no se sabe por qué: un error sin código.
+            is SmartAccountSubmission.FailedOnChain -> RaizResult.Error(RaizErrorCode.UNKNOWN, label)
+        }
+    }
+
+    /** Una transacción enviada, con su valor decodificado; si no tiene la forma esperada, ilegible. */
+    private fun <T> decoded(
+        label: String,
+        outcome: TxOutcome<SubmittedCall>,
+        deployments: DeploymentsV2,
+        decode: (TxOutcome.Confirmed<SubmittedCall>, DeploymentsV2) -> T,
+    ): TxOutcome<T> = when (outcome) {
+        is TxOutcome.Confirmed -> try {
+            TxOutcome.Confirmed(decode(outcome, deployments), outcome.txHash, outcome.ledger)
+        } catch (e: ScParseException) {
+            Log.w(TAG, "$label: la transacción ${outcome.txHash} entró, pero su valor no se pudo leer: ${e.message}")
+            TxOutcome.ConfirmedUnreadable(outcome.txHash, outcome.ledger)
+        }
+        is TxOutcome.ConfirmedUnreadable -> outcome
+        is TxOutcome.Pending -> outcome
     }
 
     /**

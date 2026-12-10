@@ -12,7 +12,6 @@ object RaizConstants {
     const val USDC_STROOPS_PER_UNIT = 10_000_000L          // 1 USDC = 10^7 stroops
 
     const val POINTS_PER_STROOP_DIVISOR = 100_000L         // 1 punto por 0.01 USDC
-    const val DEFAULT_TIP_BPS = 200                        // 2% por defecto
     const val PROTOCOL_FEE_BPS = 50                        // 0.5% fee del protocolo
     const val QUORUM_PCT = 30                              // 30% para quórum
     const val BPS_DENOMINATOR = 10_000

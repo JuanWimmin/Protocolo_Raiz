@@ -4,7 +4,7 @@
 # una expresión regular, siempre con su motivo en el comentario de encima. Lo que no es texto
 # visible se exime con una excepción `text`, que describe el contenido del literal, o con una
 # `const`, que nombra una constante por su nombre calificado, literal y sin comodines
-# (`PayViewModel\.DEMO_MERCHANT_NAME`). Ningún prefijo (`TAG`, `KEY_…`, `DEMO_…`) exime nada.
+# (`ResidentTerritoryNames\.CENTRO_HISTORICO`). Ningún prefijo (`TAG`, `KEY_…`, `DEMO_…`) exime nada.
 #
 # El script comprueba esto y nada más: que cada excepción sea `call`, `const` o `text` con una
 # expresión válida y lleve su motivo; que un `const` sea un nombre calificado literal, salvo los
@@ -34,10 +34,6 @@ text [a-z][a-z0-9]*(_[a-z0-9]+)+
 text [GC][A-Z2-7]{55}
 text [0-9a-f]{64}
 text https?://\S*
-
-# Nombres propios de los datos de demostración (el comercio de prueba): se muestran tal cual en
-# los dos idiomas.
-const PayViewModel\.DEMO_MERCHANT_NAME
 
 # B1
 # Nombres propios de los tres territorios sembrados en testnet (scripts/seed_testnet.sh), que el

@@ -6,6 +6,10 @@ import android.os.Build
 import android.util.Log
 import com.ionspin.kotlin.bignum.integer.BigInteger
 import com.raiz.app.BuildConfig
+import com.raiz.app.data.chain.ChainFailure
+import com.raiz.app.data.chain.ContractCall
+import com.raiz.app.data.chain.SmartAccountCaller
+import com.raiz.app.data.chain.SmartAccountSubmission
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.WalletAuthMethod
@@ -26,6 +30,7 @@ import com.soneso.stellar.sdk.smartaccount.oz.OZWalletOperations
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 
 /**
  * Crea y gestiona smart wallets secp256r1 (passkey WebAuthn) sobre la
@@ -48,12 +53,12 @@ import javax.inject.Singleton
  * El relayer patrocina las fees de despliegue del smart account en testnet;
  * por eso NO necesitamos pasar autoFund=true ni nativeTokenContract.
  *
- * ## Pendiente para pago end-to-end
- * El flujo de pago actual (SorobanClient.payMerchant) asume un KeyPair G...
- * que firma la transacción clásicamente. Para pagar desde la smart wallet hay que:
- *   1. Reconectar la sesión: OZWalletOperations.connectWallet()
- *   2. Construir la transacción: OZTransactionOperations.contractCall()
- *   3. Firmar con passkey y submitir: OZTransactionOperations.executeAndSubmit()
+ * ## Pago con passkey (v2, C2)
+ * El pago no vive aquí: [smartAccountCaller] da la costura [SmartAccountCaller] sobre el kit, y
+ * `PoolClient.payMerchant` arma la llamada a `pay_merchant` del Pool v2 (D-20: el `payer` es el C…
+ * del smart account) y lee después la transacción por su hash. El kit reconecta la sesión
+ * (`connectWallet`), simula, firma con la passkey las entradas de autorización del C… y envía
+ * (`transactionOperations.contractCall`).
  * El saldo USDC del C... se lee via SAC (no Horizon accounts) porque la cuenta
  * on-chain es un contrato, no una cuenta clásica.
  */
@@ -414,11 +419,12 @@ class PasskeyWalletManager @Inject constructor(
     //      transferencia USDC interna en pay_merchant). Luego envía via relayer.
     //   5. TransactionResult.success/error → RaizResult.
     //
-    // AUTH ANIDADA (pay_merchant):
-    //   Pool.pay_merchant llama internamente a SAC.transfer(from=tourist=C…, …)
-    //   que genera auth entries adicionales para el smart account. La simulación
-    //   devuelve el árbol completo; contractCall firma todas las entradas del C…
-    //   en la misma ceremonia passkey → UNA firma, múltiples auth entries.
+    // AUTH ANIDADA:
+    //   Una llamada que dentro mueve USDC del smart account (como pay_merchant del
+    //   Pool, que llama a SAC.transfer(from = C…)) genera entradas de autorización
+    //   adicionales. La simulación devuelve el árbol completo; contractCall firma
+    //   todas las entradas del C… en la misma ceremonia passkey → UNA firma,
+    //   múltiples auth entries.
     //
     // LIMITACIÓN — valor de retorno:
     //   contractCall() devuelve TransactionResult(success, hash, ledger, error)
@@ -426,89 +432,62 @@ class PasskeyWalletManager @Inject constructor(
     //   a eso via simulateAndExtractResult, que es @InternalStellarSdkApi).
     //   Por eso createProposalWithPasskey devuelve RaizResult<Unit> en lugar de
     //   RaizResult<Long>; la UI debe consultar listActiveProposals() para obtener
-    //   el id de la propuesta recién creada.
+    //   el id de la propuesta recién creada. El pago v2 (C2) lee el valor de
+    //   retorno y los eventos de la transacción por su hash (ContractInvoker.transaction).
 
     /**
-     * Paga al comercio desde el smart account del turista, firmado con passkey.
-     *
-     * Invoca [Pool.pay_merchant(tourist=C…, merchant, amount, tip_bps)] donde
-     * `tourist` es la dirección C… del smart account. El contrato Pool requiere
-     * que el tourist autorice tanto la llamada top-level como la transferencia
-     * USDC interna (SAC.transfer). Ambas auth entries se firman en una sola
-     * ceremonia WebAuthn (passkey).
-     *
-     * @param activity        Activity activa — OBLIGATORIO para el Credential Manager.
-     * @param merchantAddress Dirección G… del comercio (registrado en Pool).
-     * @param amountStroops   Importe total en stroops (7 decimales). 1 USDC = 10_000_000.
-     * @param tipBps          Tip Barrio en basis points. 200 = 2%. Validado en el contrato.
+     * La costura del pago con passkey (C2): un [SmartAccountCaller] sobre el kit, con el smart account
+     * C… guardado en este teléfono. `null` si las passkeys no están disponibles o no hay una wallet
+     * passkey guardada. [activity] hace falta porque el kit pide la passkey con el Credential Manager.
      */
-    suspend fun payMerchantWithPasskey(
-        activity: Activity,
-        merchantAddress: String,
-        amountStroops: Long,
-        tipBps: Int,
-    ): RaizResult<Unit> {
-        if (!isAvailable) return passkeyNotAvailableError()
+    fun smartAccountCaller(activity: Activity): SmartAccountCaller? {
+        if (!isAvailable) return null
+        val credentialId = store.storedPasskeyCredentialId() ?: return null
+        val contractId = store.storedPasskeyContractId() ?: return null
+        return KitSmartAccountCaller(activity, credentialId, contractId)
+    }
 
-        val credId      = store.storedPasskeyCredentialId() ?: return noWalletError()
-        val contractId  = store.storedPasskeyContractId()   ?: return noWalletError()
-
-        return try {
-            val kit = buildKit(activity)
-
-            // Restaurar la sesión. fresh=false usa la clave de sesión cacheada;
-            // prompt=true la renueva via WebAuthn solo si expiró (poco frecuente).
-            kit.walletOperations.connectWallet(
-                OZWalletOperations.ConnectWalletOptions(
-                    credentialId = credId,
-                    contractId   = contractId,
-                    fresh        = false,
-                    prompt       = true,
-                ),
-            )
-
-            // Parámetros en el orden exacto que espera Pool.pay_merchant:
-            //   tourist: Address, merchant: Address, amount: i128, tip_bps: u32
-            val params = listOf(
-                Address(contractId).toSCVal(),                    // tourist  (C…)
-                Address(merchantAddress).toSCVal(),               // merchant (G…)
-                Scv.toInt128(BigInteger.fromLong(amountStroops)), // amount   stroops
-                Scv.toUint32(tipBps.toUInt()),                    // tip_bps  basis points
-            )
-
-            val result = kit.transactionOperations.contractCall(
-                target    = deployments.pool,
-                targetFn  = "pay_merchant",
-                targetArgs = params,
-            )
-
-            if (result.success) {
-                Log.i(TAG, "payMerchantWithPasskey OK hash=${result.hash}")
-                RaizResult.Success(Unit)
-            } else {
-                Log.e(TAG, "payMerchantWithPasskey FAIL: ${result.error}")
-                val code = when {
-                    result.error?.contains("InsufficientBalance") == true ||
-                        result.error?.contains("Error(Contract, #7)") == true ->
-                        RaizErrorCode.INSUFFICIENT_BALANCE
-                    result.error?.contains("MerchantNotFound") == true ||
-                        result.error?.contains("Error(Contract, #4)") == true ->
-                        RaizErrorCode.NOT_FOUND
-                    else -> RaizErrorCode.NETWORK_ERROR
+    /**
+     * El kit de OpenZeppelin detrás de [SmartAccountCaller]: reconecta la sesión del smart account
+     * (`fresh = false`, `prompt = true`, como el voto) y hace la llamada con
+     * `transactionOperations.contractCall`, que simula, firma con la passkey, envía y espera. Lo que
+     * devuelve o lanza el kit se traduce en [KitOutcomes]; ningún texto del kit llega a la pantalla.
+     */
+    private inner class KitSmartAccountCaller(
+        private val activity: Activity,
+        private val credentialId: String,
+        override val accountId: String,
+    ) : SmartAccountCaller {
+        override suspend fun call(call: ContractCall): SmartAccountSubmission {
+            val result = try {
+                val kit = buildKit(activity)
+                val connected = kit.walletOperations.connectWallet(
+                    OZWalletOperations.ConnectWalletOptions(
+                        credentialId = credentialId,
+                        contractId   = accountId,
+                        fresh        = false,
+                        prompt       = true,
+                    ),
+                )
+                if (connected !is ConnectWalletResult.Connected || connected.contractId != accountId) {
+                    Log.w(TAG, "${call.function} con passkey: la sesión no es la de $accountId ($connected)")
+                    return SmartAccountSubmission.Failed(
+                        ChainFailure.Host("Auth", "la passkey no conectó el smart account $accountId"),
+                    )
                 }
-                RaizResult.Error(code, result.error ?: "pay_merchant falló")
+                kit.transactionOperations.contractCall(
+                    target     = call.contractId,
+                    targetFn   = call.function,
+                    targetArgs = call.args.map { it.value },
+                )
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                Log.w(TAG, "${call.function} con passkey: ${e.javaClass.simpleName}: ${e.message}")
+                return KitOutcomes.thrown(e)
             }
-        } catch (e: WebAuthnException.Cancelled) {
-            RaizResult.Error(RaizErrorCode.UNKNOWN, "Operación cancelada por el usuario.")
-        } catch (e: WebAuthnException) {
-            Log.e(TAG, "payMerchantWithPasskey WebAuthn: ${e.message}")
-            RaizResult.Error(RaizErrorCode.UNAUTHORIZED, "Verificación passkey falló: ${e.message}")
-        } catch (e: SmartAccountException) {
-            Log.e(TAG, "payMerchantWithPasskey SmartAccount: ${e.message}")
-            RaizResult.Error(RaizErrorCode.NETWORK_ERROR, e.message ?: "Error del smart account.")
-        } catch (e: Exception) {
-            Log.e(TAG, "payMerchantWithPasskey inesperado", e)
-            RaizResult.Error(RaizErrorCode.UNKNOWN, e.message ?: "Error desconocido.")
+            Log.i(TAG, "${call.function} con passkey: success=${result.success} hash=${result.hash} ledger=${result.ledger}")
+            return KitOutcomes.of(result)
         }
     }
 

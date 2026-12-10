@@ -14,11 +14,13 @@ import com.soneso.stellar.sdk.xdr.SCValXdr
  * test sin red ve lo mismo con la puerta falsa (`FakeContractInvoker`, en los tests). La app no
  * descarga el spec de ningún contrato para convertir argumentos.
  *
- * Tres operaciones y ninguna más:
+ * Cuatro operaciones y ninguna más:
  * - [simulate]: simula la llamada sin firmar y devuelve su valor de retorno;
  * - [submit]: la firma, la envía y espera su veredicto; confirmada, devuelve hash, ledger, valor de
  *   retorno y los eventos de contrato de esa transacción;
- * - [events]: lee los eventos de un contrato por temas en un rango de ledgers.
+ * - [events]: lee los eventos de un contrato por temas en un rango de ledgers;
+ * - [transaction] (C2): lee por su hash una transacción que envió otro, sin enviar nada. Es la de una
+ *   wallet passkey: la firma y la envía el kit de smart accounts ([SmartAccountCaller]).
  *
  * Nunca lanza por un fallo de la red o del contrato: lo devuelve como [ChainResult.Failed], con el
  * número de error del contrato si lo hay. Los textos de [ChainFailure] son diagnóstico, para el
@@ -39,6 +41,19 @@ interface ContractInvoker {
     ): ChainResult<TxOutcome<SubmittedCall>>
 
     suspend fun events(query: EventQuery): ChainResult<EventSweep<ContractEvent>>
+
+    /**
+     * La transacción [txHash] (64 caracteres hexadecimales), leída de la red sin enviar nada:
+     * - entró y se aplicó: [TxOutcome.Confirmed] con su valor de retorno y sus eventos de contrato, o
+     *   [TxOutcome.ConfirmedUnreadable] si no se pueden leer;
+     * - entró y falló: [ChainResult.Failed] con el error del contrato o del host si se conoce, o
+     *   [ChainFailure.Rejected];
+     * - el RPC no la conoce: [TxOutcome.Pending]. Puede no haber entrado todavía o estar ya fuera de
+     *   la retención del RPC; no se sabe, y por eso no se repite;
+     * - no se pudo leer: [ChainFailure.Network]. Un hash con otra forma es [ChainFailure.Malformed] y
+     *   no llega a la red.
+     */
+    suspend fun transaction(txHash: String): ChainResult<TxOutcome<SubmittedCall>>
 }
 
 /**
@@ -61,9 +76,11 @@ data class CallArg(val name: String, val value: SCValXdr)
  *
  * Una wallet passkey es un smart account `C…`: no firma la transacción, sino las entradas de
  * autorización de su dirección (`SorobanAuthorizationEntry`) con la passkey, y la transacción la
- * paga otra cuenta. Esa firma es de C2, no de esta capa. Hasta entonces las dos puertas, la real y
- * la falsa de los tests, rechazan un firmante que no sea `G…` antes de construir nada
- * ([unsupportedSigner]), y el cliente lo devuelve como `UNAUTHORIZED`.
+ * paga otra cuenta. Esa firma no pasa por esta puerta: la hace el kit de smart accounts
+ * ([SmartAccountCaller], C2), y la puerta solo lee después la transacción por su hash
+ * ([ContractInvoker.transaction]). Por eso las dos puertas, la real y la falsa de los tests,
+ * rechazan un firmante que no sea `G…` antes de construir nada ([unsupportedSigner]), y el cliente
+ * lo devuelve como `UNAUTHORIZED`.
  */
 interface TxSigner {
     val accountId: String
