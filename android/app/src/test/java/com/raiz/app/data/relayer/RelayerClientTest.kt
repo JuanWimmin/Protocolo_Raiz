@@ -2,6 +2,7 @@ package com.raiz.app.data.relayer
 
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
+import com.raiz.app.data.model.v2.GeoPointE3
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -18,7 +19,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
@@ -41,6 +41,8 @@ class RelayerClientTest {
 
     private val barrioId = "a".repeat(64)
     private val txHash64 = "abcdef0123456789".repeat(4)
+    private val cell = GeoPointE3(10_422, -75_548)
+    private val consent = "c0".repeat(32)
 
     private fun jsonHeaders() = headersOf(HttpHeaders.ContentType, listOf("application/json"))
 
@@ -78,11 +80,11 @@ class RelayerClientTest {
 
         val result = client.registerMerchant(
             address = "GABCDEF",
+            territoryId = barrioId,
             name = "Cafe Don Aurelio",
-            barrioId = barrioId,
-            latE6 = 1_042_150,
-            lngE6 = -7_554_780,
-            categorySymbol = "cafe",
+            category = "cafe",
+            location = cell,
+            consent = consent,
         )
 
         assertTrue(result is RaizResult.Success)
@@ -90,28 +92,57 @@ class RelayerClientTest {
     }
 
     @Test
-    fun registerMerchantEnviaClavesExactasYTiposCorrectos() = runTest {
-        var body: JsonObject? = null
+    fun registerMerchantEnviaElCuerpoDeR3ConClavesExactasYTiposCorrectos() = runTest {
+        val bodies = mutableListOf<JsonObject>()
         val engine = MockEngine { request ->
-            body = bodyOf(request)
+            bodies += bodyOf(request)
             respond(content = """{"ok":true,"txHash":"abc123","ledger":1}""", status = HttpStatusCode.OK, headers = jsonHeaders())
         }
         val client = buildClient(engine)
 
-        client.registerMerchant("GABCDEF", "Cafe Don Aurelio", barrioId, 1_042_150, -7_554_780, "cafe")
+        client.registerMerchant("GABCDEF", barrioId, "Cafe Don Aurelio", "cafe", cell, consent)
+        client.registerMerchant("GABCDEF", barrioId, null, "cafe", cell, consent)
 
-        val json = requireNotNull(body)
-        // Claves EXACTAS del schema zod de /v1/register-merchant: ni una más, ni una menos.
-        assertEquals(setOf("address", "name", "barrioId", "latE6", "lngE6", "category"), json.keys)
+        val json = bodies[0]
+        // Claves EXACTAS del cuerpo estricto de R3 (registerMerchantV2Body): ni una más, ni una menos.
+        assertEquals(setOf("address", "territoryId", "name", "category", "latE3", "lngE3", "consent"), json.keys)
         assertEquals("GABCDEF", json.getValue("address").jsonPrimitive.content)
+        assertEquals(barrioId, json.getValue("territoryId").jsonPrimitive.content)
         assertEquals("Cafe Don Aurelio", json.getValue("name").jsonPrimitive.content)
-        assertEquals(barrioId, json.getValue("barrioId").jsonPrimitive.content)
-        // latE6/lngE6 numéricos (no strings): el relayer los valida como int.
-        assertFalse("latE6 debe ser numérico", json.getValue("latE6").jsonPrimitive.isString)
-        assertFalse("lngE6 debe ser numérico", json.getValue("lngE6").jsonPrimitive.isString)
-        assertEquals(1_042_150, json.getValue("latE6").jsonPrimitive.int)
-        assertEquals(-7_554_780, json.getValue("lngE6").jsonPrimitive.int)
         assertEquals("cafe", json.getValue("category").jsonPrimitive.content)
+        // latE3/lngE3 numéricos y enteros (no strings): el relayer los valida como int, y un decimal es 400.
+        assertFalse("latE3 debe ser numérico", json.getValue("latE3").jsonPrimitive.isString)
+        assertFalse("lngE3 debe ser numérico", json.getValue("lngE3").jsonPrimitive.isString)
+        assertEquals("10422", json.getValue("latE3").jsonPrimitive.content)
+        assertEquals("-75548", json.getValue("lngE3").jsonPrimitive.content)
+        assertEquals(consent, json.getValue("consent").jsonPrimitive.content)
+        // Sin nombre, el cuerpo no lleva la clave (R3 manda al contrato la cadena vacía).
+        assertEquals(setOf("address", "territoryId", "category", "latE3", "lngE3", "consent"), bodies[1].keys)
+    }
+
+    @Test
+    fun registerMerchantTraduceLosErroresDeSuRutaACodigosPropios() = runTest {
+        val casos = listOf(
+            Triple(HttpStatusCode.NotFound, "NOT_FOUND", RaizErrorCode.MERCHANT_REGISTRATION_OFF),
+            Triple(HttpStatusCode.NotFound, "TERRITORY_NOT_FOUND", RaizErrorCode.TERRITORY_NOT_FOUND),
+            Triple(HttpStatusCode.UnprocessableEntity, "CONSENT_NOT_ALLOWED", RaizErrorCode.CONSENT_NOT_ALLOWED),
+            // El resultado del sobre no se sabe: puede haber entrado, como un TX_TIMEOUT.
+            Triple(HttpStatusCode.ServiceUnavailable, "TX_OUTCOME_UNKNOWN", RaizErrorCode.NETWORK_ERROR),
+            // Los demás, como en cualquier ruta.
+            Triple(HttpStatusCode.UnprocessableEntity, "CONTRACT_ERROR", RaizErrorCode.SIMULATION_FAILED),
+            Triple(HttpStatusCode.BadRequest, "VALIDATION_ERROR", RaizErrorCode.PARSE_ERROR),
+            Triple(HttpStatusCode.Unauthorized, "CONSENT_NOT_ALLOWED", RaizErrorCode.UNAUTHORIZED),
+        )
+        for ((status, code, esperado) in casos) {
+            val client = buildClient(errorEngine(status, code, "mensaje de $code"))
+
+            val error = client.registerMerchant("GABCDEF", barrioId, null, "cafe", cell, consent) as RaizResult.Error
+
+            assertEquals("$status $code", esperado, error.code)
+        }
+        // El NOT_FOUND de otra ruta sigue siendo NOT_FOUND: el registro apagado es solo de esta.
+        val faucet = buildClient(errorEngine(HttpStatusCode.NotFound, "NOT_FOUND", "ruta inexistente")).faucet("GABCDEF") as RaizResult.Error
+        assertEquals(RaizErrorCode.NOT_FOUND, faucet.code)
     }
 
     @Test
@@ -172,7 +203,7 @@ class RelayerClientTest {
             errorEngine(HttpStatusCode.Conflict, "MERCHANT_EXISTS", "El comercio ya está registrado"),
         )
 
-        val result = client.registerMerchant("GABCDEF", "Cafe Don Aurelio", barrioId, 1, 2, "cafe")
+        val result = client.registerMerchant("GABCDEF", barrioId, "Cafe Don Aurelio", "cafe", cell, consent)
 
         // H3: el estado final deseado ya se cumple → éxito sin txHash, no un error.
         assertTrue("MERCHANT_EXISTS debe ser Success(null), fue $result", result is RaizResult.Success)
@@ -414,7 +445,7 @@ class RelayerClientTest {
         }
         val client = buildClient(engine)
 
-        client.registerMerchant("GABCDEF", "Cafe Don Aurelio", barrioId, 1, 2, "cafe")
+        client.registerMerchant("GABCDEF", barrioId, "Cafe Don Aurelio", "cafe", cell, consent)
 
         val key = requireNotNull(capturedIdempotencyKey)
         assertTrue("idempotency-key vacía", key.isNotBlank())
@@ -478,7 +509,7 @@ class RelayerClientTest {
         }
         val client = buildClient(engine)
 
-        client.registerMerchant("GABCDEF", "Cafe Don Aurelio", barrioId, 1, 2, "cafe")
+        client.registerMerchant("GABCDEF", barrioId, "Cafe Don Aurelio", "cafe", cell, consent)
         client.mintResident("GABCDEF", barrioId)
         client.faucet("GABCDEF")
         client.vaultDeposit(barrioId, 1L)

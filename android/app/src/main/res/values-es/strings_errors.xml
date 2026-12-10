@@ -28,4 +28,8 @@
     <!-- B3 -->
     <!-- El mensaje que el relayer 0.4.0 manda con INVITE_REQUIRED y que la app mostraba tal cual. -->
     <string name="error_invite_required">Para obtener tu credencial de residente ahora necesitas un código de invitación. Actualiza la app y pide tu código a quien coordina tu barrio.</string>
+
+    <!-- C4 -->
+    <string name="error_consent_not_allowed">El servidor no acepta esta versión del consentimiento. Inténtalo más tarde o actualiza la app.</string>
+    <string name="error_merchant_registration_off">El registro de comercios está apagado en este momento.</string>
 </resources>

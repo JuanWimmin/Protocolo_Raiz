@@ -8,7 +8,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import com.raiz.app.data.relayer.RelayerJson
+import com.raiz.app.data.relayer.relayerHttpConfig
 import io.ktor.serialization.kotlinx.json.json
 import javax.inject.Named
 import javax.inject.Singleton
@@ -40,27 +40,15 @@ object DataModule {
      * como provider TLS preferido en `RaizApplication.onCreate()`, así que este
      * cliente lo hereda automáticamente sin configuración adicional aquí.
      *
-     * Timeout de **95 s**: el relayer encola una única transacción admin a la vez
-     * (una cuenta admin = un sequence number). Cada job tiene un deadline interno
-     * de 70 s (`JOB_DEADLINE_MS`) más hasta 15 s de la request al RPC que
-     * estuviera en vuelo al vencer (`RPC_REQUEST_TIMEOUT_MS`), con reintentos de
-     * propagación — ver `raiz-relayer/README.md` § Variables de entorno. Un
-     * timeout de 30 s aquí cortaría respuestas válidas.
+     * El resto de la configuración (JSON, `expectSuccess = false` y el timeout de
+     * 95 s) está en [relayerHttpConfig], que comparten los tests de privacidad: lo
+     * que ellos miran es lo que sale de la app.
      */
     @Provides
     @Singleton
     @Named("relayer")
     fun provideRelayerHttpClient(): HttpClient = HttpClient(CIO) {
-        expectSuccess = false
-        // Mismo Json que usa RelayerClient para decodificar (y los tests): una sola definición.
-        install(ContentNegotiation) {
-            json(RelayerJson)
-        }
-        install(HttpTimeout) {
-            requestTimeoutMillis = 95_000L
-            connectTimeoutMillis = 15_000L
-            socketTimeoutMillis = 95_000L
-        }
+        relayerHttpConfig()
     }
 
     /**

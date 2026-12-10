@@ -3,282 +3,201 @@ package com.raiz.app.ui.become_merchant
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.raiz.app.BuildConfig
 import com.raiz.app.R
+import com.raiz.app.data.chain.DeploymentsV2Source
+import com.raiz.app.data.chain.PoolClient
+import com.raiz.app.data.consent.ConsentBlock
+import com.raiz.app.data.consent.ConsentMarkdown
+import com.raiz.app.data.consent.MerchantConsent
+import com.raiz.app.data.consent.MerchantConsentSource
 import com.raiz.app.data.model.MerchantCategory
+import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
+import com.raiz.app.data.model.v2.GeoCell
+import com.raiz.app.data.model.v2.GeoPointE3
 import com.raiz.app.data.relayer.RelayerClient
 import com.raiz.app.data.stellar.RoleResolver
 import com.raiz.app.data.stellar.WalletManager
 import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
-import javax.inject.Inject
 
-/** Pasos del onboarding de comerciante: datos primero, ubicación después. */
-enum class OnboardingStep { INFO, LOCATION }
+/** Los pasos del registro: el consentimiento primero, luego los datos y por último la ubicación. */
+enum class OnboardingStep { CONSENT, INFO, LOCATION }
 
-/**
- * Nombres propios de los territorios sembrados en testnet (`scripts/seed_testnet.sh`). Son datos de
- * demostración, no textos de la interfaz: se muestran tal cual en los dos idiomas (excepciones
- * `const` en `android/i18n-exceptions.txt`).
- */
-private object MerchantTerritoryNames {
-    const val CENTRO_HISTORICO = "Centro Histórico"
-    const val BARRIO_NORTE = "Barrio Norte"
-    const val COSTA_VIEJA = "Costa Vieja"
+/** El texto del consentimiento vigente, en el idioma de la app. */
+sealed interface ConsentState {
+    data object Loading : ConsentState
+
+    /** No se pudo mostrar: sin texto no hay consentimiento que aceptar, y el registro no sigue. */
+    data class Failed(val error: UiText) : ConsentState
+
+    data class Ready(val consent: MerchantConsent, val blocks: List<ConsentBlock>) : ConsentState
+}
+
+/** Un territorio de v2 que se puede elegir: su id (hex de 64) y su nombre en cadena. */
+data class TerritoryOption(val id: String, val name: String)
+
+/** Los territorios del Pool de v2 (`list_territories` y `get_territory`). */
+sealed interface TerritoriesState {
+    data object Loading : TerritoriesState
+
+    /** La app no trae el despliegue de v2: la pantalla lo dice y no deja registrar. */
+    data object NoDeployment : TerritoriesState
+
+    data class Failed(val error: UiText) : TerritoriesState
+
+    data class Ready(val options: List<TerritoryOption>) : TerritoriesState
 }
 
 /**
- * Coordenadas centrales de cada barrio (lat/lng × 1_000_000 como Int).
- * El comerciante hereda estas coordenadas si no elige una ubicación propia,
- * o como punto inicial del mapa picker.
+ * El registro en curso. Nada de esto se guarda fuera del ViewModel: la aceptación del
+ * consentimiento, el nombre y la celda se pierden al salir de la pantalla.
  */
-private val BARRIO_INFO = linkedMapOf(
-    "ce47120000000000000000000000000000000000000000000000000000000001" to
-        Triple(MerchantTerritoryNames.CENTRO_HISTORICO, 10_421_500, -75_547_800),
-    "bba17e0000000000000000000000000000000000000000000000000000000002" to
-        Triple(MerchantTerritoryNames.BARRIO_NORTE, 4_670_000, -74_055_000),
-    "c057a9000000000000000000000000000000000000000000000000000000000a" to
-        Triple(MerchantTerritoryNames.COSTA_VIEJA, 10_405_500, -75_535_000),
-)
-
 data class BecomeMerchantUiState(
+    val step: OnboardingStep = OnboardingStep.CONSENT,
+    val consent: ConsentState = ConsentState.Loading,
+    /** La aceptación del consentimiento de [consent]. Solo se puede dar con el texto a la vista. */
+    val consentAccepted: Boolean = false,
+    /** El campo del nombre, ya saneado ([MerchantName.sanitizeInput]). */
     val name: String = "",
     val category: MerchantCategory = MerchantCategory.CAFE,
-    val barrioId: String = BARRIO_INFO.keys.first(),
-    val submitting: Boolean = false,
-    val success: Boolean = false,
-    /** Lo que se muestra cuando algo falla; el `message` técnico de un error queda en el registro. */
-    val error: UiText? = null,
-    // ── Paso activo del onboarding ─────────────────────────────────────
-    val step: OnboardingStep = OnboardingStep.INFO,
-    // ── Ubicación elegida por el comerciante (null = aún no eligió) ────
-    val pickedLatE6: Int? = null,
-    val pickedLngE6: Int? = null,
-    // ── Búsqueda por dirección ─────────────────────────────────────────
+    val territories: TerritoriesState = TerritoriesState.Loading,
+    val territoryId: String? = null,
+    /**
+     * La celda elegida, ya redondeada a la milésima de grado ([GeoCell]). La posición tocada o
+     * encontrada sin redondear no se guarda.
+     */
+    val cell: GeoPointE3? = null,
     val addressQuery: String = "",
     val geocodingLoading: Boolean = false,
-    val pickedAddress: String? = null,
-    // ── Relayer (D1) ──────────────────────────────────────────────────
+    val submitting: Boolean = false,
+    val success: Boolean = false,
+    /** Lo que se muestra cuando algo falla: un texto propio, nunca el mensaje del servidor. */
+    val error: UiText? = null,
     /** false si falta `raiz.relayer.url` en local.properties. */
     val relayerConfigured: Boolean = true,
-    /** Hash de la tx de registro devuelta por el relayer, solo tras éxito (null si ya estaba registrado). */
+    /** Hash de la transacción de registro, solo tras el éxito (null si ya estaba registrado). */
     val txHash: String? = null,
     /**
-     * `idempotency-key` del intento en curso (H1). Se genera al enviar, se
-     * CONSERVA en los reintentos (misma key + mismo body → el relayer devuelve
-     * el mismo resultado en vez de firmar dos veces) y se descarta al llegar el
-     * éxito o al cambiar el formulario ([attemptFingerprint] deja de coincidir).
+     * `idempotency-key` del intento en curso (H1). Se genera al enviar, se conserva en los
+     * reintentos con el mismo cuerpo (el relayer devuelve el mismo resultado en vez de firmar dos
+     * veces) y se descarta con el éxito o cuando cambia el cuerpo ([attemptFingerprint]).
      */
     val attemptKey: String? = null,
-    /** Huella del body enviado con [attemptKey]; si cambia, el próximo envío estrena key. */
+    /** Huella del cuerpo enviado con [attemptKey]; si cambia, el próximo envío estrena llave. */
     val attemptFingerprint: String? = null,
-    /** Nota bajo el éxito, p. ej. "Este comercio ya estaba registrado" (409 MERCHANT_EXISTS, H3). */
+    /** Nota bajo el éxito: "ya estaba registrado" (409 MERCHANT_EXISTS, H3). */
     val successNote: UiText? = null,
 ) {
-    val barrioOptions: List<Pair<String, String>>
-        get() = BARRIO_INFO.entries.map { it.key to it.value.first }
+    /** El nombre vacío vale; si no, de 2 a 40 caracteres contados como el contrato. */
+    val nameValid: Boolean get() = MerchantName.isValid(name)
 
-    val barrioName: String
-        get() = BARRIO_INFO[barrioId]?.first ?: "—"
-
-    /** El nombre tiene al menos 2 caracteres — habilita el botón "Siguiente". */
+    /** De los datos a la ubicación: consentimiento aceptado, nombre válido y un territorio de v2. */
     val canGoNext: Boolean
-        get() = name.trim().length >= 2
+        get() = consentAccepted && nameValid && territories is TerritoriesState.Ready && territoryId != null
 
-    /** Habilita el botón final "Registrarme" en el paso de ubicación. */
+    /** El botón final: todo lo anterior, la celda y nada en curso. */
     val canSubmit: Boolean
-        get() = name.trim().length >= 2 && !submitting && !success && relayerConfigured
-
-    /** Latitud del centro del barrio en grados para inicializar el mapa. */
-    val barrioCenterLat: Double
-        get() = (BARRIO_INFO[barrioId]?.second ?: 10_421_500) / 1_000_000.0
-
-    /** Longitud del centro del barrio en grados para inicializar el mapa. */
-    val barrioCenterLng: Double
-        get() = (BARRIO_INFO[barrioId]?.third ?: -75_547_800) / 1_000_000.0
-
-    /**
-     * Latitud final a registrar on-chain (× 1e6).
-     * Si el usuario no eligió en el mapa, usa el centro del barrio.
-     */
-    val finalLatE6: Int
-        get() = pickedLatE6 ?: (BARRIO_INFO[barrioId]?.second ?: 10_421_500)
-
-    /**
-     * Longitud final a registrar on-chain (× 1e6).
-     * Si el usuario no eligió en el mapa, usa el centro del barrio.
-     */
-    val finalLngE6: Int
-        get() = pickedLngE6 ?: (BARRIO_INFO[barrioId]?.third ?: -75_547_800)
+        get() = consent is ConsentState.Ready && canGoNext && cell != null && !submitting && !success && relayerConfigured
 }
 
+/**
+ * El registro de comercio contra v2 (plan 9.4, "Registro de comercio").
+ *
+ * - **El consentimiento va primero** y no se salta: sin el texto a la vista no se puede aceptar, y
+ *   sin aceptarlo no se avanza ni se envía nada. El hash que se manda es el del manifiesto que se
+ *   mostró ([MerchantConsent.manifestSha256]).
+ * - **Los territorios** salen del Pool de v2. Sin despliegue de v2 la pantalla lo dice y no deja
+ *   registrar.
+ * - **La ubicación** se redondea a la celda en el momento de elegirla ([GeoCell]); la posición sin
+ *   redondear no se guarda ni se envía.
+ * - **El envío** va al relayer con el cuerpo de R3 ([RelayerClient.registerMerchant]). Un nombre
+ *   vacío no va en el cuerpo. Los errores llegan como códigos con texto propio.
+ * - **Los registros** (Logcat) no llevan el nombre, la celda ni la búsqueda.
+ */
 @HiltViewModel
-class BecomeMerchantViewModel @Inject constructor(
-    private val walletManager: WalletManager,
+class BecomeMerchantViewModel internal constructor(
+    private val accountId: () -> String?,
+    private val onRegistered: () -> Unit,
     private val relayerClient: RelayerClient,
-    private val roleResolver: RoleResolver,
+    private val poolClient: PoolClient,
+    private val deployments: DeploymentsV2Source,
+    private val consentSource: MerchantConsentSource,
+    private val addressSearch: AddressSearch,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(
-        BecomeMerchantUiState(relayerConfigured = relayerClient.isConfigured()),
+    @Inject
+    constructor(
+        walletManager: WalletManager,
+        roleResolver: RoleResolver,
+        relayerClient: RelayerClient,
+        poolClient: PoolClient,
+        deployments: DeploymentsV2Source,
+        consentSource: MerchantConsentSource,
+        addressSearch: MapboxAddressSearch,
+    ) : this(
+        accountId = { walletManager.currentAccountId() },
+        // Que RoleResolver vuelva a mirar el rol de la cuenta.
+        onRegistered = { roleResolver.invalidate() },
+        relayerClient = relayerClient,
+        poolClient = poolClient,
+        deployments = deployments,
+        consentSource = consentSource,
+        addressSearch = addressSearch,
     )
+
+    private val _state = MutableStateFlow(BecomeMerchantUiState(relayerConfigured = relayerClient.isConfigured()))
     val state: StateFlow<BecomeMerchantUiState> = _state.asStateFlow()
 
-    // ── Paso 1: datos del negocio ─────────────────────────────────────
+    private var consentLanguage: String? = null
+    private var consentJob: Job? = null
+    private var territoriesJob: Job? = null
 
-    fun updateName(value: String) {
-        // Saneo básico: quita caracteres de control y limita a MAX_NAME.
-        val clean = value.replace(CONTROL_CHARS, "").take(MAX_NAME)
-        _state.update { it.copy(name = clean, error = null) }
+    init {
+        loadTerritories()
     }
 
-    fun selectCategory(c: MerchantCategory) = _state.update { it.copy(category = c) }
-
-    fun selectBarrio(barrioId: String) = _state.update {
-        // Al cambiar el barrio se resetea la ubicación elegida para que el mapa
-        // vuelva a centrar en el nuevo barrio la próxima vez que se abra el paso 2.
-        it.copy(
-            barrioId = barrioId,
-            pickedLatE6 = null,
-            pickedLngE6 = null,
-            pickedAddress = null,
-        )
-    }
-
-    /** Avanza al paso 2 (ubicación). Solo ejecuta si el nombre es válido. */
-    fun goToLocationStep() {
-        if (_state.value.canGoNext) {
-            _state.update { it.copy(step = OnboardingStep.LOCATION, error = null) }
-        }
-    }
-
-    /** Retrocede al paso 1 (datos). Se llama desde el botón Atrás en paso 2. */
-    fun backToInfoStep() = _state.update { it.copy(step = OnboardingStep.INFO, error = null) }
-
-    // ── Paso 2: ubicación ─────────────────────────────────────────────
+    // ── Paso 1: consentimiento ──────────────────────────────────────────────────────────────
 
     /**
-     * Guarda las coordenadas elegidas tocando el mapa.
-     * Recibe latE6/lngE6 directamente del OnMapClickListener de Mapbox.
+     * Carga el texto en el idioma de la app. Si cambia el idioma, la aceptación sigue en pie solo si
+     * el texto nuevo es de la misma versión (el mismo hash); si no, se vuelve al consentimiento.
      */
-    fun onMapTapped(latE6: Int, lngE6: Int) {
-        _state.update {
-            it.copy(
-                pickedLatE6 = latE6,
-                pickedLngE6 = lngE6,
-                pickedAddress = null, // el tap borra la dirección buscada
-                error = null,
-            )
-        }
-    }
-
-    /** Actualiza el texto del campo de búsqueda de dirección. */
-    fun onAddressQueryChanged(q: String) {
-        _state.update { it.copy(addressQuery = q, error = null) }
-    }
-
-    /**
-     * Geocodifica el texto de [BecomeMerchantUiState.addressQuery] usando la
-     * API pública de Mapbox Geocoding v5.
-     *
-     * URL: https://api.mapbox.com/geocoding/v5/mapbox.places/{query}.json
-     *      ?access_token=<token>&country=co&limit=1
-     *
-     * El resultado actualiza [pickedLatE6] / [pickedLngE6] / [pickedAddress]
-     * en el estado, y el LaunchedEffect de la UI anima la cámara al punto.
-     */
-    fun searchAddress() {
-        val query = _state.value.addressQuery.trim()
-        if (query.isEmpty()) return
-        _state.update { it.copy(geocodingLoading = true, error = null) }
-
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val token = BuildConfig.MAPBOX_TOKEN
-                val encoded = URLEncoder.encode(query, Charsets.UTF_8.name())
-                val urlStr =
-                    "https://api.mapbox.com/geocoding/v5/mapbox.places/$encoded.json?access_token=$token&country=co&limit=1"
-
-                val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                    readTimeout = 8_000
-                    connectTimeout = 8_000
-                    requestMethod = "GET"
-                }
-                val responseCode = conn.responseCode
-                if (responseCode != HttpURLConnection.HTTP_OK) {
-                    conn.disconnect()
-                    withContext(Dispatchers.Main) {
-                        _state.update {
-                            it.copy(
-                                geocodingLoading = false,
-                                error = UiText.Resource(
-                                    R.string.become_merchant_location_geocoding_failed,
-                                    listOf(responseCode),
-                                ),
-                            )
-                        }
-                    }
-                    return@launch
-                }
-
-                val body = conn.inputStream.bufferedReader().readText()
-                conn.disconnect()
-
-                val features = JSONObject(body).getJSONArray("features")
-                if (features.length() == 0) {
-                    withContext(Dispatchers.Main) {
-                        _state.update {
-                            it.copy(
-                                geocodingLoading = false,
-                                error = UiText.Resource(R.string.become_merchant_location_address_not_found),
-                            )
-                        }
-                    }
-                    return@launch
-                }
-
-                val feat = features.getJSONObject(0)
-                // La API devuelve center = [lng, lat]
-                val center = feat.getJSONArray("center")
-                val lng = center.getDouble(0)
-                val lat = center.getDouble(1)
-                val placeName = feat.optString("place_name", query)
-
-                val latE6 = (lat * 1_000_000).toInt()
-                val lngE6 = (lng * 1_000_000).toInt()
-                Log.i(TAG, "Geocodificación OK: $placeName lat=$latE6 lng=$lngE6")
-
-                withContext(Dispatchers.Main) {
-                    _state.update {
-                        it.copy(
-                            geocodingLoading = false,
-                            pickedLatE6 = latE6,
-                            pickedLngE6 = lngE6,
-                            pickedAddress = placeName,
-                            error = null,
+    fun onConsentLanguage(language: String) {
+        if (language == consentLanguage) return
+        consentLanguage = language
+        consentJob?.cancel()
+        consentJob = viewModelScope.launch {
+            val result = withContext(ioDispatcher) { consentSource.load(language) }
+            _state.update { current ->
+                when (result) {
+                    is RaizResult.Success -> {
+                        val shown = (current.consent as? ConsentState.Ready)?.consent?.manifestSha256
+                        val accepted = current.consentAccepted && shown == result.data.manifestSha256
+                        current.copy(
+                            consent = ConsentState.Ready(result.data, ConsentMarkdown.parse(result.data.text)),
+                            consentAccepted = accepted,
+                            step = if (accepted) current.step else OnboardingStep.CONSENT,
                         )
                     }
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Error geocodificando: ${e.message}", e)
-                withContext(Dispatchers.Main) {
-                    _state.update {
-                        it.copy(
-                            geocodingLoading = false,
-                            error = UiText.Resource(R.string.become_merchant_location_geocoding_network_error),
+                    is RaizResult.Error -> {
+                        Log.w(TAG, "Registro de comercio: sin texto del consentimiento (${result.code})")
+                        current.copy(
+                            consent = ConsentState.Failed(UiText.Resource(R.string.become_merchant_consent_failed)),
+                            consentAccepted = false,
+                            step = OnboardingStep.CONSENT,
                         )
                     }
                 }
@@ -286,96 +205,183 @@ class BecomeMerchantViewModel @Inject constructor(
         }
     }
 
-    // ── Envío ─────────────────────────────────────────────────────────
+    /** Marca o desmarca la aceptación. Sin el texto a la vista no hay nada que aceptar. */
+    fun setConsentAccepted(accepted: Boolean) = _state.update {
+        if (it.consent is ConsentState.Ready) it.copy(consentAccepted = accepted) else it
+    }
+
+    fun goToInfoStep() = _state.update {
+        if (it.consent is ConsentState.Ready && it.consentAccepted) it.copy(step = OnboardingStep.INFO, error = null) else it
+    }
+
+    fun backToConsentStep() = _state.update { it.copy(step = OnboardingStep.CONSENT, error = null) }
+
+    // ── Paso 2: datos del negocio ───────────────────────────────────────────────────────────
+
+    fun updateName(value: String) = _state.update { it.copy(name = MerchantName.sanitizeInput(value), error = null) }
+
+    fun selectCategory(category: MerchantCategory) = _state.update { it.copy(category = category) }
+
+    /** Elige un territorio de la lista de v2; uno que no está en ella no se elige. */
+    fun selectTerritory(territoryId: String) = _state.update { current ->
+        val options = (current.territories as? TerritoriesState.Ready)?.options.orEmpty()
+        if (options.any { it.id == territoryId }) current.copy(territoryId = territoryId, error = null) else current
+    }
+
+    fun retryTerritories() {
+        if (_state.value.territories !is TerritoriesState.Loading) loadTerritories()
+    }
+
+    fun goToLocationStep() = _state.update {
+        if (it.canGoNext) it.copy(step = OnboardingStep.LOCATION, error = null) else it
+    }
+
+    fun backToInfoStep() = _state.update { it.copy(step = OnboardingStep.INFO, error = null) }
+
+    /**
+     * Los territorios del Pool de v2, todos o ninguno: si uno no se puede leer, no se enseña una
+     * lista a medias. Se conserva el elegido si sigue en la lista; si no, queda el primero.
+     */
+    private fun loadTerritories() {
+        territoriesJob?.cancel()
+        _state.update { it.copy(territories = TerritoriesState.Loading) }
+        territoriesJob = viewModelScope.launch {
+            val loaded = withContext(ioDispatcher) { readTerritories() }
+            _state.update { current ->
+                if (loaded is TerritoriesState.Ready) {
+                    val kept = current.territoryId?.takeIf { id -> loaded.options.any { it.id == id } }
+                    current.copy(territories = loaded, territoryId = kept ?: loaded.options.firstOrNull()?.id)
+                } else {
+                    current.copy(territories = loaded, territoryId = null)
+                }
+            }
+        }
+    }
+
+    private suspend fun readTerritories(): TerritoriesState {
+        val deployment = deployments.load()
+        if (deployment is RaizResult.Error) {
+            Log.w(TAG, "Registro de comercio: despliegue v2 no disponible (${deployment.code})")
+            return if (deployment.code == RaizErrorCode.NOT_FOUND) {
+                TerritoriesState.NoDeployment
+            } else {
+                TerritoriesState.Failed(deployment.code.toUiText())
+            }
+        }
+        val ids = when (val listed = poolClient.listTerritories()) {
+            is RaizResult.Success -> listed.data
+            is RaizResult.Error -> return territoriesFailed(listed.code)
+        }
+        val options = ids.map { id ->
+            when (val territory = poolClient.getTerritory(id)) {
+                is RaizResult.Success -> TerritoryOption(territory.data.id, territory.data.name)
+                is RaizResult.Error -> return territoriesFailed(territory.code)
+            }
+        }
+        return TerritoriesState.Ready(options)
+    }
+
+    private fun territoriesFailed(code: RaizErrorCode): TerritoriesState {
+        Log.w(TAG, "Registro de comercio: los territorios no se pudieron leer ($code)")
+        return TerritoriesState.Failed(code.toUiText())
+    }
+
+    // ── Paso 3: ubicación ───────────────────────────────────────────────────────────────────
+
+    /** El punto tocado en el mapa: se queda su celda y el punto se descarta aquí mismo. */
+    fun onMapTapped(latitude: Double, longitude: Double) {
+        val cell = GeoCell.fromDegrees(latitude, longitude) ?: return
+        _state.update { it.copy(cell = cell, error = null) }
+    }
+
+    fun onAddressQueryChanged(query: String) = _state.update { it.copy(addressQuery = query, error = null) }
+
+    /**
+     * Busca la dirección escrita (el texto va a Mapbox, como dice el consentimiento). De la posición
+     * encontrada se queda la celda; un fallo deja la celda que hubiera.
+     */
+    fun searchAddress() {
+        val current = _state.value
+        val query = current.addressQuery.trim()
+        if (query.isEmpty() || current.geocodingLoading) return
+        _state.update { it.copy(geocodingLoading = true, error = null) }
+        viewModelScope.launch {
+            val found = addressSearch.search(query)
+            val cell = (found as? AddressSearchResult.Found)?.let { GeoCell.fromDegrees(it.latitude, it.longitude) }
+            val error = when (found) {
+                is AddressSearchResult.Found -> if (cell == null) UiText.Resource(R.string.become_merchant_location_address_not_found) else null
+                AddressSearchResult.NotFound -> UiText.Resource(R.string.become_merchant_location_address_not_found)
+                is AddressSearchResult.HttpError -> UiText.Resource(R.string.become_merchant_location_geocoding_failed, listOf(found.status))
+                AddressSearchResult.NetworkError -> UiText.Resource(R.string.become_merchant_location_geocoding_network_error)
+            }
+            _state.update { it.copy(geocodingLoading = false, cell = cell ?: it.cell, error = error) }
+        }
+    }
+
+    // ── Envío ───────────────────────────────────────────────────────────────────────────────
 
     fun submit() {
         val s = _state.value
         if (!s.canSubmit) return
-        if (!relayerClient.isConfigured()) {
-            _state.update {
-                it.copy(error = UiText.Resource(R.string.become_merchant_location_relayer_missing))
-            }
-            return
-        }
+        val consent = (s.consent as? ConsentState.Ready)?.consent ?: return
+        val territoryId = s.territoryId ?: return
+        val cell = s.cell ?: return
         _state.update { it.copy(submitting = true, error = null) }
         viewModelScope.launch {
-            val merchantAccount = walletManager.currentAccountId()
-            if (merchantAccount == null) {
-                _state.update {
-                    it.copy(submitting = false, error = UiText.Resource(R.string.become_merchant_location_no_wallet))
-                }
+            val account = accountId()
+            if (account == null) {
+                _state.update { it.copy(submitting = false, error = UiText.Resource(R.string.become_merchant_location_no_wallet)) }
                 return@launch
             }
+            val requestName = MerchantName.toRequestName(s.name)
 
-            // Coordenadas finales: las que el comerciante eligió (mapa o geocodificación)
-            // o el centro del barrio si no eligió ninguna.
-            val latE6 = s.finalLatE6
-            val lngE6 = s.finalLngE6
-
-            // H1: la idempotency-key es por INTENTO de usuario. Si el body no cambió
-            // desde el último intento fallido (misma huella), se reutiliza la misma
-            // key: el relayer devuelve el resultado cacheado (también un TX_TIMEOUT
-            // con hash) en vez de firmar otra transacción. Si el formulario cambió,
-            // key nueva (misma key + body distinto sería 422 IDEMPOTENCY_MISMATCH).
-            val fingerprint = listOf(merchantAccount, s.name, s.barrioId, latE6, lngE6, s.category.symbol)
-                .joinToString("|")
-            val attemptKey = s.attemptKey?.takeIf { s.attemptFingerprint == fingerprint }
-                ?: RelayerClient.newIdempotencyKey()
+            // H1: la idempotency-key es por intento. Con el mismo cuerpo que el último intento
+            // fallido se reutiliza (el relayer devuelve el resultado que guardó, también un
+            // TX_TIMEOUT); con otro cuerpo, llave nueva (la misma daría 422 IDEMPOTENCY_MISMATCH).
+            val fingerprint = listOf(
+                account, requestName.orEmpty(), territoryId, s.category.symbol, cell.latE3, cell.lngE3, consent.manifestSha256,
+            ).joinToString("|")
+            val attemptKey = s.attemptKey?.takeIf { s.attemptFingerprint == fingerprint } ?: RelayerClient.newIdempotencyKey()
             _state.update { it.copy(attemptKey = attemptKey, attemptFingerprint = fingerprint) }
 
-            Log.i(
-                TAG,
-                "registerMerchant (relayer) addr=$merchantAccount name=${s.name} " +
-                    "cat=${s.category.symbol} barrio=${s.barrioName} " +
-                    "lat=$latE6 lng=$lngE6 attempt=${attemptKey.take(8)}",
-            )
+            // El registro no lleva el nombre, la celda ni la dirección de la cuenta.
+            Log.i(TAG, "Registro de comercio: intento=${attemptKey.take(8)} territorio=${territoryId.take(8)} consentimiento=v${consent.version}")
 
-            when (
-                val result = relayerClient.registerMerchant(
-                    address = merchantAccount,
-                    name = s.name,
-                    barrioId = s.barrioId,
-                    latE6 = latE6,
-                    lngE6 = lngE6,
-                    categorySymbol = s.category.symbol,
-                    idempotencyKey = attemptKey,
-                )
-            ) {
+            val result = relayerClient.registerMerchant(
+                address = account,
+                territoryId = territoryId,
+                name = requestName,
+                category = s.category.symbol,
+                location = cell,
+                consent = consent.manifestSha256,
+                idempotencyKey = attemptKey,
+            )
+            when (result) {
                 is RaizResult.Success -> {
-                    // H3: Success(null) = 409 MERCHANT_EXISTS absorbido como éxito idempotente
-                    // (el address ya es comercio; no hay tx nueva que enseñar).
+                    // H3: Success(null) es el 409 MERCHANT_EXISTS, éxito sin transacción nueva.
                     val alreadyRegistered = result.data == null
-                    Log.i(
-                        TAG,
-                        if (alreadyRegistered) "Merchant ya registrado (MERCHANT_EXISTS): éxito idempotente"
-                        else "Merchant registrado vía relayer, tx=${result.data}",
-                    )
-                    // Invalida el cache para que RoleResolver detecte al usuario como MERCHANT.
-                    roleResolver.invalidate()
+                    if (alreadyRegistered) {
+                        Log.i(TAG, "Registro de comercio: ya estaba registrado (MERCHANT_EXISTS)")
+                    } else {
+                        Log.i(TAG, "Registro de comercio: hecho, tx=${result.data}")
+                    }
+                    onRegistered()
                     _state.update {
                         it.copy(
                             submitting = false,
                             success = true,
                             txHash = result.data,
-                            successNote = if (alreadyRegistered) {
-                                UiText.Resource(R.string.become_merchant_success_already_registered)
-                            } else {
-                                null
-                            },
-                            // Intento cerrado con éxito definitivo: la key no se reutiliza más.
+                            successNote = if (alreadyRegistered) UiText.Resource(R.string.become_merchant_success_already_registered) else null,
                             attemptKey = null,
                             attemptFingerprint = null,
                         )
                     }
                 }
-                // Error: se conserva attemptKey — "Reintentar" (volver a pulsar el botón
-                // sin tocar el formulario) reutiliza la misma key. En pantalla, el texto del
-                // código; el `message` del relayer, solo en el registro.
+                // Se conserva attemptKey: volver a pulsar sin tocar el formulario reutiliza la llave.
+                // En pantalla, el texto del código; el mensaje del relayer no se muestra ni se registra.
                 is RaizResult.Error -> {
-                    Log.e(TAG, "registerMerchant falló: ${result.code} — ${result.message}")
-                    _state.update {
-                        it.copy(submitting = false, error = result.code.toUiText())
-                    }
+                    Log.w(TAG, "Registro de comercio: falló con ${result.code}, intento=${attemptKey.take(8)}")
+                    _state.update { it.copy(submitting = false, error = result.code.toUiText()) }
                 }
             }
         }
@@ -383,7 +389,5 @@ class BecomeMerchantViewModel @Inject constructor(
 
     private companion object {
         const val TAG = "RAIZ"
-        const val MAX_NAME = 40
-        val CONTROL_CHARS = Regex("""\p{Cntrl}""")
     }
 }

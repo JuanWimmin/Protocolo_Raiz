@@ -83,15 +83,27 @@ data class RelayerHealth(
 
 // ── Requests ─────────────────────────────────────────────────────────────
 
-/** `POST /v1/register-merchant` → `Pool.register_merchant(MerchantData)`. */
+/**
+ * `POST /v1/register-merchant` con el esquema 2 (relayer 0.5.0, R3, `registerMerchantV2Body`) →
+ * `Pool.register_merchant(merchant, territory_id, name, category, lat_e3, lng_e3, consent)`.
+ *
+ * El relayer rechaza con `400` un campo de más o que falta, y también un `latE6` o un `lngE6`.
+ * - [name]: `null` no va en el cuerpo ([RelayerJson] tiene `explicitNulls = false`), y el relayer
+ *   manda al contrato la cadena vacía. Si va, de 2 a 40 puntos de código.
+ * - [category]: un `Symbol` de Soroban, de 1 a 32 caracteres `[A-Za-z0-9_]`.
+ * - [latE3] y [lngE3]: la celda en milésimas de grado, enteros (un decimal es `400`).
+ * - [territoryId] y [consent]: hexadecimal de 64 caracteres; [consent] es el SHA-256 del
+ *   manifiesto de consentimiento (`docs/consent/`) y tiene que estar en `CONSENT_HASHES`.
+ */
 @Serializable
 data class RegisterMerchantRequest(
     val address: String,
-    val name: String,
-    val barrioId: String,
-    val latE6: Int,
-    val lngE6: Int,
+    val territoryId: String,
+    val name: String? = null,
     val category: String,
+    val latE3: Int,
+    val lngE3: Int,
+    val consent: String,
 )
 
 /** `POST /v1/mint-resident` → `Governance.mint_resident(barrio_admin, resident, barrio_id)`. */

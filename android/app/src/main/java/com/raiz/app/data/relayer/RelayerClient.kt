@@ -4,6 +4,7 @@ import android.util.Log
 import com.raiz.app.BuildConfig
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
+import com.raiz.app.data.model.v2.GeoPointE3
 import io.ktor.client.HttpClient
 import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -155,30 +156,46 @@ class RelayerClient(
     }
 
     /**
-     * `POST /v1/register-merchant` → `Pool.register_merchant(MerchantData)`, `verified=true` server-side.
+     * `POST /v1/register-merchant` con el esquema 2 (relayer 0.5.0, R3) →
+     * `Pool.register_merchant(merchant, territory_id, name, category, lat_e3, lng_e3, consent)`,
+     * firmado por el operador.
      *
-     * `409 MERCHANT_EXISTS` se trata como **éxito idempotente** (H3): el
-     * comercio ya está registrado y el relayer no lo sobrescribe, así que el
-     * estado final deseado ya se cumple. En ese caso devuelve `Success(null)`
-     * (sin `txHash` porque no se envió transacción nueva); el ViewModel decide
-     * el texto ("Este comercio ya estaba registrado").
+     * El cuerpo es el estricto de R3 ([RegisterMerchantRequest]): la celda en milésimas de grado
+     * ([GeoPointE3]; nunca `latE6` ni `lngE6`) y el SHA-256 del manifiesto de consentimiento que
+     * aceptó el comercio. Un [name] `null` no va en el cuerpo, y el relayer manda al contrato la
+     * cadena vacía.
+     *
+     * `409 MERCHANT_EXISTS` se trata como **éxito idempotente** (H3): el comercio ya está registrado y
+     * el relayer no lo sobrescribe. En ese caso devuelve `Success(null)` (sin `txHash`, porque no se
+     * envió transacción nueva); el ViewModel decide el texto. Los errores propios de esta ruta tienen
+     * código propio ([REGISTER_MERCHANT_ERRORS]); los demás, los de cualquier envío. El `message` del
+     * relayer queda en el [RaizResult.Error] y no se muestra.
      *
      * @param idempotencyKey key del intento de usuario; ver KDoc de la clase.
      */
     suspend fun registerMerchant(
         address: String,
-        name: String,
-        barrioId: String,
-        latE6: Int,
-        lngE6: Int,
-        categorySymbol: String,
+        territoryId: String,
+        name: String?,
+        category: String,
+        location: GeoPointE3,
+        consent: String,
         idempotencyKey: String = newIdempotencyKey(),
     ): RaizResult<String?> =
         postEnvelope(
             path = "register-merchant",
-            requestBody = RegisterMerchantRequest(address, name, barrioId, latE6, lngE6, categorySymbol),
+            requestBody = RegisterMerchantRequest(
+                address = address,
+                territoryId = territoryId,
+                name = name,
+                category = category,
+                latE3 = location.latE3,
+                lngE3 = location.lngE3,
+                consent = consent,
+            ),
             idempotencyKey = idempotencyKey,
             idempotentCodes = setOf("MERCHANT_EXISTS"),
+            routeErrors = REGISTER_MERCHANT_ERRORS,
         ).toOptionalTxHash()
 
     /**
@@ -291,12 +308,16 @@ class RelayerClient(
      * @param idempotentCodes códigos de error del relayer que este endpoint
      *   trata como éxito (estado final ya cumplido): el envelope se devuelve
      *   como `Success` con `ok=false` y sin `txHash`.
+     * @param routeErrors códigos de error del relayer que en este endpoint
+     *   significan algo propio, con su [RaizErrorCode]. Se miran antes que
+     *   [mapRelayerError], salvo en un `401`, que siempre es `UNAUTHORIZED`.
      */
     private suspend inline fun <reified TBody> postEnvelope(
         path: String,
         requestBody: TBody,
         idempotencyKey: String,
         idempotentCodes: Set<String> = emptySet(),
+        routeErrors: Map<String, RaizErrorCode> = emptyMap(),
     ): RaizResult<RelayerEnvelope> {
         if (idempotencyKey.isBlank() || idempotencyKey.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
             // Bug de programación del llamador; se devuelve error en vez de lanzar para no tumbar el ViewModel.
@@ -325,7 +346,12 @@ class RelayerClient(
                 }
                 else -> {
                     Log.w(TAG, "RelayerClient.$path: HTTP ${response.status.value} code=${envelope.error?.code}")
-                    mapRelayerError(response.status, envelope)
+                    val routeCode = envelope.error?.code?.let(routeErrors::get)
+                    if (routeCode != null && response.status != HttpStatusCode.Unauthorized) {
+                        RaizResult.Error(routeCode, envelope.error?.message ?: "Error del relayer (HTTP ${response.status.value})")
+                    } else {
+                        mapRelayerError(response.status, envelope)
+                    }
                 }
             }
         } catch (e: CancellationException) {
@@ -463,6 +489,21 @@ class RelayerClient(
 
         /** Prefijo del mensaje de `TX_TIMEOUT` con `details.txHash`. */
         const val MSG_TX_PENDING_PREFIX = "La transacción se envió y sigue pendiente"
+
+        /**
+         * Los errores de `POST /v1/register-merchant` (R3) que tienen código propio:
+         * - `404 NOT_FOUND`: `CONSENT_HASHES` está vacía y el registro de comercios está apagado
+         *   (en otra ruta, `NOT_FOUND` sigue siendo [RaizErrorCode.NOT_FOUND]);
+         * - `404 TERRITORY_NOT_FOUND`: el territorio no existe; no se firmó nada;
+         * - `422 CONSENT_NOT_ALLOWED`: el hash del consentimiento no está en `CONSENT_HASHES`;
+         * - `503 TX_OUTCOME_UNKNOWN`: no se sabe si el sobre entró, como con un `TX_TIMEOUT`.
+         */
+        private val REGISTER_MERCHANT_ERRORS = mapOf(
+            "NOT_FOUND" to RaizErrorCode.MERCHANT_REGISTRATION_OFF,
+            "TERRITORY_NOT_FOUND" to RaizErrorCode.TERRITORY_NOT_FOUND,
+            "CONSENT_NOT_ALLOWED" to RaizErrorCode.CONSENT_NOT_ALLOWED,
+            "TX_OUTCOME_UNKNOWN" to RaizErrorCode.NETWORK_ERROR,
+        )
 
         /** UUID v4 (36 chars, dentro del límite de 64): una key nueva por intento de usuario. */
         fun newIdempotencyKey(): String = UUID.randomUUID().toString()
