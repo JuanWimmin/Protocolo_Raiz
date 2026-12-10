@@ -37,7 +37,7 @@ object CustomTabs {
      */
     fun open(context: Context, url: String): Boolean {
         val uri = Uri.parse(url)
-        if (!uri.scheme.equals("https", ignoreCase = true)) {
+        if (!uri.scheme.equals(HTTPS_SCHEME, ignoreCase = true)) {
             Log.w(TAG, "CustomTabs.open: esquema no permitido '${uri.scheme}'; no se abre")
             return false
         }
@@ -66,4 +66,7 @@ object CustomTabs {
     }
 
     private const val TAG = "RAIZ"
+
+    /** El único esquema que se abre (SEP-24 exige https). Es un dato, no un texto. */
+    private const val HTTPS_SCHEME = "https"
 }

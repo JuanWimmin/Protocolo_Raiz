@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Depósito SEP-24 con el anchor de prueba (ui/deposit), en español: los textos que la app ya
+     mostraba. -->
+<resources>
+    <string name="deposit_header_title">Depositar USDC</string>
+    <string name="deposit_header_subtitle">Anchor de prueba del SDF · %1$s · SEP-10 + SEP-24</string>
+    <string name="deposit_header_note">El anchor de prueba entrega su propio USDC. La app lo convierte al USDC del fondo (Blend), que es el que sirve para pagar.</string>
+
+    <string name="deposit_loading_message">Cargando el anchor de prueba…</string>
+    <string name="deposit_preparing_message">Preparando…</string>
+    <string name="deposit_failed_default">Algo falló con el anchor de prueba.</string>
+
+    <string name="deposit_balance_label">USDC · anchor de prueba</string>
+    <string name="deposit_balance_deposit_account">Cuenta de depósito · %1$s</string>
+
+    <string name="deposit_transit_title">Tienes un depósito en camino</string>
+    <string name="deposit_transit_message">Lo terminamos de llevar a tu wallet.</string>
+    <string name="deposit_transit_finish">Terminar depósito</string>
+
+    <string name="deposit_convert_title">Convertir a USDC del fondo</string>
+    <string name="deposit_convert_done_summary">Tus %1$s del anchor de prueba ya son USDC del fondo (Blend): con él sí puedes pagar en los comercios de RAÍZ.</string>
+    <string name="deposit_convert_balance_summary">Tienes %1$s del anchor de prueba. Con el USDC del fondo (Blend) sí puedes pagar en los comercios de RAÍZ.</string>
+    <string name="deposit_convert_quoting">Cotizando…</string>
+    <string name="deposit_convert_quote">Recibirás ≈ %1$s · pool de liquidez de testnet, fee 0,3 %%, tolerancia 1 %%</string>
+    <string name="deposit_convert_action">Convertir %1$s</string>
+    <string name="deposit_convert_sending">Enviando la conversión…</string>
+    <!-- Antes, una sola frase con un `if` en medio; ahora, sus dos versiones completas. -->
+    <string name="deposit_convert_confirming_checking">La conversión salió pero aún no se confirma (tx %1$s). No la repitas: lo estamos comprobando.</string>
+    <string name="deposit_convert_confirming">La conversión salió pero aún no se confirma (tx %1$s). No la repitas.</string>
+    <string name="deposit_convert_done">✓ Convertido a USDC del fondo</string>
+    <!-- El "USDC" que antes ponía formatUsdc() ahora está en el texto: el argumento es solo el número. -->
+    <string name="deposit_convert_done_exact">✓ Convertido: recibiste %1$s USDC del fondo</string>
+    <string name="deposit_convert_done_estimate">✓ Convertido: recibiste ≈ %1$s USDC del fondo</string>
+    <string name="deposit_convert_mainnet_note">En mainnet este paso no existe: el USDC de Circle es uno solo. En testnet el anchor de prueba emite otro USDC.</string>
+
+    <string name="deposit_action_retry">Reintentar</string>
+    <string name="deposit_action_check_now">Comprobar ahora</string>
+    <string name="deposit_action_back_to_wallet">Volver a la wallet</string>
+
+    <string name="deposit_price_guard_warning">El cambio está lejos de 1 a 1: por %1$s USDC del anchor recibirías ≈ %2$s USDC del fondo (%3$d %%). Por eso no lo convertimos solos.</string>
+    <string name="deposit_price_guard_warning_hard_floor">El cambio está lejos de 1 a 1: por %1$s USDC del anchor recibirías ≈ %2$s USDC del fondo (%3$d %%). Es menos de la mitad: por seguridad no se puede convertir ahora.</string>
+    <!-- Antes, "Tu USDC sigue en ${where}" con el lugar pegado; ahora, las dos frases completas. -->
+    <string name="deposit_price_guard_note_deposit_account">El precio lo pone un pool de testnet que RAÍZ no controla. Tu USDC sigue en tu cuenta de depósito.</string>
+    <string name="deposit_price_guard_note_account">El precio lo pone un pool de testnet que RAÍZ no controla. Tu USDC sigue en tu cuenta.</string>
+    <string name="deposit_price_guard_requote">Volver a cotizar</string>
+    <string name="deposit_price_guard_convert_anyway">Convertir de todos modos</string>
+    <string name="deposit_price_guard_demo_hint">Mientras tanto puedes seguir probando RAÍZ con USDC demo.</string>
+
+    <string name="deposit_faucet_done">✓ Recibiste %1$s USDC demo</string>
+    <string name="deposit_faucet_action">Usar USDC demo (relayer)</string>
+    <string name="deposit_faucet_requesting">Pidiendo USDC demo al relayer…</string>
+
+    <string name="deposit_forward_title">Envío a tu wallet</string>
+    <string name="deposit_forward_pending">Hay %1$s USDC del fondo en tu cuenta de depósito, listos para pasar a tu wallet.</string>
+    <string name="deposit_forward_sending">Enviando a tu wallet…</string>
+    <string name="deposit_forward_confirming_checking">El envío salió pero aún no se confirma (tx %1$s). No lo repitas: lo estamos comprobando.</string>
+    <string name="deposit_forward_confirming">El envío salió pero aún no se confirma (tx %1$s). No lo repitas.</string>
+    <string name="deposit_forward_confirming_spinner">Confirmando el envío…</string>
+    <string name="deposit_forward_done">✓ Llegó a tu wallet: %1$s</string>
+    <string name="deposit_forward_done_hint">Ya puedes pagar en los comercios de RAÍZ.</string>
+
+    <string name="deposit_tx_chip">Ver en Stellar Expert · %1$s</string>
+
+    <string name="deposit_passkey_info_title">Así llega a tu wallet passkey</string>
+    <string name="deposit_passkey_info_message">El anchor entrega el USDC a una cuenta de depósito que RAÍZ crea para ti en este teléfono; en cuanto llega, la app lo convierte y lo pasa a tu wallet, sin pedirte la huella.</string>
+    <string name="deposit_passkey_info_roadmap">La conexión directa de tu wallet passkey con el anchor (SEP-45) está en el roadmap de RAÍZ: el anchor de prueba ya la ofrece, falta implementarla en la app.</string>
+
+    <string name="deposit_unavailable_title">El anchor de prueba no responde</string>
+    <string name="deposit_unavailable_message">Revisa tu conexión y reintenta. Si el anchor sigue caído, puedes seguir probando RAÍZ con USDC demo.</string>
+    <string name="deposit_unavailable_demo_note">USDC demo: USDC del fondo (Blend) que te envía el relayer de RAÍZ. Solo para pruebas.</string>
+
+    <string name="deposit_needs_xlm_title">Tu cuenta aún no existe en Stellar</string>
+    <string name="deposit_needs_xlm_message">Necesitas XLM de testnet para poder operar. Friendbot la fondea gratis (solo demo).</string>
+    <string name="deposit_needs_xlm_fund">Fondear con friendbot</string>
+
+    <string name="deposit_ready_amount_label">Monto</string>
+    <string name="deposit_ready_amount_limits">Mín %1$s · Máx %2$s en el anchor de prueba</string>
+    <string name="deposit_ready_deposit">Depositar con el anchor</string>
+    <string name="deposit_ready_step_seed_1">1 · Trustline al USDC del anchor (una vez)</string>
+    <string name="deposit_ready_step_seed_2">2 · Autenticación SEP-10 firmada con tu wallet</string>
+    <string name="deposit_ready_step_interactive">3 · Depósito interactivo SEP-24 en la web del anchor</string>
+    <string name="deposit_ready_step_seed_4">4 · Conversión automática al USDC del fondo</string>
+    <string name="deposit_ready_step_passkey_1">1 · Cuenta de depósito lista para recibir (una vez)</string>
+    <string name="deposit_ready_step_passkey_2">2 · Autenticación SEP-10 firmada por tu cuenta de depósito</string>
+    <string name="deposit_ready_step_passkey_4">4 · Conversión al USDC del fondo y envío a tu wallet</string>
+
+    <string name="deposit_awaiting_user">Completa el depósito en la web del anchor</string>
+    <string name="deposit_awaiting_pending_trust">Falta la trustline: la app la crea ahora</string>
+    <string name="deposit_awaiting_processing">El anchor está procesando…</string>
+    <string name="deposit_awaiting_elapsed">Esperando al anchor… %1$ds</string>
+    <string name="deposit_awaiting_reopen">Abrir de nuevo la web del anchor</string>
+    <string name="deposit_awaiting_cancel">Cancelar</string>
+
+    <string name="deposit_timed_out_title">El anchor sigue procesando</string>
+    <string name="deposit_timed_out_message">No es un error — algunos depósitos de prueba tardan más. Puedes seguir esperando o volver más tarde.</string>
+    <string name="deposit_timed_out_keep_waiting">Seguir esperando</string>
+    <string name="deposit_timed_out_back">Volver</string>
+
+    <string name="deposit_completed_title">¡Depósito recibido!</string>
+    <string name="deposit_completed_amount">%1$s · anchor de prueba</string>
+    <string name="deposit_completed_preparing_conversion">Preparando la conversión…</string>
+    <string name="deposit_completed_leave_note">Puedes salir: lo que falte se termina al volver a Depositar.</string>
+
+    <string name="deposit_step_friendbot">Fondeando con friendbot…</string>
+    <string name="deposit_step_preparing_deposit_account">Preparando tu cuenta de depósito…</string>
+    <string name="deposit_step_creating_deposit_account">Creando tu cuenta de depósito…</string>
+    <string name="deposit_step_trust_anchor">Habilitando USDC del anchor en tu cuenta…</string>
+    <string name="deposit_step_trust_anchor_deposit_account">Habilitando USDC del anchor en tu cuenta de depósito…</string>
+    <string name="deposit_step_trust_fund">Habilitando el USDC del fondo en tu cuenta…</string>
+    <string name="deposit_step_trust_fund_deposit_account">Habilitando USDC del fondo en tu cuenta de depósito…</string>
+    <string name="deposit_step_authenticating">Autenticando con el anchor (SEP-10)…</string>
+    <string name="deposit_step_opening">Abriendo el depósito (SEP-24)…</string>
+
+    <!-- Mínimo y máximo: antes "Mínimo ${formatLimit(min)} USDC"; ahora el límite va con usdcText. -->
+    <string name="deposit_amount_error_empty">Ingresa un monto</string>
+    <string name="deposit_amount_error_invalid">Monto inválido</string>
+    <string name="deposit_amount_error_min">Mínimo %1$s</string>
+    <string name="deposit_amount_error_max">Máximo %1$s</string>
+    <string name="deposit_amount_error_decimals">Máximo 2 decimales</string>
+
+    <string name="deposit_error_no_wallet">No hay wallet activa.</string>
+    <!-- El texto de DepositAccountManager.MSG_NO_SIGNER, que la pantalla mostraba tal cual. -->
+    <string name="deposit_error_no_signer">No se pudo firmar: no hay wallet activa.</string>
+    <string name="deposit_error_anchor_unreachable">No se pudo hablar con el anchor de prueba.</string>
+    <string name="deposit_error_unsafe_url">El anchor devolvió una URL no segura.</string>
+    <string name="deposit_error_session_expired">Sesión del anchor caducada.</string>
+    <string name="deposit_error_session_rejected_twice">El anchor rechazó la sesión dos veces seguidas. Reintenta el depósito.</string>
+    <string name="deposit_error_balance_unreadable">No se pudo leer tu saldo del anchor. Revisa la red y reintenta.</string>
+    <string name="deposit_error_friendbot_failed">No pudimos crear tu cuenta de depósito (friendbot no respondió). Reintenta en unos segundos.</string>
+    <string name="deposit_error_deposit_account_unreadable">No se pudo leer tu cuenta de depósito. Revisa la red y reintenta.</string>
+    <string name="deposit_error_deposit_account_setup_failed">No pudimos preparar tu cuenta de depósito. Reintenta en unos segundos.</string>
+    <string name="deposit_error_deposit_account_no_xlm">Tu cuenta de depósito se quedó sin XLM de testnet para operar.</string>
+    <string name="deposit_error_forward_failed">No se pudo enviar a tu wallet. Tu USDC sigue en tu cuenta de depósito.</string>
+    <string name="deposit_error_wallet_not_on_chain">Tu wallet passkey todavía no aparece en la red. Tu USDC sigue en tu cuenta de depósito; reintenta en unos minutos.</string>
+    <!-- Antes: el mensaje del anchor o, sin él, "… (refunded)." con el estado SEP-24 crudo. -->
+    <string name="deposit_error_anchor_failed">El anchor no completó el depósito (%1$s).</string>
+    <string name="deposit_anchor_state_refunded">reembolsado</string>
+    <string name="deposit_anchor_state_expired">caducado</string>
+    <string name="deposit_anchor_state_error">error</string>
+</resources>

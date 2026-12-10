@@ -1,9 +1,11 @@
 package com.raiz.app.ui.deposit
 
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.raiz.app.R
 import com.raiz.app.data.anchor.AnchorClient
 import com.raiz.app.data.anchor.AnchorDepositState
 import com.raiz.app.data.anchor.AnchorDepositStatus
@@ -26,6 +28,8 @@ import com.raiz.app.data.stellar.SorobanClient
 import com.raiz.app.data.stellar.SwapMath
 import com.raiz.app.data.stellar.TxJournal
 import com.raiz.app.data.stellar.WalletManager
+import com.raiz.app.ui.i18n.UiText
+import com.raiz.app.ui.i18n.toUiText
 import com.soneso.stellar.sdk.Asset
 import com.soneso.stellar.sdk.KeyPair
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -44,6 +48,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.math.BigDecimal
+import java.math.RoundingMode
 import javax.inject.Inject
 
 /**
@@ -97,7 +103,9 @@ sealed interface SwapState {
      * `destStroops == 0` con `destIsExact = false` = monto desconocido (resultado recuperado por hash).
      */
     data class Done(val sendStroops: Long, val destStroops: Long, val txHash: String, val destIsExact: Boolean) : SwapState
-    data class Failed(val message: String) : SwapState
+
+    /** [text]: lo que se muestra; el mensaje técnico del error, si lo hubo, va solo al registro. */
+    data class Failed(val text: UiText) : SwapState
 }
 
 /**
@@ -113,16 +121,18 @@ sealed interface ForwardState {
     data class Confirming(val txHash: String, val amountStroops: Long, val stalled: Boolean) : ForwardState
     data class Done(val amountStroops: Long, val txHash: String) : ForwardState
 
-    /** El dinero sigue en la cuenta de depósito. */
-    data class Failed(val message: String) : ForwardState
+    /** El dinero sigue en la cuenta de depósito. [text]: lo que se muestra. */
+    data class Failed(val text: UiText) : ForwardState
 }
 
 /** Contingencia cuando el anchor no responde: USDC demo (Blend) del relayer, directo a la wallet. */
 sealed interface DemoFaucetState {
     data object Idle : DemoFaucetState
-    data class Requesting(val stepLabel: String?) : DemoFaucetState
+    data class Requesting(val stepLabel: UiText?) : DemoFaucetState
     data class Done(val amountStroops: Long, val txHash: String) : DemoFaucetState
-    data class Failed(val message: String) : DemoFaucetState
+
+    /** [text]: lo que se muestra; el mensaje técnico del error va solo al registro. */
+    data class Failed(val text: UiText) : DemoFaucetState
 }
 
 data class DepositUiState(
@@ -140,15 +150,16 @@ data class DepositUiState(
     val minUsdc: Double? = null,
     val maxUsdc: Double? = null,
     val amountInput: String = "5",
-    val amountError: String? = null,
+    /** Por qué el monto no vale; `null` si vale. */
+    val amountError: UiText? = null,
     /** null = desconocido todavía (aún no se consultó Horizon). */
     val hasAnchorTrustline: Boolean? = null,
     /** Saldo del USDC del anchor en la cuenta operativa. NUNCA se suma al saldo principal. */
     val anchorUsdcBalanceStroops: Long = 0L,
     /** Passkey: USDC del fondo que sigue en la cuenta de depósito, pendiente de enviar al `C…`. */
     val fundPendingStroops: Long = 0L,
-    /** "Habilitando USDC del anchor en tu cuenta…", "Autenticando con el anchor (SEP-10)…", "Abriendo el depósito (SEP-24)…" */
-    val stepLabel: String? = null,
+    /** Paso en curso de la preparación: trustline, SEP-10, SEP-24… (los `deposit_step_*`). */
+    val stepLabel: UiText? = null,
     val depositId: String? = null,
     val interactiveUrl: String? = null,
     /** Último estado reportado por el anchor. */
@@ -156,11 +167,15 @@ data class DepositUiState(
     val elapsedSec: Int = 0,
     /** stellar_transaction_id del anchor (o respaldo Horizon /payments). */
     val txHash: String? = null,
-    val error: String? = null,
+    /**
+     * Lo que se muestra en [DepositPhase.FAILED]: el texto del código de un error o uno propio del
+     * depósito. Nunca el mensaje del anchor, del relayer o de una excepción, que va al registro.
+     */
+    val error: UiText? = null,
     /** Conversión "anchor-USDC → USDC del fondo" (stretch WP3). Ver [SwapState]. */
     val swap: SwapState = SwapState.Idle,
     /** Paso en curso de la conversión. Separado de [stepLabel], que es del depósito. */
-    val swapStepLabel: String? = null,
+    val swapStepLabel: UiText? = null,
     /** Envío final a la wallet passkey. Ver [ForwardState]. */
     val forward: ForwardState = ForwardState.Idle,
     /** `true` mientras corre el cierre (conversión / envío) — para avisar de que se puede salir. */
@@ -300,8 +315,8 @@ class DepositViewModel @Inject constructor(
                     checkAccount()
                 }
                 is RaizResult.Error -> {
-                    Log.w(TAG, "Depósito: el anchor de prueba no responde (${r.code})")
-                    _state.update { it.copy(phase = DepositPhase.ANCHOR_UNAVAILABLE, error = r.message) }
+                    Log.w(TAG, "Depósito: el anchor de prueba no responde: ${r.code} (${r.message})")
+                    _state.update { it.copy(phase = DepositPhase.ANCHOR_UNAVAILABLE, error = r.code.toUiText()) }
                     // Lo que ya esté en camino no depende del anchor: se termina (u ofrece) igual.
                     settle(DepositPlan.Trigger.ON_OPEN)
                 }
@@ -320,7 +335,7 @@ class DepositViewModel @Inject constructor(
             if (!state.value.isPasskey) {
                 val accountId = state.value.account
                 if (accountId.isBlank()) {
-                    _state.update { it.copy(phase = DepositPhase.FAILED, error = "No hay wallet activa.") }
+                    _state.update { it.copy(phase = DepositPhase.FAILED, error = MSG_NO_WALLET) }
                     return@launch
                 }
                 if (!horizonStream.accountExists(accountId)) {
@@ -350,11 +365,12 @@ class DepositViewModel @Inject constructor(
     fun fundWithFriendbot() {
         viewModelScope.launch {
             val accountId = state.value.account
-            _state.update { it.copy(phase = DepositPhase.PREPARING, stepLabel = "Fondeando con friendbot…", error = null) }
+            _state.update { it.copy(phase = DepositPhase.PREPARING, stepLabel = STEP_FRIENDBOT, error = null) }
             when (val r = horizonStream.fundWithFriendbot(accountId)) {
                 is RaizResult.Success -> checkAccount()
-                is RaizResult.Error -> _state.update {
-                    it.copy(phase = DepositPhase.NEEDS_XLM, error = r.message)
+                is RaizResult.Error -> {
+                    Log.w(TAG, "Depósito: friendbot no fondeó $accountId: ${r.code} (${r.message})")
+                    _state.update { it.copy(phase = DepositPhase.NEEDS_XLM, error = r.code.toUiText()) }
                 }
             }
         }
@@ -375,21 +391,28 @@ class DepositViewModel @Inject constructor(
     /**
      * `min`/`max` por defecto salen del state; `loadInfo` los pasa explícitos porque
      * dentro de `_state.update` el state aún no tiene los límites recién leídos.
+     *
+     * Devuelve el texto del error, o `null` si el monto vale. El límite del mensaje va en stroops
+     * ([UiText.Usdc]): la pantalla lo escribe con los separadores del idioma.
      */
     private fun validateAmount(
         input: String,
         min: Double? = state.value.minUsdc,
         max: Double? = state.value.maxUsdc,
-    ): String? {
-        if (input.isBlank()) return "Ingresa un monto"
-        if (input.count { it == '.' } > 1) return "Monto inválido"
-        val value = input.toDoubleOrNull() ?: return "Monto inválido"
+    ): UiText? {
+        if (input.isBlank()) return UiText.Resource(R.string.deposit_amount_error_empty)
+        if (input.count { it == '.' } > 1) return UiText.Resource(R.string.deposit_amount_error_invalid)
+        val value = input.toDoubleOrNull() ?: return UiText.Resource(R.string.deposit_amount_error_invalid)
         val minValue = min ?: 1.0
         val maxValue = max ?: 10.0
-        if (value < minValue) return "Mínimo ${formatLimit(minValue)} USDC"
-        if (value > maxValue) return "Máximo ${formatLimit(maxValue)} USDC"
+        if (value < minValue) {
+            return UiText.Resource(R.string.deposit_amount_error_min, listOf(UiText.Usdc(usdcLimitToStroops(minValue))))
+        }
+        if (value > maxValue) {
+            return UiText.Resource(R.string.deposit_amount_error_max, listOf(UiText.Usdc(usdcLimitToStroops(maxValue))))
+        }
         val decimals = input.substringAfter('.', "")
-        if (decimals.length > 2) return "Máximo 2 decimales"
+        if (decimals.length > 2) return UiText.Resource(R.string.deposit_amount_error_decimals)
         return null
     }
 
@@ -398,9 +421,6 @@ class DepositViewModel @Inject constructor(
 
     /** SEP-24 exige https en la URL interactiva y en `more_info_url`; nada más se abre. */
     private fun isHttpsUrl(url: String): Boolean = url.startsWith("https://", ignoreCase = true)
-
-    private fun formatLimit(value: Double): String =
-        if (value == value.toLong().toDouble()) value.toLong().toString() else value.toString()
 
     /** Issuer del USDC del anchor: el de su toml si ya respondió; si no, el fijo del proyecto. */
     private fun anchorIssuer(): String = knownAnchorIssuer ?: RaizConstants.ANCHOR_USDC_ISSUER
@@ -456,12 +476,13 @@ class DepositViewModel @Inject constructor(
             val route = when (val r = depositAccounts.route(createIfMissing = true)) {
                 is RaizResult.Success -> r.data
                 is RaizResult.Error -> {
-                    failDeposit(r.message)
+                    Log.w(TAG, "Depósito: no se pudo preparar la cuenta operativa: ${r.code} (${r.message})")
+                    failDeposit(r.code.toUiText())
                     return@launch
                 }
             }
             if (route == null) {
-                failDeposit(DepositAccountManager.MSG_NO_SIGNER)
+                failDeposit(MSG_NO_SIGNER)
                 return@launch
             }
             _state.update { it.copy(account = route.account, destination = route.destination) }
@@ -476,11 +497,11 @@ class DepositViewModel @Inject constructor(
             _state.update { it.copy(hasAnchorTrustline = true) }
 
             // (b) Autenticación SEP-10 (reutiliza sesión cacheada si sirve).
-            _state.update { it.copy(stepLabel = "Autenticando con el anchor (SEP-10)…") }
+            _state.update { it.copy(stepLabel = STEP_AUTHENTICATING) }
             val session = obtainSession(route.signer) ?: return@launch
 
             // (c) Depósito interactivo SEP-24.
-            _state.update { it.copy(stepLabel = "Abriendo el depósito (SEP-24)…") }
+            _state.update { it.copy(stepLabel = STEP_OPENING_DEPOSIT) }
             when (val r = anchorClient.startDeposit(session, amountForAnchor(current.amountInput))) {
                 is RaizResult.Success -> {
                     if (!isHttpsUrl(r.data.interactiveUrl)) {
@@ -506,13 +527,16 @@ class DepositViewModel @Inject constructor(
                     _openUrl.tryEmit(r.data.interactiveUrl)
                     beginPolling(session, r.data.id)
                 }
-                is RaizResult.Error -> failDeposit(r.message)
+                is RaizResult.Error -> {
+                    Log.w(TAG, "Depósito: el anchor no abrió el depósito interactivo: ${r.code} (${r.message})")
+                    failDeposit(r.code.toUiText())
+                }
             }
         }
     }
 
-    private fun failDeposit(message: String) {
-        _state.update { it.copy(phase = DepositPhase.FAILED, stepLabel = null, error = message) }
+    private fun failDeposit(text: UiText) {
+        _state.update { it.copy(phase = DepositPhase.FAILED, stepLabel = null, error = text) }
     }
 
     /** Wallet de semilla: como siempre — la cuenta debe existir y se le crea la trustline al USDC del anchor. */
@@ -522,12 +546,13 @@ class DepositViewModel @Inject constructor(
             return false
         }
         // (a) Trustline al USDC del anchor.
-        _state.update { it.copy(stepLabel = "Habilitando USDC del anchor en tu cuenta…") }
+        _state.update { it.copy(stepLabel = STEP_TRUST_ANCHOR) }
         val alreadyTrusts = horizonStream.hasTrustline(route.account, RaizConstants.ANCHOR_USDC_CODE, anchorUsdcIssuer)
         if (!alreadyTrusts) {
             when (val r = horizonStream.enableTrustline(route.signer, RaizConstants.ANCHOR_USDC_CODE, anchorUsdcIssuer)) {
                 is RaizResult.Error -> {
-                    failDeposit(r.message)
+                    Log.w(TAG, "Depósito: sin trustline al USDC del anchor: ${r.code} (${r.message})")
+                    failDeposit(r.code.toUiText())
                     return false
                 }
                 is RaizResult.Success -> Unit
@@ -543,7 +568,7 @@ class DepositViewModel @Inject constructor(
      * cuenta de tránsito, no "su" cuenta.
      */
     private suspend fun prepareDepositAccount(route: DepositRoute, anchorUsdcIssuer: String): Boolean {
-        var lastError = MSG_DEPOSIT_ACCOUNT_SETUP_FAILED
+        var lastError: UiText = MSG_DEPOSIT_ACCOUNT_SETUP_FAILED
         // Varias pasadas: cada una recalcula de la foto lo que falta. Dos transacciones seguidas
         // de la misma cuenta pueden chocar un instante con una réplica de Horizon atrasada
         // (secuencia vieja); repetir es seguro — friendbot y ChangeTrust son idempotentes.
@@ -576,12 +601,12 @@ class DepositViewModel @Inject constructor(
         return false
     }
 
-    /** Ejecuta los pasos en orden. `null` = todos bien; si no, el mensaje del paso que falló. */
+    /** Ejecuta los pasos en orden. `null` = todos bien; si no, el texto del paso que falló. */
     private suspend fun runSetupSteps(
         route: DepositRoute,
         steps: List<DepositPlan.SetupStep>,
         anchorUsdcIssuer: String,
-    ): String? {
+    ): UiText? {
         for (step in steps) {
             when (step) {
                 DepositPlan.SetupStep.FRIENDBOT -> {
@@ -590,7 +615,7 @@ class DepositViewModel @Inject constructor(
                     if (!awaitAccountOnChain(route.account, anchorUsdcIssuer)) return MSG_FRIENDBOT_FAILED
                 }
                 DepositPlan.SetupStep.TRUST_ANCHOR -> {
-                    _state.update { it.copy(stepLabel = "Habilitando USDC del anchor en tu cuenta de depósito…") }
+                    _state.update { it.copy(stepLabel = STEP_TRUST_ANCHOR_DEPOSIT_ACCOUNT) }
                     val r = horizonStream.enableTrustline(route.signer, RaizConstants.ANCHOR_USDC_CODE, anchorUsdcIssuer)
                     if (r is RaizResult.Error) return MSG_DEPOSIT_ACCOUNT_SETUP_FAILED
                 }
@@ -621,7 +646,8 @@ class DepositViewModel @Inject constructor(
         return when (val r = anchorClient.authenticate(kp)) {
             is RaizResult.Success -> r.data
             is RaizResult.Error -> {
-                _state.update { it.copy(phase = DepositPhase.FAILED, error = r.message) }
+                Log.w(TAG, "Depósito: la autenticación SEP-10 falló: ${r.code} (${r.message})")
+                _state.update { it.copy(phase = DepositPhase.FAILED, error = r.code.toUiText()) }
                 null
             }
         }
@@ -658,7 +684,7 @@ class DepositViewModel @Inject constructor(
             val route = existingRoute()
             if (route == null) {
                 _state.update {
-                    it.copy(phase = DepositPhase.FAILED, error = DepositAccountManager.MSG_NO_SIGNER)
+                    it.copy(phase = DepositPhase.FAILED, error = MSG_NO_SIGNER)
                 }
                 return@launch
             }
@@ -787,7 +813,7 @@ class DepositViewModel @Inject constructor(
                             _state.update {
                                 it.copy(
                                     phase = DepositPhase.POLLING,
-                                    stepLabel = "Falta la trustline: la app la crea ahora",
+                                    stepLabel = STEP_PENDING_TRUST,
                                 )
                             }
                             if (!trustlineRetried) {
@@ -822,10 +848,17 @@ class DepositViewModel @Inject constructor(
                             savedStateHandle.remove<String>(KEY_DEPOSIT_ID)
                             // Estado terminal sin pago: ya no hay nada en camino.
                             depositAccounts.clearDepositStarted()
+                            // El mensaje del anchor (un servidor ajeno) y el estado SEP-24 crudo van
+                            // al registro; la pantalla dice el estado en el idioma del teléfono.
+                            Log.w(
+                                TAG,
+                                "pollDeposit: el anchor cerró el depósito $id sin pagar " +
+                                    "(status=${status.rawStatus}, message=${status.message})",
+                            )
                             _state.update {
                                 it.copy(
                                     phase = DepositPhase.FAILED,
-                                    error = status.message ?: "El anchor no completó el depósito (${status.rawStatus}).",
+                                    error = anchorFailureText(status.state),
                                 )
                             }
                         }
@@ -852,14 +885,15 @@ class DepositViewModel @Inject constructor(
                 val route = existingRoute()
                 if (route == null) {
                     stopTicker()
-                    _state.update { it.copy(phase = DepositPhase.FAILED, error = "Sesión del anchor caducada.") }
+                    _state.update { it.copy(phase = DepositPhase.FAILED, error = MSG_SESSION_EXPIRED) }
                     return@launch
                 }
                 when (val r = anchorClient.authenticate(route.signer)) {
                     is RaizResult.Success -> beginPolling(r.data, id, reauthAttempts + 1)
                     is RaizResult.Error -> {
+                        Log.w(TAG, "pollDeposit: la re-autenticación SEP-10 falló (id=$id): ${r.code} (${r.message})")
                         stopTicker()
-                        _state.update { it.copy(phase = DepositPhase.FAILED, error = r.message) }
+                        _state.update { it.copy(phase = DepositPhase.FAILED, error = r.code.toUiText()) }
                     }
                 }
             }
@@ -1232,7 +1266,7 @@ class DepositViewModel @Inject constructor(
                 sendCode = RaizConstants.ANCHOR_USDC_CODE,
                 sendIssuer = anchorIssuer(),
                 sendStroops = sendStroops,
-                destCode = "USDC",
+                destCode = FUND_USDC_CODE,
                 destIssuer = blendUsdcIssuer,
             )
         ) {
@@ -1249,7 +1283,8 @@ class DepositViewModel @Inject constructor(
                 quoted
             }
             is RaizResult.Error -> {
-                _state.update { it.copy(swap = SwapState.Failed(r.message)) }
+                Log.w(TAG, "Depósito: no se pudo cotizar la conversión: ${r.code} (${r.message})")
+                _state.update { it.copy(swap = SwapState.Failed(r.code.toUiText())) }
                 null
             }
         }
@@ -1284,7 +1319,7 @@ class DepositViewModel @Inject constructor(
                     val route = existingRoute()
                     if (route == null) {
                         _state.update {
-                            it.copy(swap = SwapState.Failed(DepositAccountManager.MSG_NO_SIGNER), swapStepLabel = null)
+                            it.copy(swap = SwapState.Failed(MSG_NO_SIGNER), swapStepLabel = null)
                         }
                         return@withLock
                     }
@@ -1332,20 +1367,21 @@ class DepositViewModel @Inject constructor(
                     swapStepLabel = if (route.needsForward) {
                         STEP_TRUST_FUND_DEPOSIT_ACCOUNT
                     } else {
-                        "Habilitando el USDC del fondo en tu cuenta…"
+                        STEP_TRUST_FUND
                     },
                 )
             }
             when (val t = horizonStream.enableUsdcTrustline(route.signer)) {
                 is RaizResult.Error -> {
-                    _state.update { it.copy(swap = SwapState.Failed(t.message), swapStepLabel = null) }
+                    Log.w(TAG, "Depósito: no se pudo crear la trustline al USDC del fondo: ${t.code} (${t.message})")
+                    _state.update { it.copy(swap = SwapState.Failed(t.code.toUiText()), swapStepLabel = null) }
                     return LegResult.Stop
                 }
                 is RaizResult.Success -> Unit
             }
         }
 
-        _state.update { it.copy(swapStepLabel = "Enviando la conversión…") }
+        _state.update { it.copy(swapStepLabel = STEP_SENDING_CONVERSION) }
         val destMin = if (auto) {
             SwapMath.autoDestMin(quoted.sendStroops, quoted.destStroops)
         } else {
@@ -1364,7 +1400,7 @@ class DepositViewModel @Inject constructor(
                 sendCode = RaizConstants.ANCHOR_USDC_CODE,
                 sendIssuer = anchorIssuer(),
                 sendStroops = quoted.sendStroops,
-                destCode = "USDC",
+                destCode = FUND_USDC_CODE,
                 destIssuer = blendUsdcIssuer,
                 destMinStroops = destMin,
                 path = swapPath,
@@ -1399,7 +1435,8 @@ class DepositViewModel @Inject constructor(
                     _state.update { it.copy(swap = SwapState.Confirming(inFlight.hash), swapStepLabel = null) }
                     LegResult.InFlight
                 } else {
-                    _state.update { it.copy(swap = SwapState.Failed(result.message), swapStepLabel = null) }
+                    Log.w(TAG, "Depósito: la conversión no se hizo: ${result.code} (${result.message})")
+                    _state.update { it.copy(swap = SwapState.Failed(result.code.toUiText()), swapStepLabel = null) }
                     LegResult.Stop
                 }
             }
@@ -1494,7 +1531,7 @@ class DepositViewModel @Inject constructor(
                 account,
                 PendingDepositTx(kind, txHash, amountStroops, validUntilSec, sequence),
             )
-            check(saved) { "no se pudo guardar el diario de la transacción" }
+            check(saved) { JOURNAL_NOT_SAVED }
             onSigned(txHash, sequence)
         }
 
@@ -1517,7 +1554,7 @@ class DepositViewModel @Inject constructor(
         if (state.value.demoFaucet is DemoFaucetState.Requesting) return
         val target = walletManager.currentAccountId()
         if (target.isNullOrBlank()) {
-            _state.update { it.copy(demoFaucet = DemoFaucetState.Failed("No hay wallet activa.")) }
+            _state.update { it.copy(demoFaucet = DemoFaucetState.Failed(MSG_NO_WALLET)) }
             return
         }
         if (!relayerClient.isConfigured()) {
@@ -1530,30 +1567,32 @@ class DepositViewModel @Inject constructor(
                 // G…: el relayer exige que la cuenta exista y tenga trustline al USDC del fondo.
                 val route = existingRoute()
                 if (route == null) {
-                    _state.update { it.copy(demoFaucet = DemoFaucetState.Failed(DepositAccountManager.MSG_NO_SIGNER)) }
+                    _state.update { it.copy(demoFaucet = DemoFaucetState.Failed(MSG_NO_SIGNER)) }
                     return@launch
                 }
                 if (!horizonStream.accountExists(target)) {
-                    _state.update { it.copy(demoFaucet = DemoFaucetState.Requesting("Fondeando con friendbot…")) }
+                    _state.update { it.copy(demoFaucet = DemoFaucetState.Requesting(STEP_FRIENDBOT)) }
                     val funded = horizonStream.fundWithFriendbot(target)
                     if (funded is RaizResult.Error) {
-                        _state.update { it.copy(demoFaucet = DemoFaucetState.Failed(funded.message)) }
+                        Log.w(TAG, "Faucet de contingencia: friendbot falló: ${funded.code} (${funded.message})")
+                        _state.update { it.copy(demoFaucet = DemoFaucetState.Failed(funded.code.toUiText())) }
                         return@launch
                     }
                 }
                 if (!horizonStream.hasUsdcTrustline(target)) {
                     _state.update {
-                        it.copy(demoFaucet = DemoFaucetState.Requesting("Habilitando el USDC del fondo en tu cuenta…"))
+                        it.copy(demoFaucet = DemoFaucetState.Requesting(STEP_TRUST_FUND))
                     }
                     val trusted = horizonStream.enableUsdcTrustline(route.signer)
                     if (trusted is RaizResult.Error) {
-                        _state.update { it.copy(demoFaucet = DemoFaucetState.Failed(trusted.message)) }
+                        Log.w(TAG, "Faucet de contingencia: sin trustline: ${trusted.code} (${trusted.message})")
+                        _state.update { it.copy(demoFaucet = DemoFaucetState.Failed(trusted.code.toUiText())) }
                         return@launch
                     }
                 }
             }
 
-            _state.update { it.copy(demoFaucet = DemoFaucetState.Requesting("Pidiendo USDC demo al relayer…")) }
+            _state.update { it.copy(demoFaucet = DemoFaucetState.Requesting(STEP_REQUESTING_DEMO_USDC)) }
             // Idempotency-key por INTENTO: se reutiliza mientras el destino sea el mismo y no haya éxito.
             val attemptKey = savedStateHandle.get<String>(KEY_FAUCET_KEY)
                 ?.takeIf { savedStateHandle.get<String>(KEY_FAUCET_TARGET) == target }
@@ -1577,7 +1616,10 @@ class DepositViewModel @Inject constructor(
                     }
                 }
                 // En error se conserva la key: el reintento es el mismo intento.
-                is RaizResult.Error -> _state.update { it.copy(demoFaucet = DemoFaucetState.Failed(result.message)) }
+                is RaizResult.Error -> {
+                    Log.w(TAG, "Faucet de contingencia falló: ${result.code} (${result.message})")
+                    _state.update { it.copy(demoFaucet = DemoFaucetState.Failed(result.code.toUiText())) }
+                }
             }
         }
     }
@@ -1630,32 +1672,92 @@ class DepositViewModel @Inject constructor(
         const val ACCOUNT_VISIBLE_ATTEMPTS = 4
         const val ACCOUNT_VISIBLE_DELAY_MS = 2_000L
 
-        /** Comprobando la cuenta de depósito (ya existe casi siempre); "Creando…" solo la primera vez. */
-        const val STEP_PREPARING_DEPOSIT_ACCOUNT = "Preparando tu cuenta de depósito…"
-        const val STEP_CREATING_DEPOSIT_ACCOUNT = "Creando tu cuenta de depósito…"
-        const val STEP_TRUST_FUND_DEPOSIT_ACCOUNT = "Habilitando USDC del fondo en tu cuenta de depósito…"
+        /** Código del USDC del fondo (Blend), destino de la conversión: un dato de la red, no un texto. */
+        const val FUND_USDC_CODE = "USDC"
 
-        const val MSG_SESSION_REJECTED_TWICE = "El anchor rechazó la sesión dos veces seguidas. Reintenta el depósito."
-        const val MSG_UNSAFE_URL = "El anchor devolvió una URL no segura."
-        const val MSG_BALANCE_UNREADABLE = "No se pudo leer tu saldo del anchor. Revisa la red y reintenta."
-        const val MSG_ANCHOR_UNREACHABLE = "No se pudo hablar con el anchor de prueba."
-        const val MSG_FRIENDBOT_FAILED =
-            "No pudimos crear tu cuenta de depósito (friendbot no respondió). Reintenta en unos segundos."
-        const val MSG_DEPOSIT_ACCOUNT_UNREADABLE =
-            "No se pudo leer tu cuenta de depósito. Revisa la red y reintenta."
-        const val MSG_DEPOSIT_ACCOUNT_SETUP_FAILED =
-            "No pudimos preparar tu cuenta de depósito. Reintenta en unos segundos."
-        const val MSG_DEPOSIT_ACCOUNT_NO_XLM =
-            "Tu cuenta de depósito se quedó sin XLM de testnet para operar."
-        const val MSG_FORWARD_FAILED = "No se pudo enviar a tu wallet. Tu USDC sigue en tu cuenta de depósito."
-        const val MSG_WALLET_NOT_ON_CHAIN =
-            "Tu wallet passkey todavía no aparece en la red. Tu USDC sigue en tu cuenta de depósito; " +
-                "reintenta en unos minutos."
-        const val MSG_RELAYER_NOT_CONFIGURED = "Relayer no configurado (raiz.relayer.url en local.properties)"
+        /**
+         * Mensaje de la excepción cuando el diario de una tx no se guarda: la recoge la capa de datos
+         * y va al registro; la pantalla muestra el texto del código del error.
+         */
+        const val JOURNAL_NOT_SAVED = "no se pudo guardar el diario de la transacción"
+
+        // Pasos de la preparación, la conversión y la contingencia (`stepLabel`, `swapStepLabel`).
+        val STEP_FRIENDBOT: UiText = UiText.Resource(R.string.deposit_step_friendbot)
+        /** Comprobando la cuenta de depósito (ya existe casi siempre); "Creando…" solo la primera vez. */
+        val STEP_PREPARING_DEPOSIT_ACCOUNT: UiText = UiText.Resource(R.string.deposit_step_preparing_deposit_account)
+        val STEP_CREATING_DEPOSIT_ACCOUNT: UiText = UiText.Resource(R.string.deposit_step_creating_deposit_account)
+        val STEP_TRUST_ANCHOR: UiText = UiText.Resource(R.string.deposit_step_trust_anchor)
+        val STEP_TRUST_ANCHOR_DEPOSIT_ACCOUNT: UiText =
+            UiText.Resource(R.string.deposit_step_trust_anchor_deposit_account)
+        val STEP_TRUST_FUND: UiText = UiText.Resource(R.string.deposit_step_trust_fund)
+        val STEP_TRUST_FUND_DEPOSIT_ACCOUNT: UiText = UiText.Resource(R.string.deposit_step_trust_fund_deposit_account)
+        val STEP_AUTHENTICATING: UiText = UiText.Resource(R.string.deposit_step_authenticating)
+        val STEP_OPENING_DEPOSIT: UiText = UiText.Resource(R.string.deposit_step_opening)
+        val STEP_PENDING_TRUST: UiText = UiText.Resource(R.string.deposit_awaiting_pending_trust)
+        val STEP_SENDING_CONVERSION: UiText = UiText.Resource(R.string.deposit_convert_sending)
+        val STEP_REQUESTING_DEMO_USDC: UiText = UiText.Resource(R.string.deposit_faucet_requesting)
+
+        // Errores propios del depósito. Los de la red, el anchor y el relayer se muestran con el
+        // texto de su código (`code.toUiText()`) y su mensaje va al registro.
+        val MSG_NO_WALLET: UiText = UiText.Resource(R.string.deposit_error_no_wallet)
+        /** El texto de `DepositAccountManager.MSG_NO_SIGNER`, que antes se mostraba tal cual. */
+        val MSG_NO_SIGNER: UiText = UiText.Resource(R.string.deposit_error_no_signer)
+        val MSG_SESSION_EXPIRED: UiText = UiText.Resource(R.string.deposit_error_session_expired)
+        val MSG_SESSION_REJECTED_TWICE: UiText = UiText.Resource(R.string.deposit_error_session_rejected_twice)
+        val MSG_UNSAFE_URL: UiText = UiText.Resource(R.string.deposit_error_unsafe_url)
+        val MSG_BALANCE_UNREADABLE: UiText = UiText.Resource(R.string.deposit_error_balance_unreadable)
+        val MSG_ANCHOR_UNREACHABLE: UiText = UiText.Resource(R.string.deposit_error_anchor_unreachable)
+        val MSG_FRIENDBOT_FAILED: UiText = UiText.Resource(R.string.deposit_error_friendbot_failed)
+        val MSG_DEPOSIT_ACCOUNT_UNREADABLE: UiText = UiText.Resource(R.string.deposit_error_deposit_account_unreadable)
+        val MSG_DEPOSIT_ACCOUNT_SETUP_FAILED: UiText =
+            UiText.Resource(R.string.deposit_error_deposit_account_setup_failed)
+        val MSG_DEPOSIT_ACCOUNT_NO_XLM: UiText = UiText.Resource(R.string.deposit_error_deposit_account_no_xlm)
+        val MSG_FORWARD_FAILED: UiText = UiText.Resource(R.string.deposit_error_forward_failed)
+        val MSG_WALLET_NOT_ON_CHAIN: UiText = UiText.Resource(R.string.deposit_error_wallet_not_on_chain)
+        val MSG_RELAYER_NOT_CONFIGURED: UiText = UiText.Resource(R.string.common_relayer_missing)
 
         val RESUMABLE_PHASES = setOf(DepositPhase.AWAITING_USER, DepositPhase.POLLING, DepositPhase.TIMED_OUT)
         /** Fases en las que, al volver a la pantalla, una wallet passkey termina lo que quedó en camino. */
         val SETTLE_ON_RESUME_PHASES =
             setOf(DepositPhase.READY, DepositPhase.COMPLETED, DepositPhase.ANCHOR_UNAVAILABLE)
     }
+}
+
+/**
+ * Un monto decimal en USDC (el `amount_out` del anchor, o lo tecleado: "4.5", "5.") en stroops,
+ * para mostrarlo con los formateadores de `ui/i18n/`. Sin `Double`: "0.57" da 5 700 000 stroops
+ * exactos. Lo que pasa de siete decimales se trunca. `null` si no es un número con punto decimal
+ * (vacío, con coma) o no cabe en un `Long`: la pantalla lo muestra entonces tal cual.
+ */
+internal fun decimalUsdcToStroops(value: String): Long? =
+    value.trimEnd('.').toBigDecimalOrNull()?.let(::usdcToStroopsOrNull)
+
+/**
+ * Un límite del anchor (`/info`, en USDC) en stroops, para el mensaje de validación y la ayuda del
+ * campo. `BigDecimal.valueOf` usa la representación corta del `Double`: 0.57 da 5 700 000 stroops,
+ * no 5 699 999. Un límite que no es finito, o que no cabe, da 0.
+ */
+internal fun usdcLimitToStroops(limit: Double): Long {
+    if (!limit.isFinite()) return 0L
+    return usdcToStroopsOrNull(BigDecimal.valueOf(limit)) ?: 0L
+}
+
+private fun usdcToStroopsOrNull(usdc: BigDecimal): Long? = try {
+    usdc.movePointRight(RaizConstants.USDC_DECIMALS).setScale(0, RoundingMode.DOWN).longValueExact()
+} catch (e: ArithmeticException) {
+    null
+}
+
+/**
+ * El texto de un depósito que el anchor cierra sin pagar: el nombre del estado en el idioma del
+ * teléfono. El mensaje del anchor y el estado SEP-24 crudo van al registro.
+ */
+internal fun anchorFailureText(state: AnchorDepositState): UiText {
+    @StringRes val stateName = when (state) {
+        AnchorDepositState.REFUNDED -> R.string.deposit_anchor_state_refunded
+        AnchorDepositState.EXPIRED -> R.string.deposit_anchor_state_expired
+        // ERROR reúne error, no_market, too_small y too_large de SEP-24.
+        else -> R.string.deposit_anchor_state_error
+    }
+    return UiText.Resource(R.string.deposit_error_anchor_failed, listOf(UiText.Resource(stateName)))
 }

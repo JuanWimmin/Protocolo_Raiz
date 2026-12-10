@@ -1,5 +1,6 @@
 package com.raiz.app.ui.deposit
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -48,11 +50,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.raiz.app.R
 import com.raiz.app.data.anchor.AnchorDepositState
 import com.raiz.app.data.anchor.AnchorDepositStatus
-import com.raiz.app.data.model.formatUsdc
 import com.raiz.app.data.stellar.SwapMath
 import com.raiz.app.ui.components.RaizSuccessAnimation
+import com.raiz.app.ui.i18n.resolve
+import com.raiz.app.ui.i18n.usdcNumber
+import com.raiz.app.ui.i18n.usdcText
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizError
 import com.raiz.app.ui.theme.RaizGreen
@@ -120,7 +125,7 @@ private fun TopBar(onBack: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack) {
-            Icon(Icons.Outlined.ArrowBack, contentDescription = "Atrás", tint = RaizBlack)
+            Icon(Icons.Outlined.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = RaizBlack)
         }
     }
 }
@@ -137,12 +142,12 @@ private fun DefaultBody(state: DepositUiState, viewModel: DepositViewModel, onDo
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
-            text = "Depositar USDC",
+            text = stringResource(R.string.deposit_header_title),
             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
             color = RaizBlack,
         )
         Text(
-            text = "Anchor de prueba del SDF · ${state.anchorDomain} · SEP-10 + SEP-24",
+            text = stringResource(R.string.deposit_header_subtitle, state.anchorDomain),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.6f),
         )
@@ -150,8 +155,7 @@ private fun DefaultBody(state: DepositUiState, viewModel: DepositViewModel, onDo
         AnchorBalanceCard(state = state)
 
         Text(
-            text = "El anchor de prueba entrega su propio USDC. La app lo convierte al USDC del fondo " +
-                "(Blend), que es el que sirve para pagar.",
+            text = stringResource(R.string.deposit_header_note),
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
             color = RaizBlack.copy(alpha = 0.5f),
         )
@@ -175,7 +179,7 @@ private fun DefaultBody(state: DepositUiState, viewModel: DepositViewModel, onDo
         }
 
         when (state.phase) {
-            DepositPhase.LOADING_INFO -> LoadingCard(texto = "Cargando el anchor de prueba…")
+            DepositPhase.LOADING_INFO -> LoadingCard(texto = stringResource(R.string.deposit_loading_message))
             DepositPhase.ANCHOR_UNAVAILABLE -> AnchorUnavailableCard(
                 state = state,
                 onRetry = viewModel::retryAnchor,
@@ -191,7 +195,9 @@ private fun DefaultBody(state: DepositUiState, viewModel: DepositViewModel, onDo
                     onDeposit = viewModel::startDeposit,
                 )
             }
-            DepositPhase.PREPARING -> LoadingCard(texto = state.stepLabel ?: "Preparando…")
+            DepositPhase.PREPARING -> LoadingCard(
+                texto = state.stepLabel?.resolve() ?: stringResource(R.string.deposit_preparing_message),
+            )
             DepositPhase.AWAITING_USER, DepositPhase.POLLING -> AwaitingCard(
                 state = state,
                 onReopen = viewModel::reopenInteractive,
@@ -202,7 +208,7 @@ private fun DefaultBody(state: DepositUiState, viewModel: DepositViewModel, onDo
                 onBack = viewModel::reset,
             )
             DepositPhase.FAILED -> FailedCard(
-                message = state.error ?: "Algo falló con el anchor de prueba.",
+                message = state.error?.resolve() ?: stringResource(R.string.deposit_failed_default),
                 onRetry = viewModel::reset,
             )
             DepositPhase.COMPLETED -> Unit // manejado en DepositScreen (CompletedBody)
@@ -258,12 +264,12 @@ private fun AnchorBalanceCard(state: DepositUiState) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
-            text = "USDC · anchor de prueba",
+            text = stringResource(R.string.deposit_balance_label),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizWhite.copy(alpha = 0.7f),
         )
         Text(
-            text = state.anchorUsdcBalanceStroops.formatUsdc(),
+            text = usdcText(state.anchorUsdcBalanceStroops),
             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
             color = RaizYellow,
         )
@@ -272,7 +278,7 @@ private fun AnchorBalanceCard(state: DepositUiState) {
                 // Passkey: la cuenta que recibe del anchor no es la wallet del usuario sino su
                 // cuenta de depósito; se rotula para que una G… desconocida no confunda.
                 text = if (state.isPasskey) {
-                    "Cuenta de depósito · ${shortAddress(state.account)}"
+                    stringResource(R.string.deposit_balance_deposit_account, shortAddress(state.account))
                 } else {
                     shortAddress(state.account)
                 },
@@ -303,12 +309,12 @@ private fun DepositInTransitCard(state: DepositUiState, onFinish: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = "Tienes un depósito en camino",
+            text = stringResource(R.string.deposit_transit_title),
             style = MaterialTheme.typography.labelLarge,
             color = RaizBlack,
         )
         Text(
-            text = "Lo terminamos de llevar a tu wallet.",
+            text = stringResource(R.string.deposit_transit_message),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.7f),
         )
@@ -319,7 +325,7 @@ private fun DepositInTransitCard(state: DepositUiState, onFinish: () -> Unit) {
                 colors = ButtonDefaults.buttonColors(containerColor = RaizGreen, contentColor = RaizWhite),
                 shape = RoundedCornerShape(12.dp),
             ) {
-                Text("Terminar depósito", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.deposit_transit_finish), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -349,7 +355,6 @@ private fun ConvertCard(
 ) {
     val swap = state.swap
     val send = if (swap is SwapState.Done) swap.sendStroops else state.anchorUsdcBalanceStroops
-    val where = if (state.isPasskey) "tu cuenta de depósito" else "tu cuenta"
 
     Column(
         modifier = Modifier
@@ -361,7 +366,7 @@ private fun ConvertCard(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = "Convertir a USDC del fondo",
+            text = stringResource(R.string.deposit_convert_title),
             style = MaterialTheme.typography.labelLarge,
             color = RaizBlack,
         )
@@ -369,13 +374,11 @@ private fun ConvertCard(
         // antes de leerla) no se afirma "Tienes 0 USDC": habla solo el estado de más abajo.
         if (swap is SwapState.Done || send > 0L) {
             Text(
-                // formatUsdc() ya incluye la unidad ("4.5 USDC").
+                // usdcText() ya incluye la unidad ("4,5 USDC").
                 text = if (swap is SwapState.Done) {
-                    "Tus ${send.formatUsdc()} del anchor de prueba ya son USDC del fondo (Blend): con él " +
-                        "sí puedes pagar en los comercios de RAÍZ."
+                    stringResource(R.string.deposit_convert_done_summary, usdcText(send))
                 } else {
-                    "Tienes ${send.formatUsdc()} del anchor de prueba. Con el USDC del fondo (Blend) " +
-                        "sí puedes pagar en los comercios de RAÍZ."
+                    stringResource(R.string.deposit_convert_balance_summary, usdcText(send))
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.7f),
@@ -385,13 +388,13 @@ private fun ConvertCard(
         when (swap) {
             is SwapState.Idle -> Unit
 
-            is SwapState.Quoting -> SpinnerRow(texto = "Cotizando…", color = RaizPurple)
+            is SwapState.Quoting ->
+                SpinnerRow(texto = stringResource(R.string.deposit_convert_quoting), color = RaizPurple)
 
             is SwapState.Quoted -> when (swap.guard) {
                 SwapMath.QuoteGuard.OK -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "Recibirás ≈ ${swap.destStroops.formatUsdc()} · pool de liquidez de " +
-                            "testnet, fee 0,3 %, tolerancia 1 %",
+                        text = stringResource(R.string.deposit_convert_quote, usdcText(swap.destStroops)),
                         style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
                         color = RaizBlack.copy(alpha = 0.6f),
                     )
@@ -401,14 +404,17 @@ private fun ConvertCard(
                         colors = ButtonDefaults.buttonColors(containerColor = RaizPurple, contentColor = RaizWhite),
                         shape = RoundedCornerShape(12.dp),
                     ) {
-                        Text("Convertir ${swap.sendStroops.formatUsdc()}", style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            stringResource(R.string.deposit_convert_action, usdcText(swap.sendStroops)),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
                     }
                 }
 
                 // Fuera de la guarda de precio: NO se convierte sola.
                 SwapMath.QuoteGuard.BELOW_AUTO, SwapMath.QuoteGuard.BELOW_HARD_FLOOR -> PriceGuardNotice(
                     swap = swap,
-                    where = where,
+                    isPasskey = state.isPasskey,
                     faucet = state.demoFaucet,
                     onConvert = onConvert,
                     onRetry = onRetry,
@@ -416,13 +422,18 @@ private fun ConvertCard(
                 )
             }
 
-            is SwapState.Submitting ->
-                SpinnerRow(texto = state.swapStepLabel ?: "Enviando la conversión…", color = RaizPurple)
+            is SwapState.Submitting -> SpinnerRow(
+                texto = state.swapStepLabel?.resolve() ?: stringResource(R.string.deposit_convert_sending),
+                color = RaizPurple,
+            )
 
             is SwapState.Confirming -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "La conversión salió pero aún no se confirma (tx ${shortHash(swap.txHash)}). " +
-                        if (state.settling) "No la repitas: lo estamos comprobando." else "No la repitas.",
+                    text = if (state.settling) {
+                        stringResource(R.string.deposit_convert_confirming_checking, shortHash(swap.txHash))
+                    } else {
+                        stringResource(R.string.deposit_convert_confirming, shortHash(swap.txHash))
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = RaizBlack.copy(alpha = 0.7f),
                 )
@@ -434,9 +445,10 @@ private fun ConvertCard(
             is SwapState.Done -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     text = when {
-                        swap.destStroops <= 0L -> "✓ Convertido a USDC del fondo"
-                        swap.destIsExact -> "✓ Convertido: recibiste ${swap.destStroops.formatUsdc()} del fondo"
-                        else -> "✓ Convertido: recibiste ≈ ${swap.destStroops.formatUsdc()} del fondo"
+                        swap.destStroops <= 0L -> stringResource(R.string.deposit_convert_done)
+                        swap.destIsExact ->
+                            stringResource(R.string.deposit_convert_done_exact, usdcNumber(swap.destStroops))
+                        else -> stringResource(R.string.deposit_convert_done_estimate, usdcNumber(swap.destStroops))
                     },
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                     color = RaizGreen,
@@ -445,21 +457,20 @@ private fun ConvertCard(
             }
 
             is SwapState.Failed -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(text = swap.message, style = MaterialTheme.typography.bodyMedium, color = RaizError)
+                Text(text = swap.text.resolve(), style = MaterialTheme.typography.bodyMedium, color = RaizError)
                 Button(
                     onClick = onRetry,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = RaizBlack, contentColor = RaizWhite),
                     shape = RoundedCornerShape(12.dp),
                 ) {
-                    Text("Reintentar", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.deposit_action_retry), style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
 
         Text(
-            text = "En mainnet este paso no existe: el USDC de Circle es uno solo. En testnet el " +
-                "anchor de prueba emite otro USDC.",
+            text = stringResource(R.string.deposit_convert_mainnet_note),
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp),
             color = RaizBlack.copy(alpha = 0.45f),
         )
@@ -474,7 +485,8 @@ private fun ConvertCard(
 @Composable
 private fun PriceGuardNotice(
     swap: SwapState.Quoted,
-    where: String,
+    /** Dónde sigue el USDC: en la cuenta de depósito (passkey) o en la cuenta (semilla). */
+    isPasskey: Boolean,
     faucet: DemoFaucetState,
     onConvert: () -> Unit,
     onRetry: () -> Unit,
@@ -484,18 +496,27 @@ private fun PriceGuardNotice(
     val belowHardFloor = swap.guard == SwapMath.QuoteGuard.BELOW_HARD_FLOOR
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            text = "El cambio está lejos de 1 a 1: por ${swap.sendStroops.formatUsdc()} del anchor " +
-                "recibirías ≈ ${swap.destStroops.formatUsdc()} del fondo ($percent %). " +
+            text = stringResource(
                 if (belowHardFloor) {
-                    "Es menos de la mitad: por seguridad no se puede convertir ahora."
+                    R.string.deposit_price_guard_warning_hard_floor
                 } else {
-                    "Por eso no lo convertimos solos."
+                    R.string.deposit_price_guard_warning
                 },
+                usdcNumber(swap.sendStroops),
+                usdcNumber(swap.destStroops),
+                percent,
+            ),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizError,
         )
         Text(
-            text = "El precio lo pone un pool de testnet que RAÍZ no controla. Tu USDC sigue en $where.",
+            text = stringResource(
+                if (isPasskey) {
+                    R.string.deposit_price_guard_note_deposit_account
+                } else {
+                    R.string.deposit_price_guard_note_account
+                },
+            ),
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
             color = RaizBlack.copy(alpha = 0.6f),
         )
@@ -505,7 +526,7 @@ private fun PriceGuardNotice(
             colors = ButtonDefaults.buttonColors(containerColor = RaizBlack, contentColor = RaizWhite),
             shape = RoundedCornerShape(12.dp),
         ) {
-            Text("Volver a cotizar", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.deposit_price_guard_requote), style = MaterialTheme.typography.labelLarge)
         }
         if (!belowHardFloor) {
             OutlinedButton(
@@ -515,13 +536,16 @@ private fun PriceGuardNotice(
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = RaizPurple),
                 shape = RoundedCornerShape(12.dp),
             ) {
-                Text("Convertir de todos modos", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    stringResource(R.string.deposit_price_guard_convert_anyway),
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
         } else {
             // Sin conversión posible, la única forma de seguir probando RAÍZ es el USDC demo del
             // relayer: la misma contingencia que cuando el anchor no responde.
             Text(
-                text = "Mientras tanto puedes seguir probando RAÍZ con USDC demo.",
+                text = stringResource(R.string.deposit_price_guard_demo_hint),
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
                 color = RaizBlack.copy(alpha = 0.6f),
             )
@@ -539,8 +563,8 @@ private fun PriceGuardNotice(
 private fun DemoFaucetFallback(faucet: DemoFaucetState, onDemoUsdc: () -> Unit) {
     if (faucet is DemoFaucetState.Done) {
         Text(
-            // formatUsdc() ya incluye la unidad ("20 USDC").
-            text = "✓ Recibiste ${faucet.amountStroops.formatUsdc()} demo",
+            // El texto lleva la unidad: el argumento es solo el número ("✓ Recibiste 20 USDC demo").
+            text = stringResource(R.string.deposit_faucet_done, usdcNumber(faucet.amountStroops)),
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
             color = RaizGreen,
         )
@@ -555,13 +579,16 @@ private fun DemoFaucetFallback(faucet: DemoFaucetState, onDemoUsdc: () -> Unit) 
         colors = ButtonDefaults.outlinedButtonColors(contentColor = RaizGreen),
         shape = RoundedCornerShape(12.dp),
     ) {
-        Text("Usar USDC demo (relayer)", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.deposit_faucet_action), style = MaterialTheme.typography.labelLarge)
     }
     if (faucet is DemoFaucetState.Requesting) {
-        SpinnerRow(texto = faucet.stepLabel ?: "Pidiendo USDC demo al relayer…", color = RaizGreen)
+        SpinnerRow(
+            texto = faucet.stepLabel?.resolve() ?: stringResource(R.string.deposit_faucet_requesting),
+            color = RaizGreen,
+        )
     }
     if (faucet is DemoFaucetState.Failed) {
-        Text(text = faucet.message, style = MaterialTheme.typography.bodyMedium, color = RaizError)
+        Text(text = faucet.text.resolve(), style = MaterialTheme.typography.bodyMedium, color = RaizError)
     }
 }
 
@@ -575,7 +602,7 @@ private fun CheckNowButton(onClick: () -> Unit) {
         colors = ButtonDefaults.outlinedButtonColors(contentColor = RaizBlack),
         shape = RoundedCornerShape(12.dp),
     ) {
-        Text("Comprobar ahora", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.deposit_action_check_now), style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -598,58 +625,62 @@ private fun ForwardCard(state: DepositUiState, onRetry: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = "Envío a tu wallet",
+            text = stringResource(R.string.deposit_forward_title),
             style = MaterialTheme.typography.labelLarge,
             color = RaizBlack,
         )
         when (forward) {
             is ForwardState.Idle -> Text(
-                text = "Hay ${state.fundPendingStroops.formatUsdc()} del fondo en tu cuenta de depósito, " +
-                    "listos para pasar a tu wallet.",
+                // El texto lleva la unidad: el argumento es solo el número.
+                text = stringResource(R.string.deposit_forward_pending, usdcNumber(state.fundPendingStroops)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.7f),
             )
 
-            is ForwardState.Sending -> SpinnerRow(texto = "Enviando a tu wallet…", color = RaizGreen)
+            is ForwardState.Sending ->
+                SpinnerRow(texto = stringResource(R.string.deposit_forward_sending), color = RaizGreen)
 
             is ForwardState.Confirming -> if (forward.stalled) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "El envío salió pero aún no se confirma (tx ${shortHash(forward.txHash)}). " +
-                            if (state.settling) "No lo repitas: lo estamos comprobando." else "No lo repitas.",
+                        text = if (state.settling) {
+                            stringResource(R.string.deposit_forward_confirming_checking, shortHash(forward.txHash))
+                        } else {
+                            stringResource(R.string.deposit_forward_confirming, shortHash(forward.txHash))
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = RaizBlack.copy(alpha = 0.7f),
                     )
                     if (!state.settling) CheckNowButton(onClick = onRetry)
                 }
             } else {
-                SpinnerRow(texto = "Confirmando el envío…", color = RaizGreen)
+                SpinnerRow(texto = stringResource(R.string.deposit_forward_confirming_spinner), color = RaizGreen)
             }
 
             is ForwardState.Done -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    // formatUsdc() ya incluye la unidad.
-                    text = "✓ Llegó a tu wallet: ${forward.amountStroops.formatUsdc()}",
+                    // usdcText() ya incluye la unidad.
+                    text = stringResource(R.string.deposit_forward_done, usdcText(forward.amountStroops)),
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                     color = RaizGreen,
                 )
                 TxChip(hash = forward.txHash)
                 Text(
-                    text = "Ya puedes pagar en los comercios de RAÍZ.",
+                    text = stringResource(R.string.deposit_forward_done_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = RaizBlack.copy(alpha = 0.7f),
                 )
             }
 
             is ForwardState.Failed -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(text = forward.message, style = MaterialTheme.typography.bodyMedium, color = RaizError)
+                Text(text = forward.text.resolve(), style = MaterialTheme.typography.bodyMedium, color = RaizError)
                 Button(
                     onClick = onRetry,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = RaizBlack, contentColor = RaizWhite),
                     shape = RoundedCornerShape(12.dp),
                 ) {
-                    Text("Reintentar", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.deposit_action_retry), style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -693,7 +724,7 @@ private fun TxChip(hash: String) {
             modifier = Modifier.size(16.dp),
         )
         Text(
-            text = "Ver en Stellar Expert · ${shortAddress(hash)}",
+            text = stringResource(R.string.deposit_tx_chip, shortAddress(hash)),
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, fontSize = 12.sp),
             color = RaizWhite,
         )
@@ -734,19 +765,17 @@ private fun PasskeyInfoCard() {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = "Así llega a tu wallet passkey",
+            text = stringResource(R.string.deposit_passkey_info_title),
             style = MaterialTheme.typography.labelLarge,
             color = RaizBlack,
         )
         Text(
-            text = "El anchor entrega el USDC a una cuenta de depósito que RAÍZ crea para ti en este " +
-                "teléfono; en cuanto llega, la app lo convierte y lo pasa a tu wallet, sin pedirte la huella.",
+            text = stringResource(R.string.deposit_passkey_info_message),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.7f),
         )
         Text(
-            text = "La conexión directa de tu wallet passkey con el anchor (SEP-45) está en el roadmap " +
-                "de RAÍZ: el anchor de prueba ya la ofrece, falta implementarla en la app.",
+            text = stringResource(R.string.deposit_passkey_info_roadmap),
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
             color = RaizBlack.copy(alpha = 0.5f),
         )
@@ -774,13 +803,12 @@ private fun AnchorUnavailableCard(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = "El anchor de prueba no responde",
+            text = stringResource(R.string.deposit_unavailable_title),
             style = MaterialTheme.typography.labelLarge,
             color = RaizBlack,
         )
         Text(
-            text = "Revisa tu conexión y reintenta. Si el anchor sigue caído, puedes seguir probando " +
-                "RAÍZ con USDC demo.",
+            text = stringResource(R.string.deposit_unavailable_message),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.7f),
         )
@@ -793,7 +821,7 @@ private fun AnchorUnavailableCard(
                 colors = ButtonDefaults.buttonColors(containerColor = RaizBlack, contentColor = RaizWhite),
                 shape = RoundedCornerShape(12.dp),
             ) {
-                Text("Reintentar", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.deposit_action_retry), style = MaterialTheme.typography.labelLarge)
             }
         }
         DemoFaucetFallback(faucet = faucet, onDemoUsdc = onDemoUsdc)
@@ -804,11 +832,14 @@ private fun AnchorUnavailableCard(
                 colors = ButtonDefaults.buttonColors(containerColor = RaizGreen, contentColor = RaizWhite),
                 shape = RoundedCornerShape(12.dp),
             ) {
-                Text("Volver a la wallet", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    stringResource(R.string.deposit_action_back_to_wallet),
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
         }
         Text(
-            text = "USDC demo: USDC del fondo (Blend) que te envía el relayer de RAÍZ. Solo para pruebas.",
+            text = stringResource(R.string.deposit_unavailable_demo_note),
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp),
             color = RaizBlack.copy(alpha = 0.45f),
         )
@@ -826,12 +857,12 @@ private fun NeedsXlmCard(onFund: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            text = "Tu cuenta aún no existe en Stellar",
+            text = stringResource(R.string.deposit_needs_xlm_title),
             style = MaterialTheme.typography.labelLarge,
             color = RaizBlack,
         )
         Text(
-            text = "Necesitas XLM de testnet para poder operar. Friendbot la fondea gratis (solo demo).",
+            text = stringResource(R.string.deposit_needs_xlm_message),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.7f),
         )
@@ -841,7 +872,7 @@ private fun NeedsXlmCard(onFund: () -> Unit) {
             colors = ButtonDefaults.buttonColors(containerColor = RaizGreen, contentColor = RaizWhite),
             shape = RoundedCornerShape(12.dp),
         ) {
-            Text("Fondear con friendbot", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.deposit_needs_xlm_fund), style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -870,10 +901,16 @@ private fun ReadyCard(
         OutlinedTextField(
             value = state.amountInput,
             onValueChange = onAmountChange,
-            label = { Text("Monto") },
-            suffix = { Text("USDC") },
+            label = { Text(stringResource(R.string.deposit_ready_amount_label)) },
+            suffix = { Text(stringResource(R.string.common_usdc_suffix)) },
             supportingText = {
-                Text(state.amountError ?: "Mín ${formatLimitLabel(min)} · Máx ${formatLimitLabel(max)} en el anchor de prueba")
+                Text(
+                    state.amountError?.resolve() ?: stringResource(
+                        R.string.deposit_ready_amount_limits,
+                        usdcNumber(usdcLimitToStroops(min)),
+                        usdcNumber(usdcLimitToStroops(max)),
+                    ),
+                )
             },
             isError = state.amountError != null,
             singleLine = true,
@@ -894,7 +931,7 @@ private fun ReadyCard(
             ),
             shape = RoundedCornerShape(14.dp),
         ) {
-            Text("Depositar con el anchor", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.deposit_ready_deposit), style = MaterialTheme.typography.labelLarge)
         }
         DepositSteps(isPasskey = state.isPasskey)
     }
@@ -904,23 +941,23 @@ private fun ReadyCard(
 private fun DepositSteps(isPasskey: Boolean) {
     val steps = if (isPasskey) {
         listOf(
-            "1 · Cuenta de depósito lista para recibir (una vez)",
-            "2 · Autenticación SEP-10 firmada por tu cuenta de depósito",
-            "3 · Depósito interactivo SEP-24 en la web del anchor",
-            "4 · Conversión al USDC del fondo y envío a tu wallet",
+            R.string.deposit_ready_step_passkey_1,
+            R.string.deposit_ready_step_passkey_2,
+            R.string.deposit_ready_step_interactive,
+            R.string.deposit_ready_step_passkey_4,
         )
     } else {
         listOf(
-            "1 · Trustline al USDC del anchor (una vez)",
-            "2 · Autenticación SEP-10 firmada con tu wallet",
-            "3 · Depósito interactivo SEP-24 en la web del anchor",
-            "4 · Conversión automática al USDC del fondo",
+            R.string.deposit_ready_step_seed_1,
+            R.string.deposit_ready_step_seed_2,
+            R.string.deposit_ready_step_interactive,
+            R.string.deposit_ready_step_seed_4,
         )
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         steps.forEach { step ->
             Text(
-                text = step,
+                text = stringResource(step),
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
                 color = RaizBlack.copy(alpha = 0.55f),
             )
@@ -944,14 +981,14 @@ private fun AwaitingCard(
     ) {
         state.status?.let { StatusChip(it) }
         Text(
-            text = statusHumanLabel(state.phase, state.status),
+            text = stringResource(statusHumanLabel(state.phase, state.status)),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.75f),
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             CircularProgressIndicator(color = RaizGreen, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
             Text(
-                text = "Esperando al anchor… ${state.elapsedSec}s",
+                text = stringResource(R.string.deposit_awaiting_elapsed, state.elapsedSec),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.6f),
             )
@@ -967,12 +1004,12 @@ private fun AwaitingCard(
             shape = RoundedCornerShape(12.dp),
         ) {
             Text(
-                text = "Abrir de nuevo la web del anchor",
+                text = stringResource(R.string.deposit_awaiting_reopen),
                 color = if (canReopen) RaizBlack else RaizBlack.copy(alpha = 0.4f),
             )
         }
         TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
-            Text("Cancelar", color = RaizBlack.copy(alpha = 0.6f))
+            Text(stringResource(R.string.deposit_awaiting_cancel), color = RaizBlack.copy(alpha = 0.6f))
         }
     }
 }
@@ -1004,12 +1041,12 @@ private fun TimedOutCard(onResume: () -> Unit, onBack: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = "El anchor sigue procesando",
+            text = stringResource(R.string.deposit_timed_out_title),
             style = MaterialTheme.typography.labelLarge,
             color = RaizBlack,
         )
         Text(
-            text = "No es un error — algunos depósitos de prueba tardan más. Puedes seguir esperando o volver más tarde.",
+            text = stringResource(R.string.deposit_timed_out_message),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.6f),
         )
@@ -1020,14 +1057,17 @@ private fun TimedOutCard(onResume: () -> Unit, onBack: () -> Unit) {
                 colors = ButtonDefaults.buttonColors(containerColor = RaizGreen, contentColor = RaizWhite),
                 shape = RoundedCornerShape(12.dp),
             ) {
-                Text("Seguir esperando", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    stringResource(R.string.deposit_timed_out_keep_waiting),
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
             OutlinedButton(
                 onClick = onBack,
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(12.dp),
             ) {
-                Text("Volver", color = RaizBlack)
+                Text(stringResource(R.string.deposit_timed_out_back), color = RaizBlack)
             }
         }
     }
@@ -1054,7 +1094,7 @@ private fun FailedCard(message: String, onRetry: () -> Unit) {
             colors = ButtonDefaults.buttonColors(containerColor = RaizBlack, contentColor = RaizWhite),
             shape = RoundedCornerShape(12.dp),
         ) {
-            Text("Reintentar", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.deposit_action_retry), style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -1069,6 +1109,9 @@ private fun FailedCard(message: String, onRetry: () -> Unit) {
 @Composable
 private fun CompletedBody(state: DepositUiState, viewModel: DepositViewModel, onDone: () -> Unit) {
     val amountOut = state.status?.amountOutUsdc ?: state.amountInput
+    // Lo que pagó el anchor, con los separadores del idioma; si no se puede leer como número, tal cual.
+    val amountOutText = decimalUsdcToStroops(amountOut)?.let { usdcText(it) }
+        ?: stringResource(R.string.common_amount_usdc, amountOut)
     val hash = state.txHash
 
     // Con las cards debajo del chip el contenido ya no cabe centrado en pantallas
@@ -1085,8 +1128,8 @@ private fun CompletedBody(state: DepositUiState, viewModel: DepositViewModel, on
         Spacer(modifier = Modifier.height(24.dp))
 
         RaizSuccessAnimation(
-            titulo = "¡Depósito recibido!",
-            subtitulo = "$amountOut USDC · anchor de prueba",
+            titulo = stringResource(R.string.deposit_completed_title),
+            subtitulo = stringResource(R.string.deposit_completed_amount, amountOutText),
         )
 
         if (!hash.isNullOrBlank()) {
@@ -1117,7 +1160,7 @@ private fun CompletedBody(state: DepositUiState, viewModel: DepositViewModel, on
         // card que mostrar (diría "Tienes 0 USDC…"), solo que la app sigue trabajando.
         if (state.settling && !showConvertCard(state) && !showForwardCard(state)) {
             Spacer(modifier = Modifier.height(16.dp))
-            SpinnerRow(texto = "Preparando la conversión…", color = RaizPurple)
+            SpinnerRow(texto = stringResource(R.string.deposit_completed_preparing_conversion), color = RaizPurple)
         }
 
         // Passkey: el cierre se detuvo con dinero todavía en la cuenta de depósito y sin otra
@@ -1137,14 +1180,14 @@ private fun CompletedBody(state: DepositUiState, viewModel: DepositViewModel, on
             colors = ButtonDefaults.buttonColors(containerColor = RaizGreen, contentColor = RaizWhite),
             shape = RoundedCornerShape(12.dp),
         ) {
-            Text("Volver a la wallet", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.deposit_action_back_to_wallet), style = MaterialTheme.typography.labelLarge)
         }
 
         // El botón nunca se deshabilita: salir no pierde nada, lo pendiente se retoma después.
         if (state.settling) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Puedes salir: lo que falte se termina al volver a Depositar.",
+                text = stringResource(R.string.deposit_completed_leave_note),
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
                 color = RaizBlack.copy(alpha = 0.5f),
             )
@@ -1158,11 +1201,9 @@ private fun shortAddress(addr: String): String =
 /** Inicio de un hash para los avisos de "aún no se confirma" ("abc123…"). */
 private fun shortHash(hash: String): String = if (hash.length <= 6) hash else "${hash.take(6)}…"
 
-private fun formatLimitLabel(value: Double): String =
-    if (value == value.toLong().toDouble()) value.toLong().toString() else value.toString()
-
-private fun statusHumanLabel(phase: DepositPhase, status: AnchorDepositStatus?): String = when {
-    phase == DepositPhase.AWAITING_USER -> "Completa el depósito en la web del anchor"
-    status?.state == AnchorDepositState.PENDING_TRUST -> "Falta la trustline: la app la crea ahora"
-    else -> "El anchor está procesando…"
+@StringRes
+private fun statusHumanLabel(phase: DepositPhase, status: AnchorDepositStatus?): Int = when {
+    phase == DepositPhase.AWAITING_USER -> R.string.deposit_awaiting_user
+    status?.state == AnchorDepositState.PENDING_TRUST -> R.string.deposit_awaiting_pending_trust
+    else -> R.string.deposit_awaiting_processing
 }
