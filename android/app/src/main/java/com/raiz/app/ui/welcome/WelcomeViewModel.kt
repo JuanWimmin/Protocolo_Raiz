@@ -3,9 +3,11 @@ package com.raiz.app.ui.welcome
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.raiz.app.data.model.RaizErrorCode
+import com.raiz.app.R
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.stellar.WalletManager
+import com.raiz.app.ui.i18n.UiText
+import com.raiz.app.ui.i18n.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,14 +23,15 @@ import javax.inject.Inject
  *   Solo se llenan cuando el usuario elige "Crear wallet".
  * - `creating` / `importing`: spinner mientras se deriva el KeyPair y se
  *   persiste en SecureWalletStore.
- * - `error`: mensaje cuando algo falla (seed inválida, derivación, etc.).
+ * - `error`: el texto cuando algo falla (seed inválida, derivación, etc.): el de su código de
+ *   error o el de la validación; el mensaje técnico queda en el registro.
  * - `walletReady`: cuando es true, MainActivity navega a `wallet/` con popUpTo.
  */
 data class WelcomeUiState(
     val generatedWords: List<String> = emptyList(),
     val generating: Boolean = false,
     val saving: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
     val walletReady: Boolean = false,
 )
 
@@ -49,8 +52,11 @@ class WelcomeViewModel @Inject constructor(
                 is RaizResult.Success -> _state.update {
                     it.copy(generating = false, generatedWords = r.data)
                 }
-                is RaizResult.Error -> _state.update {
-                    it.copy(generating = false, error = r.message)
+                // En pantalla, el texto de su código (strings_errors.xml); el mensaje técnico,
+                // al registro.
+                is RaizResult.Error -> {
+                    Log.e(TAG, "generateSeedPhrase falló: ${r.code} — ${r.message}")
+                    _state.update { it.copy(generating = false, error = r.code.toUiText()) }
                 }
             }
         }
@@ -63,7 +69,7 @@ class WelcomeViewModel @Inject constructor(
     fun confirmCreate() {
         val words = _state.value.generatedWords
         if (words.size != 12) {
-            _state.update { it.copy(error = "Faltan palabras") }
+            _state.update { it.copy(error = UiText.Resource(R.string.welcome_seed_error_missing_words)) }
             return
         }
         persist(words)
@@ -81,7 +87,7 @@ class WelcomeViewModel @Inject constructor(
             .filter { it.isNotBlank() }
         if (words.size !in setOf(12, 24)) {
             _state.update {
-                it.copy(error = "Debe ser una frase BIP-39 de 12 o 24 palabras")
+                it.copy(error = UiText.Resource(R.string.welcome_import_error_word_count))
             }
             return
         }
@@ -96,10 +102,12 @@ class WelcomeViewModel @Inject constructor(
                     Log.i(TAG, "Wallet creada/importada: ${r.data.publicKey}")
                     _state.update { it.copy(saving = false, walletReady = true) }
                 }
+                // En pantalla, el texto de su código (strings_errors.xml): PARSE_ERROR, una frase
+                // que no es BIP-39, ya tiene el suyo. El mensaje técnico, al registro.
                 is RaizResult.Error -> {
                     Log.e(TAG, "saveWallet falló: ${r.code} — ${r.message}")
                     _state.update {
-                        it.copy(saving = false, error = humanError(r.code, r.message))
+                        it.copy(saving = false, error = r.code.toUiText())
                     }
                 }
             }
@@ -107,11 +115,6 @@ class WelcomeViewModel @Inject constructor(
     }
 
     fun dismissError() = _state.update { it.copy(error = null) }
-
-    private fun humanError(code: RaizErrorCode, msg: String): String = when (code) {
-        RaizErrorCode.PARSE_ERROR -> "La frase no es válida. Revisa que las 12 palabras estén bien escritas."
-        else -> msg
-    }
 
     private companion object { const val TAG = "RAIZ" }
 }

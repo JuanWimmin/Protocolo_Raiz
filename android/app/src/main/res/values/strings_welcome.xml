@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bienvenida (ui/welcome): la entrada, el rol, crear una cuenta con passkey o con frase semilla,
+     importar una wallet e iniciar sesión. Claves: welcome_<pantalla>_<elemento>. Ni una palabra de
+     una frase semilla ni una clave van aquí; las palabras de la lista BIP-39 son datos. -->
+<resources>
+    <!-- Entrada sin wallet guardada. El nombre de la app es app_name y el lema, common_tagline. -->
+    <string name="welcome_start_intro">USDC payments that build your territory, on-chain and transparent.</string>
+    <string name="welcome_start_create_account">Create account</string>
+    <string name="welcome_start_sign_in">Sign in</string>
+    <string name="welcome_start_demo">Try demo mode</string>
+    <string name="welcome_start_transparency">View territory transparency →</string>
+    <string name="welcome_start_seed_note">Your seed phrase never leaves the device.\nEncrypted with the Android Keystore.</string>
+
+    <!-- Elegir rol: solo enruta; el rol real se verifica on-chain. -->
+    <string name="welcome_role_title">How will you use RAÍZ?</string>
+    <string name="welcome_role_intro">Choose your path. Your actual role is verified on-chain and you can change it later from your profile.</string>
+    <string name="welcome_role_payer_title">I\'m a payer</string>
+    <string name="welcome_role_payer_description">Pay at local merchants, contribute to the territory and earn points you can redeem for crafts.</string>
+    <string name="welcome_role_payer_action">Continue as a payer</string>
+    <string name="welcome_role_merchant_title">I have a business</string>
+    <string name="welcome_role_merchant_description">Register it to receive USDC payments, appear on the territory map and add to the community fund.</string>
+    <string name="welcome_role_merchant_action">Register my business</string>
+    <string name="welcome_role_resident_title">I\'m a resident</string>
+    <string name="welcome_role_resident_description">Propose and vote on how the territory\'s fund is used. Your territory\'s admin has to register you (resident credential).</string>
+    <string name="welcome_role_resident_action">Enter and request access</string>
+
+    <!-- Crear cuenta: elegir cómo se protege la wallet. -->
+    <!-- Descripción del botón de volver, para lectores de pantalla. -->
+    <string name="welcome_create_account_back">Back</string>
+    <string name="welcome_create_account_title">Create your account</string>
+    <string name="welcome_create_account_intro">Choose how you want to protect your RAÍZ wallet.</string>
+    <string name="welcome_create_account_passkey_title">With a passkey</string>
+    <string name="welcome_create_account_passkey_description">No backup words. Your fingerprint, face or PIN create a smart account on Stellar. Requires Android 9+.</string>
+    <string name="welcome_create_account_passkey_badge">Recommended</string>
+    <string name="welcome_create_account_seed_title">With a seed phrase</string>
+    <string name="welcome_create_account_seed_description">12 BIP-39 words encrypted with the Android Keystore. Write them down on paper and keep them somewhere safe.</string>
+    <string name="welcome_create_account_seed_note">Your seed phrase never leaves the device.\nEncrypted with the Android Keystore.</string>
+
+    <!-- Wallet con passkey. -->
+    <!-- Nombre de la cuenta en el diálogo de passkey del sistema y en el gestor de contraseñas. -->
+    <string name="welcome_passkey_user_name">RAIZ Payer</string>
+    <string name="welcome_passkey_title">Passkey wallet</string>
+    <string name="welcome_passkey_info">Your passkey is created in this device\'s hardware (fingerprint, face or PIN). The private key never leaves the security chip.\n\nUnlike the 12-word seed phrase, there is nothing to write down — but if you lose the device you will need to recover it from your password manager (Google Password Manager, iCloud Keychain, etc.).</string>
+    <!-- Por debajo de Android 9. %1$s: la versión de Android; %2$d: su nivel de API. -->
+    <string name="welcome_passkey_android_required">Warning: this device has Android %1$s (API %2$d). Android 9 or later is required.</string>
+    <string name="welcome_passkey_creating">Registering the passkey and deploying the contract…</string>
+    <string name="welcome_passkey_create">Create with passkey</string>
+    <string name="welcome_passkey_back">← Back</string>
+    <string name="welcome_passkey_created_title">Wallet created</string>
+    <string name="welcome_passkey_created_address_label">Smart account address:</string>
+    <string name="welcome_passkey_created_message">This is your smart account address on Stellar.\nRAÍZ payments and rewards will arrive here.</string>
+    <!-- Entre comillas para conservar los dos espacios antes de la flecha. -->
+    <string name="welcome_passkey_created_continue">"Continue  →"</string>
+
+    <!-- Frase de respaldo nueva: las 12 palabras salen de la wallet, no de aquí. -->
+    <string name="welcome_seed_title">Your backup phrase</string>
+    <!-- Descripción del botón de generar otras palabras, para lectores de pantalla. -->
+    <string name="welcome_seed_regenerate">Regenerate</string>
+    <string name="welcome_seed_instructions">Write down these 12 words in order and keep them somewhere safe. They are the only way to recover your wallet.</string>
+    <string name="welcome_seed_confirm_saved">I\'ve saved them somewhere safe</string>
+    <string name="welcome_seed_continue">Continue</string>
+    <string name="welcome_seed_error_missing_words">Some words are missing</string>
+
+    <!-- Importar una wallet con su frase. -->
+    <string name="welcome_import_title">Import wallet</string>
+    <string name="welcome_import_instructions">Type your 12 (or 24) backup words, separated by spaces.</string>
+    <string name="welcome_import_submit">Import</string>
+    <string name="welcome_import_error_word_count">It must be a BIP-39 phrase of 12 or 24 words</string>
+
+    <!-- Iniciar sesión con passkey o con frase semilla. -->
+    <!-- Descripción del botón de volver, para lectores de pantalla. -->
+    <string name="welcome_sign_in_back">Back</string>
+    <string name="welcome_sign_in_title">Sign in to your account</string>
+    <string name="welcome_sign_in_intro">Use the same method you created your wallet with.</string>
+    <string name="welcome_sign_in_passkey_title">With a passkey</string>
+    <string name="welcome_sign_in_passkey_authenticating">Authenticating with the operating system…</string>
+    <string name="welcome_sign_in_passkey_description">Use your fingerprint, face or PIN to reconnect your smart account.</string>
+    <string name="welcome_sign_in_seed_title">With a seed phrase</string>
+    <string name="welcome_sign_in_seed_description">Type your 12 BIP-39 words to recover access to your account.</string>
+    <string name="welcome_sign_in_no_account_hint">Don\'t have an account yet? Go back and choose \"Create account\".</string>
+    <!-- El error, que se cierra al tocarlo. %1$s: el texto del error (strings_errors.xml). Entre
+         comillas para conservar los dos espacios. -->
+    <string name="welcome_sign_in_error">"%1$s  (tap to close)"</string>
+    <!-- La passkey no tiene cuenta de RAÍZ (NOT_FOUND). -->
+    <string name="welcome_sign_in_not_found_title">We couldn\'t find an account with this passkey</string>
+    <string name="welcome_sign_in_not_found_message">You may have created the account on another device, or this passkey isn\'t registered in RAÍZ yet.</string>
+    <string name="welcome_sign_in_not_found_create">Create account</string>
+    <string name="welcome_sign_in_not_found_retry">Try another passkey</string>
+</resources>

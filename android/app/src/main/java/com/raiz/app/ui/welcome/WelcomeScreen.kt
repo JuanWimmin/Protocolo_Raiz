@@ -28,9 +28,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.raiz.app.R
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizWhite
@@ -74,7 +76,7 @@ fun WelcomeScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = "Pagos turísticos en USDC que construyen tu barrio, on-chain y transparentes.",
+                text = stringResource(R.string.welcome_start_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.6f),
             )
@@ -94,7 +96,7 @@ fun WelcomeScreen(
                 ),
             ) {
                 Text(
-                    text = "Crear cuenta",
+                    text = stringResource(R.string.welcome_start_create_account),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 )
             }
@@ -112,7 +114,7 @@ fun WelcomeScreen(
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = RaizBlack),
             ) {
                 Text(
-                    text = "Iniciar sesión",
+                    text = stringResource(R.string.welcome_start_sign_in),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
@@ -121,7 +123,7 @@ fun WelcomeScreen(
             if (demoEnabled) {
                 Spacer(modifier = Modifier.height(20.dp))
                 Text(
-                    text = "Probar modo demo",
+                    text = stringResource(R.string.welcome_start_demo),
                     style = MaterialTheme.typography.labelLarge,
                     color = RaizYellow,
                     modifier = Modifier
@@ -135,7 +137,7 @@ fun WelcomeScreen(
 
             // Enlace público — no requiere wallet
             Text(
-                text = "Ver transparencia del barrio →",
+                text = stringResource(R.string.welcome_start_transparency),
                 style = MaterialTheme.typography.labelLarge,
                 color = RaizGreen,
                 modifier = Modifier.pointerInput(Unit) {
@@ -146,7 +148,7 @@ fun WelcomeScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "Tu seed phrase nunca sale del dispositivo.\nCifrada con el Android Keystore.",
+                text = stringResource(R.string.welcome_start_seed_note),
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp),
                 color = RaizBlack.copy(alpha = 0.4f),
             )
@@ -175,7 +177,7 @@ private fun Header() {
         Spacer(modifier = Modifier.size(14.dp))
         Column {
             Text(
-                text = "RAÍZ",
+                text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.displayLarge.copy(
                     fontSize = 36.sp,
                     fontWeight = FontWeight.Bold,
@@ -183,7 +185,7 @@ private fun Header() {
                 color = RaizBlack,
             )
             Text(
-                text = "Tu paga, el barrio crece",
+                text = stringResource(R.string.common_tagline),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.7f),
             )

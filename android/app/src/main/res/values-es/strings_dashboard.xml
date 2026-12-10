@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Panel de transparencia (ui/dashboard), en español: los textos que la app ya mostraba. -->
+<resources>
+    <string name="dashboard_bar_title">Transparencia</string>
+    <string name="dashboard_bar_refresh">Refrescar</string>
+    <!-- Antes la segunda línea era el mensaje técnico del error; ahora, el texto de su código. -->
+    <string name="dashboard_load_error">No pudimos cargar los datos.\n%1$s</string>
+
+    <string name="dashboard_stats_pool_balance">Fondo disponible</string>
+    <string name="dashboard_stats_total_collected">Total recaudado</string>
+    <string name="dashboard_stats_payments">Pagos al barrio</string>
+    <string name="dashboard_stats_unique_payers">Turistas únicos</string>
+    <string name="dashboard_stats_merchants">Comercios RAÍZ</string>
+    <string name="dashboard_stats_executions">Ejecuciones</string>
+
+    <string name="dashboard_usage_title">Uso del fondo del barrio</string>
+    <!-- Antes "Ejecutado: 4.5 USDC (30%)": el monto sigue el idioma ("4,5 USDC"). -->
+    <string name="dashboard_usage_executed">Ejecutado: %1$s (%2$d%%)</string>
+    <string name="dashboard_usage_executed_unavailable">Ejecutado: sin dato (lectura fallida)</string>
+    <string name="dashboard_usage_available">Disponible: %1$d%%</string>
+    <string name="dashboard_usage_available_unavailable">Disponible: —</string>
+
+    <string name="dashboard_vault_title">Fondo rindiendo en Blend</string>
+    <string name="dashboard_vault_message">%1$s del fondo de este barrio generan yield on-chain</string>
+
+    <string name="dashboard_yield_title">Tesorería que rinde</string>
+    <string name="dashboard_yield_subtitle">El fondo ocioso genera rendimiento variable en Blend</string>
+
+    <string name="dashboard_proposals_title">Propuestas activas (%1$d)</string>
+    <string name="dashboard_proposals_empty">No hay propuestas abiertas en este barrio.</string>
+
+    <string name="dashboard_proposal_requested">Pide %1$s · #%2$d</string>
+    <string name="dashboard_proposal_votes">%1$d a favor · %2$d en contra</string>
+    <string name="dashboard_proposal_status_passed">✓ Aprobada — lista para ejecutar</string>
+    <string name="dashboard_proposal_status_rejected">✗ Rechazada</string>
+    <string name="dashboard_proposal_status_executed">● Ejecutada</string>
+    <string name="dashboard_proposal_status_closed">Votación cerrada · lista para ejecutar</string>
+    <string name="dashboard_proposal_status_closes_in">Cierra en %1$s</string>
+    <string name="dashboard_proposal_countdown_days">%1$dd %2$dh</string>
+    <string name="dashboard_proposal_countdown_hours">%1$dh %2$dm</string>
+    <string name="dashboard_proposal_countdown_minutes">%1$dm</string>
+    <string name="dashboard_proposal_sending">Enviando a la red…</string>
+    <string name="dashboard_proposal_confirmed">✓ Acción confirmada on-chain</string>
+    <string name="dashboard_proposal_executed_tx">✓ Ejecutada on-chain · tx %1$s…%2$s</string>
+    <string name="dashboard_proposal_execute">Ejecutar trustless</string>
+    <string name="dashboard_proposal_close_voting">Cerrar votación</string>
+    <!-- Las dos frases que la app armaba con el verbo de cada acción, ya completas. -->
+    <string name="dashboard_proposal_close_error_passkey">La firma con passkey aún no está disponible para esta acción. Importa una wallet de frase semilla (con XLM) para cerrar la votación.</string>
+    <string name="dashboard_proposal_close_error_no_wallet">Necesitas una wallet conectada para cerrar la votación.</string>
+    <string name="dashboard_proposal_execute_error_passkey">La firma con passkey aún no está disponible para esta acción. Importa una wallet de frase semilla (con XLM) para ejecutar.</string>
+    <string name="dashboard_proposal_execute_error_no_wallet">Necesitas una wallet conectada para ejecutar.</string>
+
+    <string name="dashboard_executions_title">Ejecuciones registradas</string>
+    <string name="dashboard_executions_title_count">Ejecuciones registradas (%1$d)</string>
+    <string name="dashboard_executions_verifiable">%1$d con transacción verificable en Stellar Expert</string>
+    <string name="dashboard_executions_load_failed">No se pudo leer el registro de ejecuciones de este barrio. Toca refrescar para reintentar.</string>
+    <string name="dashboard_executions_empty">Aún no hay propuestas ejecutadas en este barrio.</string>
+
+    <string name="dashboard_execution_title">Propuesta #%1$d</string>
+    <string name="dashboard_execution_verified">Transacción verificada · tx %1$s…%2$s</string>
+    <string name="dashboard_execution_verified_archive">Verificada (archivo) · tx %1$s…%2$s</string>
+    <string name="dashboard_execution_searching">Buscando la transacción en el RPC de Stellar…</string>
+    <string name="dashboard_execution_rpc_unavailable">Hash de transacción no disponible ahora (RPC sin respuesta) · reintenta</string>
+    <string name="dashboard_execution_historical">Histórica · sin evento en la ventana del RPC (sin enlace a la tx)</string>
+
+    <string name="dashboard_contracts_title">Contratos verificados</string>
+    <string name="dashboard_contracts_pool">Pool</string>
+    <string name="dashboard_contracts_governance">Governance</string>
+    <string name="dashboard_contracts_treasury">Treasury</string>
+    <string name="dashboard_contracts_rewards">Rewards</string>
+    <string name="dashboard_contracts_yield_adapter">YieldAdapter</string>
+    <string name="dashboard_contracts_open">Ver contrato %1$s en Stellar Expert</string>
+</resources>

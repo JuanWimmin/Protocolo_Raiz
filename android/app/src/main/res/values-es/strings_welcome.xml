@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bienvenida (ui/welcome), en español: los textos que la app ya mostraba. -->
+<resources>
+    <string name="welcome_start_intro">Pagos turísticos en USDC que construyen tu barrio, on-chain y transparentes.</string>
+    <string name="welcome_start_create_account">Crear cuenta</string>
+    <string name="welcome_start_sign_in">Iniciar sesión</string>
+    <string name="welcome_start_demo">Probar modo demo</string>
+    <string name="welcome_start_transparency">Ver transparencia del barrio →</string>
+    <string name="welcome_start_seed_note">Tu seed phrase nunca sale del dispositivo.\nCifrada con el Android Keystore.</string>
+
+    <string name="welcome_role_title">¿Cómo usarás RAÍZ?</string>
+    <string name="welcome_role_intro">Elige tu camino. Tu rol real se verifica on-chain y puedes cambiarlo después desde tu perfil.</string>
+    <string name="welcome_role_payer_title">Soy turista</string>
+    <string name="welcome_role_payer_description">Paga en comercios locales, aporta al barrio con el Tip y gana puntos canjeables por artesanías.</string>
+    <string name="welcome_role_payer_action">Entrar como turista</string>
+    <string name="welcome_role_merchant_title">Tengo un negocio</string>
+    <string name="welcome_role_merchant_description">Regístralo para recibir pagos en USDC, aparecer en el mapa del barrio y sumar al fondo comunitario.</string>
+    <string name="welcome_role_merchant_action">Registrar mi negocio</string>
+    <string name="welcome_role_resident_title">Soy residente</string>
+    <string name="welcome_role_resident_description">Propón y vota cómo se usa el fondo del barrio. Requiere que el admin de tu barrio te registre (token de residencia).</string>
+    <string name="welcome_role_resident_action">Entrar y pedir acceso</string>
+
+    <string name="welcome_create_account_back">Volver</string>
+    <string name="welcome_create_account_title">Crea tu cuenta</string>
+    <string name="welcome_create_account_intro">Elige cómo quieres proteger tu wallet RAÍZ.</string>
+    <string name="welcome_create_account_passkey_title">Con passkey</string>
+    <string name="welcome_create_account_passkey_description">Sin palabras de respaldo. Tu huella, rostro o PIN crean un smart account en Stellar. Requiere Android 9+.</string>
+    <string name="welcome_create_account_passkey_badge">Recomendado</string>
+    <string name="welcome_create_account_seed_title">Con frase semilla</string>
+    <string name="welcome_create_account_seed_description">12 palabras BIP-39 cifradas con el Android Keystore. Anótalas en papel y guárdalas en un lugar seguro.</string>
+    <string name="welcome_create_account_seed_note">Tu seed phrase nunca sale del dispositivo.\nCifrada con el Android Keystore.</string>
+
+    <string name="welcome_passkey_user_name">RAIZ Turista</string>
+    <string name="welcome_passkey_title">Wallet con passkey</string>
+    <string name="welcome_passkey_info">Tu passkey se genera en el hardware de este dispositivo (huella, rostro o PIN). La clave privada nunca sale del chip de seguridad.\n\nA diferencia de la seed phrase de 12 palabras, no hay nada que anotar — pero si pierdes el dispositivo necesitarás recuperarla desde tu gestor de claves (Google Password Manager, iCloud Keychain, etc.).</string>
+    <string name="welcome_passkey_android_required">Atención: este dispositivo tiene Android %1$s (API %2$d). Se requiere Android 9 o superior.</string>
+    <string name="welcome_passkey_creating">Registrando passkey y desplegando contrato…</string>
+    <string name="welcome_passkey_create">Crear con passkey</string>
+    <string name="welcome_passkey_back">← Volver</string>
+    <string name="welcome_passkey_created_title">Wallet creada</string>
+    <string name="welcome_passkey_created_address_label">Dirección del smart account:</string>
+    <string name="welcome_passkey_created_message">Esta es tu dirección de smart account en Stellar.\nLos pagos y recompensas RAÍZ llegarán aquí.</string>
+    <string name="welcome_passkey_created_continue">"Continuar  →"</string>
+
+    <string name="welcome_seed_title">Tu frase de respaldo</string>
+    <string name="welcome_seed_regenerate">Regenerar</string>
+    <string name="welcome_seed_instructions">Escribe estas 12 palabras en orden y guárdalas en un lugar seguro. Son la única forma de recuperar tu wallet.</string>
+    <string name="welcome_seed_confirm_saved">Ya las guardé en un lugar seguro</string>
+    <string name="welcome_seed_continue">Continuar</string>
+    <string name="welcome_seed_error_missing_words">Faltan palabras</string>
+
+    <string name="welcome_import_title">Importar wallet</string>
+    <string name="welcome_import_instructions">Escribe tus 12 (o 24) palabras de respaldo, separadas por espacios.</string>
+    <string name="welcome_import_submit">Importar</string>
+    <string name="welcome_import_error_word_count">Debe ser una frase BIP-39 de 12 o 24 palabras</string>
+
+    <string name="welcome_sign_in_back">Volver</string>
+    <string name="welcome_sign_in_title">Entra a tu cuenta</string>
+    <string name="welcome_sign_in_intro">Usa el mismo método con el que creaste tu wallet.</string>
+    <string name="welcome_sign_in_passkey_title">Con passkey</string>
+    <string name="welcome_sign_in_passkey_authenticating">Autenticando con el sistema operativo…</string>
+    <string name="welcome_sign_in_passkey_description">Usa tu huella, rostro o PIN para reconectar tu smart account.</string>
+    <string name="welcome_sign_in_seed_title">Con frase semilla</string>
+    <string name="welcome_sign_in_seed_description">Escribe tus 12 palabras BIP-39 para recuperar el acceso a tu cuenta.</string>
+    <string name="welcome_sign_in_no_account_hint">¿Aún no tienes cuenta? Vuelve atrás y elige «Crear cuenta».</string>
+    <string name="welcome_sign_in_error">"%1$s  (toca para cerrar)"</string>
+    <string name="welcome_sign_in_not_found_title">No encontramos una cuenta con esta passkey</string>
+    <!-- Tal cual la mostraba la app, sin tildes en "esté", "RAÍZ" y "aún". -->
+    <string name="welcome_sign_in_not_found_message">Puede que hayas creado la cuenta en otro dispositivo, o que esta passkey no este registrada en RAIZ aun.</string>
+    <string name="welcome_sign_in_not_found_create">Crear cuenta</string>
+    <string name="welcome_sign_in_not_found_retry">Reintentar con otra passkey</string>
+</resources>

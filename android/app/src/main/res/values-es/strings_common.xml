@@ -25,4 +25,8 @@
     <!-- B3 -->
     <string name="common_relayer_missing">Relayer no configurado (raiz.relayer.url en local.properties)</string>
     <string name="common_verifying_territory">Verificando con el barrio… puede tardar hasta 1 minuto</string>
+
+    <!-- B4 -->
+    <string name="common_tagline">Tu paga, el barrio crece</string>
+    <string name="common_view_on_stellar_expert">Ver en Stellar Expert</string>
 </resources>

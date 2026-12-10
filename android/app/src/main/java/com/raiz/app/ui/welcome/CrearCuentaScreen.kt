@@ -31,8 +31,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.raiz.app.R
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizPurple
@@ -75,12 +77,12 @@ fun CrearCuentaScreen(
                 IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.Outlined.ArrowBack,
-                        contentDescription = "Volver",
+                        contentDescription = stringResource(R.string.welcome_create_account_back),
                         tint = RaizBlack,
                     )
                 }
                 Text(
-                    text = "Crea tu cuenta",
+                    text = stringResource(R.string.welcome_create_account_title),
                     style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                     color = RaizBlack,
                 )
@@ -89,7 +91,7 @@ fun CrearCuentaScreen(
             Spacer(modifier = Modifier.size(8.dp))
 
             Text(
-                text = "Elige cómo quieres proteger tu wallet RAÍZ.",
+                text = stringResource(R.string.welcome_create_account_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.65f),
                 modifier = Modifier.padding(horizontal = 4.dp),
@@ -101,10 +103,10 @@ fun CrearCuentaScreen(
             if (passkeyEnabled) {
                 AuthMethodCard(
                     icon = Icons.Outlined.Fingerprint,
-                    title = "Con passkey",
-                    subtitle = "Sin palabras de respaldo. Tu huella, rostro o PIN crean un smart account en Stellar. Requiere Android 9+.",
+                    title = stringResource(R.string.welcome_create_account_passkey_title),
+                    subtitle = stringResource(R.string.welcome_create_account_passkey_description),
                     accent = RaizPurple,
-                    badge = "Recomendado",
+                    badge = stringResource(R.string.welcome_create_account_passkey_badge),
                     onClick = onPasskey,
                 )
                 Spacer(modifier = Modifier.size(12.dp))
@@ -113,8 +115,8 @@ fun CrearCuentaScreen(
             // Opción frase semilla — siempre disponible
             AuthMethodCard(
                 icon = Icons.Outlined.VpnKey,
-                title = "Con frase semilla",
-                subtitle = "12 palabras BIP-39 cifradas con el Android Keystore. Anótalas en papel y guárdalas en un lugar seguro.",
+                title = stringResource(R.string.welcome_create_account_seed_title),
+                subtitle = stringResource(R.string.welcome_create_account_seed_description),
                 accent = RaizGreen,
                 badge = null,
                 onClick = onSeedPhrase,
@@ -125,7 +127,7 @@ fun CrearCuentaScreen(
             Spacer(modifier = Modifier.size(24.dp))
 
             Text(
-                text = "Tu seed phrase nunca sale del dispositivo.\nCifrada con el Android Keystore.",
+                text = stringResource(R.string.welcome_create_account_seed_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = RaizBlack.copy(alpha = 0.4f),
                 modifier = Modifier.padding(horizontal = 4.dp),

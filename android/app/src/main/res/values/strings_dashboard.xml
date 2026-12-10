@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Panel de transparencia (ui/dashboard): el fondo de cada territorio, sus propuestas y
+     ejecuciones y los contratos desplegados. Claves: dashboard_<sección>_<elemento>. Los nombres de
+     los territorios son datos: no están aquí. -->
+<resources>
+    <!-- Barra superior. -->
+    <string name="dashboard_bar_title">Transparency</string>
+    <!-- Descripción del botón de recargar, para lectores de pantalla. -->
+    <string name="dashboard_bar_refresh">Refresh</string>
+    <!-- No se pudo leer el territorio. %1$s: el texto del error (strings_errors.xml). -->
+    <string name="dashboard_load_error">Couldn\'t load the data.\n%1$s</string>
+
+    <!-- Cifras del fondo del territorio. -->
+    <string name="dashboard_stats_pool_balance">Available fund</string>
+    <string name="dashboard_stats_total_collected">Total collected</string>
+    <string name="dashboard_stats_payments">Payments to the territory</string>
+    <!-- Visitantes únicos del contrato v1: los quita la pista C (9.4 del plan). -->
+    <string name="dashboard_stats_unique_payers">Unique payers</string>
+    <string name="dashboard_stats_merchants">RAÍZ merchants</string>
+    <string name="dashboard_stats_executions">Executions</string>
+
+    <!-- Barra del fondo: lo ejecutado y lo disponible. -->
+    <string name="dashboard_usage_title">Use of the territory\'s fund</string>
+    <!-- %1$s: lo ejecutado con su unidad, ya formateado (usdcText); %2$d: el porcentaje. -->
+    <string name="dashboard_usage_executed">Executed: %1$s (%2$d%%)</string>
+    <!-- No se pudo leer el registro de ejecuciones: no se inventa el dato. -->
+    <string name="dashboard_usage_executed_unavailable">Executed: no data (read failed)</string>
+    <string name="dashboard_usage_available">Available: %1$d%%</string>
+    <string name="dashboard_usage_available_unavailable">Available: —</string>
+
+    <!-- Posición del fondo en Blend. -->
+    <string name="dashboard_vault_title">Fund earning yield on Blend</string>
+    <!-- %1$s: el monto con su unidad, ya formateado (usdcText). -->
+    <string name="dashboard_vault_message">%1$s of this territory\'s fund is earning yield on-chain</string>
+
+    <!-- Entrada a la tesorería que rinde (el mismo título que treasury_yield_title). -->
+    <string name="dashboard_yield_title">Treasury yield</string>
+    <string name="dashboard_yield_subtitle">The idle fund earns variable yield on Blend</string>
+
+    <!-- Propuestas activas. %1$d: cuántas hay. -->
+    <string name="dashboard_proposals_title">Active proposals (%1$d)</string>
+    <string name="dashboard_proposals_empty">There are no open proposals in this territory.</string>
+
+    <!-- Tarjeta de una propuesta. %1$s: el monto con su unidad (usdcText); %2$d: su número. -->
+    <string name="dashboard_proposal_requested">Requests %1$s · #%2$d</string>
+    <!-- %1$d: votos a favor; %2$d: votos en contra. -->
+    <string name="dashboard_proposal_votes">%1$d in favor · %2$d against</string>
+    <string name="dashboard_proposal_status_passed">✓ Approved — ready to execute</string>
+    <string name="dashboard_proposal_status_rejected">✗ Rejected</string>
+    <string name="dashboard_proposal_status_executed">● Executed</string>
+    <!-- Cerrada y aún activa: el Treasury hace el recuento al ejecutar. -->
+    <string name="dashboard_proposal_status_closed">Voting closed · ready to execute</string>
+    <!-- %1$s: el tiempo que falta (dashboard_proposal_countdown_…). -->
+    <string name="dashboard_proposal_status_closes_in">Closes in %1$s</string>
+    <!-- Tiempo que falta: días y horas, horas y minutos, o minutos. -->
+    <string name="dashboard_proposal_countdown_days">%1$dd %2$dh</string>
+    <string name="dashboard_proposal_countdown_hours">%1$dh %2$dm</string>
+    <string name="dashboard_proposal_countdown_minutes">%1$dm</string>
+    <string name="dashboard_proposal_sending">Sending to the network…</string>
+    <!-- Recuento hecho (tally): sin hash que enlazar. -->
+    <string name="dashboard_proposal_confirmed">✓ Action confirmed on-chain</string>
+    <!-- %1$s…%2$s: el principio y el final del hash de la transacción. -->
+    <string name="dashboard_proposal_executed_tx">✓ Executed on-chain · tx %1$s…%2$s</string>
+    <string name="dashboard_proposal_execute">Execute trustlessly</string>
+    <string name="dashboard_proposal_close_voting">Close voting</string>
+    <!-- Sin firmante para cerrar la votación o para ejecutar: la wallet passkey aún no firma estas
+         acciones, o no hay wallet. -->
+    <string name="dashboard_proposal_close_error_passkey">Passkey signing isn\'t available for this action yet. Import a seed phrase wallet (with XLM) to close the voting.</string>
+    <string name="dashboard_proposal_close_error_no_wallet">You need a connected wallet to close the voting.</string>
+    <string name="dashboard_proposal_execute_error_passkey">Passkey signing isn\'t available for this action yet. Import a seed phrase wallet (with XLM) to execute it.</string>
+    <string name="dashboard_proposal_execute_error_no_wallet">You need a connected wallet to execute it.</string>
+
+    <!-- Ejecuciones registradas en el Treasury. %1$d: cuántas hay. -->
+    <string name="dashboard_executions_title">Recorded executions</string>
+    <string name="dashboard_executions_title_count">Recorded executions (%1$d)</string>
+    <!-- %1$d: las que tienen el hash real de su transacción. -->
+    <string name="dashboard_executions_verifiable">%1$d with a transaction you can verify on Stellar Expert</string>
+    <string name="dashboard_executions_load_failed">Couldn\'t read this territory\'s execution log. Tap refresh to try again.</string>
+    <string name="dashboard_executions_empty">No proposals have been executed in this territory yet.</string>
+
+    <!-- Fila de una ejecución. %1$d: el número de la propuesta. -->
+    <string name="dashboard_execution_title">Proposal #%1$d</string>
+    <!-- Una línea de 12 sp mono en el Moto G04: ≈ 43 caracteres con el hash. %1$s…%2$s: el principio
+         y el final del hash. "archive": el hash sale del índice versionado de la app. -->
+    <string name="dashboard_execution_verified">Verified transaction · tx %1$s…%2$s</string>
+    <string name="dashboard_execution_verified_archive">Verified (archive) · tx %1$s…%2$s</string>
+    <string name="dashboard_execution_searching">Looking for the transaction on the Stellar RPC…</string>
+    <string name="dashboard_execution_rpc_unavailable">Transaction hash not available right now (RPC not responding) · try again</string>
+    <string name="dashboard_execution_historical">Historical · no event in the RPC window (no link to the tx)</string>
+
+    <!-- Contratos desplegados. Sus nombres son los de los contratos: iguales en los dos idiomas. -->
+    <string name="dashboard_contracts_title">Verified contracts</string>
+    <string name="dashboard_contracts_pool">Pool</string>
+    <string name="dashboard_contracts_governance">Governance</string>
+    <string name="dashboard_contracts_treasury">Treasury</string>
+    <string name="dashboard_contracts_rewards">Rewards</string>
+    <string name="dashboard_contracts_yield_adapter">YieldAdapter</string>
+    <!-- Descripción del enlace, para lectores de pantalla. %1$s: el nombre del contrato. -->
+    <string name="dashboard_contracts_open">View the %1$s contract on Stellar Expert</string>
+</resources>

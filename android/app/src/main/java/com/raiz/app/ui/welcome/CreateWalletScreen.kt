@@ -38,11 +38,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.raiz.app.R
+import com.raiz.app.ui.i18n.resolve
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizWhite
@@ -83,21 +86,25 @@ fun CreateWalletScreen(
             // Top bar
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.Outlined.ArrowBack, contentDescription = "Atrás", tint = RaizBlack)
+                    Icon(Icons.Outlined.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = RaizBlack)
                 }
                 Text(
-                    text = "Tu frase de respaldo",
+                    text = stringResource(R.string.welcome_seed_title),
                     style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                     color = RaizBlack,
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(onClick = { viewModel.generateNewSeed() }) {
-                    Icon(Icons.Outlined.Refresh, contentDescription = "Regenerar", tint = RaizBlack)
+                    Icon(
+                        Icons.Outlined.Refresh,
+                        contentDescription = stringResource(R.string.welcome_seed_regenerate),
+                        tint = RaizBlack,
+                    )
                 }
             }
 
             Text(
-                text = "Escribe estas 12 palabras en orden y guárdalas en un lugar seguro. Son la única forma de recuperar tu wallet.",
+                text = stringResource(R.string.welcome_seed_instructions),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.7f),
             )
@@ -112,7 +119,7 @@ fun CreateWalletScreen(
                 state.generatedWords.isNotEmpty() -> WordGrid(words = state.generatedWords)
 
                 state.error != null -> Text(
-                    text = state.error ?: "",
+                    text = state.error?.resolve().orEmpty(),
                     color = Color(0xFFB00020),
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -138,7 +145,7 @@ fun CreateWalletScreen(
                     ),
                 )
                 Text(
-                    text = "Ya las guardé en un lugar seguro",
+                    text = stringResource(R.string.welcome_seed_confirm_saved),
                     style = MaterialTheme.typography.bodyMedium,
                     color = RaizBlack,
                 )
@@ -162,7 +169,7 @@ fun CreateWalletScreen(
                 if (state.saving) {
                     CircularProgressIndicator(color = RaizWhite, strokeWidth = 2.dp)
                 } else {
-                    Text("Continuar", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.welcome_seed_continue), style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
