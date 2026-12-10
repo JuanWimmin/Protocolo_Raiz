@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Premios (ui/rewards), en español: los textos que la app ya mostraba. -->
+<resources>
+    <string name="rewards_header_title">Tus puntos</string>
+    <string name="rewards_header_points">%1$,d</string>
+    <string name="rewards_header_points_unit">pts</string>
+
+    <!-- one corrige el singular: antes decía "Quedan 1". many: millones exactos (1000000). -->
+    <plurals name="rewards_card_stock">
+        <item quantity="one">Queda %1$d</item>
+        <item quantity="many">Quedan %1$d</item>
+        <item quantity="other">Quedan %1$d</item>
+    </plurals>
+    <string name="rewards_card_out_of_stock">Agotado</string>
+    <!-- one corrige el singular: antes decía "1 pts". -->
+    <plurals name="rewards_card_cost">
+        <item quantity="one">%1$d pt</item>
+        <item quantity="many">%1$d pts</item>
+        <item quantity="other">%1$d pts</item>
+    </plurals>
+    <string name="rewards_card_redeeming">Canjeando…</string>
+    <string name="rewards_card_redeemed">Canjeado · entrega con el artesano</string>
+    <string name="rewards_card_ok">OK</string>
+    <string name="rewards_card_enjoy">¡Disfruta tu premio!</string>
+    <string name="rewards_card_retry">Reintentar</string>
+    <!-- one corrige el singular: antes decía "Te faltan 1 pts". -->
+    <plurals name="rewards_card_shortfall">
+        <item quantity="one">Te falta %1$d pt</item>
+        <item quantity="many">Te faltan %1$d pts</item>
+        <item quantity="other">Te faltan %1$d pts</item>
+    </plurals>
+    <string name="rewards_card_redeem">Canjear</string>
+    <string name="rewards_card_error_no_wallet">No hay wallet configurada para canjear.</string>
+
+    <string name="rewards_list_error">No pudimos cargar los premios.\n%1$s</string>
+    <string name="rewards_list_empty">Aún no hay premios en los barrios RAÍZ.</string>
+</resources>

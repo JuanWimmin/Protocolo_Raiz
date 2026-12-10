@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tesorería que rinde (ui/treasury), en español: los textos que la app ya mostraba. -->
+<resources>
+    <string name="treasury_yield_title">Tesorería que rinde</string>
+    <string name="treasury_yield_refresh">Refrescar</string>
+    <string name="treasury_yield_error">No pudimos cargar el vault.\n%1$s</string>
+    <string name="treasury_yield_footer">El fondo ocioso de cada barrio se presta en el pool USDC de Blend v2 (TestnetV2) a través del contrato yield_adapter de RAÍZ. El rendimiento es VARIABLE (depende de la utilización del pool) y no está garantizado — liquidez disponible al rescatar, sujeta al colchón líquido del barrio.</string>
+
+    <string name="treasury_pool_title">Pool Blend v2 · USDC</string>
+    <string name="treasury_pool_subtitle">El fondo ocioso de cada barrio se presta ahí</string>
+    <string name="treasury_pool_tvl_label">TVL del pool Blend</string>
+    <string name="treasury_pool_utilization_label">Utilización</string>
+    <string name="treasury_pool_utilization">%1$.1f%%</string>
+    <string name="treasury_pool_risk">Blend v2 (Stellar testnet) · rendimiento variable, no garantizado</string>
+    <string name="treasury_pool_apy">~%1$.2f%% APY</string>
+    <string name="treasury_pool_apy_unknown">Rinde on-chain</string>
+    <string name="treasury_pool_apy_note">estimado · variable</string>
+
+    <string name="treasury_position_section">Posición por barrio</string>
+    <string name="treasury_position_error">No se pudieron cargar los datos de barrios.</string>
+    <string name="treasury_position_deposited">Depositado</string>
+    <string name="treasury_position_current_value">Valor actual</string>
+    <string name="treasury_position_yield">Rendimiento</string>
+    <string name="treasury_position_yield_value">+%1$s</string>
+
+    <string name="treasury_action_section">Mover fondos (admin)</string>
+    <string name="treasury_action_title">Depositar/rescatar el fondo ocioso de un barrio en Blend</string>
+    <string name="treasury_action_checking">Comprobando el relayer…</string>
+    <string name="treasury_action_amount_label">Monto en USDC</string>
+    <string name="treasury_action_deposit">Depositar</string>
+    <string name="treasury_action_pending">Transacción pendiente…</string>
+    <string name="treasury_action_redeem_all">Rescatar todo</string>
+    <string name="treasury_action_pending_note">Transacción pendiente… podrás reintentar en un minuto (mismo intento, sin firmar dos veces).</string>
+    <string name="treasury_action_done">Confirmado on-chain: %1$s</string>
+    <string name="treasury_action_deposit_done">Depósito confirmado on-chain</string>
+    <string name="treasury_action_redeem_done">Rescate confirmado on-chain</string>
+    <string name="treasury_action_error_invalid_amount">Ingresa un monto válido en USDC.</string>
+    <string name="treasury_action_error_no_position">Este barrio no tiene posición que rescatar.</string>
+    <string name="treasury_action_error_checking">Comprobando el relayer… espera un momento.</string>
+    <string name="treasury_action_error_pending">Transacción pendiente… espera un minuto antes de reintentar.</string>
+    <string name="treasury_action_read_only">Tesorería en modo lectura (%1$s).</string>
+    <string name="treasury_action_read_only_no_vault">relayer sin vault</string>
+    <!-- Antes, tras los dos puntos iba el mensaje del relayer; ahora, el texto de su código. -->
+    <string name="treasury_action_read_only_unavailable">relayer no disponible: %1$s</string>
+    <string name="treasury_action_error_insufficient_balance">Saldo insuficiente de USDC en el fondo del barrio.</string>
+    <string name="treasury_action_error_insufficient_liquidity">Rompería el colchón líquido mínimo del barrio.</string>
+    <string name="treasury_action_error_insufficient_shares">El barrio no tiene esas shares para rescatar.</string>
+    <string name="treasury_action_error_not_configured">El adapter de yield (Blend) no está configurado todavía.</string>
+    <string name="treasury_action_error_unauthorized">No autorizado: solo el admin o la tesorería del barrio pueden mover fondos.</string>
+</resources>

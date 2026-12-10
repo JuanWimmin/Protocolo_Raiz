@@ -271,6 +271,21 @@ class RelayerClientTest {
     }
 
     @Test
+    fun mintResident403InviteRequiredMapeaAInviteRequired() = runTest {
+        // Relayer 0.4.0: /v1/mint-resident está retirado y responde siempre 403 INVITE_REQUIRED.
+        // La app muestra el texto de su código, no el mensaje del servidor.
+        val client = buildClient(
+            errorEngine(HttpStatusCode.Forbidden, "INVITE_REQUIRED", "mensaje del relayer"),
+        )
+
+        val error = client.mintResident("GABCDEF", barrioId) as RaizResult.Error
+
+        assertEquals(RaizErrorCode.INVITE_REQUIRED, error.code)
+        assertEquals("mensaje del relayer", error.message)
+        assertFalse(RelayerClient.isPendingTransactionError(error))
+    }
+
+    @Test
     fun codigoDesconocidoQueNoEs401SigueSiendoUnknownConElMensajeDelRelayer() = runTest {
         // El mapeo por status es SOLO para 401: el resto de códigos que la app no conoce
         // conservan el tratamiento genérico (UNKNOWN + mensaje del relayer).

@@ -3,11 +3,14 @@ package com.raiz.app.ui.rewards
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.raiz.app.R
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.Reward
 import com.raiz.app.data.stellar.SorobanClient
 import com.raiz.app.data.stellar.WalletManager
+import com.raiz.app.ui.i18n.UiText
+import com.raiz.app.ui.i18n.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -18,16 +21,30 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/**
+ * Nombres propios de los territorios sembrados en testnet (`scripts/seed_testnet.sh`), que titulan
+ * las secciones de premios. Son datos de demostración, no textos de la interfaz: se muestran tal
+ * cual en los dos idiomas (excepciones `const` en `android/i18n-exceptions.txt`).
+ */
+private object RewardsTerritoryNames {
+    const val CENTRO_HISTORICO = "Centro Histórico"
+    const val BARRIO_NORTE = "Barrio Norte"
+    const val COSTA_VIEJA = "Costa Vieja"
+}
+
 /** Estado de un canje individual (id → estado). */
 sealed interface RedeemStatus {
     data object Submitting : RedeemStatus
     data class Ok(val redemptionId: Long) : RedeemStatus
-    data class Failed(val code: RaizErrorCode, val message: String) : RedeemStatus
+
+    /** [text] es lo que se muestra: por defecto, el de [code]; el `message` técnico queda en el registro. */
+    data class Failed(val code: RaizErrorCode, val text: UiText = code.toUiText()) : RedeemStatus
 }
 
+/** [error] es lo que se muestra. */
 data class RewardsUiState(
     val loading: Boolean = true,
-    val error: String? = null,
+    val error: UiText? = null,
     /** Rewards agrupados por barrio para listar por sección. */
     val rewardsByBarrio: List<Pair<String, List<Reward>>> = emptyList(),
     /** Puntos del turista on-chain. -1 si aún no se cargó. */
@@ -102,7 +119,7 @@ class RewardsViewModel @Inject constructor(
                     it.copy(
                         redeemState = it.redeemState + (reward.id to RedeemStatus.Failed(
                             RaizErrorCode.UNAUTHORIZED,
-                            "No hay wallet configurada para canjear.",
+                            UiText.Resource(R.string.rewards_card_error_no_wallet),
                         )),
                     )
                 }
@@ -119,13 +136,12 @@ class RewardsViewModel @Inject constructor(
                     // Refrescar puntos + stock
                     loadAll()
                 }
+                // El texto de su código (strings_errors.xml): INSUFFICIENT_POINTS, OUT_OF_STOCK,
+                // NOT_FOUND y UNAUTHORIZED ya tenían el suyo; los demás también.
                 is RaizResult.Error -> {
                     Log.e(TAG, "Canje falló: ${r.code} — ${r.message}")
                     _state.update {
-                        it.copy(redeemState = it.redeemState + (reward.id to RedeemStatus.Failed(
-                            r.code,
-                            humanError(r.code),
-                        )))
+                        it.copy(redeemState = it.redeemState + (reward.id to RedeemStatus.Failed(r.code)))
                     }
                 }
             }
@@ -137,20 +153,12 @@ class RewardsViewModel @Inject constructor(
         _state.update { it.copy(redeemState = it.redeemState - rewardId) }
     }
 
-    private fun humanError(code: RaizErrorCode): String = when (code) {
-        RaizErrorCode.INSUFFICIENT_POINTS -> "Te faltan puntos para este premio"
-        RaizErrorCode.OUT_OF_STOCK -> "Este premio se agotó"
-        RaizErrorCode.NOT_FOUND -> "El premio ya no está disponible"
-        RaizErrorCode.UNAUTHORIZED -> "Wallet no configurada"
-        else -> "No se pudo canjear. Inténtalo de nuevo."
-    }
-
     private companion object {
         const val TAG = "RAIZ"
         val BARRIOS: LinkedHashMap<String, String> = linkedMapOf(
-            "ce47120000000000000000000000000000000000000000000000000000000001" to "Centro Histórico",
-            "bba17e0000000000000000000000000000000000000000000000000000000002" to "Barrio Norte",
-            "c057a9000000000000000000000000000000000000000000000000000000000a" to "Costa Vieja",
+            "ce47120000000000000000000000000000000000000000000000000000000001" to RewardsTerritoryNames.CENTRO_HISTORICO,
+            "bba17e0000000000000000000000000000000000000000000000000000000002" to RewardsTerritoryNames.BARRIO_NORTE,
+            "c057a9000000000000000000000000000000000000000000000000000000000a" to RewardsTerritoryNames.COSTA_VIEJA,
         )
     }
 }

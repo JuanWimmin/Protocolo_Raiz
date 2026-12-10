@@ -1,4 +1,0 @@
-android/app/src/main/java/com/raiz/app/ui/governance/CreateProposalScreen.kt
-android/app/src/main/java/com/raiz/app/ui/governance/CreateProposalViewModel.kt
-android/app/src/main/java/com/raiz/app/ui/governance/ProposalsScreen.kt
-android/app/src/main/java/com/raiz/app/ui/governance/ProposalsViewModel.kt

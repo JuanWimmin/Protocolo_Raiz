@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tesorería que rinde (ui/treasury): el pool de Blend, la posición de cada territorio y el
+     movimiento de fondos del admin. Claves: treasury_<parte>_<elemento>. Los nombres de los
+     territorios son datos: no están aquí. -->
+<resources>
+    <!-- Pantalla. -->
+    <string name="treasury_yield_title">Treasury yield</string>
+    <!-- Descripción del botón de recargar, para lectores de pantalla. -->
+    <string name="treasury_yield_refresh">Refresh</string>
+    <!-- No se pudo leer el pool. %1$s: el texto del error (strings_errors.xml). -->
+    <string name="treasury_yield_error">Couldn\'t load the vault.\n%1$s</string>
+    <!-- Nota al pie: de dónde sale el rendimiento y su riesgo. -->
+    <string name="treasury_yield_footer">Each territory\'s idle fund is lent in the Blend v2 USDC pool (TestnetV2) through RAÍZ\'s yield_adapter contract. The yield is VARIABLE (it depends on the pool\'s utilization) and is not guaranteed — liquidity is available on redemption, subject to the territory\'s liquid cushion.</string>
+
+    <!-- Tarjeta del pool de Blend (todo el pool, no solo RAÍZ). -->
+    <string name="treasury_pool_title">Blend v2 pool · USDC</string>
+    <string name="treasury_pool_subtitle">Each territory\'s idle fund is lent there</string>
+    <string name="treasury_pool_tvl_label">Blend pool TVL</string>
+    <string name="treasury_pool_utilization_label">Utilization</string>
+    <!-- %1$.1f: la utilización en tanto por ciento, con un decimal. -->
+    <string name="treasury_pool_utilization">%1$.1f%%</string>
+    <string name="treasury_pool_risk">Blend v2 (Stellar testnet) · variable yield, not guaranteed</string>
+    <!-- %1$.2f: el APY estimado en tanto por ciento, con dos decimales. -->
+    <string name="treasury_pool_apy">~%1$.2f%% APY</string>
+    <!-- Sin APY publicado todavía. -->
+    <string name="treasury_pool_apy_unknown">Earns on-chain</string>
+    <string name="treasury_pool_apy_note">estimated · variable</string>
+
+    <!-- Posición de cada territorio en el pool. -->
+    <string name="treasury_position_section">Position by territory</string>
+    <string name="treasury_position_error">Couldn\'t load the territories\' data.</string>
+    <string name="treasury_position_deposited">Deposited</string>
+    <string name="treasury_position_current_value">Current value</string>
+    <string name="treasury_position_yield">Yield</string>
+    <!-- El rendimiento, con signo. %1$s: el monto con su unidad, ya formateado (usdcText). -->
+    <string name="treasury_position_yield_value">+%1$s</string>
+
+    <!-- Mover fondos (admin): depositar o rescatar el fondo ocioso de un territorio. -->
+    <string name="treasury_action_section">Move funds (admin)</string>
+    <string name="treasury_action_title">Deposit or redeem a territory\'s idle fund in Blend</string>
+    <string name="treasury_action_checking">Checking the relayer…</string>
+    <string name="treasury_action_amount_label">Amount in USDC</string>
+    <string name="treasury_action_deposit">Deposit</string>
+    <string name="treasury_action_pending">Transaction pending…</string>
+    <string name="treasury_action_redeem_all">Redeem all</string>
+    <string name="treasury_action_pending_note">Transaction pending… you can retry in a minute (same attempt, no second signature).</string>
+    <!-- %1$s: qué se confirmó (treasury_action_deposit_done o treasury_action_redeem_done). -->
+    <string name="treasury_action_done">Confirmed on-chain: %1$s</string>
+    <string name="treasury_action_deposit_done">Deposit confirmed on-chain</string>
+    <string name="treasury_action_redeem_done">Redemption confirmed on-chain</string>
+    <string name="treasury_action_error_invalid_amount">Enter a valid amount in USDC.</string>
+    <string name="treasury_action_error_no_position">This territory has no position to redeem.</string>
+    <string name="treasury_action_error_checking">Checking the relayer… please wait a moment.</string>
+    <string name="treasury_action_error_pending">Transaction pending… wait a minute before retrying.</string>
+    <!-- Modo lectura. %1$s: el motivo (las dos claves de abajo). -->
+    <string name="treasury_action_read_only">Treasury in read-only mode (%1$s).</string>
+    <string name="treasury_action_read_only_no_vault">relayer without vault</string>
+    <!-- %1$s: el texto del error del relayer (strings_errors.xml). -->
+    <string name="treasury_action_read_only_unavailable">relayer unavailable: %1$s</string>
+    <!-- Errores del contrato que el relayer trae en el mensaje de un fallo del vault. -->
+    <string name="treasury_action_error_insufficient_balance">Not enough USDC in the territory\'s fund.</string>
+    <string name="treasury_action_error_insufficient_liquidity">It would break the territory\'s minimum liquid cushion.</string>
+    <string name="treasury_action_error_insufficient_shares">The territory doesn\'t have those shares to redeem.</string>
+    <string name="treasury_action_error_not_configured">The yield adapter (Blend) isn\'t configured yet.</string>
+    <string name="treasury_action_error_unauthorized">Not authorized: only the admin or the territory\'s treasury can move funds.</string>
+</resources>

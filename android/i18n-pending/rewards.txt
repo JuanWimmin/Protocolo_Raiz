@@ -1,2 +1,0 @@
-android/app/src/main/java/com/raiz/app/ui/rewards/RewardsScreen.kt
-android/app/src/main/java/com/raiz/app/ui/rewards/RewardsViewModel.kt

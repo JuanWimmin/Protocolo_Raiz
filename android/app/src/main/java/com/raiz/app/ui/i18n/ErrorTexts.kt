@@ -37,6 +37,7 @@ fun RaizErrorCode.textRes(): Int = when (this) {
     RaizErrorCode.PROPOSAL_NOT_PASSED -> R.string.error_proposal_not_passed
     RaizErrorCode.REWARD_NOT_FOUND -> R.string.error_reward_not_found
     RaizErrorCode.NO_TRUSTLINE -> R.string.error_no_trustline
+    RaizErrorCode.INVITE_REQUIRED -> R.string.error_invite_required
 }
 
 /** El texto del código, para el estado de un ViewModel. */

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Premios (ui/rewards): los puntos de la persona y los premios de cada territorio. Claves:
+     rewards_<pantalla>_<elemento>. Los nombres de los territorios y de los premios son datos: no
+     están aquí. -->
+<resources>
+    <!-- Cabecera: los puntos que tiene la persona. -->
+    <string name="rewards_header_title">Your points</string>
+    <!-- El número de puntos, con los separadores de miles del idioma. -->
+    <string name="rewards_header_points">%1$,d</string>
+    <!-- Unidad al lado del número de puntos: igual en los dos idiomas. -->
+    <string name="rewards_header_points_unit">pts</string>
+
+    <!-- Tarjeta de un premio. %1$d: las unidades que quedan. -->
+    <plurals name="rewards_card_stock">
+        <item quantity="one">%1$d left</item>
+        <item quantity="other">%1$d left</item>
+    </plurals>
+    <string name="rewards_card_out_of_stock">Sold out</string>
+    <!-- Lo que cuesta el premio, en puntos. -->
+    <plurals name="rewards_card_cost">
+        <item quantity="one">%1$d pt</item>
+        <item quantity="other">%1$d pts</item>
+    </plurals>
+    <string name="rewards_card_redeeming">Redeeming…</string>
+    <!-- Canje hecho: el comercio que ofrece el premio lo entrega. -->
+    <string name="rewards_card_redeemed">Redeemed · collect it from the merchant</string>
+    <string name="rewards_card_ok">OK</string>
+    <!-- Botón de la tarjeta, según el estado. -->
+    <string name="rewards_card_enjoy">Enjoy your reward!</string>
+    <string name="rewards_card_retry">Try again</string>
+    <!-- %1$d: los puntos que le faltan a la persona para este premio. -->
+    <plurals name="rewards_card_shortfall">
+        <item quantity="one">You need %1$d more pt</item>
+        <item quantity="other">You need %1$d more pts</item>
+    </plurals>
+    <string name="rewards_card_redeem">Redeem</string>
+    <string name="rewards_card_error_no_wallet">No wallet set up to redeem.</string>
+
+    <!-- No se pudieron leer los premios. %1$s: el texto del error (strings_errors.xml). -->
+    <string name="rewards_list_error">Couldn\'t load the rewards.\n%1$s</string>
+    <string name="rewards_list_empty">There are no rewards in RAÍZ territories yet.</string>
+</resources>

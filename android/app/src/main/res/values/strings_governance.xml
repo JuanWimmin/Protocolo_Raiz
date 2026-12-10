@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gobernanza (ui/governance): las propuestas del territorio, el voto, la verificación de residente
+     y el formulario de una propuesta nueva. Claves: governance_<pantalla>_<elemento>. Los nombres de
+     los territorios son datos: no están aquí. -->
+<resources>
+    <!-- Lista de propuestas: barra superior. -->
+    <string name="governance_proposals_title">Proposals</string>
+    <!-- Subtítulo mientras no se sabe el territorio de la persona. -->
+    <string name="governance_proposals_default_territory">My territory</string>
+    <!-- Descripción del botón de recargar, para lectores de pantalla. -->
+    <string name="governance_proposals_refresh">Refresh proposals</string>
+    <!-- Descripción del botón flotante "+", para lectores de pantalla. -->
+    <string name="governance_proposals_create">Create proposal</string>
+    <string name="governance_proposals_empty">There are no active proposals in your territory.</string>
+    <string name="governance_proposals_empty_hint">Use the + button to create the first one.</string>
+    <!-- No se pudo leer la lista. %1$s: el texto del error (strings_errors.xml). -->
+    <string name="governance_proposals_error">Couldn\'t load the proposals.\n%1$s</string>
+
+    <!-- Tarjeta de una propuesta. %1$s: el monto con su unidad, ya formateado (usdcText). -->
+    <string name="governance_card_requested">Requests %1$s</string>
+    <!-- %1$d: votos emitidos; %2$d: votos que pide el quórum. -->
+    <string name="governance_card_quorum_reached">Quorum reached (%1$d/%2$d votes)</string>
+    <string name="governance_card_quorum_progress">Quorum: %1$d/%2$d votes (30%%)</string>
+    <!-- Sin residentes contados todavía. %1$d: votos emitidos. -->
+    <plurals name="governance_card_quorum_votes">
+        <item quantity="one">Quorum: %1$d vote</item>
+        <item quantity="other">Quorum: %1$d votes</item>
+    </plurals>
+    <string name="governance_card_vote_for">In favor</string>
+    <string name="governance_card_vote_against">Against</string>
+    <!-- Los dos botones, después de votar. -->
+    <string name="governance_card_voted">Voted</string>
+    <string name="governance_card_vote_sending">Sending your vote to the network…</string>
+    <string name="governance_card_vote_done">Your vote is on-chain</string>
+    <!-- La wallet no tiene con qué firmar el voto (demo o semilla). -->
+    <string name="governance_card_vote_error_no_keypair">No resident keypair available. Check local.properties.</string>
+
+    <!-- La cuenta aún no tiene credencial de residente. -->
+    <string name="governance_pending_title">You\'re not a verified resident yet</string>
+    <string name="governance_pending_body">To propose and vote you need an on-chain resident credential. In this demo, the territory\'s relayer approves it instantly.</string>
+    <!-- Botón de verificar. %1$s: el nombre del territorio elegido. -->
+    <string name="governance_pending_verify">Verify as a resident of %1$s</string>
+    <string name="governance_pending_no_territory">You haven\'t chosen your territory yet. Sign in again as a resident from your profile to choose it and get verified.</string>
+    <string name="governance_pending_error_no_wallet">No active wallet.</string>
+    <string name="governance_pending_error_choose_territory">Choose your territory first (sign in again as a resident).</string>
+
+    <!-- Formulario de una propuesta nueva. -->
+    <string name="governance_create_title">New proposal</string>
+    <string name="governance_create_intro">Propose how to use the territory\'s fund. Residents will vote and, if quorum and a majority are reached, the treasury carries out the transfer automatically.</string>
+    <string name="governance_create_description_label">Description</string>
+    <string name="governance_create_description_placeholder">e.g. Paint the mural in the main square</string>
+    <string name="governance_create_amount_label">Requested amount (USDC)</string>
+    <!-- %1$s: un monto de ejemplo, ya formateado con el idioma (usdcNumber). -->
+    <string name="governance_create_amount_placeholder">e.g. %1$s</string>
+    <string name="governance_create_amount_error">Enter an amount greater than 0</string>
+    <!-- El monto tecleado en stroops (7 decimales), sin separadores. -->
+    <string name="governance_create_amount_stroops">%1$d stroops</string>
+    <string name="governance_create_recipient_label">Recipient (Stellar address G…)</string>
+    <!-- El principio de una dirección de Stellar de ejemplo: igual en los dos idiomas. -->
+    <string name="governance_create_recipient_placeholder">GABC…</string>
+    <string name="governance_create_recipient_error">Must be a 56-character Stellar address (G…)</string>
+    <!-- La votación dura de 3 a 14 días (límites del contrato). -->
+    <plurals name="governance_create_duration">
+        <item quantity="one">Voting period: %1$d day</item>
+        <item quantity="other">Voting period: %1$d days</item>
+    </plurals>
+    <!-- Los extremos del selector de duración. -->
+    <plurals name="governance_create_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="governance_create_submit">Publish proposal</string>
+    <string name="governance_create_error_no_territory">Couldn\'t determine your territory. Try again.</string>
+    <string name="governance_create_error_no_keypair">No keypair available to sign.</string>
+
+    <!-- Propuesta publicada. -->
+    <string name="governance_create_success_title">Proposal published!</string>
+    <!-- %1$d: el número de la propuesta en el contrato. -->
+    <string name="governance_create_success_id">On-chain ID: #%1$d</string>
+    <string name="governance_create_success_body">Residents can vote now. If it reaches quorum (30%) and a simple majority, the treasury will carry out the transfer automatically.</string>
+    <string name="governance_create_success_done">View proposals</string>
+</resources>
