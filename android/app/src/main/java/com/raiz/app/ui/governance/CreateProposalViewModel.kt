@@ -4,11 +4,15 @@ import android.app.Activity
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.raiz.app.R
 import com.raiz.app.data.model.RaizConstants
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.stellar.PasskeyWalletManager
 import com.raiz.app.data.stellar.SorobanClient
 import com.raiz.app.data.stellar.WalletManager
+import com.raiz.app.ui.cobros.sanitizeAmountInput
+import com.raiz.app.ui.i18n.UiText
+import com.raiz.app.ui.i18n.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,10 +24,12 @@ import javax.inject.Inject
 /**
  * Estado del formulario de creación de propuesta.
  *
- * [amountUsdc] es el texto del campo — el usuario escribe "5.00" y nosotros
- * lo convertimos a stroops en [amountStroops] para la llamada on-chain.
+ * [amountUsdc] es el texto del campo — el usuario escribe "5.00" (o "5,00": la coma queda como
+ * punto) y nosotros lo convertimos a stroops en [amountStroops] para la llamada on-chain.
  *
  * Validaciones síncronas incluidas en [canSubmit] para habilitar el botón.
+ *
+ * [error] es lo que se muestra; el `message` técnico de un error queda en el registro.
  */
 data class CreateProposalUiState(
     val description: String = "",
@@ -33,7 +39,7 @@ data class CreateProposalUiState(
     val submitting: Boolean = false,
     val success: Boolean = false,
     val successProposalId: Long? = null,
-    val error: String? = null,
+    val error: UiText? = null,
 ) {
     /** El monto USDC texto es un double positivo válido. */
     val amountValid: Boolean
@@ -110,8 +116,9 @@ class CreateProposalViewModel @Inject constructor(
 
     fun updateAmountUsdc(v: String) =
         _state.update {
-            // Solo dígitos y un punto decimal
-            it.copy(amountUsdc = v.filter { c -> c.isDigit() || c == '.' }, error = null)
+            // Solo dígitos y un separador decimal, coma o punto (queda como punto); con dos, se
+            // queda el monto anterior, como en cobros.
+            it.copy(amountUsdc = sanitizeAmountInput(v, anterior = it.amountUsdc), error = null)
         }
 
     fun updateRecipient(v: String) =
@@ -138,7 +145,7 @@ class CreateProposalViewModel @Inject constructor(
         if (!s.canSubmit) return
 
         val barrioId = resolvedBarrioId ?: run {
-            _state.update { it.copy(error = "No se pudo determinar tu barrio. Intenta de nuevo.") }
+            _state.update { it.copy(error = UiText.Resource(R.string.governance_create_error_no_territory)) }
             return
         }
 
@@ -170,7 +177,7 @@ class CreateProposalViewModel @Inject constructor(
                     }
                     is RaizResult.Error -> {
                         Log.e(TAG, "createProposalWithPasskey falló: ${r.code} — ${r.message}")
-                        _state.update { it.copy(submitting = false, error = r.message) }
+                        _state.update { it.copy(submitting = false, error = r.code.toUiText()) }
                     }
                 }
                 return@launch
@@ -185,7 +192,7 @@ class CreateProposalViewModel @Inject constructor(
 
             if (signer == null) {
                 _state.update {
-                    it.copy(submitting = false, error = "No hay keypair disponible para firmar.")
+                    it.copy(submitting = false, error = UiText.Resource(R.string.governance_create_error_no_keypair))
                 }
                 return@launch
             }
@@ -212,7 +219,7 @@ class CreateProposalViewModel @Inject constructor(
                 }
                 is RaizResult.Error -> {
                     Log.e(TAG, "createProposal falló: ${r.code} — ${r.message}")
-                    _state.update { it.copy(submitting = false, error = r.message) }
+                    _state.update { it.copy(submitting = false, error = r.code.toUiText()) }
                 }
             }
         }

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gobernanza (ui/governance), en español: los textos que la app ya mostraba. -->
+<resources>
+    <string name="governance_proposals_title">Propuestas</string>
+    <string name="governance_proposals_default_territory">Mi barrio</string>
+    <string name="governance_proposals_refresh">Actualizar propuestas</string>
+    <string name="governance_proposals_create">Crear propuesta</string>
+    <string name="governance_proposals_empty">No hay propuestas activas en tu barrio.</string>
+    <string name="governance_proposals_empty_hint">Usa el botón + para crear la primera.</string>
+    <string name="governance_proposals_error">No se pudieron cargar las propuestas.\n%1$s</string>
+
+    <string name="governance_card_requested">Solicita %1$s</string>
+    <string name="governance_card_quorum_reached">Quórum alcanzado (%1$d/%2$d votos)</string>
+    <string name="governance_card_quorum_progress">Quórum: %1$d/%2$d votos (30%%)</string>
+    <!-- one corrige el singular: antes decía "Quórum: 1 votos". many: millones exactos (1000000). -->
+    <plurals name="governance_card_quorum_votes">
+        <item quantity="one">Quórum: %1$d voto</item>
+        <item quantity="many">Quórum: %1$d votos</item>
+        <item quantity="other">Quórum: %1$d votos</item>
+    </plurals>
+    <string name="governance_card_vote_for">A favor</string>
+    <string name="governance_card_vote_against">En contra</string>
+    <string name="governance_card_voted">Ya votaste</string>
+    <string name="governance_card_vote_sending">Enviando voto a la red…</string>
+    <string name="governance_card_vote_done">Tu voto quedó on-chain</string>
+    <string name="governance_card_vote_error_no_keypair">No hay keypair de residente disponible. Revisa local.properties.</string>
+
+    <string name="governance_pending_title">Aún no eres residente verificado</string>
+    <string name="governance_pending_body">Para proponer y votar necesitas un token de residencia on-chain (soulbound). En esta demo el relayer del barrio lo aprueba al instante.</string>
+    <string name="governance_pending_verify">Verificar como residente de %1$s</string>
+    <string name="governance_pending_no_territory">Aún no has elegido tu barrio. Vuelve a entrar como residente desde tu perfil para elegirlo y poder verificarte.</string>
+    <string name="governance_pending_error_no_wallet">No hay wallet activa.</string>
+    <string name="governance_pending_error_choose_territory">Elige tu barrio primero (vuelve a entrar como residente).</string>
+
+    <string name="governance_create_title">Nueva propuesta</string>
+    <string name="governance_create_intro">Propón cómo usar el fondo del barrio. Los residentes votarán y, si se alcanza el quórum y mayoría, la tesorería ejecuta la transferencia automáticamente.</string>
+    <string name="governance_create_description_label">Descripción</string>
+    <string name="governance_create_description_placeholder">Ej: Pintar el mural de la plaza central</string>
+    <string name="governance_create_amount_label">Monto solicitado (USDC)</string>
+    <!-- Antes "Ej: 50.00": el monto de ejemplo sigue el idioma ("Ej: 50,00"). -->
+    <string name="governance_create_amount_placeholder">Ej: %1$s</string>
+    <string name="governance_create_amount_error">Ingresa un monto mayor a 0</string>
+    <string name="governance_create_amount_stroops">%1$d stroops</string>
+    <string name="governance_create_recipient_label">Beneficiario (Stellar address G…)</string>
+    <string name="governance_create_recipient_placeholder">GABC…</string>
+    <string name="governance_create_recipient_error">Debe ser una Stellar address G… de 56 caracteres</string>
+    <!-- La votación dura de 3 a 14 días: one y many no se ven, pero el plural los pide. -->
+    <plurals name="governance_create_duration">
+        <item quantity="one">Duración de la votación: %1$d día</item>
+        <item quantity="many">Duración de la votación: %1$d días</item>
+        <item quantity="other">Duración de la votación: %1$d días</item>
+    </plurals>
+    <plurals name="governance_create_days">
+        <item quantity="one">%1$d día</item>
+        <item quantity="many">%1$d días</item>
+        <item quantity="other">%1$d días</item>
+    </plurals>
+    <string name="governance_create_submit">Publicar propuesta</string>
+    <string name="governance_create_error_no_territory">No se pudo determinar tu barrio. Intenta de nuevo.</string>
+    <string name="governance_create_error_no_keypair">No hay keypair disponible para firmar.</string>
+
+    <string name="governance_create_success_title">¡Propuesta publicada!</string>
+    <string name="governance_create_success_id">ID on-chain: #%1$d</string>
+    <string name="governance_create_success_body">Los residentes ya pueden votar. Si alcanza el quórum (30%) y mayoría simple, la tesorería ejecutará la transferencia automáticamente.</string>
+    <string name="governance_create_success_done">Ver propuestas</string>
+</resources>

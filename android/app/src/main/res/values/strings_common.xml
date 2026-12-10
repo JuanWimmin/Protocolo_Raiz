@@ -28,4 +28,11 @@
     <string name="common_back">Back</string>
     <!-- Unidad al lado de un campo donde se teclea un monto: igual en los dos idiomas. -->
     <string name="common_usdc_suffix">USDC</string>
+
+    <!-- B3 -->
+    <!-- Falta raiz.relayer.url en local.properties: aviso para quien compila la app (propuestas y
+         tesorería que rinde). -->
+    <string name="common_relayer_missing">Relayer not configured (raiz.relayer.url in local.properties)</string>
+    <!-- Mientras el relayer firma: la verificación de residente y el movimiento de fondos. -->
+    <string name="common_verifying_territory">Verifying with the territory… it may take up to 1 minute</string>
 </resources>

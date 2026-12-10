@@ -24,4 +24,8 @@
     <string name="error_proposal_not_passed">Esta propuesta no está aprobada, así que no se puede ejecutar.</string>
     <string name="error_reward_not_found">Este premio no existe.</string>
     <string name="error_no_trustline">Una de las cuentas aún no puede recibir este activo: le falta la línea de confianza.</string>
+
+    <!-- B3 -->
+    <!-- El mensaje que el relayer 0.4.0 manda con INVITE_REQUIRED y que la app mostraba tal cual. -->
+    <string name="error_invite_required">Para obtener tu credencial de residente ahora necesitas un código de invitación. Actualiza la app y pide tu código a quien coordina tu barrio.</string>
 </resources>

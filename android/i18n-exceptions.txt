@@ -35,10 +35,9 @@ text [GC][A-Z2-7]{55}
 text [0-9a-f]{64}
 text https?://\S*
 
-# Nombres propios de los datos de demostración (el comercio y el barrio de prueba): se muestran
-# tal cual en los dos idiomas.
+# Nombres propios de los datos de demostración (el comercio de prueba): se muestran tal cual en
+# los dos idiomas.
 const PayViewModel\.DEMO_MERCHANT_NAME
-const ProposalsUiState\.DEMO_BARRIO_NAME
 
 # B1
 # Nombres propios de los tres territorios sembrados en testnet (scripts/seed_testnet.sh), que el
@@ -63,3 +62,36 @@ text \\p\{Cntrl\}
 # Contenido del QR de una orden de cobro (CobrosUiState.qrContent): lo lee el escáner de la app
 # (WalletScreen), no la persona.
 text raiz:pay\?to=\$\{\}&amount=\$\{\}
+
+# B3
+# Nombres propios de los tres territorios sembrados en testnet (scripts/seed_testnet.sh), que
+# muestran las propuestas, los premios y la tesorería que rinde: son datos y se muestran tal cual
+# en los dos idiomas. Un objeto por archivo: la pista C los cambia por los territorios de v2.
+const ProposalsTerritoryNames\.CENTRO_HISTORICO
+const ProposalsTerritoryNames\.BARRIO_NORTE
+const ProposalsTerritoryNames\.COSTA_VIEJA
+const RewardsTerritoryNames\.CENTRO_HISTORICO
+const RewardsTerritoryNames\.BARRIO_NORTE
+const RewardsTerritoryNames\.COSTA_VIEJA
+const YieldTerritoryNames\.CENTRO_HISTORICO
+const YieldTerritoryNames\.BARRIO_NORTE
+const YieldTerritoryNames\.COSTA_VIEJA
+
+# Palabras que se buscan en el nombre de un premio (un dato del contrato) para elegir su icono
+# (RewardsScreen.iconFor): no se muestran.
+const RewardIconKeywords\.CAFE
+const RewardIconKeywords\.CAFE_UNACCENTED
+
+# Nombres de los errores de los contratos que el relayer trae dentro del mensaje de un fallo del
+# vault (YieldViewModel.vaultErrorText): solo se buscan para elegir el texto, no se muestran.
+const VaultErrorNames\.INSUFFICIENT_BALANCE
+const VaultErrorNames\.INVALID_AMOUNT
+const VaultErrorNames\.BALANCE
+const VaultErrorNames\.INSUFFICIENT_LIQUIDITY
+const VaultErrorNames\.INSUFFICIENT_SHARES
+const VaultErrorNames\.VAULT_NOT_CONFIGURED
+const VaultErrorNames\.UNAUTHORIZED
+
+# Huella del cuerpo de un depósito o un rescate del vault (YieldViewModel.attemptKeyFor): decide si
+# un reintento reutiliza la idempotency-key; no se muestra.
+text (deposit|redeem)\|\$\{\}\|\$\{\}

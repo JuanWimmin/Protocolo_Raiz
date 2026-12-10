@@ -81,4 +81,12 @@ enum class RaizErrorCode {
 
     /** Token `TrustlineMissingError` (#13): una de las cuentas no tiene línea de confianza con el activo. */
     NO_TRUSTLINE,
+
+    // ── Relayer 0.4.0 (B3). ──
+
+    /**
+     * El relayer respondió `403 INVITE_REQUIRED`: `POST /v1/mint-resident` está retirado y la
+     * credencial de residente solo se obtiene canjeando un código de invitación (el canje es C3).
+     */
+    INVITE_REQUIRED,
 }

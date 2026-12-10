@@ -21,4 +21,8 @@
     <!-- B1 -->
     <string name="common_back">Atrás</string>
     <string name="common_usdc_suffix">USDC</string>
+
+    <!-- B3 -->
+    <string name="common_relayer_missing">Relayer no configurado (raiz.relayer.url en local.properties)</string>
+    <string name="common_verifying_territory">Verificando con el barrio… puede tardar hasta 1 minuto</string>
 </resources>

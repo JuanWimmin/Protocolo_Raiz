@@ -3,12 +3,16 @@ package com.raiz.app.ui.treasury
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.raiz.app.R
 import com.raiz.app.data.model.BlendReserveStats
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.toStroops
 import com.raiz.app.data.relayer.RelayerClient
 import com.raiz.app.data.stellar.BlendClient
 import com.raiz.app.data.stellar.SorobanClient
+import com.raiz.app.ui.cobros.sanitizeAmountInput
+import com.raiz.app.ui.i18n.UiText
+import com.raiz.app.ui.i18n.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,12 +22,42 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** Estado de una acción on-chain (deposit/withdraw vía Pool) en la fuente de yield. */
+/**
+ * Nombres propios de los territorios sembrados en testnet (`scripts/seed_testnet.sh`). Son datos de
+ * demostración, no textos de la interfaz: se muestran tal cual en los dos idiomas (excepciones
+ * `const` en `android/i18n-exceptions.txt`).
+ */
+private object YieldTerritoryNames {
+    const val CENTRO_HISTORICO = "Centro Histórico"
+    const val BARRIO_NORTE = "Barrio Norte"
+    const val COSTA_VIEJA = "Costa Vieja"
+}
+
+/**
+ * Nombres de los errores de los contratos (Pool, `yield_adapter`) que llegan dentro del mensaje de un
+ * fallo del vault. Solo se buscan en ese mensaje para elegir el texto; no se muestran (excepciones
+ * `const` en `android/i18n-exceptions.txt`).
+ */
+private object VaultErrorNames {
+    const val INSUFFICIENT_BALANCE = "InsufficientBalance"
+    const val INVALID_AMOUNT = "InvalidAmount"
+    /** Se busca en minúsculas, en cualquier parte del mensaje. */
+    const val BALANCE = "balance"
+    const val INSUFFICIENT_LIQUIDITY = "InsufficientLiquidity"
+    const val INSUFFICIENT_SHARES = "InsufficientShares"
+    const val VAULT_NOT_CONFIGURED = "VaultNotConfigured"
+    const val UNAUTHORIZED = "Unauthorized"
+}
+
+/**
+ * Estado de una acción on-chain (deposit/withdraw vía Pool) en la fuente de yield. [Ok.text] y
+ * [Failed.text] son lo que se muestra; el `message` técnico de un error queda en el registro.
+ */
 sealed interface TreasuryAction {
     data object Idle : TreasuryAction
     data object Submitting : TreasuryAction
-    data class Ok(val message: String) : TreasuryAction
-    data class Failed(val message: String) : TreasuryAction
+    data class Ok(val text: UiText) : TreasuryAction
+    data class Failed(val text: UiText) : TreasuryAction
 }
 
 /**
@@ -50,7 +84,8 @@ data class BarrioYieldItem(
 
 data class YieldUiState(
     val loading: Boolean = true,
-    val error: String? = null,
+    /** El texto del código del error de la lectura del pool Blend; el `message`, en el registro. */
+    val error: UiText? = null,
     /**
      * TVL/utilización del pool USDC de Blend v2 completo (no solo la
      * posición de RAÍZ) — contexto de riesgo/liquidez. Fuente:
@@ -86,11 +121,11 @@ data class YieldUiState(
     val vaultEndpoints: Boolean = false,
     /**
      * Motivo del modo lectura cuando [relayerChecked] y no [vaultEndpoints]:
-     * `"relayer sin vault"` (health ok, endpoints apagados) o
-     * `"relayer no disponible: …"` (health falló). Se muestra como
-     * "Tesorería en modo lectura (<motivo>)."
+     * "relayer sin vault" (health ok, endpoints apagados) o
+     * "relayer no disponible: <texto del código>" (health falló). Se muestra como
+     * "Tesorería en modo lectura (<motivo>)." ([YieldViewModel.readOnlyMessage]).
      */
-    val vaultUnavailableReason: String? = null,
+    val vaultUnavailableReason: UiText? = null,
     /**
      * `idempotency-key` del intento en curso (H1): se conserva en los
      * reintentos (misma key + mismo body → el relayer devuelve el mismo
@@ -165,9 +200,9 @@ class YieldViewModel @Inject constructor(
     init { refresh() }
 
     fun onAmountChange(input: String) {
-        // Solo dígitos y un punto decimal.
-        val clean = input.filter { it.isDigit() || it == '.' }
-        _state.update { it.copy(amountInput = clean) }
+        // Solo dígitos y un separador decimal, coma o punto (queda como punto); con dos, se queda
+        // el monto anterior, como en cobros.
+        _state.update { it.copy(amountInput = sanitizeAmountInput(input, anterior = it.amountInput)) }
     }
 
     fun onBarrioSelected(barrioId: String) {
@@ -188,7 +223,9 @@ class YieldViewModel @Inject constructor(
             val apy = blendClient.getAdapterApyBps() // best-effort, null si F1 aún no desplegado
 
             val reserveStats = (reserveResult as? RaizResult.Success)?.data
-            val reserveError = (reserveResult as? RaizResult.Error)?.message
+            val reserveError = (reserveResult as? RaizResult.Error)?.also {
+                Log.w(TAG, "getReserveData falló: ${it.code} — ${it.message}")
+            }
 
             Log.i(
                 TAG,
@@ -221,7 +258,7 @@ class YieldViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     loading = false,
-                    error = if (reserveStats == null) reserveError else null,
+                    error = if (reserveStats == null) reserveError?.code?.toUiText() else null,
                     reserveStats = reserveStats,
                     apyBps = apy,
                     barriosYield = barriosYield,
@@ -248,10 +285,10 @@ class YieldViewModel @Inject constructor(
         viewModelScope.launch {
             val (vaultEndpoints, reason) = when (val h = relayerClient.health()) {
                 is RaizResult.Success ->
-                    if (h.data.ok && h.data.vaultEndpoints) true to null else false to "relayer sin vault"
+                    if (h.data.ok && h.data.vaultEndpoints) true to null else false to REASON_NO_VAULT
                 is RaizResult.Error -> {
-                    Log.w(TAG, "relayerClient.health() falló: ${h.message}")
-                    false to "relayer no disponible: ${h.message}"
+                    Log.w(TAG, "relayerClient.health() falló: ${h.code} — ${h.message}")
+                    false to UiText.Resource(R.string.treasury_action_read_only_unavailable, listOf(h.code.toUiText()))
                 }
             }
             Log.i(TAG, "Relayer: configured=true vaultEndpoints=$vaultEndpoints reason=$reason")
@@ -302,7 +339,9 @@ class YieldViewModel @Inject constructor(
     fun deposit() {
         val amountStroops = _state.value.amountInput.toDoubleOrNull()?.toStroops() ?: 0L
         if (amountStroops <= 0L) {
-            _state.update { it.copy(action = TreasuryAction.Failed("Ingresa un monto válido en USDC.")) }
+            _state.update {
+                it.copy(action = TreasuryAction.Failed(UiText.Resource(R.string.treasury_action_error_invalid_amount)))
+            }
             return
         }
         if (!relayerAvailableForVault()) return
@@ -316,7 +355,7 @@ class YieldViewModel @Inject constructor(
                     Log.i(TAG, "Depósito OK (relayer): $amountStroops stroops → Blend (barrio $barrioId) tx=${r.data}")
                     _state.update {
                         it.copy(
-                            action = TreasuryAction.Ok("Depósito confirmado on-chain"),
+                            action = TreasuryAction.Ok(UiText.Resource(R.string.treasury_action_deposit_done)),
                             amountInput = "",
                             attemptKey = null,
                             attemptFingerprint = null,
@@ -334,7 +373,9 @@ class YieldViewModel @Inject constructor(
         val barrioId = _state.value.selectedBarrioId
         val shares = _state.value.selectedBarrioItem?.depositadoStroops ?: 0L
         if (shares <= 0L) {
-            _state.update { it.copy(action = TreasuryAction.Failed("Este barrio no tiene posición que rescatar.")) }
+            _state.update {
+                it.copy(action = TreasuryAction.Failed(UiText.Resource(R.string.treasury_action_error_no_position)))
+            }
             return
         }
         if (!relayerAvailableForVault()) return
@@ -347,7 +388,7 @@ class YieldViewModel @Inject constructor(
                     Log.i(TAG, "Rescate OK (relayer): $shares shares del barrio $barrioId tx=${r.data}")
                     _state.update {
                         it.copy(
-                            action = TreasuryAction.Ok("Rescate confirmado on-chain"),
+                            action = TreasuryAction.Ok(UiText.Resource(R.string.treasury_action_redeem_done)),
                             attemptKey = null,
                             attemptFingerprint = null,
                         )
@@ -382,7 +423,8 @@ class YieldViewModel @Inject constructor(
     private fun onVaultError(r: RaizResult.Error) {
         val pending = RelayerClient.isPendingTransactionError(r)
         val until = if (pending) System.currentTimeMillis() + PENDING_RETRY_COOLDOWN_MS else 0L
-        _state.update { it.copy(action = TreasuryAction.Failed(humanError(r.message)), retryAvailableAtMs = until) }
+        Log.e(TAG, "Vault falló: ${r.code} — ${r.message}")
+        _state.update { it.copy(action = TreasuryAction.Failed(vaultErrorText(r)), retryAvailableAtMs = until) }
         if (!pending) return
         Log.w(TAG, "Vault: transacción pendiente, botones bloqueados ${PENDING_RETRY_COOLDOWN_MS / 1000} s")
         viewModelScope.launch {
@@ -405,16 +447,14 @@ class YieldViewModel @Inject constructor(
         val s = _state.value
         if (!s.relayerConfigured) {
             _state.update {
-                it.copy(
-                    action = TreasuryAction.Failed(
-                        "Relayer no configurado (raiz.relayer.url en local.properties)",
-                    ),
-                )
+                it.copy(action = TreasuryAction.Failed(UiText.Resource(R.string.common_relayer_missing)))
             }
             return false
         }
         if (!s.relayerChecked) {
-            _state.update { it.copy(action = TreasuryAction.Failed("Comprobando el relayer… espera un momento.")) }
+            _state.update {
+                it.copy(action = TreasuryAction.Failed(UiText.Resource(R.string.treasury_action_error_checking)))
+            }
             return false
         }
         if (!s.vaultEndpoints) {
@@ -425,7 +465,7 @@ class YieldViewModel @Inject constructor(
         }
         if (s.retryLocked) {
             _state.update {
-                it.copy(action = TreasuryAction.Failed("Transacción pendiente… espera un minuto antes de reintentar."))
+                it.copy(action = TreasuryAction.Failed(UiText.Resource(R.string.treasury_action_error_pending)))
             }
             return false
         }
@@ -436,18 +476,24 @@ class YieldViewModel @Inject constructor(
         _state.update { it.copy(action = TreasuryAction.Idle) }
     }
 
-    private fun humanError(raw: String): String = when {
-        "InsufficientBalance" in raw || "InvalidAmount" in raw || "balance" in raw.lowercase() ->
-            "Saldo insuficiente de USDC en el fondo del barrio."
-        "InsufficientLiquidity" in raw ->
-            "Rompería el colchón líquido mínimo del barrio."
-        "InsufficientShares" in raw ->
-            "El barrio no tiene esas shares para rescatar."
-        "VaultNotConfigured" in raw ->
-            "El adapter de yield (Blend) no está configurado todavía."
-        "Unauthorized" in raw ->
-            "No autorizado: solo el admin o la tesorería del barrio pueden mover fondos."
-        else -> raw
+    /**
+     * El texto de un fallo del vault. El relayer trae el error del contrato dentro del mensaje
+     * (`CONTRACT_ERROR`, que llega como `SIMULATION_FAILED`): se busca su nombre para dar el texto
+     * de ese caso, como antes. Sin ninguno, el texto del código ([toUiText]); el mensaje no se
+     * muestra.
+     */
+    private fun vaultErrorText(r: RaizResult.Error): UiText {
+        val raw = r.message
+        val id = when {
+            VaultErrorNames.INSUFFICIENT_BALANCE in raw || VaultErrorNames.INVALID_AMOUNT in raw ||
+                VaultErrorNames.BALANCE in raw.lowercase() -> R.string.treasury_action_error_insufficient_balance
+            VaultErrorNames.INSUFFICIENT_LIQUIDITY in raw -> R.string.treasury_action_error_insufficient_liquidity
+            VaultErrorNames.INSUFFICIENT_SHARES in raw -> R.string.treasury_action_error_insufficient_shares
+            VaultErrorNames.VAULT_NOT_CONFIGURED in raw -> R.string.treasury_action_error_not_configured
+            VaultErrorNames.UNAUTHORIZED in raw -> R.string.treasury_action_error_unauthorized
+            else -> return r.code.toUiText()
+        }
+        return UiText.Resource(id)
     }
 
     companion object {
@@ -455,17 +501,20 @@ class YieldViewModel @Inject constructor(
         /** Bloqueo de los botones tras un error "transacción pendiente" (H1d). */
         const val PENDING_RETRY_COOLDOWN_MS = 60_000L
 
-        /** Texto del modo lectura de "Mover fondos"; mismo string en YieldScreen y en el gate. */
-        fun readOnlyMessage(reason: String?): String =
-            "Tesorería en modo lectura (${reason ?: "relayer sin vault"})."
+        /** Motivo del modo lectura cuando el relayer responde sin los endpoints del vault. */
+        private val REASON_NO_VAULT: UiText = UiText.Resource(R.string.treasury_action_read_only_no_vault)
+
+        /** Texto del modo lectura de "Mover fondos"; el mismo en YieldScreen y en el gate. */
+        fun readOnlyMessage(reason: UiText?): UiText =
+            UiText.Resource(R.string.treasury_action_read_only, listOf(reason ?: REASON_NO_VAULT))
 
         // Mapa hex → nombre legible de los 3 barrios del seed.
         // Mirror de RoleResolver.DEMO_BARRIOS (privado allá, duplicado aquí para
         // no introducir una dependencia circular con la capa data).
         private val DEMO_BARRIOS: LinkedHashMap<String, String> = linkedMapOf(
-            "ce47120000000000000000000000000000000000000000000000000000000001" to "Centro Histórico",
-            "bba17e0000000000000000000000000000000000000000000000000000000002" to "Barrio Norte",
-            "c057a9000000000000000000000000000000000000000000000000000000000a" to "Costa Vieja",
+            "ce47120000000000000000000000000000000000000000000000000000000001" to YieldTerritoryNames.CENTRO_HISTORICO,
+            "bba17e0000000000000000000000000000000000000000000000000000000002" to YieldTerritoryNames.BARRIO_NORTE,
+            "c057a9000000000000000000000000000000000000000000000000000000000a" to YieldTerritoryNames.COSTA_VIEJA,
         )
     }
 }

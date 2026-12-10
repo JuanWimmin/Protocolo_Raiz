@@ -401,6 +401,8 @@ class RelayerClient(
             "TX_TIMEOUT" -> RaizResult.Error(RaizErrorCode.NETWORK_ERROR, txTimeoutMessage(message, body?.details))
             "RPC_UNREACHABLE", "QUEUE_FULL", "RESTORE_REQUIRED" ->
                 RaizResult.Error(RaizErrorCode.NETWORK_ERROR, message)
+            // 0.4.0: /v1/mint-resident está retirado; la credencial se obtiene canjeando un código.
+            "INVITE_REQUIRED" -> RaizResult.Error(RaizErrorCode.INVITE_REQUIRED, message)
             // MERCHANT_EXISTS / ALREADY_RESIDENT los absorbe su endpoint (idempotentCodes); si llegan aquí
             // es desde otro endpoint y no hay tratamiento especial. IDEMPOTENCY_MISMATCH = bug de reutilización de key.
             "MERCHANT_EXISTS", "ALREADY_RESIDENT", "IDEMPOTENCY_MISMATCH", "INTERNAL" ->

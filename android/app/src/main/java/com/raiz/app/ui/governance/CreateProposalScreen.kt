@@ -40,15 +40,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.raiz.app.R
+import com.raiz.app.data.model.RaizConstants
+import com.raiz.app.ui.i18n.resolve
+import com.raiz.app.ui.i18n.usdcNumber
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizPurple
 import com.raiz.app.ui.theme.RaizWhite
+
+/** El monto de ejemplo del placeholder ("Ej: 50.00"): 50 USDC, en stroops. */
+private const val AMOUNT_PLACEHOLDER_STROOPS = 50 * RaizConstants.USDC_STROOPS_PER_UNIT
+
+/** Límites de la duración de la votación en días (los del contrato y los del slider). */
+private const val MIN_DURATION_DAYS = 3
+private const val MAX_DURATION_DAYS = 14
 
 /**
  * Formulario para crear una propuesta de gasto del fondo del barrio.
@@ -93,17 +106,17 @@ fun CreateProposalScreen(
             // ── Header con botón atrás ─────────────────────────────────
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.Outlined.ArrowBack, contentDescription = "Atrás", tint = RaizBlack)
+                    Icon(Icons.Outlined.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = RaizBlack)
                 }
                 Text(
-                    text = "Nueva propuesta",
+                    text = stringResource(R.string.governance_create_title),
                     style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                     color = RaizBlack,
                 )
             }
 
             Text(
-                text = "Propón cómo usar el fondo del barrio. Los residentes votarán y, si se alcanza el quórum y mayoría, la tesorería ejecuta la transferencia automáticamente.",
+                text = stringResource(R.string.governance_create_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.7f),
             )
@@ -112,8 +125,8 @@ fun CreateProposalScreen(
             OutlinedTextField(
                 value = state.description,
                 onValueChange = viewModel::updateDescription,
-                label = { Text("Descripción") },
-                placeholder = { Text("Ej: Pintar el mural de la plaza central") },
+                label = { Text(stringResource(R.string.governance_create_description_label)) },
+                placeholder = { Text(stringResource(R.string.governance_create_description_placeholder)) },
                 minLines = 3,
                 maxLines = 5,
                 modifier = Modifier.fillMaxWidth(),
@@ -135,8 +148,15 @@ fun CreateProposalScreen(
             OutlinedTextField(
                 value = state.amountUsdc,
                 onValueChange = viewModel::updateAmountUsdc,
-                label = { Text("Monto solicitado (USDC)") },
-                placeholder = { Text("Ej: 50.00") },
+                label = { Text(stringResource(R.string.governance_create_amount_label)) },
+                placeholder = {
+                    Text(
+                        stringResource(
+                            R.string.governance_create_amount_placeholder,
+                            usdcNumber(AMOUNT_PLACEHOLDER_STROOPS, minDecimals = 2),
+                        ),
+                    )
+                },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -145,10 +165,10 @@ fun CreateProposalScreen(
                 isError = state.amountUsdc.isNotEmpty() && !state.amountValid,
                 supportingText = {
                     if (state.amountUsdc.isNotEmpty() && !state.amountValid) {
-                        Text("Ingresa un monto mayor a 0", color = Color(0xFFB00020))
+                        Text(stringResource(R.string.governance_create_amount_error), color = Color(0xFFB00020))
                     } else if (state.amountValid) {
                         Text(
-                            "${state.amountStroops} stroops",
+                            stringResource(R.string.governance_create_amount_stroops, state.amountStroops),
                             color = RaizBlack.copy(alpha = 0.4f),
                         )
                     }
@@ -159,8 +179,8 @@ fun CreateProposalScreen(
             OutlinedTextField(
                 value = state.recipient,
                 onValueChange = viewModel::updateRecipient,
-                label = { Text("Beneficiario (Stellar address G…)") },
-                placeholder = { Text("GABC…") },
+                label = { Text(stringResource(R.string.governance_create_recipient_label)) },
+                placeholder = { Text(stringResource(R.string.governance_create_recipient_placeholder)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(
@@ -172,7 +192,7 @@ fun CreateProposalScreen(
                 supportingText = {
                     if (state.recipient.isNotEmpty() && !state.recipientValid) {
                         Text(
-                            "Debe ser una Stellar address G… de 56 caracteres",
+                            stringResource(R.string.governance_create_recipient_error),
                             color = Color(0xFFB00020),
                         )
                     }
@@ -182,14 +202,18 @@ fun CreateProposalScreen(
             // ── Duración (slider 3-14 días) ────────────────────────────
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "Duración de la votación: ${state.durationDays} días",
+                    text = pluralStringResource(
+                        R.plurals.governance_create_duration,
+                        state.durationDays,
+                        state.durationDays,
+                    ),
                     style = MaterialTheme.typography.labelLarge,
                     color = RaizBlack,
                 )
                 Slider(
                     value = state.durationDays.toFloat(),
                     onValueChange = { viewModel.updateDuration(it.toInt()) },
-                    valueRange = 3f..14f,
+                    valueRange = MIN_DURATION_DAYS.toFloat()..MAX_DURATION_DAYS.toFloat(),
                     steps = 10, // 3,4,5,6,7,8,9,10,11,12,13,14 = 12 valores, 10 pasos
                     modifier = Modifier.fillMaxWidth(),
                     colors = SliderDefaults.colors(
@@ -202,15 +226,24 @@ fun CreateProposalScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("3 días", style = MaterialTheme.typography.bodySmall, color = RaizBlack.copy(alpha = 0.4f))
-                    Text("14 días", style = MaterialTheme.typography.bodySmall, color = RaizBlack.copy(alpha = 0.4f))
+                    Text(
+                        pluralStringResource(R.plurals.governance_create_days, MIN_DURATION_DAYS, MIN_DURATION_DAYS),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = RaizBlack.copy(alpha = 0.4f),
+                    )
+                    Text(
+                        pluralStringResource(R.plurals.governance_create_days, MAX_DURATION_DAYS, MAX_DURATION_DAYS),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = RaizBlack.copy(alpha = 0.4f),
+                    )
                 }
             }
 
             // ── Error global ───────────────────────────────────────────
-            if (state.error != null) {
+            val error = state.error
+            if (error != null) {
                 Text(
-                    text = state.error!!,
+                    text = error.resolve(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color(0xFFB00020),
                 )
@@ -240,7 +273,7 @@ fun CreateProposalScreen(
                 } else {
                     Icon(Icons.Outlined.CheckCircle, contentDescription = null)
                     Spacer(modifier = Modifier.size(8.dp))
-                    Text("Publicar propuesta", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.governance_create_submit), style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -272,21 +305,21 @@ private fun SuccessContent(proposalId: Long?, onDone: () -> Unit) {
         }
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = "¡Propuesta publicada!",
+            text = stringResource(R.string.governance_create_success_title),
             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
             color = RaizBlack,
         )
         if (proposalId != null) {
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "ID on-chain: #$proposalId",
+                text = stringResource(R.string.governance_create_success_id, proposalId),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.5f),
             )
         }
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Los residentes ya pueden votar. Si alcanza el quórum (30%) y mayoría simple, la tesorería ejecutará la transferencia automáticamente.",
+            text = stringResource(R.string.governance_create_success_body),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.7f),
         )
@@ -302,7 +335,7 @@ private fun SuccessContent(proposalId: Long?, onDone: () -> Unit) {
             ),
             shape = RoundedCornerShape(14.dp),
         ) {
-            Text("Ver propuestas", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.governance_create_success_done), style = MaterialTheme.typography.labelLarge)
         }
     }
 }

@@ -38,12 +38,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.raiz.app.data.model.formatUsdc
+import com.raiz.app.R
+import com.raiz.app.ui.i18n.UiText
+import com.raiz.app.ui.i18n.resolve
+import com.raiz.app.ui.i18n.usdcText
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizError
 import com.raiz.app.ui.theme.RaizGreen
@@ -77,9 +81,10 @@ fun YieldScreen(
         ) {
             TopBar(onBack = onBack, onRefresh = viewModel::refresh)
 
+            val error = state.error
             when {
                 state.loading && state.reserveStats == null -> CenteredLoader()
-                state.error != null && state.reserveStats == null -> ErrorBox(state.error!!)
+                error != null && state.reserveStats == null -> ErrorBox(error)
                 else -> Body(state = state, viewModel = viewModel)
             }
         }
@@ -97,16 +102,16 @@ private fun TopBar(onBack: () -> Unit, onRefresh: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack) {
-            Icon(Icons.Outlined.ArrowBack, contentDescription = "Atrás", tint = RaizBlack)
+            Icon(Icons.Outlined.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = RaizBlack)
         }
         Text(
-            text = "Tesorería que rinde",
+            text = stringResource(R.string.treasury_yield_title),
             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
             color = RaizBlack,
             modifier = Modifier.weight(1f),
         )
         IconButton(onClick = onRefresh) {
-            Icon(Icons.Outlined.Refresh, contentDescription = "Refrescar", tint = RaizBlack)
+            Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.treasury_yield_refresh), tint = RaizBlack)
         }
     }
 }
@@ -126,12 +131,12 @@ private fun Body(state: YieldUiState, viewModel: YieldViewModel) {
         VaultGlobalCard(state = state)
 
         // 2. Posición por barrio
-        SectionLabel(texto = "Posición por barrio")
+        SectionLabel(texto = stringResource(R.string.treasury_position_section))
 
         if (state.barriosYield.isEmpty()) {
             // Solo ocurre si todos los getVaultShares fallaron (red caída, etc.)
             Text(
-                text = "No se pudieron cargar los datos de barrios.",
+                text = stringResource(R.string.treasury_position_error),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.5f),
             )
@@ -142,15 +147,12 @@ private fun Body(state: YieldUiState, viewModel: YieldViewModel) {
         }
 
         // 3. Mover fondos (admin), por barrio
-        SectionLabel(texto = "Mover fondos (admin)")
+        SectionLabel(texto = stringResource(R.string.treasury_action_section))
         ActionCard(state = state, viewModel = viewModel)
 
         // Nota informativa al pie: fuente y riesgo del yield, visibles a propósito.
         Text(
-            text = "El fondo ocioso de cada barrio se presta en el pool USDC de Blend v2 " +
-                "(TestnetV2) a través del contrato yield_adapter de RAÍZ. El rendimiento " +
-                "es VARIABLE (depende de la utilización del pool) y no está garantizado — " +
-                "liquidez disponible al rescatar, sujeta al colchón líquido del barrio.",
+            text = stringResource(R.string.treasury_yield_footer),
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
             color = RaizBlack.copy(alpha = 0.55f),
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
@@ -183,12 +185,12 @@ private fun VaultGlobalCard(state: YieldUiState) {
         ) {
             Column {
                 Text(
-                    text = "Pool Blend v2 · USDC",
+                    text = stringResource(R.string.treasury_pool_title),
                     style = MaterialTheme.typography.bodyMedium,
                     color = RaizWhite.copy(alpha = 0.7f),
                 )
                 Text(
-                    text = "El fondo ocioso de cada barrio se presta ahí",
+                    text = stringResource(R.string.treasury_pool_subtitle),
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp),
                     color = RaizWhite.copy(alpha = 0.45f),
                 )
@@ -204,12 +206,12 @@ private fun VaultGlobalCard(state: YieldUiState) {
             // TVL del pool Blend (todo el pool, no solo RAÍZ)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "TVL del pool Blend",
+                    text = stringResource(R.string.treasury_pool_tvl_label),
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp),
                     color = RaizWhite.copy(alpha = 0.5f),
                 )
                 Text(
-                    text = (state.reserveStats?.tvlStroops ?: 0L).formatUsdc(),
+                    text = usdcText(state.reserveStats?.tvlStroops ?: 0L),
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
@@ -220,12 +222,15 @@ private fun VaultGlobalCard(state: YieldUiState) {
             // Utilización (pasivos/activos del pool)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Utilización",
+                    text = stringResource(R.string.treasury_pool_utilization_label),
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp),
                     color = RaizWhite.copy(alpha = 0.5f),
                 )
                 Text(
-                    text = "%.1f%%".format((state.reserveStats?.utilizationBps ?: 0) / 100.0),
+                    text = stringResource(
+                        R.string.treasury_pool_utilization,
+                        (state.reserveStats?.utilizationBps ?: 0) / 100.0,
+                    ),
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
@@ -247,7 +252,7 @@ private fun VaultGlobalCard(state: YieldUiState) {
                 modifier = Modifier.size(14.dp),
             )
             Text(
-                text = "Blend v2 (Stellar testnet) · rendimiento variable, no garantizado",
+                text = stringResource(R.string.treasury_pool_risk),
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp),
                 color = RaizWhite.copy(alpha = 0.55f),
             )
@@ -257,7 +262,11 @@ private fun VaultGlobalCard(state: YieldUiState) {
 
 @Composable
 private fun ApyBadge(apyBps: Int?) {
-    val label = apyBps?.let { "~%.2f%% APY".format(it / 100.0) } ?: "Rinde on-chain"
+    val label = if (apyBps != null) {
+        stringResource(R.string.treasury_pool_apy, apyBps / 100.0)
+    } else {
+        stringResource(R.string.treasury_pool_apy_unknown)
+    }
     Column(horizontalAlignment = Alignment.End) {
         Box(
             modifier = Modifier
@@ -272,7 +281,7 @@ private fun ApyBadge(apyBps: Int?) {
             )
         }
         Text(
-            text = "estimado · variable",
+            text = stringResource(R.string.treasury_pool_apy_note),
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 9.sp),
             color = RaizWhite.copy(alpha = 0.45f),
             modifier = Modifier.padding(top = 2.dp),
@@ -321,20 +330,20 @@ private fun BarrioYieldCard(item: BarrioYieldItem) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             BarrioYieldStat(
-                label = "Depositado",
-                value = item.depositadoStroops.formatUsdc(),
+                label = stringResource(R.string.treasury_position_deposited),
+                value = usdcText(item.depositadoStroops),
                 valueColor = RaizBlack,
                 modifier = Modifier.weight(1f),
             )
             BarrioYieldStat(
-                label = "Valor actual",
-                value = item.valorActualStroops.formatUsdc(),
+                label = stringResource(R.string.treasury_position_current_value),
+                value = usdcText(item.valorActualStroops),
                 valueColor = RaizBlack,
                 modifier = Modifier.weight(1f),
             )
             BarrioYieldStat(
-                label = "Rendimiento",
-                value = "+${item.rendimientoStroops.formatUsdc()}",
+                label = stringResource(R.string.treasury_position_yield),
+                value = stringResource(R.string.treasury_position_yield_value, usdcText(item.rendimientoStroops)),
                 valueColor = RaizGreen,
                 modifier = Modifier.weight(1f),
             )
@@ -378,10 +387,9 @@ private fun ActionCard(state: YieldUiState, viewModel: YieldViewModel) {
     // Bloqueo de 60 s tras un error "transacción pendiente" (H1d): el reintento
     // reutiliza la misma idempotency-key, pero antes hay que dar tiempo a la red.
     val pendingCooldown = state.retryLocked
-    val readOnlyText: String? = when {
-        !state.relayerConfigured ->
-            "Relayer no configurado (raiz.relayer.url en local.properties)"
-        !state.relayerChecked -> "Comprobando el relayer…"
+    val readOnlyText: UiText? = when {
+        !state.relayerConfigured -> UiText.Resource(R.string.common_relayer_missing)
+        !state.relayerChecked -> UiText.Resource(R.string.treasury_action_checking)
         !state.vaultEndpoints -> YieldViewModel.readOnlyMessage(state.vaultUnavailableReason)
         else -> null
     }
@@ -394,13 +402,13 @@ private fun ActionCard(state: YieldUiState, viewModel: YieldViewModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = "Depositar/rescatar el fondo ocioso de un barrio en Blend",
+            text = stringResource(R.string.treasury_action_title),
             style = MaterialTheme.typography.labelLarge,
             color = RaizBlack,
         )
         if (readOnlyText != null) {
             Text(
-                text = readOnlyText,
+                text = readOnlyText.resolve(),
                 style = MaterialTheme.typography.bodyMedium,
                 // "Comprobando…" es un estado transitorio, no un error.
                 color = if (state.relayerConfigured && !state.relayerChecked) RaizBlack.copy(alpha = 0.6f) else RaizError,
@@ -415,7 +423,7 @@ private fun ActionCard(state: YieldUiState, viewModel: YieldViewModel) {
         OutlinedTextField(
             value = state.amountInput,
             onValueChange = viewModel::onAmountChange,
-            label = { Text("Monto en USDC") },
+            label = { Text(stringResource(R.string.treasury_action_amount_label)) },
             singleLine = true,
             enabled = !submitting && !vaultDisabled,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -436,7 +444,9 @@ private fun ActionCard(state: YieldUiState, viewModel: YieldViewModel) {
                 shape = RoundedCornerShape(12.dp),
             ) {
                 Text(
-                    text = if (pendingCooldown) "Transacción pendiente…" else "Depositar",
+                    text = stringResource(
+                        if (pendingCooldown) R.string.treasury_action_pending else R.string.treasury_action_deposit,
+                    ),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
@@ -450,7 +460,7 @@ private fun ActionCard(state: YieldUiState, viewModel: YieldViewModel) {
                 shape = RoundedCornerShape(12.dp),
             ) {
                 Text(
-                    text = "Rescatar todo",
+                    text = stringResource(R.string.treasury_action_redeem_all),
                     style = MaterialTheme.typography.labelLarge,
                     color = RaizBlack,
                 )
@@ -458,7 +468,7 @@ private fun ActionCard(state: YieldUiState, viewModel: YieldViewModel) {
         }
         if (pendingCooldown) {
             Text(
-                text = "Transacción pendiente… podrás reintentar en un minuto (mismo intento, sin firmar dos veces).",
+                text = stringResource(R.string.treasury_action_pending_note),
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
                 color = RaizBlack.copy(alpha = 0.6f),
             )
@@ -512,18 +522,18 @@ private fun ActionFeedback(action: TreasuryAction) {
             )
             Spacer(Modifier.size(8.dp))
             Text(
-                text = "Verificando con el barrio… puede tardar hasta 1 minuto",
+                text = stringResource(R.string.common_verifying_territory),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.7f),
             )
         }
         is TreasuryAction.Ok -> Text(
-            text = "Confirmado on-chain: ${action.message}",
+            text = stringResource(R.string.treasury_action_done, action.text.resolve()),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizGreen,
         )
         is TreasuryAction.Failed -> Text(
-            text = action.message,
+            text = action.text.resolve(),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizError,
         )
@@ -554,7 +564,7 @@ private fun CenteredLoader() {
 }
 
 @Composable
-private fun ErrorBox(message: String) {
+private fun ErrorBox(error: UiText) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -562,7 +572,7 @@ private fun ErrorBox(message: String) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "No pudimos cargar el vault.\n$message",
+            text = stringResource(R.string.treasury_yield_error, error.resolve()),
             color = RaizBlack.copy(alpha = 0.7f),
             style = MaterialTheme.typography.bodyMedium,
         )

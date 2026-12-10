@@ -4,6 +4,7 @@ import android.app.Activity
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.raiz.app.R
 import com.raiz.app.data.model.Proposal
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.relayer.RelayerClient
@@ -11,6 +12,8 @@ import com.raiz.app.data.stellar.PasskeyWalletManager
 import com.raiz.app.data.stellar.RoleResolver
 import com.raiz.app.data.stellar.SorobanClient
 import com.raiz.app.data.stellar.WalletManager
+import com.raiz.app.ui.i18n.UiText
+import com.raiz.app.ui.i18n.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,11 +22,24 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/**
+ * Nombres propios de los territorios sembrados en testnet (`scripts/seed_testnet.sh`). Son datos de
+ * demostración, no textos de la interfaz: se muestran tal cual en los dos idiomas (excepciones
+ * `const` en `android/i18n-exceptions.txt`).
+ */
+private object ProposalsTerritoryNames {
+    const val CENTRO_HISTORICO = "Centro Histórico"
+    const val BARRIO_NORTE = "Barrio Norte"
+    const val COSTA_VIEJA = "Costa Vieja"
+}
+
 /** Estado del voto en curso sobre una propuesta. */
 sealed interface VoteStatus {
     data object Submitting : VoteStatus
     data object Ok : VoteStatus
-    data class Failed(val message: String) : VoteStatus
+
+    /** El voto no se registró. [text] es lo que se muestra; el `message` técnico queda en el registro. */
+    data class Failed(val text: UiText) : VoteStatus
 }
 
 /**
@@ -35,16 +51,19 @@ sealed interface VoteStatus {
  *
  * [residentCount] se usa junto con [Proposal.reachedQuorum] para mostrar
  * el estado de quórum de cada propuesta.
+ *
+ * [error] y [verifyError] son lo que se muestra; el `message` técnico de un error queda en el registro.
  */
 data class ProposalsUiState(
     val proposals: List<Proposal> = emptyList(),
     val loading: Boolean = true,
-    val error: String? = null,
+    val error: UiText? = null,
     val residentCount: Int = 0,
     /** null = verificando; false = no registrado; true = registrado on-chain. */
     val isRegisteredOnChain: Boolean? = null,
     val barrioId: String = "",
-    val barrioName: String = "Mi barrio",
+    /** Nombre del barrio, un dato; null mientras no se conoce (la pantalla muestra "Mi barrio"). */
+    val barrioName: String? = null,
     val voteState: Map<Long, VoteStatus> = emptyMap(),
     val isDemoMode: Boolean = false,
     /** false si falta `raiz.relayer.url` en local.properties. */
@@ -56,8 +75,8 @@ data class ProposalsUiState(
     val pendingBarrioName: String? = null,
     /** true mientras el admin mintea el ResidentToken (mint_resident). */
     val verifying: Boolean = false,
-    /** Mensaje de error de la última verificación fallida, o null. */
-    val verifyError: String? = null,
+    /** Texto del error de la última verificación fallida, o null. */
+    val verifyError: UiText? = null,
     /**
      * `idempotency-key` del intento de verificación en curso (H1): se conserva
      * en los reintentos (misma key → el relayer devuelve el mismo resultado, no
@@ -70,13 +89,13 @@ data class ProposalsUiState(
     companion object {
         const val DEMO_BARRIO_ID =
             "ce47120000000000000000000000000000000000000000000000000000000001"
-        const val DEMO_BARRIO_NAME = "Centro Histórico"
+        const val DEMO_BARRIO_NAME = ProposalsTerritoryNames.CENTRO_HISTORICO
 
         /** Mapa hex → nombre de los 3 barrios del seed (espejo de RoleResolver). */
         val BARRIOS: Map<String, String> = linkedMapOf(
-            "ce47120000000000000000000000000000000000000000000000000000000001" to "Centro Histórico",
-            "bba17e0000000000000000000000000000000000000000000000000000000002" to "Barrio Norte",
-            "c057a9000000000000000000000000000000000000000000000000000000000a" to "Costa Vieja",
+            "ce47120000000000000000000000000000000000000000000000000000000001" to ProposalsTerritoryNames.CENTRO_HISTORICO,
+            "bba17e0000000000000000000000000000000000000000000000000000000002" to ProposalsTerritoryNames.BARRIO_NORTE,
+            "c057a9000000000000000000000000000000000000000000000000000000000a" to ProposalsTerritoryNames.COSTA_VIEJA,
         )
     }
 }
@@ -182,21 +201,19 @@ class ProposalsViewModel @Inject constructor(
         viewModelScope.launch {
             val address = walletManager.currentAccountId()
             if (address == null) {
-                _state.update { it.copy(verifyError = "No hay wallet activa.") }
+                _state.update { it.copy(verifyError = UiText.Resource(R.string.governance_pending_error_no_wallet)) }
                 return@launch
             }
             val barrio = _state.value.pendingBarrioId
             if (barrio == null) {
                 _state.update {
-                    it.copy(verifyError = "Elige tu barrio primero (vuelve a entrar como residente).")
+                    it.copy(verifyError = UiText.Resource(R.string.governance_pending_error_choose_territory))
                 }
                 return@launch
             }
             if (!relayerClient.isConfigured()) {
                 _state.update {
-                    it.copy(
-                        verifyError = "Relayer no configurado (raiz.relayer.url en local.properties)",
-                    )
+                    it.copy(verifyError = UiText.Resource(R.string.common_relayer_missing))
                 }
                 return@launch
             }
@@ -264,9 +281,10 @@ class ProposalsViewModel @Inject constructor(
                     }
                 }
                 // Error: se conserva verifyAttemptKey para que el reintento sea el mismo intento.
+                // Con el relayer 0.4.0 llega INVITE_REQUIRED: el canje del código es de C3.
                 is RaizResult.Error -> {
                     Log.e(TAG, "Verificación falló: ${r.code} — ${r.message}")
-                    _state.update { it.copy(verifying = false, verifyError = r.message) }
+                    _state.update { it.copy(verifying = false, verifyError = r.code.toUiText()) }
                 }
             }
         }
@@ -287,8 +305,9 @@ class ProposalsViewModel @Inject constructor(
                         Log.i(TAG, "Propuestas activas: ${r.data.size}")
                         _state.update { it.copy(proposals = r.data, loading = false) }
                     }
-                    is RaizResult.Error -> _state.update {
-                        it.copy(loading = false, error = r.message)
+                    is RaizResult.Error -> {
+                        Log.e(TAG, "No se pudieron cargar las propuestas: ${r.code} — ${r.message}")
+                        _state.update { it.copy(loading = false, error = r.code.toUiText()) }
                     }
                 }
             }
@@ -346,11 +365,7 @@ class ProposalsViewModel @Inject constructor(
                     is RaizResult.Error -> {
                         Log.e(TAG, "Voto passkey falló: ${r.code} — ${r.message}")
                         _state.update {
-                            it.copy(
-                                voteState = it.voteState + (proposalId to VoteStatus.Failed(
-                                    humanError(r.code.name, r.message),
-                                )),
-                            )
+                            it.copy(voteState = it.voteState + (proposalId to VoteStatus.Failed(r.code.toUiText())))
                         }
                     }
                 }
@@ -368,7 +383,7 @@ class ProposalsViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         voteState = it.voteState + (proposalId to VoteStatus.Failed(
-                            "No hay keypair de residente disponible. Revisa local.properties.",
+                            UiText.Resource(R.string.governance_card_vote_error_no_keypair),
                         )),
                     )
                 }
@@ -385,25 +400,16 @@ class ProposalsViewModel @Inject constructor(
                     // Refresca la lista para reflejar el nuevo conteo.
                     refresh()
                 }
+                // El texto de su código (strings_errors.xml): ALREADY_VOTED, NOT_A_RESIDENT y
+                // PROPOSAL_CLOSED ya tienen el suyo; el resto ya no muestra el mensaje técnico.
                 is RaizResult.Error -> {
                     Log.e(TAG, "Voto falló: ${r.code} — ${r.message}")
                     _state.update {
-                        it.copy(
-                            voteState = it.voteState + (proposalId to VoteStatus.Failed(
-                                humanError(r.code.name, r.message),
-                            )),
-                        )
+                        it.copy(voteState = it.voteState + (proposalId to VoteStatus.Failed(r.code.toUiText())))
                     }
                 }
             }
         }
-    }
-
-    private fun humanError(code: String, message: String): String = when (code) {
-        "ALREADY_VOTED"   -> "Ya votaste en esta propuesta"
-        "NOT_A_RESIDENT"  -> "Esa cuenta no tiene ResidentToken del barrio"
-        "PROPOSAL_CLOSED" -> "La propuesta ya cerró"
-        else              -> message
     }
 
     private companion object {

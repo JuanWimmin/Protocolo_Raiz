@@ -40,14 +40,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.raiz.app.R
 import com.raiz.app.data.model.Reward
 import com.raiz.app.data.model.UserRole
 import com.raiz.app.ui.components.RaizBottomNav
 import com.raiz.app.ui.components.RaizDestination
+import com.raiz.app.ui.i18n.UiText
+import com.raiz.app.ui.i18n.resolve
+import com.raiz.app.ui.i18n.toQuantity
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGrayLight
 import com.raiz.app.ui.theme.RaizGreen
@@ -105,9 +111,10 @@ fun RewardsScreen(
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
+        val error = state.error
         when {
             state.loading -> LoadingContent(padding)
-            state.error != null -> ErrorContent(state.error!!, padding)
+            error != null -> ErrorContent(error, padding)
             state.rewardsByBarrio.isEmpty() -> EmptyContent(padding)
             else -> RewardsList(
                 state = state,
@@ -183,12 +190,12 @@ private fun Header(points: Long) {
         Spacer(modifier = Modifier.size(16.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Tus puntos",
+                text = stringResource(R.string.rewards_header_title),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizGrayLight,
             )
             Text(
-                text = "%,d".format(points.coerceAtLeast(0L)),
+                text = stringResource(R.string.rewards_header_points, points.coerceAtLeast(0L)),
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize = 32.sp,
@@ -197,7 +204,7 @@ private fun Header(points: Long) {
             )
         }
         Text(
-            text = "pts",
+            text = stringResource(R.string.rewards_header_points_unit),
             style = MaterialTheme.typography.labelLarge,
             color = RaizPurple,
             modifier = Modifier.padding(end = 4.dp),
@@ -248,7 +255,11 @@ private fun RewardCard(
                     color = RaizBlack,
                 )
                 Text(
-                    text = if (reward.outOfStock) "Agotado" else "Quedan ${reward.stock}",
+                    text = if (reward.outOfStock) {
+                        stringResource(R.string.rewards_card_out_of_stock)
+                    } else {
+                        pluralStringResource(R.plurals.rewards_card_stock, reward.stock, reward.stock)
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (reward.outOfStock) {
                         Color(0xFFB00020)
@@ -258,7 +269,11 @@ private fun RewardCard(
                 )
             }
             Text(
-                text = "${reward.pointsCost} pts",
+                text = pluralStringResource(
+                    R.plurals.rewards_card_cost,
+                    reward.pointsCost.toQuantity(),
+                    reward.pointsCost,
+                ),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 color = RaizPurple,
             )
@@ -284,7 +299,7 @@ private fun RewardCard(
                 )
                 Spacer(modifier = Modifier.size(8.dp))
                 Text(
-                    "Canjeando…",
+                    stringResource(R.string.rewards_card_redeeming),
                     style = MaterialTheme.typography.bodyMedium,
                     color = RaizBlack.copy(alpha = 0.7f),
                 )
@@ -301,13 +316,13 @@ private fun RewardCard(
                 )
                 Spacer(modifier = Modifier.size(8.dp))
                 Text(
-                    "Canjeado · entrega con el artesano",
+                    stringResource(R.string.rewards_card_redeemed),
                     style = MaterialTheme.typography.bodyMedium,
                     color = RaizGreen,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = "OK",
+                    text = stringResource(R.string.rewards_card_ok),
                     style = MaterialTheme.typography.labelLarge,
                     color = RaizGreen,
                     modifier = Modifier
@@ -316,7 +331,7 @@ private fun RewardCard(
                 )
             }
             is RedeemStatus.Failed -> Text(
-                text = feedback.message,
+                text = feedback.text.resolve(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color(0xFFB00020),
             )
@@ -343,12 +358,14 @@ private fun RewardCard(
         ) {
             Text(
                 text = when {
-                    feedback is RedeemStatus.Ok -> "¡Disfruta tu premio!"
-                    feedback is RedeemStatus.Failed -> "Reintentar"
-                    reward.outOfStock -> "Agotado"
-                    !reward.canAffordWith(userPoints) ->
-                        "Te faltan ${reward.shortfallFrom(userPoints)} pts"
-                    else -> "Canjear"
+                    feedback is RedeemStatus.Ok -> stringResource(R.string.rewards_card_enjoy)
+                    feedback is RedeemStatus.Failed -> stringResource(R.string.rewards_card_retry)
+                    reward.outOfStock -> stringResource(R.string.rewards_card_out_of_stock)
+                    !reward.canAffordWith(userPoints) -> {
+                        val shortfall = reward.shortfallFrom(userPoints)
+                        pluralStringResource(R.plurals.rewards_card_shortfall, shortfall.toQuantity(), shortfall)
+                    }
+                    else -> stringResource(R.string.rewards_card_redeem)
                 },
                 style = MaterialTheme.typography.labelLarge,
             )
@@ -356,11 +373,21 @@ private fun RewardCard(
     }
 }
 
+/**
+ * Palabras que se buscan en el nombre de un premio (un dato del contrato, en el idioma en que lo
+ * escribió el comercio) para elegir su icono. No se muestran (excepciones `const` en
+ * `android/i18n-exceptions.txt`).
+ */
+private object RewardIconKeywords {
+    const val CAFE = "café"
+    const val CAFE_UNACCENTED = "cafe"
+}
+
 /** Heurística: icono según el texto del reward. */
 private fun iconFor(name: String): ImageVector {
     val lower = name.lowercase()
     return when {
-        "café" in lower || "cafe" in lower -> Icons.Outlined.LocalCafe
+        RewardIconKeywords.CAFE in lower || RewardIconKeywords.CAFE_UNACCENTED in lower -> Icons.Outlined.LocalCafe
         else -> Icons.Outlined.Storefront
     }
 }
@@ -380,7 +407,7 @@ private fun LoadingContent(padding: PaddingValues) {
 }
 
 @Composable
-private fun ErrorContent(message: String, padding: PaddingValues) {
+private fun ErrorContent(error: UiText, padding: PaddingValues) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -389,7 +416,7 @@ private fun ErrorContent(message: String, padding: PaddingValues) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            "No pudimos cargar los premios.\n$message",
+            stringResource(R.string.rewards_list_error, error.resolve()),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.7f),
         )
@@ -414,7 +441,7 @@ private fun EmptyContent(padding: PaddingValues) {
             )
             Spacer(modifier = Modifier.size(8.dp))
             Text(
-                "Aún no hay premios en los barrios RAÍZ.",
+                stringResource(R.string.rewards_list_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.6f),
             )

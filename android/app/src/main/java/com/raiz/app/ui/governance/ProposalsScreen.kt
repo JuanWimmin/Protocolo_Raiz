@@ -49,14 +49,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.raiz.app.R
 import com.raiz.app.data.model.Proposal
 import com.raiz.app.data.model.UserRole
-import com.raiz.app.data.model.formatUsdc
 import com.raiz.app.ui.components.RaizBottomNav
 import com.raiz.app.ui.components.RaizDestination
+import com.raiz.app.ui.i18n.UiText
+import com.raiz.app.ui.i18n.resolve
+import com.raiz.app.ui.i18n.usdcText
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizPurple
@@ -96,13 +101,15 @@ fun ProposalsScreen(
                 title = {
                     Column {
                         Text(
-                            text = "Propuestas",
+                            text = stringResource(R.string.governance_proposals_title),
                             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                             color = RaizBlack,
                         )
-                        if (state.barrioName.isNotEmpty()) {
+                        val barrioName = state.barrioName
+                            ?: stringResource(R.string.governance_proposals_default_territory)
+                        if (barrioName.isNotEmpty()) {
                             Text(
-                                text = state.barrioName,
+                                text = barrioName,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = RaizBlack.copy(alpha = 0.6f),
                             )
@@ -114,7 +121,7 @@ fun ProposalsScreen(
                         IconButton(onClick = viewModel::refresh) {
                             Icon(
                                 imageVector = Icons.Outlined.Refresh,
-                                contentDescription = "Actualizar propuestas",
+                                contentDescription = stringResource(R.string.governance_proposals_refresh),
                                 tint = RaizBlack,
                             )
                         }
@@ -149,7 +156,7 @@ fun ProposalsScreen(
                     contentColor = RaizWhite,
                     shape = CircleShape,
                 ) {
-                    Icon(Icons.Outlined.Add, contentDescription = "Crear propuesta")
+                    Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.governance_proposals_create))
                 }
             }
         },
@@ -249,7 +256,7 @@ private fun ProposalCard(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "Solicita ${proposal.amountStroops.formatUsdc()}",
+                text = stringResource(R.string.governance_card_requested, usdcText(proposal.amountStroops)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.6f),
             )
@@ -304,7 +311,10 @@ private fun ProposalCard(
                     Icon(Icons.Outlined.ThumbUp, contentDescription = null)
                     Spacer(modifier = Modifier.size(6.dp))
                 }
-                Text(if (voted) "Ya votaste" else "A favor", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    stringResource(if (voted) R.string.governance_card_voted else R.string.governance_card_vote_for),
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
             Button(
                 onClick = { onVote(false) },
@@ -322,7 +332,10 @@ private fun ProposalCard(
                     Icon(Icons.Outlined.ThumbDown, contentDescription = null)
                     Spacer(modifier = Modifier.size(6.dp))
                 }
-                Text(if (voted) "Ya votaste" else "En contra", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    stringResource(if (voted) R.string.governance_card_voted else R.string.governance_card_vote_against),
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
         }
     }
@@ -335,13 +348,20 @@ private fun QuorumRow(totalVotes: Int, quorumTarget: Int, quorumReached: Boolean
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         val (icon, tint, text) = if (quorumReached) {
-            Triple(Icons.Outlined.CheckCircle, RaizGreen, "Quórum alcanzado ($totalVotes/$quorumTarget votos)")
+            Triple(
+                Icons.Outlined.CheckCircle,
+                RaizGreen,
+                stringResource(R.string.governance_card_quorum_reached, totalVotes, quorumTarget),
+            )
         } else {
             Triple(
                 Icons.Outlined.Info,
                 RaizBlack.copy(alpha = 0.4f),
-                if (quorumTarget > 0) "Quórum: $totalVotes/$quorumTarget votos (30%)"
-                else "Quórum: $totalVotes votos",
+                if (quorumTarget > 0) {
+                    stringResource(R.string.governance_card_quorum_progress, totalVotes, quorumTarget)
+                } else {
+                    pluralStringResource(R.plurals.governance_card_quorum_votes, totalVotes, totalVotes)
+                },
             )
         }
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
@@ -366,7 +386,7 @@ private fun VoteStatusRow(voteStatus: VoteStatus?) {
                 modifier = Modifier.size(16.dp),
             )
             Text(
-                text = "Enviando voto a la red…",
+                text = stringResource(R.string.governance_card_vote_sending),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.7f),
             )
@@ -377,13 +397,13 @@ private fun VoteStatusRow(voteStatus: VoteStatus?) {
         ) {
             Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = RaizGreen, modifier = Modifier.size(16.dp))
             Text(
-                text = "Tu voto quedó on-chain",
+                text = stringResource(R.string.governance_card_vote_done),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizGreen,
             )
         }
         is VoteStatus.Failed -> Text(
-            text = voteStatus.message,
+            text = voteStatus.text.resolve(),
             style = MaterialTheme.typography.bodyMedium,
             color = Color(0xFFB00020),
         )
@@ -426,12 +446,12 @@ private fun EmptyBox() {
                 modifier = Modifier.size(56.dp),
             )
             Text(
-                text = "No hay propuestas activas en tu barrio.",
+                text = stringResource(R.string.governance_proposals_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.6f),
             )
             Text(
-                text = "Usa el botón + para crear la primera.",
+                text = stringResource(R.string.governance_proposals_empty_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.4f),
             )
@@ -440,7 +460,7 @@ private fun EmptyBox() {
 }
 
 @Composable
-private fun ErrorBox(message: String) {
+private fun ErrorBox(error: UiText) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -448,7 +468,7 @@ private fun ErrorBox(message: String) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "No se pudieron cargar las propuestas.\n$message",
+            text = stringResource(R.string.governance_proposals_error, error.resolve()),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.7f),
         )
@@ -492,12 +512,12 @@ private fun PendingRegistrationBox(
                 modifier = Modifier.size(40.dp),
             )
             Text(
-                text = "Aún no eres residente verificado",
+                text = stringResource(R.string.governance_pending_title),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = RaizBlack,
             )
             Text(
-                text = "Para proponer y votar necesitas un token de residencia on-chain (soulbound). En esta demo el relayer del barrio lo aprueba al instante.",
+                text = stringResource(R.string.governance_pending_body),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.7f),
             )
@@ -505,7 +525,7 @@ private fun PendingRegistrationBox(
             // Error de la última verificación, si lo hubo.
             if (state.verifyError != null) {
                 Text(
-                    text = state.verifyError,
+                    text = state.verifyError.resolve(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color(0xFFB00020),
                 )
@@ -514,7 +534,7 @@ private fun PendingRegistrationBox(
             // Relayer no configurado (local.properties incompleto) — bloquea el botón.
             if (!state.relayerConfigured) {
                 Text(
-                    text = "Relayer no configurado (raiz.relayer.url en local.properties)",
+                    text = stringResource(R.string.common_relayer_missing),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color(0xFFB00020),
                 )
@@ -548,14 +568,14 @@ private fun PendingRegistrationBox(
                         Icon(Icons.Outlined.HowToVote, contentDescription = null)
                         Spacer(modifier = Modifier.size(8.dp))
                         Text(
-                            "Verificar como residente de ${state.pendingBarrioName}",
+                            stringResource(R.string.governance_pending_verify, state.pendingBarrioName),
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }
                 }
                 if (state.verifying) {
                     Text(
-                        text = "Verificando con el barrio… puede tardar hasta 1 minuto",
+                        text = stringResource(R.string.common_verifying_territory),
                         style = MaterialTheme.typography.bodySmall,
                         color = RaizBlack.copy(alpha = 0.6f),
                     )
@@ -563,7 +583,7 @@ private fun PendingRegistrationBox(
             } else {
                 // Sin barrio elegido: no podemos mintear. Guía al usuario.
                 Text(
-                    text = "Aún no has elegido tu barrio. Vuelve a entrar como residente desde tu perfil para elegirlo y poder verificarte.",
+                    text = stringResource(R.string.governance_pending_no_territory),
                     style = MaterialTheme.typography.bodyMedium,
                     color = RaizBlack.copy(alpha = 0.7f),
                 )
