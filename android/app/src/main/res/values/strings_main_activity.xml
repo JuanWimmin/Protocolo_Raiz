@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Actividad principal (MainActivity.kt): desbloqueo biométrico, comprobación de la cuenta al
+     entrar e intro de arranque. Claves: main_activity_<parte>_<elemento>. -->
+<resources>
+    <!-- Diálogo del sistema (BiometricPrompt) que desbloquea la app. -->
+    <string name="main_activity_unlock_title">Unlock RAÍZ</string>
+    <string name="main_activity_unlock_subtitle">Confirm with your fingerprint, face or device PIN</string>
+    <!-- Mientras se resuelve el rol on-chain después de entrar. -->
+    <string name="main_activity_role_verifying">Verifying your account...</string>
+    <!-- Lema de la intro de arranque, debajo del nombre de la app. -->
+    <string name="main_activity_splash_tagline">You pay, the territory grows</string>
+</resources>

@@ -1,5 +1,6 @@
 package com.raiz.app.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.CardGiftcard
@@ -15,6 +16,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import com.raiz.app.R
 import com.raiz.app.data.model.UserRole
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
@@ -27,15 +30,15 @@ import com.raiz.app.ui.theme.RaizWhite
  *   Comerciante→ Home · Cobros   · Map · Profile
  *   Residente  → Home · Proposals· Map · Profile
  */
-enum class RaizDestination(val label: String, val icon: ImageVector) {
-    Home("Inicio", Icons.Outlined.Home),
-    Map("Mapa", Icons.Outlined.Map),
-    Rewards("Premios", Icons.Outlined.CardGiftcard),
-    Profile("Perfil", Icons.Outlined.AccountCircle),
+enum class RaizDestination(@StringRes val labelRes: Int, val icon: ImageVector) {
+    Home(R.string.components_nav_home, Icons.Outlined.Home),
+    Map(R.string.components_nav_map, Icons.Outlined.Map),
+    Rewards(R.string.components_nav_rewards, Icons.Outlined.CardGiftcard),
+    Profile(R.string.components_nav_profile, Icons.Outlined.AccountCircle),
     // Slot variable para rol Residente
-    Proposals("Propuestas", Icons.Outlined.HowToVote),
+    Proposals(R.string.components_nav_proposals, Icons.Outlined.HowToVote),
     // Slot variable para rol Comerciante
-    Cobros("Cobros", Icons.Outlined.Payments),
+    Cobros(R.string.components_nav_charges, Icons.Outlined.Payments),
 }
 
 /**
@@ -75,11 +78,12 @@ fun RaizBottomNav(
         containerColor = RaizWhite,
     ) {
         tabs.forEach { dest ->
+            val label = stringResource(dest.labelRes)
             NavigationBarItem(
                 selected = dest == selected,
                 onClick = { onSelect(dest) },
-                icon = { Icon(dest.icon, contentDescription = dest.label) },
-                label = { Text(dest.label) },
+                icon = { Icon(dest.icon, contentDescription = label) },
+                label = { Text(label) },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = RaizWhite,
                     selectedTextColor = RaizBlack,

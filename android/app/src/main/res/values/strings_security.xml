@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pantalla de bloqueo (ui/security). Claves: security_<parte>_<elemento>. -->
+<resources>
+    <string name="security_lock_title">RAÍZ is locked</string>
+    <string name="security_lock_message">Unlock with your fingerprint, face or device PIN to access your wallet.</string>
+    <!-- Botón con el icono de huella. Las comillas conservan los dos espacios del principio, que
+         lo separan del icono. -->
+    <string name="security_lock_unlock">"  Unlock"</string>
+</resources>

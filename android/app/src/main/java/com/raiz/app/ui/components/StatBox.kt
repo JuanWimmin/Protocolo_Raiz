@@ -12,9 +12,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.raiz.app.R
+import com.raiz.app.ui.i18n.usdcText
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizTheme
 import com.raiz.app.ui.theme.RaizWhite
@@ -61,13 +64,13 @@ private fun StatBoxPreview() {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             StatBox(
-                label = "Puntos",
+                label = stringResource(R.string.common_points),
                 value = "320",
                 accent = com.raiz.app.ui.theme.RaizPurple,
             )
             StatBox(
-                label = "Aporte al barrio",
-                value = "2.4 USDC",
+                label = stringResource(R.string.common_territory_contribution),
+                value = usdcText(24_000_000L),
                 accent = com.raiz.app.ui.theme.RaizGreen,
             )
         }

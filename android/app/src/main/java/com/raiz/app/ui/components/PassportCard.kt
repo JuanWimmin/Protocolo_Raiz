@@ -29,12 +29,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.raiz.app.R
 import com.raiz.app.data.model.PassportData
 import com.raiz.app.data.model.PassportLevel
+import com.raiz.app.ui.i18n.toQuantity
+import com.raiz.app.ui.i18n.usdcText
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGrayLight
 import com.raiz.app.ui.theme.RaizGreen
@@ -53,6 +58,9 @@ import com.raiz.app.ui.theme.RaizYellow
  *   3. "Sellos coleccionados": fila de círculos. Cada barrio del catálogo
  *      conocido aparece verde (con su icono) si lo visitaste; gris con
  *      candado si no.
+ *
+ * [PassportData.nombre] trae solo la seña de la cuenta: el card le antepone "Viajer@" en el
+ * idioma de la app (`components_passport_name`).
  *
  * No incluye scroll propio — debe ir dentro de un Column o LazyColumn padre.
  */
@@ -87,13 +95,13 @@ private fun PassportHeader(data: PassportData) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "RAÍZ Passport",
+                text = stringResource(R.string.components_passport_title),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizWhite.copy(alpha = 0.85f),
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = data.nombre,
+                text = stringResource(R.string.components_passport_name, data.nombre),
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize = 22.sp,
@@ -103,7 +111,7 @@ private fun PassportHeader(data: PassportData) {
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Viajer@ responsable · ${data.ubicacion}",
+                text = stringResource(R.string.components_passport_subtitle, data.ubicacion),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizWhite.copy(alpha = 0.85f),
             )
@@ -115,18 +123,25 @@ private fun PassportHeader(data: PassportData) {
             // El saldo USDC se ve en el BalanceCard negro arriba; aquí no se
             // repite para no confundir.
             Text(
-                text = "%,d pts".format(data.points),
+                text = pluralStringResource(
+                    R.plurals.components_passport_points,
+                    data.points.toQuantity(),
+                    data.points,
+                ),
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize = 24.sp,
                 ),
                 color = RaizWhite,
             )
-            if (data.nivel.next() != null) {
+            val next = data.nivel.next()
+            if (next != null) {
                 Text(
-                    text = "%,d pts para %s".format(
+                    text = pluralStringResource(
+                        R.plurals.components_passport_points_to_next,
+                        data.ptsParaSiguienteNivel.toQuantity(),
                         data.ptsParaSiguienteNivel,
-                        data.nivel.next()?.label.orEmpty(),
+                        stringResource(next.textRes()),
                     ),
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp),
                     color = RaizWhite.copy(alpha = 0.85f),
@@ -145,7 +160,7 @@ private fun NivelChip(level: PassportLevel) {
             .padding(horizontal = 12.dp, vertical = 4.dp),
     ) {
         Text(
-            text = "Nivel ${level.label}",
+            text = stringResource(R.string.components_passport_level, stringResource(level.textRes())),
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
             color = RaizWhite,
         )
@@ -154,7 +169,7 @@ private fun NivelChip(level: PassportLevel) {
 
 @Composable
 private fun StatsRow(data: PassportData) {
-    val aportadoUsdc = data.aportadoAlBarrioStroops / 10_000_000.0
+    val territories = data.barriosVisitados.size
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -162,18 +177,19 @@ private fun StatsRow(data: PassportData) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         StatTile(
-            valueText = "$%.2f".format(aportadoUsdc),
-            label = "aportados al barrio",
+            // Siempre con dos decimales, como antes: el aporte sale de los puntos (1 pt = 0,01 USDC).
+            valueText = usdcText(data.aportadoAlBarrioStroops, minDecimals = 2),
+            label = stringResource(R.string.components_passport_stat_contributed),
             modifier = Modifier.weight(1f),
         )
         StatTile(
             valueText = data.transaccionesLocales.toString(),
-            label = "transacciones locales",
+            label = pluralStringResource(R.plurals.components_passport_stat_local_tx, data.transaccionesLocales),
             modifier = Modifier.weight(1f),
         )
         StatTile(
-            valueText = data.barriosVisitados.size.toString(),
-            label = "barrios visitados",
+            valueText = territories.toString(),
+            label = pluralStringResource(R.plurals.components_passport_stat_territories, territories),
             modifier = Modifier.weight(1f),
         )
     }
@@ -222,7 +238,7 @@ private fun SellosBlock(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            text = "Sellos coleccionados",
+            text = stringResource(R.string.components_passport_stamps_title),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizWhite.copy(alpha = 0.85f),
         )
@@ -243,6 +259,7 @@ private fun SellosBlock(
 private fun Sello(sello: SelloBarrio, visitado: Boolean) {
     val outline = if (visitado) RaizWhite else RaizGrayLight.copy(alpha = 0.4f)
     val fill = if (visitado) RaizGreen.copy(alpha = 0.0f) else Color.Transparent
+    val label = sello.label ?: stringResource(R.string.components_passport_stamp_more)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -258,25 +275,43 @@ private fun Sello(sello: SelloBarrio, visitado: Boolean) {
         ) {
             Icon(
                 imageVector = if (visitado) sello.icon else Icons.Outlined.Lock,
-                contentDescription = sello.label,
+                contentDescription = label,
                 tint = if (visitado) RaizWhite else RaizGrayLight.copy(alpha = 0.6f),
                 modifier = Modifier.size(20.dp),
             )
         }
         Text(
-            text = sello.label,
+            text = label,
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp),
             color = if (visitado) RaizWhite else RaizWhite.copy(alpha = 0.5f),
         )
     }
 }
 
-/** Catálogo visual de barrios. `barrioId == null` → slot placeholder bloqueado. */
+/**
+ * Catálogo visual de barrios. `barrioId == null` → slot placeholder bloqueado.
+ * [label]: el nombre del barrio, un dato que se muestra tal cual en los dos idiomas
+ * ([PassportTerritoryNames]); null en el último sello, que se rotula con
+ * `components_passport_stamp_more` ("+más").
+ */
 data class SelloBarrio(
-    val label: String,
+    val label: String?,
     val icon: ImageVector,
     val barrioId: String?,
 )
+
+/**
+ * Nombres cortos de los barrios de los sellos: los tres sembrados en testnet
+ * (`scripts/seed_testnet.sh`) y uno que aún no adopta RAÍZ. Son datos de demostración, no textos
+ * de la interfaz: se muestran tal cual en los dos idiomas (excepciones `const` en
+ * `android/i18n-exceptions.txt`).
+ */
+private object PassportTerritoryNames {
+    const val CENTRO = "Centro"
+    const val NORTE = "Norte"
+    const val COSTA = "Costa"
+    const val GETSEMANI = "Getsemaní"
+}
 
 object SellosCatalog {
     /**
@@ -285,23 +320,32 @@ object SellosCatalog {
      */
     val DEFAULT: List<SelloBarrio> = listOf(
         SelloBarrio(
-            "Centro",
+            PassportTerritoryNames.CENTRO,
             Icons.Outlined.Apartment,
             "ce47120000000000000000000000000000000000000000000000000000000001",
         ),
         SelloBarrio(
-            "Norte",
+            PassportTerritoryNames.NORTE,
             Icons.Outlined.Park,
             "bba17e0000000000000000000000000000000000000000000000000000000002",
         ),
         SelloBarrio(
-            "Costa",
+            PassportTerritoryNames.COSTA,
             Icons.Outlined.BeachAccess,
             "c057a9000000000000000000000000000000000000000000000000000000000a",
         ),
-        SelloBarrio("Getsemaní", Icons.Outlined.Star, barrioId = null),
-        SelloBarrio("+más", Icons.Outlined.Lock, barrioId = null),
+        SelloBarrio(PassportTerritoryNames.GETSEMANI, Icons.Outlined.Star, barrioId = null),
+        SelloBarrio(label = null, Icons.Outlined.Lock, barrioId = null),
     )
+}
+
+/**
+ * Datos de muestra del preview de Android Studio: no llegan a la app (excepciones `const` en
+ * `android/i18n-exceptions.txt`).
+ */
+private object PassportPreviewData {
+    const val ACCOUNT_TAG = "XYZ4"
+    const val LOCATION = "Colombia 2026"
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFFFAFAF7)
@@ -310,8 +354,8 @@ private fun PassportPreview() {
     RaizTheme {
         PassportCard(
             data = PassportData(
-                nombre = "Viajer@ XYZ4",
-                ubicacion = "Colombia 2026",
+                nombre = PassportPreviewData.ACCOUNT_TAG,
+                ubicacion = PassportPreviewData.LOCATION,
                 nivel = PassportLevel.SEMILLA,
                 points = 240L,                          // Semilla (≥100)
                 ptsParaSiguienteNivel = 260L,           // 500 - 240 = 260 para Raíz

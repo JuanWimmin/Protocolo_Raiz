@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Inicio (ui/wallet): el saldo, el fondo del territorio, el alta on-chain de la wallet y el
+     escáner para pagar. Claves: wallet_<parte>_<elemento>. -->
+<resources>
+    <!-- Escáner. Aviso breve (Toast) cuando el QR no es una dirección ni una orden de cobro. -->
+    <string name="wallet_scan_invalid_qr">Invalid QR: expected a Stellar address (G… or C…) or a RAÍZ payment request</string>
+    <!-- Texto que el escáner muestra sobre la cámara. -->
+    <string name="wallet_scan_prompt">Point at the merchant\'s QR</string>
+    <string name="wallet_scan_and_pay">Scan and pay</string>
+
+    <!-- Línea del fondo del territorio, que abre la transparencia. %1$s: su estado
+         (wallet_pool_connecting, wallet_pool_balance o wallet_pool_offline). Las comillas
+         conservan los dos espacios a cada lado del segundo punto medio. -->
+    <string name="wallet_pool_line">"Territory pool · %1$s  ·  View transparency →"</string>
+    <string name="wallet_pool_connecting">Connecting…</string>
+    <!-- %1$s: el nombre del territorio, un dato que se muestra tal cual; %2$s: el saldo del
+         fondo con su unidad (usdcText). -->
+    <string name="wallet_pool_balance">%1$s: %2$s</string>
+    <string name="wallet_pool_offline">Offline</string>
+
+    <!-- Depósito SEP-24 con el anchor de prueba del SDF. -->
+    <string name="wallet_deposit_button">Deposit · test anchor</string>
+    <!-- Wallet passkey con un depósito a medio camino: la fila lleva a Depositar. -->
+    <string name="wallet_deposit_in_transit">You have a deposit on its way · Finish</string>
+    <!-- %1$s: el saldo del USDC del anchor, con su unidad (usdcText). No se suma al saldo. -->
+    <string name="wallet_anchor_balance">USDC · test anchor: %1$s</string>
+
+    <!-- Alta on-chain de una wallet nueva, un paso a la vez. -->
+    <string name="wallet_setup_fund_title">Step 1 · Activate your account</string>
+    <string name="wallet_setup_fund_body">Your wallet doesn\'t exist on Stellar yet. Friendbot will fund it with testnet XLM (free, demo only).</string>
+    <string name="wallet_setup_fund_action">Fund with friendbot</string>
+    <string name="wallet_setup_trustline_title">Step 2 · Enable USDC</string>
+    <string name="wallet_setup_trustline_body">Stellar needs a USDC trustline before you can receive it. It takes ~5 seconds.</string>
+    <string name="wallet_setup_trustline_action">Activate trustline</string>
+    <string name="wallet_setup_usdc_title">Step 3 · Get USDC</string>
+    <string name="wallet_setup_usdc_body">Deposit with the SDF test anchor. The USDC reaches your wallet ready to pay.</string>
+    <string name="wallet_setup_usdc_deposit">Deposit (test anchor)</string>
+    <!-- Faucet del relayer: contingencia que solo se ofrece en builds debug. -->
+    <string name="wallet_setup_usdc_faucet">Demo USDC (Blend) · relayer</string>
+    <!-- No hay wallet activa que firme la trustline. -->
+    <string name="wallet_setup_error_no_wallet">There\'s no active wallet to sign with.</string>
+
+    <!-- Error de la pantalla entera; debajo va el texto del error. -->
+    <string name="wallet_error_title">Something went wrong</string>
+</resources>

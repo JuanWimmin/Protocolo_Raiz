@@ -22,8 +22,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.raiz.app.R
 import com.raiz.app.ui.theme.RaizBackground
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
@@ -62,12 +64,12 @@ fun LockScreen(onUnlock: () -> Unit) {
                 )
             }
             Text(
-                text = "RAÍZ está bloqueada",
+                text = stringResource(R.string.security_lock_title),
                 style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                 color = RaizBlack,
             )
             Text(
-                text = "Desbloquea con tu huella, rostro o el PIN de tu dispositivo para acceder a tu wallet.",
+                text = stringResource(R.string.security_lock_message),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.65f),
             )
@@ -82,7 +84,7 @@ fun LockScreen(onUnlock: () -> Unit) {
             ) {
                 Icon(Icons.Outlined.Fingerprint, contentDescription = null)
                 Text(
-                    text = "  Desbloquear",
+                    text = stringResource(R.string.security_lock_unlock),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }

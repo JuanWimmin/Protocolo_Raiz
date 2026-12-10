@@ -35,6 +35,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -183,8 +184,8 @@ class MainActivity : FragmentActivity() {
             },
         )
         val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Desbloquear RAÍZ")
-            .setSubtitle("Confirma con huella, rostro o el PIN de tu dispositivo")
+            .setTitle(getString(R.string.main_activity_unlock_title))
+            .setSubtitle(getString(R.string.main_activity_unlock_subtitle))
             .setAllowedAuthenticators(BIOMETRIC_STRONG or DEVICE_CREDENTIAL)
             .build()
         prompt.authenticate(info)
@@ -625,7 +626,7 @@ private fun RaizApp(
             ) {
                 CircularProgressIndicator(color = RaizYellow)
                 Text(
-                    text = "Verificando tu cuenta...",
+                    text = stringResource(R.string.main_activity_role_verifying),
                     style = MaterialTheme.typography.bodyMedium,
                     color = RaizBlack.copy(alpha = 0.6f),
                 )
@@ -682,7 +683,7 @@ private fun SplashIntro() {
                     modifier = Modifier.size(64.dp),
                 )
                 Text(
-                    text = "RAÍZ",
+                    text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.displayLarge.copy(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 6.sp,
@@ -690,7 +691,7 @@ private fun SplashIntro() {
                     color = RaizYellow,
                 )
                 Text(
-                    text = "Tu paga, el barrio crece",
+                    text = stringResource(R.string.main_activity_splash_tagline),
                     style = MaterialTheme.typography.bodyMedium,
                     color = RaizWhite.copy(alpha = 0.75f),
                 )

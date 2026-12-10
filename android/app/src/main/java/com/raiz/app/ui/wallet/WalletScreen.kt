@@ -2,6 +2,7 @@ package com.raiz.app.ui.wallet
 
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -55,16 +57,19 @@ import com.raiz.app.ui.util.StellarExpert
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import com.raiz.app.BuildConfig
+import com.raiz.app.R
 import com.raiz.app.data.model.PassportData
 import com.raiz.app.data.model.UserRole
 import com.raiz.app.data.model.WalletState
-import com.raiz.app.data.model.formatUsdc
 import com.raiz.app.ui.components.BalanceCard
 import com.raiz.app.ui.components.PassportCard
 import com.raiz.app.ui.components.RaizBottomNav
 import com.raiz.app.ui.components.RaizDestination
 import com.raiz.app.ui.components.SellosCatalog
 import com.raiz.app.ui.components.StatBox
+import com.raiz.app.ui.i18n.UiText
+import com.raiz.app.ui.i18n.resolve
+import com.raiz.app.ui.i18n.usdcText
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizPurple
@@ -109,6 +114,9 @@ fun WalletScreen(
     val state by viewModel.state.collectAsState()
     var selectedTab by remember { mutableStateOf(RaizDestination.Home) }
     val context = LocalContext.current
+    // Los textos del escáner se leen aquí: el resultado y la apertura llegan fuera de la composición.
+    val invalidQrText = stringResource(R.string.wallet_scan_invalid_qr)
+    val scanPrompt = stringResource(R.string.wallet_scan_prompt)
 
     // Refresco al volver a la pantalla (ON_RESUME) — detecta cambios hechos en otras pantallas.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -137,7 +145,7 @@ fun WalletScreen(
             // QR no reconocido
             raw.isNotEmpty() -> Toast.makeText(
                 context,
-                "QR inválido: se esperaba una dirección Stellar (G… o C…) o una orden RAÍZ",
+                invalidQrText,
                 Toast.LENGTH_SHORT,
             ).show()
             // raw vacío = el usuario canceló el escáner
@@ -174,7 +182,7 @@ fun WalletScreen(
                         .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
                         .setBeepEnabled(false)
                         .setOrientationLocked(true)
-                        .setPrompt("Apunta al QR del comercio")
+                        .setPrompt(scanPrompt)
                     scanLauncher.launch(opts)
                 },
                 onTransparencyTap = onNavigateDashboard,
@@ -202,6 +210,17 @@ private fun String.isStellarAddress(): Boolean =
         all { it in 'A'..'Z' || it in '2'..'7' }
 
 /**
+ * Formato de la orden de cobro RAÍZ que lee el escáner: el prefijo y los nombres de sus dos
+ * parámetros. No es texto de la interfaz (lo escribe `CobrosUiState.qrContent` y no se muestra):
+ * excepciones `const` en `android/i18n-exceptions.txt`.
+ */
+private object PayRequestQr {
+    const val PREFIX = "raiz:pay?"
+    const val PARAM_TO = "to"
+    const val PARAM_AMOUNT = "amount"
+}
+
+/**
  * Parsea una URL de orden de cobro RAÍZ.
  *
  * Formato esperado: `raiz:pay?to=<addr>&amount=<stroops>`
@@ -211,8 +230,8 @@ private fun String.isStellarAddress(): Boolean =
  *   Stellar (G o C, 56 chars base32); null en cualquier otro caso o monto ≤ 0.
  */
 private fun parsearQrRaizPay(raw: String): Pair<String, Long>? {
-    if (!raw.startsWith("raiz:pay?")) return null
-    val params = raw.removePrefix("raiz:pay?")
+    if (!raw.startsWith(PayRequestQr.PREFIX)) return null
+    val params = raw.removePrefix(PayRequestQr.PREFIX)
         .split("&")
         .mapNotNull { par ->
             val kv = par.split("=", limit = 2)
@@ -220,8 +239,8 @@ private fun parsearQrRaizPay(raw: String): Pair<String, Long>? {
         }
         .toMap()
     // P7: acepta tanto G… como C… — un comerciante passkey tiene dirección C…
-    val to = params["to"]?.takeIf { it.isStellarAddress() } ?: return null
-    val amount = params["amount"]?.toLongOrNull()?.takeIf { it > 0L } ?: return null
+    val to = params[PayRequestQr.PARAM_TO]?.takeIf { it.isStellarAddress() } ?: return null
+    val amount = params[PayRequestQr.PARAM_AMOUNT]?.toLongOrNull()?.takeIf { it > 0L } ?: return null
     return to to amount
 }
 
@@ -260,13 +279,13 @@ private fun WalletReady(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "RAÍZ",
+                text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                 color = RaizBlack,
             )
             // Pool del barrio activo + link a la transparencia pública.
             Text(
-                text = "Pool del barrio · $poolBalanceLabel  ·  Ver transparencia →",
+                text = stringResource(R.string.wallet_pool_line, poolBalanceLabel.resolve()),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizGreen,
                 modifier = Modifier.pointerInput(Unit) {
@@ -307,7 +326,7 @@ private fun WalletReady(
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = RaizGreen),
                 shape = RoundedCornerShape(12.dp),
             ) {
-                Text("Depositar · anchor de prueba", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.wallet_deposit_button), style = MaterialTheme.typography.labelLarge)
             }
             // Wallet passkey con un depósito a medio camino en su cuenta de depósito: la fila
             // lleva a Depositar, donde se termina solo. Sin monto — pueden ser dos activos
@@ -329,7 +348,7 @@ private fun WalletReady(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "Tienes un depósito en camino · Terminar",
+                        text = stringResource(R.string.wallet_deposit_in_transit),
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                         color = RaizGreen,
                     )
@@ -345,7 +364,7 @@ private fun WalletReady(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "USDC · anchor de prueba: ${state.anchorUsdcBalanceStroops.formatUsdc()}",
+                        text = stringResource(R.string.wallet_anchor_balance, usdcText(state.anchorUsdcBalanceStroops)),
                         style = MaterialTheme.typography.bodyMedium,
                         color = RaizBlack.copy(alpha = 0.6f),
                     )
@@ -357,14 +376,14 @@ private fun WalletReady(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 StatBox(
-                    label = "Puntos",
+                    label = stringResource(R.string.common_points),
                     value = wallet.points.toString(),
                     accent = RaizPurple,
                     modifier = Modifier.weight(1f),
                 )
                 StatBox(
-                    label = "Aporte al barrio",
-                    value = contributionStroops.formatUsdc(),
+                    label = stringResource(R.string.common_territory_contribution),
+                    value = usdcText(contributionStroops),
                     accent = RaizGreen,
                     modifier = Modifier.weight(1f),
                 )
@@ -400,7 +419,7 @@ private fun WalletReady(
                 modifier = Modifier.padding(end = 12.dp),
             )
             Text(
-                text = "Escanear y pagar",
+                text = stringResource(R.string.wallet_scan_and_pay),
                 style = MaterialTheme.typography.labelLarge,
             )
         }
@@ -423,7 +442,7 @@ private fun WalletReady(
 private fun AccountSetupBanner(
     step: AccountSetupStep,
     inProgress: Boolean,
-    error: String?,
+    error: UiText?,
     relayerConfigured: Boolean,
     onFundXlm: () -> Unit,
     onActivateTrustline: () -> Unit,
@@ -444,21 +463,21 @@ private fun AccountSetupBanner(
         return
     }
 
-    val title: String
-    val body: String
-    val cta: String
+    @StringRes val title: Int
+    @StringRes val body: Int
+    @StringRes val cta: Int
     val action: () -> Unit
     when (step) {
         AccountSetupStep.FUND_XLM -> {
-            title = "Paso 1 · Activa tu cuenta"
-            body = "Tu wallet aún no existe en Stellar. Friendbot la fondeará con XLM de testnet (gratis, solo demo)."
-            cta = "Fondear con friendbot"
+            title = R.string.wallet_setup_fund_title
+            body = R.string.wallet_setup_fund_body
+            cta = R.string.wallet_setup_fund_action
             action = onFundXlm
         }
         AccountSetupStep.ACTIVATE_TRUSTLINE -> {
-            title = "Paso 2 · Habilita USDC"
-            body = "Stellar pide un trustline al USDC antes de poder recibirlo. Tarda ~5 segundos."
-            cta = "Activar trustline"
+            title = R.string.wallet_setup_trustline_title
+            body = R.string.wallet_setup_trustline_body
+            cta = R.string.wallet_setup_trustline_action
             action = onActivateTrustline
         }
         AccountSetupStep.REQUEST_USDC, AccountSetupStep.DONE -> return // resueltos arriba / no aplica
@@ -473,18 +492,18 @@ private fun AccountSetupBanner(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = title,
+            text = stringResource(title),
             style = MaterialTheme.typography.labelLarge,
             color = RaizBlack,
         )
         Text(
-            text = body,
+            text = stringResource(body),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.7f),
         )
         if (error != null) {
             Text(
-                text = error,
+                text = error.resolve(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = androidx.compose.ui.graphics.Color(0xFFB00020),
             )
@@ -504,7 +523,7 @@ private fun AccountSetupBanner(
             if (inProgress) {
                 CircularProgressIndicator(color = RaizWhite, strokeWidth = 2.dp)
             } else {
-                Text(cta, style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(cta), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -523,7 +542,7 @@ private fun AccountSetupBanner(
 @Composable
 private fun AccountSetupStepRequestUsdc(
     inProgress: Boolean,
-    error: String?,
+    error: UiText?,
     relayerConfigured: Boolean,
     onRequestUsdc: () -> Unit,
     onNavigateDeposit: () -> Unit,
@@ -537,12 +556,12 @@ private fun AccountSetupStepRequestUsdc(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = "Paso 3 · Consigue USDC",
+            text = stringResource(R.string.wallet_setup_usdc_title),
             style = MaterialTheme.typography.labelLarge,
             color = RaizBlack,
         )
         Text(
-            text = "Deposita con el anchor de prueba del SDF. El USDC llega a tu wallet listo para pagar.",
+            text = stringResource(R.string.wallet_setup_usdc_body),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.7f),
         )
@@ -552,20 +571,20 @@ private fun AccountSetupStepRequestUsdc(
             colors = ButtonDefaults.buttonColors(containerColor = RaizGreen, contentColor = RaizWhite),
             shape = RoundedCornerShape(12.dp),
         ) {
-            Text("Depositar (anchor de prueba)", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.wallet_setup_usdc_deposit), style = MaterialTheme.typography.labelLarge)
         }
         // Contingencia de desarrollo: el faucet del relayer solo se ofrece aquí en builds debug.
         if (BuildConfig.DEBUG) {
             if (error != null) {
                 Text(
-                    text = error,
+                    text = error.resolve(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = androidx.compose.ui.graphics.Color(0xFFB00020),
                 )
             }
             if (!relayerConfigured) {
                 Text(
-                    text = "Relayer no configurado (raiz.relayer.url en local.properties)",
+                    text = stringResource(R.string.common_relayer_missing),
                     style = MaterialTheme.typography.bodyMedium,
                     color = androidx.compose.ui.graphics.Color(0xFFB00020),
                 )
@@ -578,12 +597,12 @@ private fun AccountSetupStepRequestUsdc(
                 if (inProgress) {
                     CircularProgressIndicator(color = RaizGreen, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                 } else {
-                    Text("USDC demo (Blend) · relayer", color = RaizBlack.copy(alpha = 0.7f))
+                    Text(stringResource(R.string.wallet_setup_usdc_faucet), color = RaizBlack.copy(alpha = 0.7f))
                 }
             }
             if (inProgress) {
                 Text(
-                    text = "Verificando con el barrio… puede tardar hasta 1 minuto",
+                    text = stringResource(R.string.common_verifying_territory),
                     style = MaterialTheme.typography.bodyMedium,
                     color = RaizBlack.copy(alpha = 0.6f),
                 )
@@ -606,7 +625,7 @@ private fun WalletLoading(padding: PaddingValues) {
 }
 
 @Composable
-private fun WalletError(message: String, padding: PaddingValues) {
+private fun WalletError(message: UiText, padding: PaddingValues) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -616,13 +635,13 @@ private fun WalletError(message: String, padding: PaddingValues) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = "Algo falló",
+            text = stringResource(R.string.wallet_error_title),
             style = MaterialTheme.typography.headlineMedium,
             color = RaizBlack,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = message,
+            text = message.resolve(),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.7f),
         )

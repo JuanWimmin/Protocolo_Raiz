@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Componentes compartidos (ui/components), en español: los textos que la app ya mostraba. -->
+<resources>
+    <string name="components_balance_title">Tu saldo</string>
+    <string name="components_balance_view_address">Ver dirección en Stellar Expert</string>
+
+    <string name="components_passport_title">RAÍZ Passport</string>
+    <string name="components_passport_name">Viajer@ %1$s</string>
+    <string name="components_passport_subtitle">Viajer@ responsable · %1$s</string>
+    <!-- one corrige el singular: antes "1 pts". -->
+    <plurals name="components_passport_points">
+        <item quantity="one">%1$,d pt</item>
+        <item quantity="many">%1$,d pts</item>
+        <item quantity="other">%1$,d pts</item>
+    </plurals>
+    <plurals name="components_passport_points_to_next">
+        <item quantity="one">%1$,d pt para %2$s</item>
+        <item quantity="many">%1$,d pts para %2$s</item>
+        <item quantity="other">%1$,d pts para %2$s</item>
+    </plurals>
+    <string name="components_passport_level">Nivel %1$s</string>
+    <!-- Los mismos textos que PassportLevel.label. -->
+    <string name="components_passport_level_sprout">Brote</string>
+    <string name="components_passport_level_seed">Semilla</string>
+    <string name="components_passport_level_root">Raíz</string>
+    <string name="components_passport_level_forest">Bosque</string>
+    <string name="components_passport_stat_contributed">aportados al barrio</string>
+    <!-- one corrige el singular: antes "1 transacciones locales" y "1 barrios visitados". -->
+    <plurals name="components_passport_stat_local_tx">
+        <item quantity="one">transacción local</item>
+        <item quantity="many">transacciones locales</item>
+        <item quantity="other">transacciones locales</item>
+    </plurals>
+    <plurals name="components_passport_stat_territories">
+        <item quantity="one">barrio visitado</item>
+        <item quantity="many">barrios visitados</item>
+        <item quantity="other">barrios visitados</item>
+    </plurals>
+    <string name="components_passport_stamps_title">Sellos coleccionados</string>
+    <string name="components_passport_stamp_more">+más</string>
+
+    <string name="components_qr_description">QR de %1$s</string>
+
+    <string name="components_nav_home">Inicio</string>
+    <string name="components_nav_map">Mapa</string>
+    <string name="components_nav_rewards">Premios</string>
+    <string name="components_nav_profile">Perfil</string>
+    <string name="components_nav_proposals">Propuestas</string>
+    <string name="components_nav_charges">Cobros</string>
+</resources>

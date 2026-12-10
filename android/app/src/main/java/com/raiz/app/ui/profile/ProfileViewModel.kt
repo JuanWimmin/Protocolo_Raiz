@@ -14,6 +14,8 @@ import com.raiz.app.data.stellar.HorizonStream
 import com.raiz.app.data.stellar.RoleResolver
 import com.raiz.app.data.stellar.SorobanClient
 import com.raiz.app.data.stellar.WalletManager
+import com.raiz.app.ui.i18n.UiText
+import com.raiz.app.ui.i18n.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -24,6 +26,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
+
+/**
+ * Nombre propio del territorio sembrado en testnet (`scripts/seed_testnet.sh`) que el perfil toma
+ * por defecto. Es un dato de demostración, no un texto de la interfaz: se muestra tal cual en los
+ * dos idiomas (excepción `const` en `android/i18n-exceptions.txt`).
+ */
+private object ProfileTerritoryNames {
+    const val CENTRO_HISTORICO = "Centro Histórico"
+}
 
 /**
  * Estado limpio de ProfileScreen (post-refactor).
@@ -46,7 +57,8 @@ data class ProfileUiState(
     val roleOverride: UserRole? = null,
     val history: List<PaymentRecord> = emptyList(),
     val historyLoading: Boolean = true,
-    val historyError: String? = null,
+    /** Texto del error del historial, solo si no hay nada que enseñar; el detalle va al registro. */
+    val historyError: UiText? = null,
     val appLockEnabled: Boolean = false,
     val appLockAvailable: Boolean = false,
     val isDemoMode: Boolean = false,
@@ -61,7 +73,7 @@ data class ProfileUiState(
 
     /** Barrio del rol activo — fallback al barrio demo del seed. */
     val activeBarrioId: String get() = detectedRole?.barrioId ?: DEMO_BARRIO_ID
-    val activeBarrioName: String get() = detectedRole?.barrioName ?: "Centro Histórico"
+    val activeBarrioName: String get() = detectedRole?.barrioName ?: ProfileTerritoryNames.CENTRO_HISTORICO
 
     private companion object {
         const val DEMO_BARRIO_ID =
@@ -227,8 +239,14 @@ class ProfileViewModel @Inject constructor(
 
             // Merge sin filtrar por isOutgoing — se quiere ver todo el historial (entrada + salida).
             val merged = (poolEvents + classic).sortedByDescending { it.createdAt }
-            // Solo mostramos error si NO hay nada que enseñar y Horizon falló.
-            val error = if (merged.isEmpty() && classicResult is RaizResult.Error) classicResult.message else null
+            // Solo mostramos error si NO hay nada que enseñar y Horizon falló: el texto de su
+            // código en pantalla y el mensaje en el registro.
+            val error = if (merged.isEmpty() && classicResult is RaizResult.Error) {
+                Log.e(TAG, "paymentHistory falló: ${classicResult.code} — ${classicResult.message}")
+                classicResult.code.toUiText()
+            } else {
+                null
+            }
 
             _state.update {
                 it.copy(history = merged, historyLoading = false, historyError = error)

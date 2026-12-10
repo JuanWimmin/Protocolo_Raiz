@@ -115,3 +115,41 @@ const DashboardListKeys\.EXECUTION
 # la lista BIP-39 en inglés, la única que acepta la wallet. Son datos: se muestran igual en los dos
 # idiomas.
 const ImportWalletPlaceholder\.BIP39_WORDS
+
+# B2
+# Nombres propios de los territorios sembrados en testnet (scripts/seed_testnet.sh) que muestran el
+# perfil, Inicio y el mapa, con los nombres cortos de la línea del fondo en Inicio y de los sellos
+# del passport (y Getsemaní, un sello que aún no tiene territorio): son datos y se muestran tal cual
+# en los dos idiomas. Un objeto por archivo: la pista C los cambia por los territorios de v2.
+const ProfileTerritoryNames\.CENTRO_HISTORICO
+const WalletTerritoryNames\.CENTRO
+const WalletTerritoryNames\.CENTRO_HISTORICO
+const WalletTerritoryNames\.BARRIO_NORTE
+const WalletTerritoryNames\.COSTA_VIEJA
+const MapTerritoryNames\.CENTRO_HISTORICO
+const MapTerritoryNames\.BARRIO_NORTE
+const MapTerritoryNames\.COSTA_VIEJA
+const PassportTerritoryNames\.CENTRO
+const PassportTerritoryNames\.NORTE
+const PassportTerritoryNames\.COSTA
+const PassportTerritoryNames\.GETSEMANI
+
+# Lugar y año de la edición que muestra el RAÍZ Passport (WalletViewModel.loadPassport): un dato de
+# demostración, igual en los dos idiomas.
+const PassportDemoData\.LOCATION
+
+# Datos de muestra del preview de PassportCard en Android Studio: no llegan a la app.
+const PassportPreviewData\.ACCOUNT_TAG
+const PassportPreviewData\.LOCATION
+
+# Orden de cobro que lee el escáner de Inicio (WalletScreen.parsearQrRaizPay): su prefijo y los
+# nombres de sus dos parámetros. La escribe CobrosUiState.qrContent y no se muestra.
+const PayRequestQr\.PREFIX
+const PayRequestQr\.PARAM_TO
+const PayRequestQr\.PARAM_AMOUNT
+
+# Segmentos de las rutas de Stellar Expert (StellarExpert.txUrl, addressUrl y contractUrl): forman
+# una URL, no se muestran.
+const StellarExpert\.TX_PATH
+const StellarExpert\.CONTRACT_PATH
+const StellarExpert\.ACCOUNT_PATH

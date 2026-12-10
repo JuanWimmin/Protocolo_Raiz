@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Actividad principal (MainActivity.kt), en español: los textos que la app ya mostraba. -->
+<resources>
+    <string name="main_activity_unlock_title">Desbloquear RAÍZ</string>
+    <string name="main_activity_unlock_subtitle">Confirma con huella, rostro o el PIN de tu dispositivo</string>
+    <string name="main_activity_role_verifying">Verificando tu cuenta...</string>
+    <string name="main_activity_splash_tagline">Tu paga, el barrio crece</string>
+</resources>

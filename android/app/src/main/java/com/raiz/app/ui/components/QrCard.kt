@@ -17,7 +17,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.raiz.app.R
 import com.raiz.app.ui.qr.QrUtils
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizWhite
@@ -46,7 +48,7 @@ fun QrCard(
     ) {
         Image(
             bitmap = bitmap.asImageBitmap(),
-            contentDescription = "QR de $content",
+            contentDescription = stringResource(R.string.components_qr_description, content),
             modifier = Modifier
                 .size(sizeDp.dp)
                 .aspectRatio(1f),

@@ -1,5 +1,0 @@
-android/app/src/main/java/com/raiz/app/ui/components/BalanceCard.kt
-android/app/src/main/java/com/raiz/app/ui/components/PassportCard.kt
-android/app/src/main/java/com/raiz/app/ui/components/QrCard.kt
-android/app/src/main/java/com/raiz/app/ui/components/RaizBottomNav.kt
-android/app/src/main/java/com/raiz/app/ui/components/StatBox.kt

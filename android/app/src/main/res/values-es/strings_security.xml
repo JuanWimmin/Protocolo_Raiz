@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pantalla de bloqueo (ui/security), en español: los textos que la app ya mostraba. -->
+<resources>
+    <string name="security_lock_title">RAÍZ está bloqueada</string>
+    <string name="security_lock_message">Desbloquea con tu huella, rostro o el PIN de tu dispositivo para acceder a tu wallet.</string>
+    <!-- Las comillas conservan los dos espacios del principio. -->
+    <string name="security_lock_unlock">"  Desbloquear"</string>
+</resources>

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Perfil (ui/profile): la wallet y su rol, los saldos, el historial de pagos, el QR propio y la
+     configuración. Claves: profile_<parte>_<elemento>. -->
+<resources>
+    <!-- Pestañas. "My QR" es la que cita el registro de comercio ("Profile → My QR"). -->
+    <string name="profile_tab_history">History</string>
+    <string name="profile_tab_qr">My QR</string>
+    <string name="profile_tab_settings">Settings</string>
+
+    <!-- Cabecera: la wallet y su dirección. -->
+    <string name="profile_header_title">My wallet</string>
+    <!-- Aviso breve (Toast) después de copiar la dirección. -->
+    <string name="profile_header_address_copied">Address copied</string>
+    <!-- Descripciones de los botones de icono, para lectores de pantalla. -->
+    <string name="profile_header_copy_address">Copy address</string>
+    <string name="profile_header_view_address">View on Stellar Expert</string>
+    <!-- Chip del rol (UserRole, ui/profile/RoleTexts.kt). -->
+    <string name="profile_role_tourist">Payer</string>
+    <string name="profile_role_resident">Territory resident</string>
+    <string name="profile_role_merchant">Merchant</string>
+
+    <!-- Saldo en USDC, junto al de puntos (common_points). -->
+    <string name="profile_balance_usdc">Balance</string>
+
+    <!-- Historial de pagos. %1$s: el texto del error (strings_errors.xml). -->
+    <string name="profile_history_error">Couldn\'t load your history.\n%1$s</string>
+    <string name="profile_history_empty">No payments yet. Scan a QR to get started.</string>
+    <!-- Sentido de cada pago: título de la fila y descripción de su icono. -->
+    <string name="profile_history_sent">Sent</string>
+    <string name="profile_history_received">Received</string>
+    <!-- Descripción del icono de enlace de la fila, que abre la transacción. -->
+    <string name="profile_history_view_tx">View transaction on Stellar Expert</string>
+
+    <!-- Pestaña del QR propio. -->
+    <string name="profile_qr_hint">Share this QR to receive payments in USDC</string>
+
+    <!-- Configuración. -->
+    <string name="profile_settings_become_merchant">Register as a merchant</string>
+    <string name="profile_settings_logout">Sign out</string>
+    <string name="profile_settings_delete_account">Delete account</string>
+
+    <!-- Antes de borrar el acceso de este dispositivo: la cuenta on-chain no se borra. -->
+    <string name="profile_delete_title">Remove access on this device</string>
+    <string name="profile_delete_message">Your account lives on the blockchain and is NOT deleted; this only removes access from this device.\n\nTo recover it you will need your passkey (synced in Google Password Manager) or your BIP-39 seed phrase.\n\nIf you use a passkey, also delete it from your Google password settings if you don\'t want it to appear on other devices.</string>
+    <string name="profile_delete_confirm">Remove access</string>
+    <string name="profile_delete_cancel">Cancel</string>
+
+    <!-- Antes de salir con un depósito de una wallet passkey a medio camino. -->
+    <string name="profile_deposit_title">You have a deposit on its way</string>
+    <string name="profile_deposit_message">Some USDC hasn\'t reached your wallet yet. If you sign out now, it stays on this phone until you sign in again with the same passkey.</string>
+    <string name="profile_deposit_finish">Finish deposit</string>
+    <string name="profile_deposit_logout">Sign out anyway</string>
+
+    <!-- Modo demo: ver la app con otro rol, sin guardarlo. -->
+    <string name="profile_demo_title">Demo mode · view as…</string>
+    <string name="profile_demo_message">Switch roles to show the judges each view — the bottom bar adapts in real time.</string>
+    <string name="profile_demo_tourist">Payer</string>
+    <string name="profile_demo_resident">Resident</string>
+    <string name="profile_demo_merchant">Merchant</string>
+
+    <!-- Bloqueo biométrico de la app. -->
+    <string name="profile_security_title">Biometric lock</string>
+    <string name="profile_security_available">Asks for your fingerprint, face or device PIN when you open the app.</string>
+    <string name="profile_security_unavailable">Set up a screen lock on your phone to turn it on.</string>
+</resources>

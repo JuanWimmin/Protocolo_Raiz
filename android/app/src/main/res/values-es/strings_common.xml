@@ -29,4 +29,8 @@
     <!-- B4 -->
     <string name="common_tagline">Tu paga, el barrio crece</string>
     <string name="common_view_on_stellar_expert">Ver en Stellar Expert</string>
+
+    <!-- B2 -->
+    <string name="common_points">Puntos</string>
+    <string name="common_territory_contribution">Aporte al barrio</string>
 </resources>
