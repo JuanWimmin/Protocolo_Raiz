@@ -48,10 +48,12 @@ jobs:
           persist-credentials: false
 
       # Caché de Gradle (~/.gradle/caches y el wrapper) con setup-java. Su clave sale de los
-      # archivos de build de android/, catálogo de versiones incluido: el proveedor "basic" de
-      # setup-gradle solo mira gradle/*.versions.toml en la raíz, y un cambio de versiones no
-      # cambiaba su clave. Se escribe desde main y los PR la leen. Los tres jobs comparten la
-      # clave: la guarda el primero que termina.
+      # archivos de build de android/, catálogo de versiones incluido, y de este workflow: el
+      # proveedor "basic" de setup-gradle solo mira gradle/*.versions.toml en la raíz, y un cambio
+      # de versiones no cambiaba su clave. Los tres jobs comparten la clave y la leen; solo la
+      # escribe el job i18n, desde main. Su build (lint, compilación y tests) baja todo lo que usan
+      # los tres; si la escribiera el primero en terminar, que suele ser este, faltaría el lint, y
+      # cada i18n lo bajaría de Maven Central, que a veces responde 429 a los runners.
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -62,7 +64,8 @@ jobs:
             android/**/gradle-wrapper.properties
             android/gradle.properties
             android/gradle/libs.versions.toml
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+            .github/workflows/android.yml
+          cache-read-only: true
 
       # Valida el gradle-wrapper.jar. La caché la lleva setup-java ("external": esta acción no
       # guarda ni restaura Gradle User Home).
@@ -115,6 +118,8 @@ jobs:
             android/**/gradle-wrapper.properties
             android/gradle.properties
             android/gradle/libs.versions.toml
+            .github/workflows/android.yml
+          # El único job que escribe la caché (ver el job test).
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
@@ -185,7 +190,8 @@ jobs:
             android/**/gradle-wrapper.properties
             android/gradle.properties
             android/gradle/libs.versions.toml
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+            .github/workflows/android.yml
+          cache-read-only: true
 
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
