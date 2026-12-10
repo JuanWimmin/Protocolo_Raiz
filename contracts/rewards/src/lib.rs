@@ -257,8 +257,11 @@ impl RewardsContract {
             return Ok(()); // aporte 0: no-op silencioso (no cambia nada: no extiende nada)
         }
 
+        // Satura en vez de truncar o desbordar: Rewards nunca hace fallar un pago (revisión
+        // adversarial del E2). Solo cambia algo con aportes de 1,8·10^24 stroops o más.
+        let points_to_add =
+            u64::try_from(contribution / POINTS_PER_STROOP_DIVISOR).unwrap_or(u64::MAX);
         // Los puntos pueden archivarse: no se extienden.
-        let points_to_add = (contribution / POINTS_PER_STROOP_DIVISOR) as u64;
         let current: u64 = env
             .storage()
             .persistent()
@@ -266,7 +269,7 @@ impl RewardsContract {
             .unwrap_or(0);
         env.storage()
             .persistent()
-            .set(&DataKey::Points(payer), &(current + points_to_add));
+            .set(&DataKey::Points(payer), &current.saturating_add(points_to_add));
         raiz_common::bump_shared_user(&env);
         Ok(())
     }

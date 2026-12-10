@@ -111,6 +111,21 @@ D-26 (línea 124 del plan) resume lo peor como "registrar comercios falsos y emi
 
 Para un territorio concreto, el admin puede además nombrarle admin propio con `set_territory_admin`. Desde entonces el operador ya no emite ni revoca en ese territorio.
 
+### Lo que rotar no para
+
+La revisión adversarial del E2 lo comprobó con los cinco contratos (`adv_role_rotating_the_operator_does_not_stop_a_vote_it_already_won`):
+
+1. En un territorio sin admin propio, el operador comprometido emite 11 credenciales a direcciones suyas.
+2. Un ledger después, una de ellas propone todo el fondo para el atacante y las 11 votan a favor. Los 10 residentes legítimos votan en contra.
+3. Una hora después, el admin rota el operador en Governance y en el Pool, y el operador nuevo revoca las 11 credenciales.
+4. A los 3 días, cualquiera ejecuta la propuesta y el fondo sale: el censo y los votos son los de cuando se creó y se votó.
+
+Rotar y revocar no tocan los votos emitidos ni el censo de una propuesta ya creada (CT-CRED-04 y 05). La única defensa es un `upgrade` de Governance, del Treasury o del Pool antes de que alguien la ejecute. Invertir el fondo en el adaptador no sirve: `execute_proposal` rescata las shares antes de pagar. El ataque se puede lanzar a la vez en todos los territorios sin admin propio.
+
+D-26 (línea 124 del plan) dice que el admin corta a un relayer comprometido con `set_operator`. Para lo que ya se votó, no es así. Nombrar un admin propio en cada territorio evita que el operador sea su autoridad emisora. Qué cambio de código lo cierra está por decidir.
+
+**El operador como admin de un territorio.** `set_territory_admin` acepta cualquier dirección, también la del operador. Si el operador saliente administra algún territorio, rotarlo no le quita ese papel: sigue emitiendo y revocando allí (`adv_role_rotating_the_operator_leaves_it_the_territories_it_administers`). `set_territory_admin` no publica eventos y ninguna función lee `TerritoryAdmin`: la lista la lleva el admin, que es quien los nombra, o se lee la entrada de cada territorio con `stellar contract read`.
+
 ## Procedimientos para quien tiene la clave del admin
 
 **No ejecutados contra la red.** Cada comando se comprobó contra `--help` de stellar-cli 30.0.1, sin red. En testnet no se ha probado ninguno, ni lo que cuestan.
@@ -180,6 +195,8 @@ stellar contract invoke --id "$C" --source-account "$ADMIN" --network testnet --
    - con `Error(Auth, InvalidAction)` del host, en las funciones que piden la firma del operador guardado (`register_territory`, `register_merchant`, `register_reward`);
    - con `Unauthorized` (101 o 201), en las que reciben a quien llama (`deregister_merchant`, `deposit_idle_to_vault`, `redeem_from_vault`, `issue_credential`, `revoke_credential`).
 4. El relayer tiene que firmar con la cuenta nueva. Hasta que lo haga, sus llamadas de operador fallan igual que las del operador anterior. La configuración del relayer está en su repo, no en este.
+5. Si sospechas que la cuenta anterior estaba comprometida, revisa las propuestas `Active` de los territorios sin admin propio creadas desde entonces, y quién las votó. Si las aprobaron credenciales que emitió esa cuenta, rotar no las para: ver [lo que rotar no para](#lo-que-rotar-no-para).
+6. Comprueba que la cuenta anterior no sea admin de ningún territorio. Si lo es, nombra otro con `set_territory_admin`.
 
 **Si se corta a mitad:**
 
