@@ -1,0 +1,209 @@
+# Siembra del territorio de la demo en testnet (plan del SOW 2, 9.6; E3, D3).
+#
+# Manual: Actions → seed-territory → Run workflow, desde main, con el SHA-256 del manifiesto de
+# consentimiento vigente. Corre tools/seed contra el relayer de testnet: da de alta el territorio de
+# fixtures/la-candelaria.testnet.json, con una llave del operador de propósito registry, y registra
+# sus comercios de muestra. Es idempotente: se puede lanzar las veces que haga falta, y lo ya
+# registrado sale como "ya estaba". Si el relayer responde 429 (cupo de registro: por defecto, 10
+# por IP y 20 en total al día), la ejecución falla con lo que falta, y al lanzarla otro día sigue
+# donde se quedó. Dos jobs, cada uno con el mínimo permiso:
+#   seed  corre la siembra. Es el único job del entorno testnet, y RAIZ_REGISTRY_SECRET solo entra
+#         en el paso de la herramienta. Sube la evidencia nueva (evidence/e3/seed/) como
+#         artefacto y deja el resumen por comercio en el de la ejecución.
+#   pr    si hubo evidencia nueva, también la de una pasada que paró a medias, la sube a la rama
+#         seed/la-candelaria-<run_id> y abre el PR. Sin secretos.
+#
+# Es un workflow aparte, no un paso de deploy-testnet.yml como dice el plan (9.6, "Corre en el
+# workflow de despliegue"): deploy-testnet crea contratos nuevos, y la siembra necesita que el
+# relayer ya lea el deployments.json de esos contratos, que se le pone a mano después (en Fly).
+# Dentro de deploy-testnet, sembrar sería volver a desplegar.
+#
+# Lo que tiene que configurar una persona antes de la primera ejecución, en el entorno "testnet"
+# (Settings → Environments → testnet), el mismo de deploy-testnet.yml:
+#   - El secreto RAIZ_REGISTRY_SECRET: la clave S… de una llave del operador de propósito
+#     registry, la que está en OPERATOR_KEYS del relayer (docs/onboarding-territorio.md).
+#   - Las variables RAIZ_RELAYER_URL (el origen del relayer de testnet, https://…) y
+#     RAIZ_REGISTRY_KEY_ID (el id de esa llave en OPERATOR_KEYS).
+#   - "Deployment branches and tags" limitado a solo main, como pide deploy-testnet.yml: con
+#     workflow_dispatch, este archivo y tools/seed salen de la rama elegida, y esa regla es lo único
+#     que impide que el código de otra rama reciba la clave.
+#   - Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests",
+#     para que el job pr pueda abrir el PR. Sin eso deja la rama subida y el enlace para abrirlo a
+#     mano en el resumen de la ejecución.
+# Y en el relayer: la versión que da de alta territorios (0.5.0), con el deployments.json de v2, la
+# llave registry activa en OPERATOR_KEYS y el hash del manifiesto en CONSENT_HASHES.
+name: seed-territory
+
+on:
+  workflow_dispatch:
+    inputs:
+      consent:
+        description: "SHA-256 (hex, 64 caracteres) del manifiesto de consentimiento vigente: el que está en CONSENT_HASHES del relayer"
+        required: true
+        type: string
+
+permissions: {}
+
+# Nunca dos siembras a la vez: la segunda espera a que termine la primera.
+concurrency:
+  group: seed-territory
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: testnet
+    permissions:
+      contents: read
+    outputs:
+      evidence: ${{ steps.seed.outputs.evidence }}
+      exit: ${{ steps.seed.outputs.exit }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: tools/seed
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Sin caché de npm en el job que ve la clave: npm ci baja lo del package-lock.json.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: tools/seed/.nvmrc
+          package-manager-cache: false
+
+      - name: Instalar la herramienta (sin scripts de instalación)
+        run: npm ci --ignore-scripts
+
+      # El único paso que ve la clave registry. La herramienta no la escribe en ningún archivo ni
+      # en ninguna línea de salida. Fixture, deployments.json y carpeta de la evidencia son los del
+      # repo (los valores por defecto); la evidencia ya versionada sirve para reconocer una
+      # respuesta repetida del relayer.
+      - name: Sembrar el territorio
+        id: seed
+        env:
+          RAIZ_RELAYER_URL: ${{ vars.RAIZ_RELAYER_URL }}
+          RAIZ_REGISTRY_KEY_ID: ${{ vars.RAIZ_REGISTRY_KEY_ID }}
+          RAIZ_REGISTRY_SECRET: ${{ secrets.RAIZ_REGISTRY_SECRET }}
+          CONSENT: ${{ inputs.consent }}
+        run: |
+          log="${RUNNER_TEMP}/siembra.log"
+          set +e
+          node src/cli.ts --consent "${CONSENT}" 2>&1 | tee "${log}"
+          code="${PIPESTATUS[0]}"
+          set -e
+          echo "exit=${code}" >> "${GITHUB_OUTPUT}"
+
+          # La evidencia nueva: los archivos de evidence/e3/seed/ que no están en el repo.
+          mkdir -p "${RUNNER_TEMP}/evidencia"
+          new="$(git -C ../.. ls-files --others --exclude-standard -- evidence/e3/seed)"
+          if [ -n "${new}" ]; then
+            while IFS= read -r file; do cp "../../${file}" "${RUNNER_TEMP}/evidencia/"; done <<< "${new}"
+            echo "evidence=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "evidence=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+          case "${code}" in
+            0) result="hecha: todo registrado o ya estaba" ;;
+            3) result="parada por el cupo del relayer (429): vuelve a lanzarla cuando pase y seguirá donde se quedó" ;;
+            2) result="no empezó: faltan o no valen el consentimiento o las variables del entorno testnet" ;;
+            *) result="parada por un error (el código está en el registro)" ;;
+          esac
+          {
+            echo "### Siembra de la-candelaria: ${result}"
+            echo
+            echo '```'
+            cat "${log}"
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+          exit "${code}"
+
+      - name: Guardar la evidencia nueva
+        if: always() && steps.seed.outputs.evidence == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: evidencia-siembra
+          path: ${{ runner.temp }}/evidencia/
+          if-no-files-found: error
+
+  pr:
+    needs: seed
+    # También si la siembra paró a medias: lo registrado hasta ahí tiene su evidencia.
+    if: always() && needs.seed.outputs.evidence == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      # Subir la rama y abrir el PR.
+      contents: write
+      pull-requests: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      BASE: ${{ github.ref_name }}
+      BRANCH: seed/la-candelaria-${{ github.run_id }}
+      SEED_EXIT: ${{ needs.seed.outputs.exit }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # Con credenciales: este job sube la rama. No ejecuta nada que venga de la siembra; solo
+      # copia sus JSON.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: evidencia-siembra
+          path: ${{ runner.temp }}/evidencia
+
+      - name: Poner la evidencia en una rama nueva
+        run: |
+          git check-ref-format --branch "${BRANCH}" > /dev/null
+          git switch --create "${BRANCH}"
+          mkdir -p evidence/e3/seed
+          cp "${RUNNER_TEMP}"/evidencia/*.json evidence/e3/seed/
+          git add -- evidence/e3/seed
+          git status --short
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet --message "seed(testnet): evidencia de la siembra de la-candelaria (ejecución ${GITHUB_RUN_ID})"
+          git push origin "${BRANCH}"
+
+      - name: Abrir el PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ "${SEED_EXIT}" = "0" ]; then
+            state="La siembra terminó: cada comercio quedó registrado o ya estaba."
+          else
+            state="La siembra paró a medias (salida ${SEED_EXIT}): esta evidencia es la de lo registrado hasta ahí, y el motivo está en el resumen de la ejecución. Volver a lanzarla sigue donde se quedó."
+          fi
+          body="${RUNNER_TEMP}/cuerpo-pr.md"
+          cat > "${body}" <<FIN_CUERPO
+          Evidencia de la siembra del territorio \`la-candelaria\` en testnet, hecha desde el commit \`${GITHUB_SHA}\` por la ejecución ${run_url}.
+
+          ${state}
+
+          - \`evidence/e3/seed/\`: un JSON por pasada (esquema \`raiz-seed-evidence/1\`) con el SHA-256 del fixture, el despliegue, el relayer, el consentimiento y, por comercio, su dirección, su idempotency-key, su estado y el \`txHash\` de lo registrado. Sin nombres ni coordenadas: están en \`fixtures/la-candelaria.testnet.json\`.
+          - Cada \`txHash\` se puede abrir en Stellar Expert (testnet).
+
+          ## Checks de este PR
+
+          Este PR lo abrió \`GITHUB_TOKEN\`, así que GitHub deja sus ejecuciones de \`pull_request\` esperando aprobación: alguien con permiso de escritura tiene que pulsar **Approve workflows to run** en la caja de fusión, o cerrar y reabrir el PR.
+          FIN_CUERPO
+          if ! gh pr create --base "${BASE}" --head "${BRANCH}" --title "seed(testnet): la-candelaria, ejecución ${GITHUB_RUN_ID}" --body-file "${body}"; then
+            compare="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/${BASE}...${BRANCH}?expand=1"
+            {
+              echo "### No se pudo abrir el PR"
+              echo
+              echo "La rama \`${BRANCH}\` está subida. Para que este job lo abra hace falta activar Settings → Actions → General → \"Allow GitHub Actions to create and approve pull requests\"; mientras tanto se abre a mano: ${compare}"
+              echo
+              echo "Cuerpo propuesto:"
+              echo
+              cat "${body}"
+            } >> "${GITHUB_STEP_SUMMARY}"
+            echo "::error::no se pudo abrir el PR; la rama ${BRANCH} está subida y el enlace para abrirlo está en el resumen"
+            exit 1
+          fi
