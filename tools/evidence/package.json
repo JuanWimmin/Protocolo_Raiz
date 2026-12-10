@@ -1,0 +1,24 @@
+{
+  "name": "raiz-evidence",
+  "version": "0.1.0",
+  "description": "Despliegue de los contratos v2 de RAÍZ con manifiesto, y verificación sin red de la evidencia que deja.",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.11.0 <25"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "verify": "node src/cli.ts verify"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}

@@ -1,0 +1,280 @@
+# CI de la evidencia de despliegue de v2 (plan del SOW 2, 7.3). No usa secretos ni toca la red
+# de Stellar.
+#
+#   evidence      typecheck, tests y `verify --check` de tools/evidence: la evidencia
+#                 versionada (manifest.json, deployments.json, evidence/e2/) cuadra y su
+#                 REPORT.md es el que sale de ella. Sin despliegue todavía, verify lo dice y pasa.
+#   verify-build  compila dos veces, en dos jobs y en dos rutas distintas, con la imagen fijada
+#                 de contracts/scripts/build-wasm.sh, y falla si los SHA-256 no coinciden. Si hay
+#                 manifest.json, compila el commit que nombra, con su imagen y su orden, y además
+#                 exige los SHA-256 del manifiesto y la atestación de cada Wasm hecha por
+#                 deploy-testnet en ese commit.
+#
+# Corre en cada pull request y en cada push a main, sin filtro de rutas, como contracts.yml.
+# deploy-testnet lo lanza por workflow_dispatch sobre la rama del PR que abre.
+name: evidence
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: evidence-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: tools/evidence
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: tools/evidence/.nvmrc
+
+      - name: Instalar dependencias (sin scripts de instalación)
+        run: npm ci --ignore-scripts
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Tests
+        run: npm test
+
+      - name: verify --check
+        run: npm run verify -- --check
+
+  # Qué se compila: el commit del push, o el que nombra manifest.json con su imagen y su orden.
+  # Los valores del manifiesto se validan aquí antes de pasar a los demás jobs.
+  target:
+    name: verify-build (qué se compila)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      mode: ${{ steps.target.outputs.mode }}
+      commit: ${{ steps.target.outputs.commit }}
+      image: ${{ steps.target.outputs.image }}
+      cli-version: ${{ steps.target.outputs.cli-version }}
+      command: ${{ steps.target.outputs.command }}
+      sha256sums: ${{ steps.target.outputs.sha256sums }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /manifest.json
+          sparse-checkout-cone-mode: false
+
+      - name: Leer el manifiesto, si lo hay
+        id: target
+        run: |
+          fail() { echo "::error file=manifest.json::$*"; exit 1; }
+          if [ ! -e manifest.json ]; then
+            {
+              echo "mode=push"
+              echo "commit=$(git rev-parse HEAD)"
+            } >> "${GITHUB_OUTPUT}"
+            echo "Sin manifest.json: se compila dos veces el commit $(git rev-parse HEAD) y se comparan las dos."
+            exit 0
+          fi
+          commit="$(jq -r '.commit' manifest.json)"
+          image="$(jq -r '.build.image' manifest.json)"
+          cli_version="$(jq -r '.build.cliVersion' manifest.json)"
+          command="$(jq -r '.build.command' manifest.json)"
+          sums="$(jq -r '.contracts | to_entries[] | "\(.value.wasmSha256)  \(.key).wasm"' manifest.json)"
+          # Las mismas formas que exige verify; una línea cada uno, sin saltos ni comillas.
+          re_commit='^[0-9a-f]{40}$'
+          re_image='^[a-z0-9][a-z0-9./_:-]*@sha256:[0-9a-f]{64}$'
+          re_version='^[0-9]+\.[0-9]+\.[0-9]+$'
+          re_command='^[A-Za-z0-9 ./@:_=&-]+$'
+          re_sum='^[0-9a-f]{64}  (pool|governance|treasury|rewards|yield_adapter)\.wasm$'
+          [[ "${commit}" =~ ${re_commit} ]] || fail "commit no es un SHA-1 de 40 hex"
+          [[ "${image}" =~ ${re_image} ]] || fail "build.image no está fijada por digest"
+          [[ "${cli_version}" =~ ${re_version} ]] || fail "build.cliVersion no es X.Y.Z"
+          [[ "${command}" =~ ${re_command} ]] || fail "build.command tiene caracteres que no se esperan"
+          count=0
+          while IFS= read -r line; do
+            [[ "${line}" =~ ${re_sum} ]] || fail "contracts tiene una entrada que no es <nombre>: wasmSha256 de los cinco contratos"
+            count=$((count + 1))
+          done <<< "${sums}"
+          [ "${count}" -eq 5 ] || fail "contracts tiene ${count} contratos y se esperan 5"
+          {
+            echo "mode=manifest"
+            echo "commit=${commit}"
+            echo "image=${image}"
+            echo "cli-version=${cli_version}"
+            echo "command=${command}"
+            echo "sha256sums<<FIN_SHA256SUMS"
+            echo "${sums}"
+            echo "FIN_SHA256SUMS"
+          } >> "${GITHUB_OUTPUT}"
+          echo "Con manifest.json: se compila el commit ${commit} con ${image}."
+
+  build:
+    name: verify-build (compilación ${{ matrix.copy }})
+    needs: target
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - copy: a
+            path: compilacion-a
+          - copy: b
+            path: otra/ruta/mas/honda/compilacion-b
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ matrix.path }}
+    env:
+      STELLAR_CLI_VERSION: "30.0.1"
+      STELLAR_CLI_SHA256: "48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.target.outputs.commit }}
+          path: ${{ matrix.path }}
+
+      # Con manifiesto, el script de ese commit tiene que dar la imagen, la versión y la orden
+      # que el manifiesto apunta: así lo que corre aquí es lo que se desplegó.
+      - name: La orden de compilación es la del manifiesto
+        if: needs.target.outputs.mode == 'manifest'
+        env:
+          IMAGE: ${{ needs.target.outputs.image }}
+          CLI_VERSION: ${{ needs.target.outputs.cli-version }}
+          COMMAND: ${{ needs.target.outputs.command }}
+        run: |
+          status=0
+          for pair in "print-image:${IMAGE}" "print-cli-version:${CLI_VERSION}" "print-command:${COMMAND}"; do
+            flag="${pair%%:*}"
+            want="${pair#*:}"
+            got="$(bash contracts/scripts/build-wasm.sh "--${flag}")"
+            if [ "${got}" != "${want}" ]; then
+              echo "::error::contracts/scripts/build-wasm.sh --${flag} da \"${got}\" y el manifiesto dice \"${want}\""
+              status=1
+            fi
+          done
+          exit "${status}"
+
+      - name: Instalar el toolchain fijado
+        working-directory: ${{ matrix.path }}/contracts
+        run: rustup toolchain install --no-self-update
+
+      - name: Instalar stellar-cli (versión y SHA-256 fijos)
+        run: |
+          archive="stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "${RUNNER_TEMP}/${archive}" \
+            "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/${archive}"
+          echo "${STELLAR_CLI_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check --strict
+          mkdir -p "${RUNNER_TEMP}/stellar-cli"
+          tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}/stellar-cli" stellar
+          echo "${RUNNER_TEMP}/stellar-cli" >> "${GITHUB_PATH}"
+          "${RUNNER_TEMP}/stellar-cli/stellar" --version
+
+      - name: Compilar los cinco Wasm en la imagen fijada
+        env:
+          COPY: ${{ matrix.copy }}
+        # Como root: en Linux, stellar-cli 30.0.1 lanza el contenedor con el uid de quien la
+        # ejecuta (--user uid:gid, sin forma de cambiarlo), y en la imagen oficial el registro de
+        # cargo (/stellar/.cargo) solo lo escribe root. Con el usuario del runner, cargo no puede
+        # descargar las dependencias (Permission denied). sudo -E conserva CARGO_HOME y
+        # RUSTUP_HOME para el `cargo metadata` que la CLI corre en el anfitrión; PATH va aparte
+        # porque sudo lo reinicia. Los Wasm quedan de root, con permiso de lectura para todos.
+        run: |
+          sudo -E env "PATH=${PATH}" bash contracts/scripts/build-wasm.sh
+          {
+            echo "### Compilación ${COPY}: \`$(pwd)\`"
+            echo
+            echo '```'
+            (cd contracts/wasm-out && sha256sum -- *.wasm)
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Guardar los Wasm
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wasm-${{ matrix.copy }}
+          path: ${{ matrix.path }}/contracts/wasm-out/*.wasm
+          if-no-files-found: error
+
+  verify-build:
+    needs: [target, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # gh attestation verify lee las atestaciones del repositorio.
+      attestations: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: wasm-*
+          path: ${{ runner.temp }}/copias
+
+      - name: Las dos compilaciones dan los mismos bytes
+        run: |
+          cd "${RUNNER_TEMP}/copias"
+          (cd wasm-a && sha256sum -- *.wasm) > a.sha256
+          (cd wasm-b && sha256sum -- *.wasm) > b.sha256
+          if ! diff -u a.sha256 b.sha256; then
+            echo "::error::las dos compilaciones del mismo commit en la misma imagen dan bytes distintos"
+            exit 1
+          fi
+          count="$(wc -l < a.sha256)"
+          if [ "${count}" -ne 5 ]; then
+            echo "::error::se esperaban 5 Wasm y hay ${count}"
+            exit 1
+          fi
+          cat a.sha256
+
+      - name: Son los del manifiesto
+        if: needs.target.outputs.mode == 'manifest'
+        env:
+          EXPECTED: ${{ needs.target.outputs.sha256sums }}
+        run: |
+          cd "${RUNNER_TEMP}/copias/wasm-a"
+          printf '%s\n' "${EXPECTED}" | sha256sum --check --strict
+
+      # La atestación tiene que ser de deploy-testnet ejecutado desde main (--source-ref): una hecha
+      # desde otra rama no vale, aunque compile el mismo commit.
+      - name: Atestación de cada Wasm
+        if: needs.target.outputs.mode == 'manifest'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ needs.target.outputs.commit }}
+        run: |
+          cd "${RUNNER_TEMP}/copias/wasm-a"
+          for wasm in *.wasm; do
+            gh attestation verify "${wasm}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/deploy-testnet.yml" \
+              --source-digest "${COMMIT}" \
+              --source-ref refs/heads/main \
+              --deny-self-hosted-runners
+          done
