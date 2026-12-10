@@ -28,6 +28,15 @@ fun RaizErrorCode.textRes(): Int = when (this) {
     RaizErrorCode.NOT_FOUND -> R.string.error_not_found
     RaizErrorCode.UNKNOWN -> R.string.error_unknown
     RaizErrorCode.RATE_LIMITED -> R.string.error_rate_limited
+    RaizErrorCode.NOT_ELIGIBLE -> R.string.error_not_eligible
+    RaizErrorCode.TERRITORY_NOT_FOUND -> R.string.error_territory_not_found
+    RaizErrorCode.MERCHANT_NOT_FOUND -> R.string.error_merchant_not_found
+    RaizErrorCode.INVALID_AMOUNT -> R.string.error_invalid_amount
+    RaizErrorCode.INVALID_DURATION -> R.string.error_invalid_duration
+    RaizErrorCode.PROPOSAL_NOT_FOUND -> R.string.error_proposal_not_found
+    RaizErrorCode.PROPOSAL_NOT_PASSED -> R.string.error_proposal_not_passed
+    RaizErrorCode.REWARD_NOT_FOUND -> R.string.error_reward_not_found
+    RaizErrorCode.NO_TRUSTLINE -> R.string.error_no_trustline
 }
 
 /** El texto del código, para el estado de un ViewModel. */

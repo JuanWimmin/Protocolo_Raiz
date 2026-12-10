@@ -1,0 +1,360 @@
+{
+  "schema": "raiz-interface/1",
+  "contract": "yield_adapter",
+  "entries": [
+    {
+      "function_v0": {
+        "name": "__constructor",
+        "inputs": [
+          {
+            "name": "admin",
+            "type": "address"
+          },
+          {
+            "name": "pool",
+            "type": "address"
+          },
+          {
+            "name": "blend_pool",
+            "type": "address"
+          },
+          {
+            "name": "asset",
+            "type": "address"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "apy_hint",
+        "inputs": [],
+        "outputs": [
+          "u32"
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "claim_blnd",
+        "inputs": [
+          {
+            "name": "to",
+            "type": "address"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "i128",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "config",
+        "inputs": [],
+        "outputs": [
+          {
+            "udt": {
+              "name": "AdapterConfig"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "deposit",
+        "inputs": [
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          },
+          {
+            "name": "amount",
+            "type": "i128"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "i128",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "shares_of",
+        "inputs": [
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ],
+        "outputs": [
+          "i128"
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "total_shares",
+        "inputs": [],
+        "outputs": [
+          "i128"
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "upgrade",
+        "inputs": [
+          {
+            "name": "new_wasm_hash",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "value_of",
+        "inputs": [
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ],
+        "outputs": [
+          "i128"
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "version",
+        "inputs": [],
+        "outputs": [
+          "u32"
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "withdraw",
+        "inputs": [
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          },
+          {
+            "name": "shares",
+            "type": "i128"
+          },
+          {
+            "name": "to",
+            "type": "address"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "i128",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "Supplied",
+        "prefix_topics": [
+          "supply"
+        ],
+        "params": [
+          {
+            "name": "territory",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "topic_list"
+          },
+          {
+            "name": "amount",
+            "type": "i128",
+            "location": "data"
+          },
+          {
+            "name": "shares",
+            "type": "i128",
+            "location": "data"
+          }
+        ],
+        "data_format": "vec"
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "Upgraded",
+        "prefix_topics": [
+          "upgraded"
+        ],
+        "params": [
+          {
+            "name": "wasm_hash",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "Withdrawn",
+        "prefix_topics": [
+          "withdrw"
+        ],
+        "params": [
+          {
+            "name": "territory",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "topic_list"
+          },
+          {
+            "name": "shares",
+            "type": "i128",
+            "location": "data"
+          },
+          {
+            "name": "amount",
+            "type": "i128",
+            "location": "data"
+          }
+        ],
+        "data_format": "vec"
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "lib": "",
+        "name": "AdapterConfig",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "address"
+          },
+          {
+            "name": "asset",
+            "type": "address"
+          },
+          {
+            "name": "blend_pool",
+            "type": "address"
+          },
+          {
+            "name": "pool",
+            "type": "address"
+          }
+        ]
+      }
+    },
+    {
+      "udt_error_enum_v0": {
+        "lib": "",
+        "name": "Error",
+        "cases": [
+          {
+            "name": "InvalidAmount",
+            "value": 501
+          },
+          {
+            "name": "InsufficientShares",
+            "value": 502
+          },
+          {
+            "name": "NotAContract",
+            "value": 503
+          }
+        ]
+      }
+    }
+  ]
+}

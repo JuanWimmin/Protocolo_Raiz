@@ -1,0 +1,93 @@
+package com.raiz.app.data.chain
+
+import com.raiz.app.data.stellar.TxJournal
+import com.soneso.stellar.sdk.KeyPair
+import com.soneso.stellar.sdk.StrKey
+import com.soneso.stellar.sdk.Transaction
+import com.soneso.stellar.sdk.xdr.SCValXdr
+
+/**
+ * La única puerta de la app hacia los contratos de RAÍZ v2.
+ *
+ * Todo lo que la capa v2 manda a un contrato pasa por aquí como un [ContractCall] con sus
+ * argumentos ya en `SCVal` y en orden, construidos por la app: la red recibe exactamente eso, y un
+ * test sin red ve lo mismo con la puerta falsa (`FakeContractInvoker`, en los tests). La app no
+ * descarga el spec de ningún contrato para convertir argumentos.
+ *
+ * Tres operaciones y ninguna más:
+ * - [simulate]: simula la llamada sin firmar y devuelve su valor de retorno;
+ * - [submit]: la firma, la envía y espera su veredicto; confirmada, devuelve hash, ledger, valor de
+ *   retorno y los eventos de contrato de esa transacción;
+ * - [events]: lee los eventos de un contrato por temas en un rango de ledgers.
+ *
+ * Nunca lanza por un fallo de la red o del contrato: lo devuelve como [ChainResult.Failed], con el
+ * número de error del contrato si lo hay. Los textos de [ChainFailure] son diagnóstico, para el
+ * registro; a la pantalla llega un código.
+ */
+interface ContractInvoker {
+    suspend fun simulate(call: ContractCall): ChainResult<SCValXdr>
+
+    /**
+     * Firma con [signer] (la cuenta fuente de la transacción), envía y espera. [journal] recibe el
+     * hash en cuanto la transacción está firmada, antes de enviarla, y se cierra cuando hay
+     * veredicto; si no lo hay, la transacción queda [TxOutcome.Pending] y el diario abierto.
+     */
+    suspend fun submit(
+        call: ContractCall,
+        signer: TxSigner,
+        journal: TxJournal? = null,
+    ): ChainResult<TxOutcome<SubmittedCall>>
+
+    suspend fun events(query: EventQuery): ChainResult<EventSweep<ContractEvent>>
+}
+
+/**
+ * Una llamada a una función de contrato. Los nombres de [args] no viajan (la invocación solo lleva
+ * los valores, en orden): están para que los tests comparen cada argumento con la interfaz
+ * exportada del contrato.
+ */
+data class ContractCall(
+    val contractId: String,
+    val function: String,
+    val args: List<CallArg>,
+)
+
+data class CallArg(val name: String, val value: SCValXdr)
+
+/**
+ * Quien firma una transacción: una cuenta `G…`, que es la fuente de la transacción y paga la
+ * comisión. Para las funciones que piden la autorización de una dirección (`payer`, `resident`,
+ * `proposer`), esa dirección es la de esta cuenta.
+ *
+ * Una wallet passkey es un smart account `C…`: no firma la transacción, sino las entradas de
+ * autorización de su dirección (`SorobanAuthorizationEntry`) con la passkey, y la transacción la
+ * paga otra cuenta. Esa firma es de C2, no de esta capa. Hasta entonces las dos puertas, la real y
+ * la falsa de los tests, rechazan un firmante que no sea `G…` antes de construir nada
+ * ([unsupportedSigner]), y el cliente lo devuelve como `UNAUTHORIZED`.
+ */
+interface TxSigner {
+    val accountId: String
+
+    suspend fun sign(transaction: Transaction)
+}
+
+/**
+ * La precondición de [ContractInvoker.submit]: el fallo de autorización si [signer] no es una cuenta
+ * `G…` (ver [TxSigner]), o `null` si puede firmar. La comparten la puerta real y la falsa, para que
+ * un test con la falsa no acepte lo que la real rechaza.
+ */
+internal fun unsupportedSigner(signer: TxSigner): ChainFailure? =
+    if (StrKey.isValidEd25519PublicKey(signer.accountId)) {
+        null
+    } else {
+        ChainFailure.Host("Auth", "la cuenta que firma tiene que ser G…: ${signer.accountId}")
+    }
+
+/** Firmante con un par de claves en el teléfono (wallet de frase semilla). */
+class KeyPairSigner(private val keyPair: KeyPair) : TxSigner {
+    override val accountId: String = keyPair.getAccountId()
+
+    override suspend fun sign(transaction: Transaction) {
+        transaction.sign(keyPair)
+    }
+}

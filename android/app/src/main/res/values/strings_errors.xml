@@ -19,4 +19,18 @@
     <!-- También cuando la persona cancela la passkey. -->
     <string name="error_unknown">The operation was not completed.</string>
     <string name="error_rate_limited">Too many requests. Wait a moment and try again.</string>
+    <!-- Errores de los contratos v2: la tabla número de error → código está en
+         data/chain/ContractErrors.kt. -->
+    <!-- Governance 204: la credencial es posterior a la propuesta (vota en las siguientes). -->
+    <string name="error_not_eligible">You cannot vote on this proposal: your credential was issued after it was created.</string>
+    <string name="error_territory_not_found">This territory does not exist.</string>
+    <string name="error_merchant_not_found">This merchant is not registered.</string>
+    <string name="error_invalid_amount">The amount is not valid.</string>
+    <!-- Governance 206: los límites del contrato (MIN_DURATION_DAYS y MAX_DURATION_DAYS). -->
+    <string name="error_invalid_duration">The voting period must be between 3 and 14 days.</string>
+    <string name="error_proposal_not_found">This proposal does not exist.</string>
+    <string name="error_proposal_not_passed">This proposal has not been approved, so it cannot be executed.</string>
+    <string name="error_reward_not_found">This reward does not exist.</string>
+    <!-- Error 13 del contrato del activo (TrustlineMissingError). -->
+    <string name="error_no_trustline">One of the accounts cannot receive this asset yet: it needs a trustline.</string>
 </resources>

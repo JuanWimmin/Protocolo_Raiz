@@ -15,4 +15,13 @@
     <string name="error_not_found">No se encontraron los datos necesarios.</string>
     <string name="error_unknown">La operación no se completó.</string>
     <string name="error_rate_limited">Demasiadas solicitudes. Espera un momento y vuelve a intentarlo.</string>
+    <string name="error_not_eligible">No puedes votar en esta propuesta: tu credencial se emitió después de que se creó.</string>
+    <string name="error_territory_not_found">Este territorio no existe.</string>
+    <string name="error_merchant_not_found">Este comercio no está registrado.</string>
+    <string name="error_invalid_amount">El monto no es válido.</string>
+    <string name="error_invalid_duration">La votación tiene que durar entre 3 y 14 días.</string>
+    <string name="error_proposal_not_found">Esta propuesta no existe.</string>
+    <string name="error_proposal_not_passed">Esta propuesta no está aprobada, así que no se puede ejecutar.</string>
+    <string name="error_reward_not_found">Este premio no existe.</string>
+    <string name="error_no_trustline">Una de las cuentas aún no puede recibir este activo: le falta la línea de confianza.</string>
 </resources>
