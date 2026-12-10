@@ -1,2 +1,0 @@
-android/app/src/main/java/com/raiz/app/ui/wallet/WalletScreen.kt
-android/app/src/main/java/com/raiz/app/ui/wallet/WalletViewModel.kt

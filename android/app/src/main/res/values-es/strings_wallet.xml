@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Inicio (ui/wallet), en español: los textos que la app ya mostraba. -->
+<resources>
+    <string name="wallet_scan_invalid_qr">QR inválido: se esperaba una dirección Stellar (G… o C…) o una orden RAÍZ</string>
+    <string name="wallet_scan_prompt">Apunta al QR del comercio</string>
+    <string name="wallet_scan_and_pay">Escanear y pagar</string>
+
+    <!-- Las comillas conservan los dos espacios a cada lado del segundo punto medio. -->
+    <string name="wallet_pool_line">"Pool del barrio · %1$s  ·  Ver transparencia →"</string>
+    <string name="wallet_pool_connecting">Conectando…</string>
+    <string name="wallet_pool_balance">%1$s: %2$s</string>
+    <string name="wallet_pool_offline">Sin red</string>
+
+    <string name="wallet_deposit_button">Depositar · anchor de prueba</string>
+    <string name="wallet_deposit_in_transit">Tienes un depósito en camino · Terminar</string>
+    <string name="wallet_anchor_balance">USDC · anchor de prueba: %1$s</string>
+
+    <string name="wallet_setup_fund_title">Paso 1 · Activa tu cuenta</string>
+    <string name="wallet_setup_fund_body">Tu wallet aún no existe en Stellar. Friendbot la fondeará con XLM de testnet (gratis, solo demo).</string>
+    <string name="wallet_setup_fund_action">Fondear con friendbot</string>
+    <string name="wallet_setup_trustline_title">Paso 2 · Habilita USDC</string>
+    <string name="wallet_setup_trustline_body">Stellar pide un trustline al USDC antes de poder recibirlo. Tarda ~5 segundos.</string>
+    <string name="wallet_setup_trustline_action">Activar trustline</string>
+    <string name="wallet_setup_usdc_title">Paso 3 · Consigue USDC</string>
+    <string name="wallet_setup_usdc_body">Deposita con el anchor de prueba del SDF. El USDC llega a tu wallet listo para pagar.</string>
+    <string name="wallet_setup_usdc_deposit">Depositar (anchor de prueba)</string>
+    <string name="wallet_setup_usdc_faucet">USDC demo (Blend) · relayer</string>
+    <string name="wallet_setup_error_no_wallet">No hay wallet activa para firmar.</string>
+
+    <string name="wallet_error_title">Algo falló</string>
+</resources>

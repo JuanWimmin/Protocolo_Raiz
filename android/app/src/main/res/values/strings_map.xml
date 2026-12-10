@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mapa de comercios (ui/map). Claves: map_<parte>_<elemento>. -->
+<resources>
+    <!-- Mientras carga la lista de comercios. -->
+    <string name="map_loading">Looking for merchants…</string>
+    <!-- Píldora con cuántos comercios hay en el mapa. -->
+    <plurals name="map_merchant_count">
+        <item quantity="one">%1$d merchant</item>
+        <item quantity="other">%1$d merchants</item>
+    </plurals>
+
+    <!-- Hoja del comercio que se toca en el mapa. -->
+    <!-- Descripción del icono de comercio verificado, para lectores de pantalla. -->
+    <string name="map_sheet_verified">Verified</string>
+    <string name="map_sheet_info">RAÍZ merchant — accepts USDC payments with a 2% contribution to the community fund.</string>
+    <string name="map_sheet_pay_here">Pay here</string>
+</resources>

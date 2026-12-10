@@ -41,4 +41,10 @@
     <string name="common_tagline">You pay, the territory grows</string>
     <!-- Enlace o descripción de un enlace a Stellar Expert: el panel y el perfil. -->
     <string name="common_view_on_stellar_expert">View on Stellar Expert</string>
+
+    <!-- B2 -->
+    <!-- Rótulo del saldo de puntos (contrato Rewards) en Inicio y en el perfil. -->
+    <string name="common_points">Points</string>
+    <!-- Rótulo de lo que la persona lleva aportado al fondo del territorio, en Inicio. -->
+    <string name="common_territory_contribution">Territory contribution</string>
 </resources>

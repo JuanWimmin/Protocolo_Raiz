@@ -42,6 +42,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -54,10 +56,12 @@ import com.mapbox.maps.extension.compose.annotation.generated.CircleAnnotation
 import com.mapbox.maps.plugin.locationcomponent.createDefault2DPuck
 import com.mapbox.maps.plugin.locationcomponent.location
 import com.mapbox.maps.plugin.viewport.data.FollowPuckViewportStateOptions
+import com.raiz.app.R
 import com.raiz.app.data.model.Merchant
 import com.raiz.app.data.model.UserRole
 import com.raiz.app.ui.components.RaizBottomNav
 import com.raiz.app.ui.components.RaizDestination
+import com.raiz.app.ui.i18n.textRes
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizWhite
@@ -237,7 +241,7 @@ fun BarrioMapScreen(
                     )
                     Spacer(modifier = Modifier.size(10.dp))
                     Text(
-                        "Buscando comercios…",
+                        stringResource(R.string.map_loading),
                         style = MaterialTheme.typography.bodyMedium,
                         color = RaizBlack,
                     )
@@ -262,7 +266,11 @@ fun BarrioMapScreen(
                     )
                     Spacer(modifier = Modifier.size(6.dp))
                     Text(
-                        "${state.merchants.size} comercios",
+                        pluralStringResource(
+                            R.plurals.map_merchant_count,
+                            state.merchants.size,
+                            state.merchants.size,
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = RaizWhite,
                     )
@@ -321,18 +329,22 @@ private fun MerchantSheet(
                     color = RaizBlack,
                 )
                 Text(
-                    merchant.category.label,
+                    stringResource(merchant.category.textRes()),
                     style = MaterialTheme.typography.bodyMedium,
                     color = RaizBlack.copy(alpha = 0.6f),
                 )
             }
             if (merchant.verified) {
-                Icon(Icons.Outlined.Verified, contentDescription = "Verificado", tint = RaizGreen)
+                Icon(
+                    Icons.Outlined.Verified,
+                    contentDescription = stringResource(R.string.map_sheet_verified),
+                    tint = RaizGreen,
+                )
             }
         }
 
         Text(
-            text = "Comercio RAÍZ — aceptan pago en USDC con Tip Barrio del 2% que va al fondo comunitario.",
+            text = stringResource(R.string.map_sheet_info),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.7f),
         )
@@ -350,7 +362,7 @@ private fun MerchantSheet(
         ) {
             Icon(Icons.Outlined.QrCodeScanner, contentDescription = null)
             Spacer(modifier = Modifier.size(10.dp))
-            Text("Pagar aquí", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.map_sheet_pay_here), style = MaterialTheme.typography.labelLarge)
         }
 
         Spacer(modifier = Modifier.height(8.dp))

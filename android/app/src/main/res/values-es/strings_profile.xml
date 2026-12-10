@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Perfil (ui/profile), en español: los textos que la app ya mostraba. -->
+<resources>
+    <string name="profile_tab_history">Historial</string>
+    <string name="profile_tab_qr">Mi QR</string>
+    <string name="profile_tab_settings">Configuración</string>
+
+    <string name="profile_header_title">Mi wallet</string>
+    <string name="profile_header_address_copied">Dirección copiada</string>
+    <string name="profile_header_copy_address">Copiar dirección</string>
+    <string name="profile_header_view_address">Ver en Stellar Expert</string>
+    <!-- Los mismos textos que UserRole.label. -->
+    <string name="profile_role_tourist">Turista</string>
+    <string name="profile_role_resident">Residente del barrio</string>
+    <string name="profile_role_merchant">Comerciante</string>
+
+    <string name="profile_balance_usdc">Saldo</string>
+
+    <string name="profile_history_error">No pudimos cargar el historial.\n%1$s</string>
+    <string name="profile_history_empty">Aún no tienes pagos. Escanea un QR para empezar.</string>
+    <string name="profile_history_sent">Enviado</string>
+    <string name="profile_history_received">Recibido</string>
+    <string name="profile_history_view_tx">Ver transacción en Stellar Expert</string>
+
+    <string name="profile_qr_hint">Comparte este QR para recibir pagos en USDC</string>
+
+    <string name="profile_settings_become_merchant">Registrarme como comerciante</string>
+    <string name="profile_settings_logout">Cerrar sesión y salir</string>
+    <string name="profile_settings_delete_account">Eliminar cuenta</string>
+
+    <string name="profile_delete_title">Borrar acceso en este dispositivo</string>
+    <!-- Tal como lo mostraba la app, también "configuracion" y "contrasenas" sin tilde. -->
+    <string name="profile_delete_message">Tu cuenta vive en la blockchain y NO se borra; esto solo borra el acceso desde este dispositivo.\n\nPara recuperarla necesitarás tu passkey (sincronizada en Google Password Manager) o tu frase semilla BIP-39.\n\nSi usas passkey, elimínala también desde la configuracion de contrasenas de Google si no quieres que aparezca en otros dispositivos.</string>
+    <string name="profile_delete_confirm">Eliminar acceso</string>
+    <string name="profile_delete_cancel">Cancelar</string>
+
+    <string name="profile_deposit_title">Tienes un depósito en camino</string>
+    <string name="profile_deposit_message">Hay USDC que aún no llegó a tu wallet. Si sales ahora se queda guardado en este teléfono hasta que vuelvas a entrar con la misma passkey.</string>
+    <string name="profile_deposit_finish">Terminar depósito</string>
+    <string name="profile_deposit_logout">Salir de todos modos</string>
+
+    <string name="profile_demo_title">Modo demo · ver como…</string>
+    <string name="profile_demo_message">Cambia de rol para mostrar las diferentes vistas al jurado — la nav inferior se adapta en tiempo real.</string>
+    <string name="profile_demo_tourist">Turista</string>
+    <string name="profile_demo_resident">Residente</string>
+    <string name="profile_demo_merchant">Comerciante</string>
+
+    <string name="profile_security_title">Bloqueo biométrico</string>
+    <string name="profile_security_available">Pide huella, rostro o PIN del dispositivo al abrir la app.</string>
+    <string name="profile_security_unavailable">Configura un bloqueo de pantalla en tu teléfono para activarlo.</string>
+</resources>

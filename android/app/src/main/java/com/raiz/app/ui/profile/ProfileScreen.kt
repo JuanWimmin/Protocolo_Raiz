@@ -1,6 +1,7 @@
 package com.raiz.app.ui.profile
 
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -63,13 +65,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.ButtonDefaults
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.raiz.app.R
 import com.raiz.app.data.model.PaymentRecord
 import com.raiz.app.ui.util.StellarExpert
 import com.raiz.app.data.model.UserRole
-import com.raiz.app.data.model.formatUsdc
 import com.raiz.app.ui.components.QrCard
 import com.raiz.app.ui.components.RaizBottomNav
 import com.raiz.app.ui.components.RaizDestination
+import com.raiz.app.ui.i18n.resolve
+import com.raiz.app.ui.i18n.usdcText
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizError
 import com.raiz.app.ui.theme.RaizGreen
@@ -85,10 +89,10 @@ import com.raiz.app.ui.theme.RaizYellow
  *   CONFIGURACION → seguridad (biométrico), logout,
  *                  DemoRoleSwitch (solo si isDemoMode)
  */
-private enum class ProfileTab(val label: String) {
-    HISTORIAL("Historial"),
-    QR("Mi QR"),
-    CONFIGURACION("Configuración"),
+private enum class ProfileTab(@StringRes val labelRes: Int) {
+    HISTORIAL(R.string.profile_tab_history),
+    QR(R.string.profile_tab_qr),
+    CONFIGURACION(R.string.profile_tab_settings),
 }
 
 /**
@@ -209,6 +213,7 @@ fun ProfileScreen(
 private fun Header(publicKey: String, role: UserRole) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    val copiedText = stringResource(R.string.profile_header_address_copied)
 
     Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -228,7 +233,7 @@ private fun Header(publicKey: String, role: UserRole) {
             Spacer(modifier = Modifier.size(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Mi wallet",
+                    text = stringResource(R.string.profile_header_title),
                     style = MaterialTheme.typography.bodyMedium,
                     color = RaizBlack.copy(alpha = 0.6f),
                 )
@@ -240,11 +245,11 @@ private fun Header(publicKey: String, role: UserRole) {
             }
             IconButton(onClick = {
                 clipboard.setText(AnnotatedString(publicKey))
-                Toast.makeText(context, "Dirección copiada", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, copiedText, Toast.LENGTH_SHORT).show()
             }) {
                 Icon(
                     imageVector = Icons.Outlined.ContentCopy,
-                    contentDescription = "Copiar dirección",
+                    contentDescription = stringResource(R.string.profile_header_copy_address),
                     tint = RaizBlack,
                 )
             }
@@ -254,7 +259,7 @@ private fun Header(publicKey: String, role: UserRole) {
             }) {
                 Icon(
                     imageVector = Icons.Outlined.OpenInNew,
-                    contentDescription = "Ver en Stellar Expert",
+                    contentDescription = stringResource(R.string.profile_header_view_address),
                     tint = RaizGreen,
                 )
             }
@@ -274,7 +279,7 @@ private fun RoleChip(role: UserRole) {
     AssistChip(
         onClick = { /* informativo */ },
         label = {
-            Text(role.label, color = RaizBlack, style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(role.textRes()), color = RaizBlack, style = MaterialTheme.typography.labelLarge)
         },
         colors = AssistChipDefaults.assistChipColors(
             containerColor = color.copy(alpha = 0.18f),
@@ -296,8 +301,8 @@ private fun BalancesRow(usdcStroops: Long, points: Long) {
             .padding(horizontal = 20.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        BalanceTile("Saldo", usdcStroops.formatUsdc(), RaizGreen, Modifier.weight(1f))
-        BalanceTile("Puntos", points.toString(), RaizPurple, Modifier.weight(1f))
+        BalanceTile(stringResource(R.string.profile_balance_usdc), usdcText(usdcStroops), RaizGreen, Modifier.weight(1f))
+        BalanceTile(stringResource(R.string.common_points), points.toString(), RaizPurple, Modifier.weight(1f))
     }
 }
 
@@ -362,7 +367,7 @@ private fun TabBar(selected: ProfileTab, role: UserRole, onSelect: (ProfileTab) 
                 selectedContentColor = RaizBlack,
                 unselectedContentColor = RaizBlack.copy(alpha = 0.5f),
                 text = {
-                    Text(t.label, style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(t.labelRes), style = MaterialTheme.typography.labelLarge)
                 },
             )
         }
@@ -378,10 +383,10 @@ private fun HistoryTab(state: ProfileUiState) {
     when {
         state.historyLoading -> CenteredSpinner()
         state.historyError != null -> CenteredText(
-            "No pudimos cargar el historial.\n${state.historyError}",
+            stringResource(R.string.profile_history_error, state.historyError.resolve()),
         )
         state.history.isEmpty() -> CenteredText(
-            "Aún no tienes pagos. Escanea un QR para empezar.",
+            stringResource(R.string.profile_history_empty),
         )
         else -> LazyColumn(
             modifier = Modifier
@@ -404,7 +409,9 @@ private fun PaymentRow(payment: PaymentRecord) {
     val context = LocalContext.current
     val accent = if (payment.isOutgoing) RaizBlack else RaizGreen
     val arrow = if (payment.isOutgoing) Icons.Outlined.ArrowUpward else Icons.Outlined.ArrowDownward
-    val direction = if (payment.isOutgoing) "Enviado" else "Recibido"
+    val direction = stringResource(
+        if (payment.isOutgoing) R.string.profile_history_sent else R.string.profile_history_received,
+    )
     val counterparty = if (payment.isOutgoing) payment.to else payment.from
     val signo = if (payment.isOutgoing) "−" else "+"
 
@@ -447,7 +454,7 @@ private fun PaymentRow(payment: PaymentRecord) {
             )
         }
         Text(
-            "$signo${payment.amountStroops.formatUsdc()}",
+            "$signo${usdcText(payment.amountStroops)}",
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
             color = accent,
         )
@@ -456,7 +463,7 @@ private fun PaymentRow(payment: PaymentRecord) {
             Spacer(modifier = Modifier.size(6.dp))
             Icon(
                 imageVector = Icons.Outlined.OpenInNew,
-                contentDescription = "Ver transacción en Stellar Expert",
+                contentDescription = stringResource(R.string.profile_history_view_tx),
                 tint = RaizPurple.copy(alpha = 0.55f),
                 modifier = Modifier.size(15.dp),
             )
@@ -479,7 +486,7 @@ private fun QrTab(publicKey: String) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = "Comparte este QR para recibir pagos en USDC",
+            text = stringResource(R.string.profile_qr_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.7f),
         )
@@ -546,7 +553,7 @@ private fun ConfigTab(
                     contentColor = RaizGreen,
                 ),
             ) {
-                Text("Registrarme como comerciante", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.profile_settings_become_merchant), style = MaterialTheme.typography.labelLarge)
             }
         }
 
@@ -566,7 +573,7 @@ private fun ConfigTab(
             onClick = salir,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Cerrar sesión y salir", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.profile_settings_logout), style = MaterialTheme.typography.labelLarge)
         }
 
         // Eliminar cuenta — muestra un diálogo de advertencia antes de actuar.
@@ -578,7 +585,7 @@ private fun ConfigTab(
                 contentColor = RaizError,
             ),
         ) {
-            Text("Eliminar cuenta", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.profile_settings_delete_account), style = MaterialTheme.typography.labelLarge)
         }
     }
 
@@ -588,18 +595,13 @@ private fun ConfigTab(
             onDismissRequest = { mostrarDialogoEliminar = false },
             title = {
                 Text(
-                    text = "Borrar acceso en este dispositivo",
+                    text = stringResource(R.string.profile_delete_title),
                     style = MaterialTheme.typography.titleMedium,
                 )
             },
             text = {
                 Text(
-                    text = "Tu cuenta vive en la blockchain y NO se borra; esto solo borra " +
-                        "el acceso desde este dispositivo.\n\n" +
-                        "Para recuperarla necesitarás tu passkey (sincronizada en Google " +
-                        "Password Manager) o tu frase semilla BIP-39.\n\n" +
-                        "Si usas passkey, elimínala también desde la configuracion de " +
-                        "contrasenas de Google si no quieres que aparezca en otros dispositivos.",
+                    text = stringResource(R.string.profile_delete_message),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
@@ -611,7 +613,7 @@ private fun ConfigTab(
                     },
                 ) {
                     Text(
-                        text = "Eliminar acceso",
+                        text = stringResource(R.string.profile_delete_confirm),
                         color = RaizError,
                         style = MaterialTheme.typography.labelLarge,
                     )
@@ -620,7 +622,7 @@ private fun ConfigTab(
             dismissButton = {
                 TextButton(onClick = { mostrarDialogoEliminar = false }) {
                     Text(
-                        text = "Cancelar",
+                        text = stringResource(R.string.profile_delete_cancel),
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
@@ -635,14 +637,13 @@ private fun ConfigTab(
             onDismissRequest = { mostrarDialogoDeposito = false },
             title = {
                 Text(
-                    text = "Tienes un depósito en camino",
+                    text = stringResource(R.string.profile_deposit_title),
                     style = MaterialTheme.typography.titleMedium,
                 )
             },
             text = {
                 Text(
-                    text = "Hay USDC que aún no llegó a tu wallet. Si sales ahora se queda guardado " +
-                        "en este teléfono hasta que vuelvas a entrar con la misma passkey.",
+                    text = stringResource(R.string.profile_deposit_message),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
@@ -654,7 +655,7 @@ private fun ConfigTab(
                     },
                 ) {
                     Text(
-                        text = "Terminar depósito",
+                        text = stringResource(R.string.profile_deposit_finish),
                         color = RaizGreen,
                         style = MaterialTheme.typography.labelLarge,
                     )
@@ -668,7 +669,7 @@ private fun ConfigTab(
                     },
                 ) {
                     Text(
-                        text = "Salir de todos modos",
+                        text = stringResource(R.string.profile_deposit_logout),
                         color = RaizError,
                         style = MaterialTheme.typography.labelLarge,
                     )
@@ -689,28 +690,28 @@ private fun DemoRoleSwitch(current: UserRole, onSelect: (UserRole?) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = "Modo demo · ver como…",
+            text = stringResource(R.string.profile_demo_title),
             style = MaterialTheme.typography.labelLarge,
             color = RaizBlack,
         )
         Text(
-            text = "Cambia de rol para mostrar las diferentes vistas al jurado — la nav inferior se adapta en tiempo real.",
+            text = stringResource(R.string.profile_demo_message),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.6f),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DemoChip(
-                label = "Turista",
+                label = stringResource(R.string.profile_demo_tourist),
                 selected = current == UserRole.TOURIST,
                 onClick = { onSelect(null) },
             )
             DemoChip(
-                label = "Residente",
+                label = stringResource(R.string.profile_demo_resident),
                 selected = current == UserRole.RESIDENT,
                 onClick = { onSelect(UserRole.RESIDENT) },
             )
             DemoChip(
-                label = "Comerciante",
+                label = stringResource(R.string.profile_demo_merchant),
                 selected = current == UserRole.MERCHANT,
                 onClick = { onSelect(UserRole.MERCHANT) },
             )
@@ -749,16 +750,14 @@ private fun SecuritySettingsCard(
         Spacer(modifier = Modifier.size(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Bloqueo biométrico",
+                text = stringResource(R.string.profile_security_title),
                 style = MaterialTheme.typography.labelLarge,
                 color = RaizBlack,
             )
             Text(
-                text = if (available) {
-                    "Pide huella, rostro o PIN del dispositivo al abrir la app."
-                } else {
-                    "Configura un bloqueo de pantalla en tu teléfono para activarlo."
-                },
+                text = stringResource(
+                    if (available) R.string.profile_security_available else R.string.profile_security_unavailable,
+                ),
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
                 color = RaizBlack.copy(alpha = 0.6f),
             )

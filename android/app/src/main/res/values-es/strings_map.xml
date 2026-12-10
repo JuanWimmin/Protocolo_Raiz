@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mapa de comercios (ui/map), en español: los textos que la app ya mostraba. -->
+<resources>
+    <string name="map_loading">Buscando comercios…</string>
+    <!-- one corrige el singular: antes "1 comercios". -->
+    <plurals name="map_merchant_count">
+        <item quantity="one">%1$d comercio</item>
+        <item quantity="many">%1$d comercios</item>
+        <item quantity="other">%1$d comercios</item>
+    </plurals>
+
+    <string name="map_sheet_verified">Verificado</string>
+    <string name="map_sheet_info">Comercio RAÍZ — aceptan pago en USDC con Tip Barrio del 2% que va al fondo comunitario.</string>
+    <string name="map_sheet_pay_here">Pagar aquí</string>
+</resources>

@@ -19,11 +19,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.raiz.app.data.model.formatUsdc
+import com.raiz.app.R
+import com.raiz.app.ui.i18n.usdcText
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGrayLight
 import com.raiz.app.ui.theme.RaizTheme
@@ -32,8 +34,8 @@ import com.raiz.app.ui.theme.RaizWhite
 
 /**
  * Card negro con el balance USDC del turista. Pieza visual central de
- * WalletScreen. El monto se formatea como "5.000 USDC" (3 decimales sin
- * ceros sobrantes).
+ * WalletScreen. El monto sale de `usdcText`: hasta 3 decimales, sin ceros
+ * sobrantes y con los separadores del idioma ("5 USDC", "4,5 USDC").
  *
  * Diseño aprobado: fondo `RaizBlack`, texto blanco, acento amarillo en el
  * ícono de wallet.
@@ -63,13 +65,13 @@ fun BalanceCard(
             tint = RaizGreen,
         )
         Text(
-            text = "Tu saldo",
+            text = stringResource(R.string.components_balance_title),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizGrayLight,
         )
         // Balance grande
         Text(
-            text = balanceStroops.formatUsdc(),
+            text = usdcText(balanceStroops),
             style = MaterialTheme.typography.displayLarge.copy(
                 fontSize = 44.sp,
                 lineHeight = 48.sp,
@@ -92,7 +94,7 @@ fun BalanceCard(
             )
             Icon(
                 imageVector = Icons.Outlined.OpenInNew,
-                contentDescription = "Ver dirección en Stellar Expert",
+                contentDescription = stringResource(R.string.components_balance_view_address),
                 tint = RaizGrayLight.copy(alpha = 0.7f),
                 modifier = Modifier.size(14.dp),
             )

@@ -3,18 +3,20 @@ package com.raiz.app.ui.wallet
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.raiz.app.R
 import com.raiz.app.data.model.PassportData
 import com.raiz.app.data.model.PassportLevel
 import com.raiz.app.data.model.RaizConstants
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.WalletState
-import com.raiz.app.data.model.formatUsdc
 import com.raiz.app.data.relayer.RelayerClient
 import com.raiz.app.data.stellar.DeploymentsLoader
 import com.raiz.app.data.stellar.DepositAccountManager
 import com.raiz.app.data.stellar.HorizonStream
 import com.raiz.app.data.stellar.SorobanClient
 import com.raiz.app.data.stellar.WalletManager
+import com.raiz.app.ui.i18n.UiText
+import com.raiz.app.ui.i18n.toUiText
 import com.soneso.stellar.sdk.KeyPair
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +27,27 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
+
+/**
+ * Nombres propios de los territorios sembrados en testnet (`scripts/seed_testnet.sh`); [CENTRO] es
+ * el nombre corto con el que Inicio rotula el saldo del fondo. Son datos de demostración, no textos
+ * de la interfaz: se muestran tal cual en los dos idiomas (excepciones `const` en
+ * `android/i18n-exceptions.txt`).
+ */
+private object WalletTerritoryNames {
+    const val CENTRO = "Centro"
+    const val CENTRO_HISTORICO = "Centro Histórico"
+    const val BARRIO_NORTE = "Barrio Norte"
+    const val COSTA_VIEJA = "Costa Vieja"
+}
+
+/**
+ * Lugar y año de la edición que muestra el RAÍZ Passport. Es un dato de demostración, igual en los
+ * dos idiomas (excepción `const` en `android/i18n-exceptions.txt`).
+ */
+private object PassportDemoData {
+    const val LOCATION = "Colombia 2026"
+}
 
 /**
  * Estado del onboarding on-chain del wallet activo. Una wallet recién creada
@@ -43,11 +66,13 @@ sealed interface WalletUiState {
     data object Loading : WalletUiState
     data class Ready(
         val wallet: WalletState,
-        val poolBalanceLabel: String,
+        /** Estado del fondo del barrio: conectando, su saldo o sin red. */
+        val poolBalanceLabel: UiText,
         val passport: PassportData? = null,
         val setupStep: AccountSetupStep = AccountSetupStep.DONE,
         val setupInProgress: Boolean = false,
-        val setupError: String? = null,
+        /** Texto del último fallo del alta on-chain; el detalle va al registro. */
+        val setupError: UiText? = null,
         /** false si falta `raiz.relayer.url` en local.properties. */
         val relayerConfigured: Boolean = true,
         /**
@@ -74,7 +99,7 @@ sealed interface WalletUiState {
          */
         val depositInTransit: Boolean = false,
     ) : WalletUiState
-    data class Error(val message: String) : WalletUiState
+    data class Error(val message: UiText) : WalletUiState
 }
 
 @HiltViewModel
@@ -94,7 +119,7 @@ class WalletViewModel @Inject constructor(
             // Arranca con `points = 0` hasta que getPoints responda; las
             // demás propiedades del wallet vienen del mock por ahora.
             wallet = walletManager.mockWallet().copy(points = 0L),
-            poolBalanceLabel = "Conectando…",
+            poolBalanceLabel = UiText.Resource(R.string.wallet_pool_connecting),
             relayerConfigured = relayerClient.isConfigured(),
         ),
     )
@@ -174,14 +199,10 @@ class WalletViewModel @Inject constructor(
         }
     }
 
-    /** Step 2: activar trustline USDC. */
+    /** Step 2: activar trustline USDC. Sin wallet activa que firme, la acción no devuelve resultado. */
     fun activateUsdcTrustline() {
         runSetupAction { signer, _ ->
-            if (signer == null) return@runSetupAction RaizResult.Error(
-                com.raiz.app.data.model.RaizErrorCode.UNKNOWN,
-                "No hay wallet activa para firmar.",
-            )
-            horizonStream.enableUsdcTrustline(signer)
+            signer?.let { horizonStream.enableUsdcTrustline(it) }
         }
     }
 
@@ -201,7 +222,7 @@ class WalletViewModel @Inject constructor(
                 _state.update { current ->
                     if (current is WalletUiState.Ready) current.copy(
                         setupInProgress = false,
-                        setupError = "Relayer no configurado (raiz.relayer.url en local.properties)",
+                        setupError = UiText.Resource(R.string.common_relayer_missing),
                     ) else current
                 }
                 return@launch
@@ -242,9 +263,10 @@ class WalletViewModel @Inject constructor(
     /**
      * Plantilla para las acciones de onboarding que necesitan signer + accountId
      * y comparten el mismo ciclo de estado (in_progress → ok/err → re-check step).
+     * La acción devuelve null cuando no hay wallet activa para firmar.
      */
     private fun runSetupAction(
-        action: suspend (signer: KeyPair?, accountId: String) -> RaizResult<Unit>,
+        action: suspend (signer: KeyPair?, accountId: String) -> RaizResult<Unit>?,
     ) {
         viewModelScope.launch {
             val accountId = walletManager.currentAccountId() ?: return@launch
@@ -263,7 +285,8 @@ class WalletViewModel @Inject constructor(
         }
     }
 
-    private fun finishSetupAction(result: RaizResult<Unit>) {
+    /** Cierra una acción de onboarding; [result] null: no había wallet activa para firmar. */
+    private fun finishSetupAction(result: RaizResult<Unit>?) {
         when (result) {
             is RaizResult.Success -> {
                 _state.update { current ->
@@ -282,11 +305,22 @@ class WalletViewModel @Inject constructor(
                     refreshSetupStep()
                 }
             }
-            is RaizResult.Error -> _state.update { current ->
-                if (current is WalletUiState.Ready)
-                    current.copy(setupInProgress = false, setupError = result.message)
-                else current
+            is RaizResult.Error -> {
+                Log.e(TAG, "Alta on-chain falló: ${result.code} — ${result.message}")
+                failSetupAction(result.code.toUiText())
             }
+            null -> {
+                Log.w(TAG, "Alta on-chain sin wallet activa para firmar")
+                failSetupAction(UiText.Resource(R.string.wallet_setup_error_no_wallet))
+            }
+        }
+    }
+
+    private fun failSetupAction(error: UiText) {
+        _state.update { current ->
+            if (current is WalletUiState.Ready)
+                current.copy(setupInProgress = false, setupError = error)
+            else current
         }
     }
 
@@ -302,7 +336,7 @@ class WalletViewModel @Inject constructor(
         val accountId = walletManager.currentAccountId() ?: return
         when (val r = sorobanClient.usdcBalanceOfContract(accountId)) {
             is RaizResult.Success -> {
-                Log.i(TAG, "Saldo SAC post-faucet: ${r.data} stroops (${r.data.formatUsdc()})")
+                Log.i(TAG, "Saldo SAC post-faucet: ${r.data} stroops")
                 _state.update { current ->
                     if (current is WalletUiState.Ready)
                         current.copy(wallet = current.wallet.copy(usdcBalanceStroops = r.data))
@@ -334,7 +368,7 @@ class WalletViewModel @Inject constructor(
                 Log.i(TAG, "Balance SAC para smart account $accountId")
                 when (val r = sorobanClient.usdcBalanceOfContract(accountId)) {
                     is RaizResult.Success -> {
-                        Log.i(TAG, "Balance SAC: ${r.data} stroops (${r.data.formatUsdc()})")
+                        Log.i(TAG, "Balance SAC: ${r.data} stroops")
                         _state.update { current ->
                             if (current is WalletUiState.Ready)
                                 current.copy(wallet = current.wallet.copy(usdcBalanceStroops = r.data))
@@ -350,7 +384,7 @@ class WalletViewModel @Inject constructor(
             // Rama clásica: SSE de Horizon para actualizaciones en tiempo real.
             Log.i(TAG, "Suscribiéndome al balance USDC de $accountId")
             horizonStream.usdcBalanceFlow(accountId).collect { stroops ->
-                Log.i(TAG, "Balance USDC actualizado: $stroops stroops (${stroops.formatUsdc()})")
+                Log.i(TAG, "Balance USDC actualizado: $stroops stroops")
                 _state.update { current ->
                     if (current is WalletUiState.Ready) {
                         current.copy(wallet = current.wallet.copy(usdcBalanceStroops = stroops))
@@ -429,10 +463,14 @@ class WalletViewModel @Inject constructor(
             val result = sorobanClient.getPoolBalance(BARRIO_CENTRO_ID)
             when (result) {
                 is RaizResult.Success -> {
-                    Log.i(TAG, "Pool balance Centro: ${result.data} stroops (${result.data.formatUsdc()})")
+                    Log.i(TAG, "Pool balance Centro: ${result.data} stroops")
+                    val label = UiText.Resource(
+                        R.string.wallet_pool_balance,
+                        listOf(WalletTerritoryNames.CENTRO, UiText.Usdc(result.data)),
+                    )
                     _state.update { current ->
                         if (current is WalletUiState.Ready) {
-                            current.copy(poolBalanceLabel = "Centro: ${result.data.formatUsdc()}")
+                            current.copy(poolBalanceLabel = label)
                         } else current
                     }
                 }
@@ -440,7 +478,7 @@ class WalletViewModel @Inject constructor(
                     Log.e(TAG, "getPoolBalance falló: ${result.code} — ${result.message}")
                     _state.update { current ->
                         if (current is WalletUiState.Ready) {
-                            current.copy(poolBalanceLabel = "Sin red")
+                            current.copy(poolBalanceLabel = UiText.Resource(R.string.wallet_pool_offline))
                         } else current
                     }
                 }
@@ -526,8 +564,9 @@ class WalletViewModel @Inject constructor(
 
             val nivel = PassportLevel.fromPoints(points)
             val passport = PassportData(
-                nombre = "Viajer@ ${accountId.takeLast(4)}",
-                ubicacion = "Colombia 2026",
+                // Solo la seña de la cuenta: PassportCard le antepone "Viajer@" en el idioma de la app.
+                nombre = accountId.takeLast(4),
+                ubicacion = PassportDemoData.LOCATION,
                 nivel = nivel,
                 points = points,
                 ptsParaSiguienteNivel = nivel.ptsToNext(points),
@@ -535,7 +574,7 @@ class WalletViewModel @Inject constructor(
                 transaccionesLocales = txsLocales.size,
                 barriosVisitados = barriosVisitados,
             )
-            Log.i(TAG, "Passport: pts=$points · aportado=${aportadoStroops.formatUsdc()} tx=${txsLocales.size} barrios=${barriosVisitados.size}")
+            Log.i(TAG, "Passport: pts=$points · aportado=$aportadoStroops stroops tx=${txsLocales.size} barrios=${barriosVisitados.size}")
             _state.update { current ->
                 if (current is WalletUiState.Ready) current.copy(passport = passport) else current
             }
@@ -569,9 +608,9 @@ class WalletViewModel @Inject constructor(
         const val AUTO_REFRESH_INTERVAL_MS = 20_000L
         const val BARRIO_CENTRO_ID = "ce47120000000000000000000000000000000000000000000000000000000001"
         val BARRIOS: LinkedHashMap<String, String> = linkedMapOf(
-            BARRIO_CENTRO_ID to "Centro Histórico",
-            "bba17e0000000000000000000000000000000000000000000000000000000002" to "Barrio Norte",
-            "c057a9000000000000000000000000000000000000000000000000000000000a" to "Costa Vieja",
+            BARRIO_CENTRO_ID to WalletTerritoryNames.CENTRO_HISTORICO,
+            "bba17e0000000000000000000000000000000000000000000000000000000002" to WalletTerritoryNames.BARRIO_NORTE,
+            "c057a9000000000000000000000000000000000000000000000000000000000a" to WalletTerritoryNames.COSTA_VIEJA,
         )
     }
 }

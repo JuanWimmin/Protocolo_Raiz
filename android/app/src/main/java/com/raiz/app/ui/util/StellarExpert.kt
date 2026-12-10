@@ -21,12 +21,18 @@ object StellarExpert {
     /** Base URL del explorador de testnet. */
     const val BASE = "https://stellar.expert/explorer/testnet"
 
+    // Segmentos de las rutas del explorador: forman URL, no son texto de la interfaz
+    // (excepciones `const` en android/i18n-exceptions.txt).
+    private const val TX_PATH = "tx"
+    private const val CONTRACT_PATH = "contract"
+    private const val ACCOUNT_PATH = "account"
+
     /**
      * URL de una transacción Stellar por su hash.
      * El hash debe ser un txHash de Horizon (64 hex chars).
      * Los txHash de contratos Soroban calculados on-chain no son buscables aquí.
      */
-    fun txUrl(hash: String): String = "$BASE/tx/$hash"
+    fun txUrl(hash: String): String = "$BASE/$TX_PATH/$hash"
 
     /**
      * URL de una cuenta o contrato según el prefijo de la dirección:
@@ -34,14 +40,14 @@ object StellarExpert {
      *   - G… → ruta `/account/` (cuenta clásica Ed25519)
      */
     fun addressUrl(addr: String): String =
-        "$BASE/${if (addr.startsWith("C")) "contract" else "account"}/$addr"
+        "$BASE/${if (addr.startsWith("C")) CONTRACT_PATH else ACCOUNT_PATH}/$addr"
 
     /**
      * URL explícita de un contrato Soroban (C…).
      * Alias semántico de [addressUrl] para los puntos del código donde sabemos
      * que la dirección es un contrato, no una cuenta clásica.
      */
-    fun contractUrl(c: String): String = "$BASE/contract/$c"
+    fun contractUrl(c: String): String = "$BASE/$CONTRACT_PATH/$c"
 
     /**
      * Lanza un Intent VIEW hacia la URL indicada usando el navegador del sistema.

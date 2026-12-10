@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Componentes que comparten varias pantallas (ui/components): la tarjeta del saldo, el RAÍZ
+     Passport, la tarjeta del QR y la barra de navegación inferior. Claves:
+     components_<componente>_<elemento>. -->
+<resources>
+    <!-- Tarjeta del saldo (BalanceCard). -->
+    <string name="components_balance_title">Your balance</string>
+    <!-- Descripción del icono que abre la dirección, para lectores de pantalla. -->
+    <string name="components_balance_view_address">View address on Stellar Expert</string>
+
+    <!-- RAÍZ Passport (PassportCard). -->
+    <string name="components_passport_title">RAÍZ Passport</string>
+    <!-- %1$s: los cuatro últimos caracteres de la dirección de la wallet. -->
+    <string name="components_passport_name">Traveler %1$s</string>
+    <!-- %1$s: el lugar y el año de la edición, un dato que se muestra tal cual. -->
+    <string name="components_passport_subtitle">Responsible traveler · %1$s</string>
+    <!-- Saldo de puntos del contrato Rewards. -->
+    <plurals name="components_passport_points">
+        <item quantity="one">%1$,d pt</item>
+        <item quantity="other">%1$,d pts</item>
+    </plurals>
+    <!-- %1$,d: los puntos que faltan; %2$s: el siguiente nivel (components_passport_level_…). -->
+    <plurals name="components_passport_points_to_next">
+        <item quantity="one">%1$,d pt to %2$s</item>
+        <item quantity="other">%1$,d pts to %2$s</item>
+    </plurals>
+    <!-- %1$s: el nivel (components_passport_level_…). -->
+    <string name="components_passport_level">Level %1$s</string>
+    <!-- Niveles del passport (PassportLevel, ui/components/PassportLevelTexts.kt). -->
+    <string name="components_passport_level_sprout">Sprout</string>
+    <string name="components_passport_level_seed">Seed</string>
+    <string name="components_passport_level_root">Root</string>
+    <string name="components_passport_level_forest">Forest</string>
+    <!-- Rótulos de las tres casillas, debajo de su número. -->
+    <string name="components_passport_stat_contributed">contributed to the territory</string>
+    <plurals name="components_passport_stat_local_tx">
+        <item quantity="one">local transaction</item>
+        <item quantity="other">local transactions</item>
+    </plurals>
+    <plurals name="components_passport_stat_territories">
+        <item quantity="one">territory visited</item>
+        <item quantity="other">territories visited</item>
+    </plurals>
+    <!-- Sellos de los territorios visitados. El último invita a los que vendrán. -->
+    <string name="components_passport_stamps_title">Stamps collected</string>
+    <string name="components_passport_stamp_more">+more</string>
+
+    <!-- Tarjeta del QR (QrCard): descripción de la imagen, para lectores de pantalla.
+         %1$s: el contenido del QR, normalmente una dirección. -->
+    <string name="components_qr_description">QR code for %1$s</string>
+
+    <!-- Barra de navegación inferior (RaizBottomNav). -->
+    <string name="components_nav_home">Home</string>
+    <string name="components_nav_map">Map</string>
+    <string name="components_nav_rewards">Rewards</string>
+    <string name="components_nav_profile">Profile</string>
+    <string name="components_nav_proposals">Proposals</string>
+    <string name="components_nav_charges">Charges</string>
+</resources>
