@@ -1,6 +1,9 @@
 # CI de los contratos: tests del workspace y compilación de los cinco Wasm con su informe
 # de tamaño. No usa secretos ni toca la red de Stellar.
 #
+# Los tests de actualización (CT-UPG) usan los Wasm compilados, así que el job de tests también
+# instala stellar-cli y compila con scripts/test.sh, el mismo comando que se corre en local.
+#
 # Corre en cada pull request y en cada push a main, sin filtro de rutas: así el commit que
 # se etiqueta siempre tiene su ejecución, y "contracts" se puede marcar como check requerido
 # sin dejar esperando a los PR que no tocan contracts/.
@@ -14,6 +17,13 @@ on:
 
 permissions:
   contents: read
+
+env:
+  # soroban-sdk 30 exige compilar con una stellar-cli 30 o posterior. Versión exacta y SHA-256
+  # del binario publicado en https://github.com/stellar/stellar-cli/releases, para los dos jobs
+  # (scripts/install-stellar-cli.sh).
+  STELLAR_CLI_VERSION: "30.0.1"
+  STELLAR_CLI_SHA256: "48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f"
 
 concurrency:
   group: contracts-${{ github.ref }}
@@ -41,8 +51,13 @@ jobs:
         with:
           workspaces: contracts
 
-      - name: Tests del workspace
-        run: cargo test --workspace --locked
+      - name: Instalar stellar-cli (versión y SHA-256 fijos)
+        run: bash scripts/install-stellar-cli.sh
+
+      # Compila los cinco Wasm dos veces (target/wasm y target/wasm-fixture) y corre
+      # cargo test --workspace --locked.
+      - name: Tests del workspace, con los Wasm compilados
+        run: bash scripts/test.sh
 
   # Compila los Wasm como se despliegan (stellar contract build, target wasm32v1-none,
   # optimizados) y publica tamaño y SHA-256 de cada uno. Falla si alguno supera su
@@ -56,10 +71,6 @@ jobs:
         shell: bash
         working-directory: contracts
     env:
-      # soroban-sdk 30 exige compilar con una stellar-cli 30 o posterior. Versión exacta y
-      # SHA-256 del binario publicado en https://github.com/stellar/stellar-cli/releases.
-      STELLAR_CLI_VERSION: "30.0.1"
-      STELLAR_CLI_SHA256: "48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f"
       # En un pull request se compila la fusión de prueba de la rama con su base, y
       # github.sha es ese commit efímero: el informe nombra el de la rama.
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -80,16 +91,7 @@ jobs:
           key: wasm
 
       - name: Instalar stellar-cli (versión y SHA-256 fijos)
-        run: |
-          archive="stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
-          curl --fail --silent --show-error --location --retry 3 \
-            --output "${RUNNER_TEMP}/${archive}" \
-            "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/${archive}"
-          echo "${STELLAR_CLI_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check --strict
-          mkdir -p "${RUNNER_TEMP}/stellar-cli"
-          tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}/stellar-cli" stellar
-          echo "${RUNNER_TEMP}/stellar-cli" >> "${GITHUB_PATH}"
-          "${RUNNER_TEMP}/stellar-cli/stellar" --version
+        run: bash scripts/install-stellar-cli.sh
 
       - name: Compilar los cinco Wasm
         run: stellar contract build --locked --out-dir "${RUNNER_TEMP}/wasm"

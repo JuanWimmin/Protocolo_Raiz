@@ -247,13 +247,16 @@ pub fn events() -> Vec<Json> {
         credential(env, "credential_revoked", &st.territory, &resident_c, T0),
     ));
 
-    // Y el admin nombra otro operador: el mismo evento que en el Pool.
+    // El admin nombra otro operador y cambia el código: los mismos eventos que en el Pool.
     gov.set_operator(&new_operator);
     out.push(example(
         "set_operator",
         &[],
         pool::operator_set(&st, &new_operator),
     ));
+    let wasm_hash = stage::upload(env, "governance", GovernanceContract);
+    gov.upgrade(&wasm_hash);
+    out.push(example("upgrade", &[], pool::upgraded(env, &wasm_hash)));
     out
 }
 

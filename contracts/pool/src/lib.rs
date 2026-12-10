@@ -383,6 +383,13 @@ impl PoolContract {
         Ok(())
     }
 
+    /// Cambia el código del contrato por el Wasm `new_wasm_hash`, ya subido. Solo el admin:
+    /// con su clave se cambian las reglas del contrato (D-26).
+    pub fn upgrade(env: Env, new_wasm_hash: BytesN<32>) -> Result<(), Error> {
+        raiz_common::upgrade(&env, &new_wasm_hash);
+        Ok(())
+    }
+
     /// Fija el colchón líquido, en bps. Solo el admin.
     pub fn set_cushion_bps(env: Env, bps: u32) -> Result<(), Error> {
         // El colchón (por defecto 2000 bps = 20 %) es la fracción del fondo del territorio
@@ -763,6 +770,17 @@ impl PoolContract {
     // ── Lecturas ──────────────────────────────────────────────────────────
     // Extienden lo que leen, no la instancia ni el Wasm. Simuladas no escriben nada; dentro de
     // una transacción, sí.
+
+    /// Versión de la interfaz: 2 (D-49).
+    pub fn version(_env: Env) -> u32 {
+        // `upgrade-fixture` solo existe para los tests de actualización (CT-UPG): compila el
+        // mismo contrato con la versión 3, y no cambia nada más.
+        if cfg!(feature = "upgrade-fixture") {
+            3
+        } else {
+            2
+        }
+    }
 
     pub fn config(env: Env) -> PoolConfig {
         PoolConfig {

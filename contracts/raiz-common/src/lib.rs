@@ -16,11 +16,12 @@
 //!     fuera, la clave en frío tendría que firmar el trabajo de todos los días.
 //!
 //! Y el TTL (D-24 y sección 7.2.7 del plan): cuánto extiende cada llamada la instancia, el Wasm
-//! y las entradas persistentes del contrato, y el inventario de claves (`keys`).
+//! y las entradas persistentes del contrato, y el inventario de claves (`keys`). Y la
+//! actualización del código (D-23 y sección 7.2.6), que solo puede hacer el admin.
 
 use soroban_sdk::{
-    contractevent, contracttype, unwrap::UnwrapOptimized, xdr::ToXdr, Address, Env, IntoVal,
-    TryFromVal, Val,
+    contractevent, contracttype, unwrap::UnwrapOptimized, xdr::ToXdr, Address, BytesN,
+    ContractExecutable, Env, IntoVal, TryFromVal, Val,
 };
 
 /// Clave de instancia de cada rol. En cadena es `Admin` u `Operator`, igual que si la variante
@@ -45,6 +46,13 @@ pub struct NotAContract;
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct OperatorSet {
     pub operator: Address,
+}
+
+/// El admin cambió el código del contrato por el Wasm `wasm_hash`.
+#[contractevent(topics = ["upgraded"])]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Upgraded {
+    pub wasm_hash: BytesN<32>,
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -128,6 +136,36 @@ pub fn set_operator(env: &Env, new_operator: &Address) -> Result<(), OperatorIsA
     }
     .publish(env);
     Ok(())
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Actualización (D-23 y sección 7.2.6 del plan del SOW 2)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Cambia el código del contrato que llama por el Wasm `new_wasm_hash`, que ya tiene que estar
+/// subido a la red. Solo el admin. Emite `upgraded`.
+///
+/// La instancia sigue siendo la misma, con todo lo que guarda: solo cambia el código que la
+/// ejecuta. Quien tenga la clave del admin puede, así, cambiar las reglas del contrato: por eso
+/// el admin va en frío (D-26). Se usa el ejecutable Wasm, no la referencia externa del SDK 30,
+/// que daría el control del código a un tercero (D-23).
+///
+/// Un hash que no se ha subido hace fallar la llamada en el host, y no cambia nada.
+pub fn upgrade(env: &Env, new_wasm_hash: &BytesN<32>) {
+    require_admin(env);
+    env.deployer()
+        .update_current_contract(ContractExecutable::Wasm(new_wasm_hash.clone()));
+    Upgraded {
+        wasm_hash: new_wasm_hash.clone(),
+    }
+    .publish(env);
+    // Instancia y Wasm suben un paso de operador, como en toda llamada del admin (D-24 a). El
+    // host apunta la instancia al Wasm nuevo en el momento (la llamada en curso sigue con el
+    // código anterior), así que lo que se extiende aquí es la entrada de código del Wasm nuevo.
+    // Esa entrada nació con el TTL mínimo de la red al subirla: queda con unas dos semanas en
+    // testnet, y cada llamada del admin o del operador la sube otro paso. Lo fija `ct_upg_ttl`
+    // en contracts/upgrade.
+    bump_shared_operator(env);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -8,6 +8,7 @@ members = [
     "rewards",
     "yield_adapter",
     "vectors",
+    "upgrade",
 ]
 
 [workspace.package]

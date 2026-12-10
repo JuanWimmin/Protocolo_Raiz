@@ -273,6 +273,13 @@ impl GovernanceContract {
         Ok(())
     }
 
+    /// Cambia el código del contrato por el Wasm `new_wasm_hash`, ya subido. Solo el admin:
+    /// con su clave se cambian las reglas del contrato (D-26).
+    pub fn upgrade(env: Env, new_wasm_hash: BytesN<32>) -> Result<(), Error> {
+        raiz_common::upgrade(&env, &new_wasm_hash);
+        Ok(())
+    }
+
     /// Nombra al admin de un territorio. Solo el admin.
     // Desde entonces las credenciales de ese territorio las emite y las revoca su admin, en
     // lugar del operador.
@@ -590,6 +597,17 @@ impl GovernanceContract {
     // ── Lecturas ──────────────────────────────────────────────────────────
     // Extienden lo que leen y que debe seguir vivo, no la instancia ni el Wasm. Simuladas
     // no escriben nada; dentro de una transacción, sí.
+
+    /// Versión de la interfaz: 2 (D-49).
+    pub fn version(_env: Env) -> u32 {
+        // `upgrade-fixture` solo existe para los tests de actualización (CT-UPG): compila el
+        // mismo contrato con la versión 3, y no cambia nada más.
+        if cfg!(feature = "upgrade-fixture") {
+            3
+        } else {
+            2
+        }
+    }
 
     pub fn config(env: Env) -> GovernanceConfig {
         GovernanceConfig {

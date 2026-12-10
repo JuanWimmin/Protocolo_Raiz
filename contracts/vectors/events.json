@@ -2,10 +2,12 @@
   "schema": "raiz-vectors/events/1",
   "notes": [
     "Generado por el test `vectors` de contracts/vectors con los contratos de verdad. No se edita a mano: UPDATE_VECTORS=1 cargo test -p raiz-vectors.",
-    "Un ejemplo de cada evento del Pool, de Governance y del Treasury, con la llamada que lo emite. Los del Pool salen de un despliegue; los de Governance y el del Treasury, de otro con el ciclo de vida de una propuesta (credenciales, propuesta, voto, recuento, ejecución y revocación). Dentro de cada uno, en el orden en que salen.",
+    "Un ejemplo de cada evento de la sección 4 del plan, con la llamada que lo emite: los del Pool, los de Governance y el del Treasury, y el upgraded de los cinco. No están los que Rewards y el adaptador siguen emitiendo de v1 (redeem y claim; supply y withdrw), porque la sección 4 no los lista. Los del Pool salen de un despliegue; los de Governance y la ejecución del Treasury, de otro con el ciclo de vida de una propuesta (credenciales, propuesta, voto, recuento, ejecución y revocación). Dentro de cada uno, en el orden en que salen.",
+    "Los cinco emiten upgraded cuando el admin les cambia el código. El del Pool y el de Governance cierran sus despliegues; los del Treasury, Rewards y el adaptador van al final, cada uno de un despliegue propio.",
     "Cada evento va como lo entrega getEvents del RPC: cada tema y los datos en XDR base64 de un ScVal. topics y data.fields son lo mismo ya decodificado; el primer tema es el nombre del evento.",
     "Los i128 y u64 van como cadenas; las direcciones como G… o C…; los BytesN<32>, en hexadecimal; un enum sin datos (el status de proposal_tallied, un ProposalStatus), como el nombre de su variante: en XDR es un vector con ese símbolo.",
-    "El activo es el USDC de Blend en testnet, con su dirección real. Las demás direcciones salen de SHA-256(\"raiz/vectors/<rol>\") como clave pública (G…) o ID de contrato (C…): nadie tiene su clave privada. El territorio es SHA-256(\"raiz/territory/la-candelaria\") (4.6)."
+    "El activo es el USDC de Blend en testnet, con su dirección real. Las demás direcciones salen de SHA-256(\"raiz/vectors/<rol>\") como clave pública (G…) o ID de contrato (C…): nadie tiene su clave privada. El territorio es SHA-256(\"raiz/territory/la-candelaria\") (4.6).",
+    "El wasm_hash de cada upgraded es SHA-256(\"raiz/vectors/wasm/<contrato>\"), con el nombre del contrato en el campo contract: un valor fijo, no el hash de ningún Wasm compilado."
   ],
   "network_passphrase": "Test SDF Network ; September 2015",
   "addresses": {
@@ -348,6 +350,32 @@
       }
     },
     {
+      "contract": "pool",
+      "function": "upgrade",
+      "event": {
+        "name": "upgraded",
+        "contract_id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+        "topics": [
+          {
+            "name": "event",
+            "type": "Symbol",
+            "value": "upgraded",
+            "xdr": "AAAADwAAAAh1cGdyYWRlZA=="
+          }
+        ],
+        "data": {
+          "xdr": "AAAAEQAAAAEAAAABAAAADwAAAAl3YXNtX2hhc2gAAAAAAAANAAAAIMHkQmyWjKDtgUa41fygn/w8dJYxBqfZCKnjV2pHrNLY",
+          "fields": [
+            {
+              "name": "wasm_hash",
+              "type": "BytesN<32>",
+              "value": "c1e4426c968ca0ed8146b8d5fca09ffc3c74963106a7d908a9e3576a47acd2d8"
+            }
+          ]
+        }
+      }
+    },
+    {
       "contract": "governance",
       "function": "issue_credential",
       "event": {
@@ -622,6 +650,110 @@
               "name": "operator",
               "type": "Address",
               "value": "GDGQ2G2KFURD6H3JJ233XXAF7DWPTOMTPDJ4IDU5C3JOANVN22TVILZY"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "contract": "governance",
+      "function": "upgrade",
+      "event": {
+        "name": "upgraded",
+        "contract_id": "CCWIVBXYTQD5VJYHJMUKGRUO7UXGNWPPIGMGSB2BNFWUHQDBD6O2YIS5",
+        "topics": [
+          {
+            "name": "event",
+            "type": "Symbol",
+            "value": "upgraded",
+            "xdr": "AAAADwAAAAh1cGdyYWRlZA=="
+          }
+        ],
+        "data": {
+          "xdr": "AAAAEQAAAAEAAAABAAAADwAAAAl3YXNtX2hhc2gAAAAAAAANAAAAIFJyCAru1hK/xh4xETI2brR5zO3XwCqDA56OJiIPzGOn",
+          "fields": [
+            {
+              "name": "wasm_hash",
+              "type": "BytesN<32>",
+              "value": "5272080aeed612bfc61e311132366eb479ccedd7c02a83039e8e26220fcc63a7"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "contract": "treasury",
+      "function": "upgrade",
+      "event": {
+        "name": "upgraded",
+        "contract_id": "CD6JQWUH4MVDBS3C7ZOZHYCIIWKYPPTHHL4RL5TB22R2MMCS7KAZI3ZC",
+        "topics": [
+          {
+            "name": "event",
+            "type": "Symbol",
+            "value": "upgraded",
+            "xdr": "AAAADwAAAAh1cGdyYWRlZA=="
+          }
+        ],
+        "data": {
+          "xdr": "AAAAEQAAAAEAAAABAAAADwAAAAl3YXNtX2hhc2gAAAAAAAANAAAAILxOYz8UemKc10pvhegtEkyIyeR+CYh2quzuVOFzmKY4",
+          "fields": [
+            {
+              "name": "wasm_hash",
+              "type": "BytesN<32>",
+              "value": "bc4e633f147a629cd74a6f85e82d124c88c9e47e098876aaecee54e17398a638"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "contract": "rewards",
+      "function": "upgrade",
+      "event": {
+        "name": "upgraded",
+        "contract_id": "CBMO657JGRE7VZOR2QR6MRQCNA32RBRFSOTRC4UO4J2QIRYD6QZS3RIF",
+        "topics": [
+          {
+            "name": "event",
+            "type": "Symbol",
+            "value": "upgraded",
+            "xdr": "AAAADwAAAAh1cGdyYWRlZA=="
+          }
+        ],
+        "data": {
+          "xdr": "AAAAEQAAAAEAAAABAAAADwAAAAl3YXNtX2hhc2gAAAAAAAANAAAAIMmVotywki8sFywjrCttRED5Rc7JPaJbc3u6abSHavD0",
+          "fields": [
+            {
+              "name": "wasm_hash",
+              "type": "BytesN<32>",
+              "value": "c995a2dcb0922f2c172c23ac2b6d4440f945cec93da25b737bba69b4876af0f4"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "contract": "yield_adapter",
+      "function": "upgrade",
+      "event": {
+        "name": "upgraded",
+        "contract_id": "CDZHNWFXT3MD6URNJ44WJUXV7Y2SDUPW6IIBS4YCRHKK2FOKYBHSIDIY",
+        "topics": [
+          {
+            "name": "event",
+            "type": "Symbol",
+            "value": "upgraded",
+            "xdr": "AAAADwAAAAh1cGdyYWRlZA=="
+          }
+        ],
+        "data": {
+          "xdr": "AAAAEQAAAAEAAAABAAAADwAAAAl3YXNtX2hhc2gAAAAAAAANAAAAIKy0jiRI/tNE814bwM3kawgV6TAX5di/tTM/fYJwGc10",
+          "fields": [
+            {
+              "name": "wasm_hash",
+              "type": "BytesN<32>",
+              "value": "acb48e2448fed344f35e1bc0cde46b0815e93017e5d8bfb5333f7d827019cd74"
             }
           ]
         }
