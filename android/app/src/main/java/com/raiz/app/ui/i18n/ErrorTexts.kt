@@ -38,6 +38,10 @@ fun RaizErrorCode.textRes(): Int = when (this) {
     RaizErrorCode.REWARD_NOT_FOUND -> R.string.error_reward_not_found
     RaizErrorCode.NO_TRUSTLINE -> R.string.error_no_trustline
     RaizErrorCode.INVITE_REQUIRED -> R.string.error_invite_required
+
+    // C4
+    RaizErrorCode.CONSENT_NOT_ALLOWED -> R.string.error_consent_not_allowed
+    RaizErrorCode.MERCHANT_REGISTRATION_OFF -> R.string.error_merchant_registration_off
 }
 
 /** El texto del código, para el estado de un ViewModel. */

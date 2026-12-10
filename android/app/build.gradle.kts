@@ -117,6 +117,19 @@ android {
                 test.inputs.dir("src/main/res")
                     .withPropertyName("textResources")
                     .withPathSensitivity(PathSensitivity.RELATIVE)
+                // Lo mismo con lo que leen los tests del registro de comercio y de privacidad: el
+                // consentimiento publicado (docs/consent/, fuera de android/) y su copia en los
+                // assets, y el código fuente de la app, que barren en busca de registros y de
+                // identificadores del aparato.
+                test.inputs.dir("src/main/assets")
+                    .withPropertyName("appAssets")
+                    .withPathSensitivity(PathSensitivity.RELATIVE)
+                test.inputs.dir("../../docs/consent")
+                    .withPropertyName("consentTexts")
+                    .withPathSensitivity(PathSensitivity.RELATIVE)
+                test.inputs.dir("src/main/java")
+                    .withPropertyName("appSources")
+                    .withPathSensitivity(PathSensitivity.RELATIVE)
                 // El mensaje de un test que falla dice qué archivo y qué clave: que se vea entero.
                 test.testLogging.exceptionFormat = TestExceptionFormat.FULL
             }

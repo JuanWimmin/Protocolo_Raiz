@@ -32,6 +32,12 @@ contracts/key-classes.json text eol=lf
 # La copia de la app (interfaz y vectores v2, para sus tests): byte a byte la del monorepo, también
 # en Windows.
 android/app/src/test/resources/raiz-v2/**/*.json text eol=lf
+# El consentimiento del registro de comercio y su copia en la app: el SHA-256 del manifiesto va en
+# cadena y en CONSENT_HASHES del relayer, y tiene que ser el mismo en Windows y en Linux
+# (docs/consent/README.md).
+docs/consent/*.md text eol=lf
+docs/consent/*.json text eol=lf
+android/app/src/main/assets/consent/* text eol=lf
 
 # Evidencia del despliegue de v2 siempre LF: verify exige la forma canónica de los JSON y
 # compara REPORT.md byte a byte, también en un checkout de Windows.

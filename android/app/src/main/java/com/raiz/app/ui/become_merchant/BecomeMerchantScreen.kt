@@ -2,6 +2,7 @@ package com.raiz.app.ui.become_merchant
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,10 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -28,6 +31,8 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,21 +41,24 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -59,10 +67,13 @@ import com.mapbox.maps.CameraOptions
 import com.mapbox.maps.extension.compose.MapEffect
 import com.mapbox.maps.extension.compose.MapboxMap
 import com.mapbox.maps.extension.compose.animation.viewport.rememberMapViewportState
-import com.mapbox.maps.extension.compose.annotation.generated.CircleAnnotation
+import com.mapbox.maps.extension.compose.annotation.generated.PolygonAnnotation
 import com.mapbox.maps.plugin.gestures.gestures
 import com.raiz.app.R
+import com.raiz.app.data.consent.ConsentBlock
 import com.raiz.app.data.model.MerchantCategory
+import com.raiz.app.data.model.v2.GeoCell
+import com.raiz.app.data.model.v2.GeoPointE3
 import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.resolve
 import com.raiz.app.ui.i18n.textRes
@@ -72,17 +83,17 @@ import com.raiz.app.ui.theme.RaizPurple
 import com.raiz.app.ui.theme.RaizWhite
 import com.raiz.app.ui.theme.RaizYellow
 import com.raiz.app.ui.util.StellarExpert
+import java.text.NumberFormat
 
 /**
- * Pantalla "Registrarme como comerciante" — flujo en dos pasos:
+ * Pantalla "Soy comerciante": el registro de comercio contra v2, en tres pasos.
  *
- *   Paso 1 (INFO):     Nombre del negocio, categoría y barrio.
- *   Paso 2 (LOCATION): El comerciante fija la ubicación tocando el mapa
- *                      o buscando una dirección (geocodificación Mapbox).
- *
- * Las coordenadas resultantes (latE6 / lngE6) se pasan a
- * [Pool.register_merchant] sin modificar la firma de SorobanClient.
- * Si el comerciante no elige, se usa el centro geográfico del barrio.
+ *   Paso 1 (CONSENT):  el texto del consentimiento vigente, en el idioma de la app. Sin aceptarlo no
+ *                      se avanza ni se envía nada; la aceptación vive solo en el registro en curso.
+ *   Paso 2 (INFO):     nombre (opcional y público), categoría y territorio de v2.
+ *   Paso 3 (LOCATION): la ubicación, tocando el mapa o buscando una dirección. El ViewModel la
+ *                      redondea a la milésima de grado al elegirla (`GeoCell`) y el mapa dibuja la
+ *                      celda que se envía, no el punto.
  */
 @Composable
 fun BecomeMerchantScreen(
@@ -92,10 +103,15 @@ fun BecomeMerchantScreen(
 ) {
     val state by viewModel.state.collectAsState()
 
-    // En el paso de ubicación, el botón Atrás del sistema retrocede al paso 1
-    // en lugar de cerrar la pantalla (comportamiento que mantiene los datos).
-    BackHandler(enabled = state.step == OnboardingStep.LOCATION) {
-        viewModel.backToInfoStep()
+    // El texto del consentimiento va en el idioma en que la app muestra sus textos: el recurso dice
+    // cuál es (en un idioma sin traducción, el inglés de values/).
+    val consentLanguage = stringResource(R.string.become_merchant_consent_language)
+    LaunchedEffect(consentLanguage) { viewModel.onConsentLanguage(consentLanguage) }
+
+    // El botón Atrás del sistema retrocede un paso en lugar de cerrar la pantalla (se conservan los
+    // datos); desde el consentimiento, sale.
+    BackHandler(enabled = !state.success && state.step != OnboardingStep.CONSENT) {
+        if (state.step == OnboardingStep.LOCATION) viewModel.backToInfoStep() else viewModel.backToConsentStep()
     }
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
@@ -106,13 +122,21 @@ fun BecomeMerchantScreen(
                 txHash = state.txHash,
                 note = state.successNote,
             )
-            state.step == OnboardingStep.INFO -> StepInfo(
+            state.step == OnboardingStep.CONSENT -> StepConsent(
                 state = state,
                 padding = padding,
                 onBack = onBack,
+                onAccept = viewModel::setConsentAccepted,
+                onNext = viewModel::goToInfoStep,
+            )
+            state.step == OnboardingStep.INFO -> StepInfo(
+                state = state,
+                padding = padding,
+                onBack = viewModel::backToConsentStep,
                 onUpdateName = viewModel::updateName,
                 onSelectCategory = viewModel::selectCategory,
-                onSelectBarrio = viewModel::selectBarrio,
+                onSelectTerritory = viewModel::selectTerritory,
+                onRetryTerritories = viewModel::retryTerritories,
                 onNext = viewModel::goToLocationStep,
             )
             else -> StepLocation(
@@ -129,7 +153,145 @@ fun BecomeMerchantScreen(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Paso 1: Datos del negocio
+// Paso 1: Consentimiento
+// ─────────────────────────────────────────────────────────────────────────────
+
+@Composable
+private fun StepConsent(
+    state: BecomeMerchantUiState,
+    padding: PaddingValues,
+    onBack: () -> Unit,
+    onAccept: (Boolean) -> Unit,
+    onNext: () -> Unit,
+) {
+    val consent = state.consent
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(padding)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Header(onBack = onBack)
+
+        Text(
+            stringResource(R.string.become_merchant_consent_step),
+            style = MaterialTheme.typography.labelMedium,
+            color = RaizGreen,
+        )
+
+        Text(
+            text = stringResource(R.string.become_merchant_consent_intro),
+            style = MaterialTheme.typography.bodyMedium,
+            color = RaizBlack.copy(alpha = 0.7f),
+        )
+
+        // El texto, con scroll propio: el botón de aceptar queda siempre a la vista.
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(RaizBlack.copy(alpha = 0.04f))
+                .verticalScroll(rememberScrollState())
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            when (consent) {
+                ConsentState.Loading -> Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CircularProgressIndicator(color = RaizGreen, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                    Text(
+                        stringResource(R.string.become_merchant_consent_loading),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = RaizBlack.copy(alpha = 0.7f),
+                    )
+                }
+                is ConsentState.Failed -> Text(
+                    consent.error.resolve(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ErrorRed,
+                )
+                is ConsentState.Ready -> consent.blocks.forEach { block -> ConsentBlockText(block) }
+            }
+        }
+
+        // Aceptar: casilla y texto, los dos pulsables.
+        val ready = consent is ConsentState.Ready
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = ready) { onAccept(!state.consentAccepted) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(
+                checked = state.consentAccepted,
+                onCheckedChange = onAccept,
+                enabled = ready,
+                colors = CheckboxDefaults.colors(checkedColor = RaizGreen),
+            )
+            Text(
+                stringResource(R.string.become_merchant_consent_accept),
+                style = MaterialTheme.typography.bodyMedium,
+                color = RaizBlack,
+            )
+        }
+
+        Button(
+            onClick = onNext,
+            enabled = ready && state.consentAccepted,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            colors = greenButtonColors(),
+            shape = RoundedCornerShape(14.dp),
+        ) {
+            Text(stringResource(R.string.become_merchant_consent_next), style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+/** Un bloque del texto del consentimiento: título, sección, párrafo o elemento de lista. */
+@Composable
+private fun ConsentBlockText(block: ConsentBlock) {
+    when (block) {
+        is ConsentBlock.Title -> Text(
+            block.text,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            color = RaizBlack,
+        )
+        is ConsentBlock.Heading -> Text(
+            block.text,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+            color = RaizBlack,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        is ConsentBlock.Paragraph -> Text(
+            block.text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = RaizBlack.copy(alpha = 0.85f),
+        )
+        is ConsentBlock.Bullet -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(RaizGreen),
+            )
+            Text(
+                block.text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = RaizBlack.copy(alpha = 0.85f),
+            )
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Paso 2: Datos del negocio
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
@@ -139,7 +301,8 @@ private fun StepInfo(
     onBack: () -> Unit,
     onUpdateName: (String) -> Unit,
     onSelectCategory: (MerchantCategory) -> Unit,
-    onSelectBarrio: (String) -> Unit,
+    onSelectTerritory: (String) -> Unit,
+    onRetryTerritories: () -> Unit,
     onNext: () -> Unit,
 ) {
     Column(
@@ -149,19 +312,8 @@ private fun StepInfo(
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // ── Cabecera ───────────────────────────────────────────────────
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Outlined.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = RaizBlack)
-            }
-            Text(
-                stringResource(R.string.become_merchant_form_title),
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                color = RaizBlack,
-            )
-        }
+        Header(onBack = onBack)
 
-        // Indicador de progreso textual
         Text(
             stringResource(R.string.become_merchant_info_step),
             style = MaterialTheme.typography.labelMedium,
@@ -174,12 +326,20 @@ private fun StepInfo(
             color = RaizBlack.copy(alpha = 0.7f),
         )
 
-        // ── Nombre ─────────────────────────────────────────────────────
+        // ── Nombre: opcional y público ─────────────────────────────────
         OutlinedTextField(
             value = state.name,
             onValueChange = onUpdateName,
             label = { Text(stringResource(R.string.become_merchant_info_name_label)) },
             placeholder = { Text(stringResource(R.string.become_merchant_info_name_placeholder)) },
+            supportingText = {
+                Text(
+                    stringResource(
+                        if (state.nameValid) R.string.become_merchant_info_name_public else R.string.become_merchant_info_name_invalid,
+                    ),
+                )
+            },
+            isError = !state.nameValid,
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(
@@ -209,27 +369,51 @@ private fun StepInfo(
             }
         }
 
-        // ── Barrio ─────────────────────────────────────────────────────
+        // ── Territorio: los de v2 ──────────────────────────────────────
         Text(
             stringResource(R.string.become_merchant_info_territory_label),
             style = MaterialTheme.typography.labelLarge,
             color = RaizBlack,
         )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(state.barrioOptions) { (id, name) ->
-                ChipChoice(
-                    label = name,
-                    selected = state.barrioId == id,
-                    onClick = { onSelectBarrio(id) },
+        when (val territories = state.territories) {
+            TerritoriesState.Loading -> Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                CircularProgressIndicator(color = RaizGreen, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                Text(
+                    stringResource(R.string.become_merchant_info_territories_loading),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = RaizBlack.copy(alpha = 0.7f),
                 )
+            }
+            TerritoriesState.NoDeployment -> Notice(stringResource(R.string.become_merchant_info_no_deployment))
+            is TerritoriesState.Failed -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Notice(stringResource(R.string.become_merchant_info_territories_failed, territories.error.resolve()))
+                TextButton(onClick = onRetryTerritories) {
+                    Text(stringResource(R.string.become_merchant_form_retry), color = RaizGreen)
+                }
+            }
+            is TerritoriesState.Ready -> if (territories.options.isEmpty()) {
+                Notice(stringResource(R.string.become_merchant_info_territories_empty))
+            } else {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(territories.options) { option ->
+                        ChipChoice(
+                            label = option.name,
+                            selected = state.territoryId == option.id,
+                            onClick = { onSelectTerritory(option.id) },
+                        )
+                    }
+                }
             }
         }
 
-        if (state.error != null) {
+        state.error?.let { error ->
             Text(
-                text = state.error!!.resolve(),
+                text = error.resolve(),
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFFB00020),
+                color = ErrorRed,
             )
         }
 
@@ -237,19 +421,14 @@ private fun StepInfo(
 
         DemoNote()
 
-        // Avanza al paso de ubicación — aún no registra on-chain.
+        // Avanza al paso de ubicación: aún no se envía nada.
         Button(
             onClick = onNext,
             enabled = state.canGoNext,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = RaizGreen,
-                contentColor = RaizWhite,
-                disabledContainerColor = RaizGreen.copy(alpha = 0.4f),
-                disabledContentColor = RaizWhite.copy(alpha = 0.7f),
-            ),
+            colors = greenButtonColors(),
             shape = RoundedCornerShape(14.dp),
         ) {
             Icon(Icons.Outlined.LocationOn, contentDescription = null)
@@ -260,7 +439,7 @@ private fun StepInfo(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Paso 2: Ubicación del negocio
+// Paso 3: Ubicación del negocio
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
@@ -270,21 +449,16 @@ private fun StepLocation(
     onBack: () -> Unit,
     onAddressQueryChanged: (String) -> Unit,
     onSearchAddress: () -> Unit,
-    onMapTapped: (latE6: Int, lngE6: Int) -> Unit,
+    onMapTapped: (latitude: Double, longitude: Double) -> Unit,
     onSubmit: () -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
+    val cell = state.cell
 
-    // Coordenadas elegidas — extraídas a vals locales para que Kotlin
-    // pueda smart-castear sin problema dentro de los bloques if/when.
-    val pickedLatE6 = state.pickedLatE6
-    val pickedLngE6 = state.pickedLngE6
-
-    // Mapa centrado en el barrio al entrar al paso.
-    // rememberMapViewportState persiste mientras el composable esté en pantalla.
+    // El mapa abre en la celda elegida o, si aún no hay, en el centro de la ciudad de la demo.
     val viewportState = rememberMapViewportState {
         setCameraOptions {
-            center(Point.fromLngLat(state.barrioCenterLng, state.barrioCenterLat))
+            center(cell?.let(::cellCenter) ?: Point.fromLngLat(DEFAULT_LONGITUDE, DEFAULT_LATITUDE))
             zoom(15.0)
             pitch(0.0)
             bearing(0.0)
@@ -298,19 +472,8 @@ private fun StepLocation(
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // ── Cabecera ───────────────────────────────────────────────────
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Outlined.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = RaizBlack)
-            }
-            Text(
-                stringResource(R.string.become_merchant_form_title),
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                color = RaizBlack,
-            )
-        }
+        Header(onBack = onBack)
 
-        // Indicador de progreso textual
         Text(
             stringResource(R.string.become_merchant_location_step),
             style = MaterialTheme.typography.labelMedium,
@@ -323,7 +486,7 @@ private fun StepLocation(
             color = RaizBlack.copy(alpha = 0.7f),
         )
 
-        // ── Búsqueda por dirección ─────────────────────────────────────
+        // ── Búsqueda por dirección (el texto va a Mapbox) ──────────────
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -348,7 +511,6 @@ private fun StepLocation(
                     focusedLabelColor = RaizGreen,
                 ),
             )
-            // Botón Buscar: dispara la geocodificación en el ViewModel.
             Button(
                 onClick = {
                     focusManager.clearFocus()
@@ -376,7 +538,7 @@ private fun StepLocation(
             }
         }
 
-        // ── Mapa picker ────────────────────────────────────────────────
+        // ── Mapa: se toca para elegir; se dibuja la celda ──────────────
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -387,53 +549,38 @@ private fun StepLocation(
                 modifier = Modifier.fillMaxSize(),
                 mapViewportState = viewportState,
             ) {
-                // Registra el listener de tap UNA sola vez (clave Unit).
-                // Convierte las coordenadas a latE6/lngE6 y notifica al ViewModel.
+                // El listener de tap se registra una vez. El punto tocado pasa al ViewModel, que lo
+                // redondea a la celda en el acto y no lo guarda.
                 MapEffect(Unit) { mapView ->
                     mapView.gestures.addOnMapClickListener { tappedPoint ->
-                        onMapTapped(
-                            (tappedPoint.latitude() * 1_000_000).toInt(),
-                            (tappedPoint.longitude() * 1_000_000).toInt(),
-                        )
+                        onMapTapped(tappedPoint.latitude(), tappedPoint.longitude())
                         true // consume el evento: evita acciones secundarias del SDK
                     }
                 }
 
-                // Centra el mapa cuando el ViewModel actualiza las coordenadas
-                // (tap en el mapa o resultado de geocodificación).
-                // MapEffect keyed en las coords se re-ejecuta cada vez que cambian.
-                // setCamera es inmediato (sin animación); para Mapbox v11 es la API
-                // más portable: flyTo está en el plugin de animación (CameraAnimationsPlugin).
-                MapEffect(state.pickedLatE6, state.pickedLngE6) { mapView ->
-                    val lat = state.pickedLatE6 ?: return@MapEffect
-                    val lng = state.pickedLngE6 ?: return@MapEffect
+                // Centra el mapa en la celda cada vez que cambia (tap o búsqueda).
+                MapEffect(cell) { mapView ->
+                    val chosen = cell ?: return@MapEffect
                     mapView.mapboxMap.setCamera(
                         CameraOptions.Builder()
-                            .center(Point.fromLngLat(lng / 1_000_000.0, lat / 1_000_000.0))
+                            .center(cellCenter(chosen))
                             .zoom(17.0)
-                            .build()
+                            .build(),
                     )
                 }
 
-                // Pin verde en la ubicación elegida.
-                // CircleAnnotation no necesita drawable: solo color + radio.
-                if (pickedLatE6 != null && pickedLngE6 != null) {
-                    CircleAnnotation(
-                        point = Point.fromLngLat(
-                            pickedLngE6 / 1_000_000.0,
-                            pickedLatE6 / 1_000_000.0,
-                        ),
-                    ) {
-                        circleColor = RaizGreen
-                        circleStrokeColor = RaizWhite
-                        circleStrokeWidth = 4.0
-                        circleRadius = 14.0
+                // La celda que se envía: un cuadrado de una milésima de grado de lado.
+                if (cell != null) {
+                    PolygonAnnotation(listOf(cellRing(cell))) {
+                        fillColor = RaizGreen
+                        fillOpacity = 0.25
+                        fillOutlineColor = RaizGreen
                     }
                 }
             }
 
-            // Tooltip flotante mientras no hay pin fijado.
-            if (pickedLatE6 == null) {
+            // Aviso flotante mientras no hay celda elegida.
+            if (cell == null) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -451,8 +598,16 @@ private fun StepLocation(
             }
         }
 
-        // ── Coordenadas / dirección elegida ───────────────────────────
-        if (pickedLatE6 != null && pickedLngE6 != null) {
+        // ── La celda elegida, con tres decimales, y que será pública ────
+        if (cell != null) {
+            val locale = LocalConfiguration.current.locales[0]
+            val degrees = remember(locale) {
+                NumberFormat.getNumberInstance(locale).apply {
+                    minimumFractionDigits = 3
+                    maximumFractionDigits = 3
+                    isGroupingUsed = false
+                }
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -464,37 +619,37 @@ private fun StepLocation(
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
-                    // Muestra la dirección si vino de geocodificación,
-                    // o las coordenadas si vino de tap directo en el mapa.
-                    text = state.pickedAddress
-                        ?: "%.5f, %.5f".format(
-                            pickedLatE6 / 1_000_000.0,
-                            pickedLngE6 / 1_000_000.0,
-                        ),
+                    text = stringResource(
+                        R.string.become_merchant_location_cell,
+                        degrees.format(cell.latitude),
+                        degrees.format(cell.longitude),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = RaizGreen,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
             }
+            Text(
+                stringResource(R.string.become_merchant_location_cell_notice),
+                style = MaterialTheme.typography.bodySmall,
+                color = RaizBlack.copy(alpha = 0.7f),
+            )
         }
 
-        // ── Mensaje de error ──────────────────────────────────────────
-        if (state.error != null) {
+        state.error?.let { error ->
             Text(
-                text = state.error!!.resolve(),
+                text = error.resolve(),
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFFB00020),
+                color = ErrorRed,
             )
         }
 
         // ── Relayer no configurado (local.properties incompleto) ───────
         if (!state.relayerConfigured) {
-            RelayerNotConfiguredNotice()
+            Notice(stringResource(R.string.become_merchant_location_relayer_missing))
         }
 
-        // ── Verificando con el relayer del barrio ──────────────────────
+        // ── Enviando al relayer ────────────────────────────────────────
         if (state.submitting) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -517,20 +672,13 @@ private fun StepLocation(
 
         DemoNote()
 
-        // ── Botón de registro final ────────────────────────────────────
-        // Usa state.finalLatE6 / state.finalLngE6 (elegido o centro del barrio).
         Button(
             onClick = onSubmit,
             enabled = state.canSubmit,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = RaizGreen,
-                contentColor = RaizWhite,
-                disabledContainerColor = RaizGreen.copy(alpha = 0.4f),
-                disabledContentColor = RaizWhite.copy(alpha = 0.7f),
-            ),
+            colors = greenButtonColors(),
             shape = RoundedCornerShape(14.dp),
         ) {
             if (state.submitting) {
@@ -544,11 +692,46 @@ private fun StepLocation(
     }
 }
 
+/** El centro de la celda, para la cámara. */
+private fun cellCenter(cell: GeoPointE3): Point = Point.fromLngLat(cell.longitude.toDouble(), cell.latitude.toDouble())
+
+/** El contorno de la celda como anillo cerrado de Mapbox (longitud, latitud). */
+private fun cellRing(cell: GeoPointE3): List<Point> = GeoCell.corners(cell).map { Point.fromLngLat(it.longitude, it.latitude) }
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Componentes reutilizables
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Aviso de modo demo — compartido entre los dos pasos. */
+/** Rojo de los mensajes de error, el de antes de C4. */
+private val ErrorRed = Color(0xFFB00020)
+
+/** El centro del mapa antes de elegir: Centro Histórico de Cartagena, como el primer territorio de la demo de v1. */
+private const val DEFAULT_LATITUDE = 10.4215
+private const val DEFAULT_LONGITUDE = -75.5478
+
+@Composable
+private fun Header(onBack: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack) {
+            Icon(Icons.Outlined.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = RaizBlack)
+        }
+        Text(
+            stringResource(R.string.become_merchant_form_title),
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+            color = RaizBlack,
+        )
+    }
+}
+
+@Composable
+private fun greenButtonColors() = ButtonDefaults.buttonColors(
+    containerColor = RaizGreen,
+    contentColor = RaizWhite,
+    disabledContainerColor = RaizGreen.copy(alpha = 0.4f),
+    disabledContentColor = RaizWhite.copy(alpha = 0.7f),
+)
+
+/** Aviso de modo demo, en los tres pasos. */
 @Composable
 private fun DemoNote() {
     Row(
@@ -567,21 +750,21 @@ private fun DemoNote() {
     }
 }
 
-/** Aviso cuando `raiz.relayer.url` falta en local.properties. */
+/** Un aviso que bloquea el paso (sin despliegue v2, sin territorios, relayer sin URL). */
 @Composable
-private fun RelayerNotConfiguredNotice() {
+private fun Notice(text: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFFB00020).copy(alpha = 0.08f))
+            .background(ErrorRed.copy(alpha = 0.08f))
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            stringResource(R.string.become_merchant_location_relayer_missing),
+            text,
             style = MaterialTheme.typography.bodySmall,
-            color = Color(0xFFB00020),
+            color = ErrorRed,
         )
     }
 }
@@ -609,9 +792,9 @@ private fun ChipChoice(
 }
 
 /**
- * Pantalla de éxito. [txHash] es null cuando el relayer respondió
- * `409 MERCHANT_EXISTS` (éxito idempotente, H3): entonces [note] explica que
- * el comercio ya estaba registrado y no hay transacción nueva que enlazar.
+ * Pantalla de éxito. [txHash] es null cuando el relayer respondió `409 MERCHANT_EXISTS` (éxito
+ * idempotente, H3): entonces [note] explica que el comercio ya estaba registrado y no hay
+ * transacción nueva que enlazar.
  */
 @Composable
 private fun SuccessContent(
@@ -666,7 +849,7 @@ private fun SuccessContent(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        // Hash de la tx del relayer — visible como evidencia on-chain del registro.
+        // Hash de la tx del relayer: evidencia en cadena del registro.
         if (txHash != null) {
             Spacer(modifier = Modifier.height(12.dp))
             Text(

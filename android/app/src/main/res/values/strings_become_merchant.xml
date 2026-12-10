@@ -1,34 +1,61 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Registro de comercio (ui/become_merchant), en dos pasos: datos (info) y ubicación (location).
-     Claves: become_merchant_<pantalla>_<elemento>; "form", lo de los dos pasos. Los nombres de los
-     territorios y las categorías no están aquí: son datos y strings_common.xml. -->
+<!-- Registro de comercio (ui/become_merchant), en tres pasos: consentimiento (consent), datos (info)
+     y ubicación (location). Claves: become_merchant_<pantalla>_<elemento>; "form", lo de todos los
+     pasos. Los nombres de los territorios salen de la cadena y las categorías están en
+     strings_common.xml. El texto del consentimiento no está aquí: es docs/consent/merchant-v1.*.md,
+     que la app lleva en assets/consent/. -->
 <resources>
-    <!-- Cabecera y aviso de modo demo de los dos pasos. -->
+    <!-- Cabecera, aviso de modo demo y reintento, en todos los pasos. -->
     <string name="become_merchant_form_title">I\'m a merchant</string>
-    <string name="become_merchant_form_demo_note">Demo: the territory\'s relayer approves the registration instantly (the admin signs on the server). In production, the territory\'s admin would review it.</string>
+    <string name="become_merchant_form_demo_note">Testnet demo: the RAÍZ operator\'s server signs the registration on the blockchain as soon as you send it.</string>
+    <string name="become_merchant_form_retry">Try again</string>
 
-    <!-- Paso 1: datos del negocio. -->
-    <string name="become_merchant_info_step">Step 1 of 2 · Business details</string>
+    <!-- Paso 1: consentimiento. -->
+    <string name="become_merchant_consent_step">Step 1 of 3 · Consent</string>
+    <string name="become_merchant_consent_intro">Before you register, read what will be public. Nothing is sent until you accept.</string>
+    <string name="become_merchant_consent_loading">Loading the consent text…</string>
+    <string name="become_merchant_consent_failed">The consent text could not be shown, so the registration cannot continue.</string>
+    <string name="become_merchant_consent_accept">I have read this text and I accept it</string>
+    <string name="become_merchant_consent_next">Next: Business details</string>
+    <!-- No es un texto visible: el idioma del texto del consentimiento que muestra la app (el de
+         docs/consent/merchant-v1.<idioma>.md). Cada carpeta de idioma pone el suyo. -->
+    <string name="become_merchant_consent_language">en</string>
+
+    <!-- Paso 2: datos del negocio. -->
+    <string name="become_merchant_info_step">Step 2 of 3 · Business details</string>
     <string name="become_merchant_info_intro">Register your business on RAÍZ. Your customers can pay you in USDC and, with each payment that includes a contribution, support your territory\'s fund.</string>
-    <string name="become_merchant_info_name_label">Business name</string>
+    <string name="become_merchant_info_name_label">Business name (optional)</string>
     <!-- El nombre del ejemplo es un nombre propio: queda igual. -->
     <string name="become_merchant_info_name_placeholder">E.g. Café Don Aurelio</string>
+    <!-- Bajo el campo del nombre: el nombre que se da es público para siempre. -->
+    <string name="become_merchant_info_name_public">If you write a name, it will be public on the blockchain forever. You can leave it empty.</string>
+    <!-- Los límites del contrato (Pool, check_name): de 2 a 40 caracteres. -->
+    <string name="become_merchant_info_name_invalid">Use 2 to 40 characters, or leave it empty.</string>
     <string name="become_merchant_info_category_label">Category</string>
     <string name="become_merchant_info_territory_label">Territory</string>
+    <string name="become_merchant_info_territories_loading">Loading territories…</string>
+    <!-- %1$s: el texto del error (strings_errors.xml). -->
+    <string name="become_merchant_info_territories_failed">The territories could not be loaded. %1$s</string>
+    <string name="become_merchant_info_territories_empty">There are no territories to register in yet.</string>
+    <!-- La app no trae el despliegue de los contratos v2 (assets/deployments.v2.json). -->
+    <string name="become_merchant_info_no_deployment">Merchant registration is not available in this version of the app yet.</string>
     <string name="become_merchant_info_next">Next: Choose location</string>
 
-    <!-- Paso 2: ubicación del negocio. -->
-    <string name="become_merchant_location_step">Step 2 of 2 · Business location</string>
-    <string name="become_merchant_location_intro">Tap the map to drop the pin, or type the address and tap Search.</string>
+    <!-- Paso 3: ubicación del negocio. -->
+    <string name="become_merchant_location_step">Step 3 of 3 · Business location</string>
+    <string name="become_merchant_location_intro">Tap the map or search for the address. Only the square of about 111 m that contains it is sent, never the exact point.</string>
     <!-- La dirección del ejemplo es un lugar real: queda igual. -->
     <string name="become_merchant_location_address_placeholder">E.g. Calle del Cuartel 36, Cartagena</string>
     <!-- Descripción del botón de buscar, para lectores de pantalla. -->
     <string name="become_merchant_location_search">Search address</string>
-    <!-- Sobre el mapa, mientras no hay ubicación fijada. -->
+    <!-- Sobre el mapa, mientras no hay celda elegida. -->
     <string name="become_merchant_location_map_hint">Tap the map to set the location</string>
-    <!-- Descripción del icono junto a la ubicación fijada, para lectores de pantalla. -->
+    <!-- Descripción del icono junto a la celda elegida, para lectores de pantalla. -->
     <string name="become_merchant_location_pinned">Location set</string>
-    <string name="become_merchant_location_verifying">Verifying with the territory… it may take up to 1 minute</string>
+    <!-- %1$s y %2$s: la latitud y la longitud de la celda, en grados con tres decimales. -->
+    <string name="become_merchant_location_cell">Cell sent: latitude %1$s, longitude %2$s</string>
+    <string name="become_merchant_location_cell_notice">This square will be public on the blockchain forever, with your wallet address, your territory and your category.</string>
+    <string name="become_merchant_location_verifying">Registering on the blockchain… it may take up to 1 minute</string>
     <string name="become_merchant_location_submit">Register as a merchant</string>
     <!-- Errores de la búsqueda de la dirección. %1$d: el código HTTP de la geocodificación de Mapbox. -->
     <string name="become_merchant_location_geocoding_failed">Geocoding failed (HTTP %1$d). Tap the map.</string>

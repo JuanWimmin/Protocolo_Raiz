@@ -89,4 +89,14 @@ enum class RaizErrorCode {
      * credencial de residente solo se obtiene canjeando un código de invitación (el canje es C3).
      */
     INVITE_REQUIRED,
+
+    // C4
+    // Errores de `POST /v1/register-merchant` (relayer R3) que solo tienen sentido en esa ruta; los
+    // traduce `RelayerClient.registerMerchant`. Textos en `strings_errors.xml`, bloque C4.
+
+    /** `422 CONSENT_NOT_ALLOWED`: el hash del consentimiento no está en `CONSENT_HASHES` del relayer. */
+    CONSENT_NOT_ALLOWED,
+
+    /** `404 NOT_FOUND` en el registro: `CONSENT_HASHES` está vacío y el relayer tiene el registro apagado. */
+    MERCHANT_REGISTRATION_OFF,
 }
