@@ -25,3 +25,6 @@ contracts/vectors/*.json text eol=lf
 # Inventario de claves de los contratos: lo genera el mismo test, y sale igual en Windows y en
 # Linux.
 contracts/key-classes.json text eol=lf
+# La copia de la app (interfaz y vectores v2, para sus tests): byte a byte la del monorepo, también
+# en Windows.
+android/app/src/test/resources/raiz-v2/**/*.json text eol=lf

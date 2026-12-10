@@ -1,0 +1,308 @@
+{
+  "schema": "raiz-interface/1",
+  "contract": "treasury",
+  "entries": [
+    {
+      "function_v0": {
+        "name": "__constructor",
+        "inputs": [
+          {
+            "name": "admin",
+            "type": "address"
+          },
+          {
+            "name": "pool",
+            "type": "address"
+          },
+          {
+            "name": "governance",
+            "type": "address"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "config",
+        "inputs": [],
+        "outputs": [
+          {
+            "udt": {
+              "name": "TreasuryConfig"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "execute_proposal",
+        "inputs": [
+          {
+            "name": "proposal_id",
+            "type": "u64"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "get_execution",
+        "inputs": [
+          {
+            "name": "execution_id",
+            "type": "u64"
+          }
+        ],
+        "outputs": [
+          {
+            "option": {
+              "value_type": {
+                "udt": {
+                  "name": "Execution"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "get_execution_count",
+        "inputs": [
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ],
+        "outputs": [
+          "u64"
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "get_execution_log",
+        "inputs": [
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "vec": {
+              "element_type": {
+                "udt": {
+                  "name": "Execution"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "upgrade",
+        "inputs": [
+          {
+            "name": "new_wasm_hash",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "version",
+        "inputs": [],
+        "outputs": [
+          "u32"
+        ]
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "ExecutionV2",
+        "prefix_topics": [
+          "execution_v2"
+        ],
+        "params": [
+          {
+            "name": "territory",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "topic_list"
+          },
+          {
+            "name": "proposal_id",
+            "type": "u64",
+            "location": "data"
+          },
+          {
+            "name": "amount",
+            "type": "i128",
+            "location": "data"
+          },
+          {
+            "name": "recipient",
+            "type": "address",
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "Upgraded",
+        "prefix_topics": [
+          "upgraded"
+        ],
+        "params": [
+          {
+            "name": "wasm_hash",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "lib": "",
+        "name": "Execution",
+        "fields": [
+          {
+            "name": "amount",
+            "type": "i128"
+          },
+          {
+            "name": "executed_at",
+            "type": "u64"
+          },
+          {
+            "name": "proposal_id",
+            "type": "u64"
+          },
+          {
+            "name": "recipient",
+            "type": "address"
+          },
+          {
+            "name": "ref_hash",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          },
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "lib": "",
+        "name": "TreasuryConfig",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "address"
+          },
+          {
+            "name": "governance",
+            "type": "address"
+          },
+          {
+            "name": "pool",
+            "type": "address"
+          }
+        ]
+      }
+    },
+    {
+      "udt_error_enum_v0": {
+        "lib": "",
+        "name": "Error",
+        "cases": [
+          {
+            "name": "ProposalNotPassed",
+            "value": 301
+          },
+          {
+            "name": "NotAContract",
+            "value": 302
+          }
+        ]
+      }
+    }
+  ]
+}

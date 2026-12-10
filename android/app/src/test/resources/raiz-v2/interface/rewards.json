@@ -1,0 +1,568 @@
+{
+  "schema": "raiz-interface/1",
+  "contract": "rewards",
+  "entries": [
+    {
+      "function_v0": {
+        "name": "__constructor",
+        "inputs": [
+          {
+            "name": "admin",
+            "type": "address"
+          },
+          {
+            "name": "operator",
+            "type": "address"
+          },
+          {
+            "name": "pool",
+            "type": "address"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "accrue_points",
+        "inputs": [
+          {
+            "name": "payer",
+            "type": "address"
+          },
+          {
+            "name": "contribution",
+            "type": "i128"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "claim_redemption",
+        "inputs": [
+          {
+            "name": "artisan",
+            "type": "address"
+          },
+          {
+            "name": "redemption_id",
+            "type": "u64"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "config",
+        "inputs": [],
+        "outputs": [
+          {
+            "udt": {
+              "name": "RewardsConfig"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "get_points",
+        "inputs": [
+          {
+            "name": "payer",
+            "type": "address"
+          }
+        ],
+        "outputs": [
+          "u64"
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "get_redemption",
+        "inputs": [
+          {
+            "name": "redemption_id",
+            "type": "u64"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": {
+                "udt": {
+                  "name": "Redemption"
+                }
+              },
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "get_reward",
+        "inputs": [
+          {
+            "name": "reward_id",
+            "type": "u64"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": {
+                "udt": {
+                  "name": "Reward"
+                }
+              },
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "list_rewards",
+        "inputs": [
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "vec": {
+              "element_type": {
+                "udt": {
+                  "name": "Reward"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "redeem",
+        "inputs": [
+          {
+            "name": "payer",
+            "type": "address"
+          },
+          {
+            "name": "reward_id",
+            "type": "u64"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "u64",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "register_reward",
+        "inputs": [
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          },
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "artisan",
+            "type": "address"
+          },
+          {
+            "name": "points_cost",
+            "type": "u64"
+          },
+          {
+            "name": "stock",
+            "type": "u32"
+          },
+          {
+            "name": "image_ref",
+            "type": "string"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "u64",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "set_operator",
+        "inputs": [
+          {
+            "name": "new_operator",
+            "type": "address"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "upgrade",
+        "inputs": [
+          {
+            "name": "new_wasm_hash",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "version",
+        "inputs": [],
+        "outputs": [
+          "u32"
+        ]
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "OperatorSet",
+        "prefix_topics": [
+          "operator_set"
+        ],
+        "params": [
+          {
+            "name": "operator",
+            "type": "address",
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "RedemptionClaimed",
+        "prefix_topics": [
+          "claim"
+        ],
+        "params": [
+          {
+            "name": "territory",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "topic_list"
+          },
+          {
+            "name": "artisan",
+            "type": "address",
+            "location": "data"
+          },
+          {
+            "name": "redemption_id",
+            "type": "u64",
+            "location": "data"
+          }
+        ],
+        "data_format": "vec"
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "RewardRedeemed",
+        "prefix_topics": [
+          "redeem"
+        ],
+        "params": [
+          {
+            "name": "territory",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "topic_list"
+          },
+          {
+            "name": "payer",
+            "type": "address",
+            "location": "data"
+          },
+          {
+            "name": "reward_id",
+            "type": "u64",
+            "location": "data"
+          },
+          {
+            "name": "redemption_id",
+            "type": "u64",
+            "location": "data"
+          }
+        ],
+        "data_format": "vec"
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "Upgraded",
+        "prefix_topics": [
+          "upgraded"
+        ],
+        "params": [
+          {
+            "name": "wasm_hash",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "lib": "",
+        "name": "Redemption",
+        "fields": [
+          {
+            "name": "claimed",
+            "type": "bool"
+          },
+          {
+            "name": "id",
+            "type": "u64"
+          },
+          {
+            "name": "payer",
+            "type": "address"
+          },
+          {
+            "name": "redeemed_at",
+            "type": "u64"
+          },
+          {
+            "name": "reward_id",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "lib": "",
+        "name": "Reward",
+        "fields": [
+          {
+            "name": "artisan",
+            "type": "address"
+          },
+          {
+            "name": "id",
+            "type": "u64"
+          },
+          {
+            "name": "image_ref",
+            "type": "string"
+          },
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "points_cost",
+            "type": "u64"
+          },
+          {
+            "name": "stock",
+            "type": "u32"
+          },
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "lib": "",
+        "name": "RewardsConfig",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "address"
+          },
+          {
+            "name": "operator",
+            "type": "address"
+          },
+          {
+            "name": "pool",
+            "type": "address"
+          }
+        ]
+      }
+    },
+    {
+      "udt_error_enum_v0": {
+        "lib": "",
+        "name": "Error",
+        "cases": [
+          {
+            "name": "Unauthorized",
+            "value": 401
+          },
+          {
+            "name": "RewardNotFound",
+            "value": 402
+          },
+          {
+            "name": "InsufficientPoints",
+            "value": 403
+          },
+          {
+            "name": "OutOfStock",
+            "value": 404
+          },
+          {
+            "name": "RedemptionNotFound",
+            "value": 405
+          },
+          {
+            "name": "AlreadyClaimed",
+            "value": 406
+          },
+          {
+            "name": "InvalidParams",
+            "value": 407
+          },
+          {
+            "name": "InvalidOperator",
+            "value": 408
+          },
+          {
+            "name": "NotAContract",
+            "value": 409
+          }
+        ]
+      }
+    }
+  ]
+}

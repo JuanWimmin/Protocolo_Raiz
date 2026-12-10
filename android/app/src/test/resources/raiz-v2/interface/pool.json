@@ -1,0 +1,997 @@
+{
+  "schema": "raiz-interface/1",
+  "contract": "pool",
+  "entries": [
+    {
+      "function_v0": {
+        "name": "__constructor",
+        "inputs": [
+          {
+            "name": "admin",
+            "type": "address"
+          },
+          {
+            "name": "operator",
+            "type": "address"
+          },
+          {
+            "name": "asset",
+            "type": "address"
+          },
+          {
+            "name": "treasury",
+            "type": "address"
+          },
+          {
+            "name": "rewards",
+            "type": "address"
+          },
+          {
+            "name": "yield_adapter",
+            "type": "address"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "config",
+        "inputs": [],
+        "outputs": [
+          {
+            "udt": {
+              "name": "PoolConfig"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "deposit_idle_to_vault",
+        "inputs": [
+          {
+            "name": "caller",
+            "type": "address"
+          },
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          },
+          {
+            "name": "amount",
+            "type": "i128"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "deregister_merchant",
+        "inputs": [
+          {
+            "name": "caller",
+            "type": "address"
+          },
+          {
+            "name": "merchant",
+            "type": "address"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "get_merchant",
+        "inputs": [
+          {
+            "name": "merchant",
+            "type": "address"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": {
+                "udt": {
+                  "name": "MerchantData"
+                }
+              },
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "get_pool_balance",
+        "inputs": [
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ],
+        "outputs": [
+          "i128"
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "get_territory",
+        "inputs": [
+          {
+            "name": "id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": {
+                "udt": {
+                  "name": "TerritoryData"
+                }
+              },
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "get_vault_shares",
+        "inputs": [
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ],
+        "outputs": [
+          "i128"
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "get_vault_value",
+        "inputs": [
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ],
+        "outputs": [
+          "i128"
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "list_merchants",
+        "inputs": [
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          },
+          {
+            "name": "start",
+            "type": "u32"
+          },
+          {
+            "name": "limit",
+            "type": "u32"
+          }
+        ],
+        "outputs": [
+          {
+            "vec": {
+              "element_type": {
+                "udt": {
+                  "name": "MerchantData"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "list_territories",
+        "inputs": [],
+        "outputs": [
+          {
+            "vec": {
+              "element_type": {
+                "bytes_n": {
+                  "n": 32
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "pay_merchant",
+        "inputs": [
+          {
+            "name": "payer",
+            "type": "address"
+          },
+          {
+            "name": "merchant",
+            "type": "address"
+          },
+          {
+            "name": "price",
+            "type": "i128"
+          },
+          {
+            "name": "contribute",
+            "type": "bool"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "i128",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "redeem_from_vault",
+        "inputs": [
+          {
+            "name": "caller",
+            "type": "address"
+          },
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          },
+          {
+            "name": "shares",
+            "type": "i128"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "register_merchant",
+        "inputs": [
+          {
+            "name": "merchant",
+            "type": "address"
+          },
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          },
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "category",
+            "type": "symbol"
+          },
+          {
+            "name": "lat_e3",
+            "type": "i32"
+          },
+          {
+            "name": "lng_e3",
+            "type": "i32"
+          },
+          {
+            "name": "consent",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "register_territory",
+        "inputs": [
+          {
+            "name": "id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          },
+          {
+            "name": "name",
+            "type": "string"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "set_cushion_bps",
+        "inputs": [
+          {
+            "name": "bps",
+            "type": "u32"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "set_operator",
+        "inputs": [
+          {
+            "name": "new_operator",
+            "type": "address"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "upgrade",
+        "inputs": [
+          {
+            "name": "new_wasm_hash",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "version",
+        "inputs": [],
+        "outputs": [
+          "u32"
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "withdraw_to",
+        "inputs": [
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          },
+          {
+            "name": "recipient",
+            "type": "address"
+          },
+          {
+            "name": "amount",
+            "type": "i128"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "MerchantRegistered",
+        "prefix_topics": [
+          "merchant_registered"
+        ],
+        "params": [
+          {
+            "name": "territory",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "topic_list"
+          },
+          {
+            "name": "merchant",
+            "type": "address",
+            "location": "topic_list"
+          },
+          {
+            "name": "category",
+            "type": "symbol",
+            "location": "data"
+          },
+          {
+            "name": "lat_e3",
+            "type": "i32",
+            "location": "data"
+          },
+          {
+            "name": "lng_e3",
+            "type": "i32",
+            "location": "data"
+          },
+          {
+            "name": "consent",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "MerchantRemoved",
+        "prefix_topics": [
+          "merchant_removed"
+        ],
+        "params": [
+          {
+            "name": "territory",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "topic_list"
+          },
+          {
+            "name": "merchant",
+            "type": "address",
+            "location": "topic_list"
+          },
+          {
+            "name": "by_merchant",
+            "type": "bool",
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "OperatorSet",
+        "prefix_topics": [
+          "operator_set"
+        ],
+        "params": [
+          {
+            "name": "operator",
+            "type": "address",
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "PaymentV2",
+        "prefix_topics": [
+          "payment_v2"
+        ],
+        "params": [
+          {
+            "name": "territory",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "topic_list"
+          },
+          {
+            "name": "merchant",
+            "type": "address",
+            "location": "topic_list"
+          },
+          {
+            "name": "asset",
+            "type": "address",
+            "location": "data"
+          },
+          {
+            "name": "price",
+            "type": "i128",
+            "location": "data"
+          },
+          {
+            "name": "contribution",
+            "type": "i128",
+            "location": "data"
+          },
+          {
+            "name": "contribute",
+            "type": "bool",
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "TerritoryRegistered",
+        "prefix_topics": [
+          "territory_registered"
+        ],
+        "params": [
+          {
+            "name": "territory",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "topic_list"
+          },
+          {
+            "name": "name",
+            "type": "string",
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "Upgraded",
+        "prefix_topics": [
+          "upgraded"
+        ],
+        "params": [
+          {
+            "name": "wasm_hash",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "VaultDeposit",
+        "prefix_topics": [
+          "vault_deposit"
+        ],
+        "params": [
+          {
+            "name": "territory",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "topic_list"
+          },
+          {
+            "name": "amount",
+            "type": "i128",
+            "location": "data"
+          },
+          {
+            "name": "shares",
+            "type": "i128",
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "VaultRedeem",
+        "prefix_topics": [
+          "vault_redeem"
+        ],
+        "params": [
+          {
+            "name": "territory",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "topic_list"
+          },
+          {
+            "name": "amount",
+            "type": "i128",
+            "location": "data"
+          },
+          {
+            "name": "shares",
+            "type": "i128",
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "lib": "",
+        "name": "MerchantData",
+        "fields": [
+          {
+            "name": "address",
+            "type": "address"
+          },
+          {
+            "name": "category",
+            "type": "symbol"
+          },
+          {
+            "name": "consent",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          },
+          {
+            "name": "lat_e3",
+            "type": "i32"
+          },
+          {
+            "name": "lng_e3",
+            "type": "i32"
+          },
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "registered_at",
+            "type": "u64"
+          },
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "lib": "",
+        "name": "PoolConfig",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "address"
+          },
+          {
+            "name": "asset",
+            "type": "address"
+          },
+          {
+            "name": "contribution_bps",
+            "type": "u32"
+          },
+          {
+            "name": "cushion_bps",
+            "type": "u32"
+          },
+          {
+            "name": "operator",
+            "type": "address"
+          },
+          {
+            "name": "rewards",
+            "type": "address"
+          },
+          {
+            "name": "treasury",
+            "type": "address"
+          },
+          {
+            "name": "yield_adapter",
+            "type": "address"
+          }
+        ]
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "lib": "",
+        "name": "TerritoryData",
+        "fields": [
+          {
+            "name": "id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          },
+          {
+            "name": "name",
+            "type": "string"
+          },
+          {
+            "name": "payment_count",
+            "type": "u64"
+          },
+          {
+            "name": "pool_balance",
+            "type": "i128"
+          },
+          {
+            "name": "total_collected",
+            "type": "i128"
+          }
+        ]
+      }
+    },
+    {
+      "udt_error_enum_v0": {
+        "lib": "",
+        "name": "Error",
+        "cases": [
+          {
+            "name": "Unauthorized",
+            "value": 101
+          },
+          {
+            "name": "TerritoryNotFound",
+            "value": 102
+          },
+          {
+            "name": "TerritoryExists",
+            "value": 103
+          },
+          {
+            "name": "MerchantNotFound",
+            "value": 104
+          },
+          {
+            "name": "MerchantExists",
+            "value": 105
+          },
+          {
+            "name": "InvalidAmount",
+            "value": 106
+          },
+          {
+            "name": "InvalidName",
+            "value": 107
+          },
+          {
+            "name": "InvalidCoordinates",
+            "value": 108
+          },
+          {
+            "name": "ConsentRequired",
+            "value": 109
+          },
+          {
+            "name": "InsufficientLiquidity",
+            "value": 110
+          },
+          {
+            "name": "InvalidBps",
+            "value": 111
+          },
+          {
+            "name": "InvalidPage",
+            "value": 112
+          },
+          {
+            "name": "InvalidOperator",
+            "value": 113
+          },
+          {
+            "name": "NotAContract",
+            "value": 114
+          }
+        ]
+      }
+    }
+  ]
+}

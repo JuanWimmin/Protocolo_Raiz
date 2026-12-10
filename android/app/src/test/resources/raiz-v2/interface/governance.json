@@ -1,0 +1,842 @@
+{
+  "schema": "raiz-interface/1",
+  "contract": "governance",
+  "entries": [
+    {
+      "function_v0": {
+        "name": "__constructor",
+        "inputs": [
+          {
+            "name": "admin",
+            "type": "address"
+          },
+          {
+            "name": "operator",
+            "type": "address"
+          },
+          {
+            "name": "treasury",
+            "type": "address"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "config",
+        "inputs": [],
+        "outputs": [
+          {
+            "udt": {
+              "name": "GovernanceConfig"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "create_proposal",
+        "inputs": [
+          {
+            "name": "proposer",
+            "type": "address"
+          },
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          },
+          {
+            "name": "description",
+            "type": "string"
+          },
+          {
+            "name": "amount",
+            "type": "i128"
+          },
+          {
+            "name": "recipient",
+            "type": "address"
+          },
+          {
+            "name": "duration_days",
+            "type": "u32"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "u64",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "get_census",
+        "inputs": [
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ],
+        "outputs": [
+          "u32"
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "get_credential",
+        "inputs": [
+          {
+            "name": "resident",
+            "type": "address"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": {
+                "udt": {
+                  "name": "Credential"
+                }
+              },
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "get_proposal",
+        "inputs": [
+          {
+            "name": "proposal_id",
+            "type": "u64"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": {
+                "udt": {
+                  "name": "Proposal"
+                }
+              },
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "issue_credential",
+        "inputs": [
+          {
+            "name": "issuer",
+            "type": "address"
+          },
+          {
+            "name": "resident",
+            "type": "address"
+          },
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "list_active_proposals",
+        "inputs": [
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "vec": {
+              "element_type": {
+                "udt": {
+                  "name": "Proposal"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "mark_executed",
+        "inputs": [
+          {
+            "name": "proposal_id",
+            "type": "u64"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "revoke_credential",
+        "inputs": [
+          {
+            "name": "issuer",
+            "type": "address"
+          },
+          {
+            "name": "resident",
+            "type": "address"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "set_operator",
+        "inputs": [
+          {
+            "name": "new_operator",
+            "type": "address"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "set_territory_admin",
+        "inputs": [
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          },
+          {
+            "name": "territory_admin",
+            "type": "address"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "tally",
+        "inputs": [
+          {
+            "name": "proposal_id",
+            "type": "u64"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": {
+                "udt": {
+                  "name": "ProposalStatus"
+                }
+              },
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "upgrade",
+        "inputs": [
+          {
+            "name": "new_wasm_hash",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "version",
+        "inputs": [],
+        "outputs": [
+          "u32"
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "vote",
+        "inputs": [
+          {
+            "name": "resident",
+            "type": "address"
+          },
+          {
+            "name": "proposal_id",
+            "type": "u64"
+          },
+          {
+            "name": "support",
+            "type": "bool"
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "void",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "CredentialIssued",
+        "prefix_topics": [
+          "credential_issued"
+        ],
+        "params": [
+          {
+            "name": "territory",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "topic_list"
+          },
+          {
+            "name": "resident",
+            "type": "address",
+            "location": "topic_list"
+          },
+          {
+            "name": "issued_at",
+            "type": "u64",
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "CredentialRevoked",
+        "prefix_topics": [
+          "credential_revoked"
+        ],
+        "params": [
+          {
+            "name": "territory",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "topic_list"
+          },
+          {
+            "name": "resident",
+            "type": "address",
+            "location": "topic_list"
+          },
+          {
+            "name": "issued_at",
+            "type": "u64",
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "OperatorSet",
+        "prefix_topics": [
+          "operator_set"
+        ],
+        "params": [
+          {
+            "name": "operator",
+            "type": "address",
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "ProposalCreated",
+        "prefix_topics": [
+          "proposal_created"
+        ],
+        "params": [
+          {
+            "name": "territory",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "topic_list"
+          },
+          {
+            "name": "proposal_id",
+            "type": "u64",
+            "location": "data"
+          },
+          {
+            "name": "proposer",
+            "type": "address",
+            "location": "data"
+          },
+          {
+            "name": "amount",
+            "type": "i128",
+            "location": "data"
+          },
+          {
+            "name": "recipient",
+            "type": "address",
+            "location": "data"
+          },
+          {
+            "name": "closes_at",
+            "type": "u64",
+            "location": "data"
+          },
+          {
+            "name": "census",
+            "type": "u32",
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "ProposalTallied",
+        "prefix_topics": [
+          "proposal_tallied"
+        ],
+        "params": [
+          {
+            "name": "territory",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "topic_list"
+          },
+          {
+            "name": "proposal_id",
+            "type": "u64",
+            "location": "data"
+          },
+          {
+            "name": "status",
+            "type": {
+              "udt": {
+                "name": "ProposalStatus"
+              }
+            },
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "Upgraded",
+        "prefix_topics": [
+          "upgraded"
+        ],
+        "params": [
+          {
+            "name": "wasm_hash",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "VoteCast",
+        "prefix_topics": [
+          "vote_cast"
+        ],
+        "params": [
+          {
+            "name": "territory",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "topic_list"
+          },
+          {
+            "name": "proposal_id",
+            "type": "u64",
+            "location": "data"
+          },
+          {
+            "name": "resident",
+            "type": "address",
+            "location": "data"
+          },
+          {
+            "name": "support",
+            "type": "bool",
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "lib": "",
+        "name": "Credential",
+        "fields": [
+          {
+            "name": "issued_at",
+            "type": "u64"
+          },
+          {
+            "name": "resident",
+            "type": "address"
+          },
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "lib": "",
+        "name": "GovernanceConfig",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "address"
+          },
+          {
+            "name": "operator",
+            "type": "address"
+          },
+          {
+            "name": "treasury",
+            "type": "address"
+          }
+        ]
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "lib": "",
+        "name": "Proposal",
+        "fields": [
+          {
+            "name": "amount",
+            "type": "i128"
+          },
+          {
+            "name": "census",
+            "type": "u32"
+          },
+          {
+            "name": "closes_at",
+            "type": "u64"
+          },
+          {
+            "name": "created_at",
+            "type": "u64"
+          },
+          {
+            "name": "description",
+            "type": "string"
+          },
+          {
+            "name": "id",
+            "type": "u64"
+          },
+          {
+            "name": "proposer",
+            "type": "address"
+          },
+          {
+            "name": "recipient",
+            "type": "address"
+          },
+          {
+            "name": "status",
+            "type": {
+              "udt": {
+                "name": "ProposalStatus"
+              }
+            }
+          },
+          {
+            "name": "territory_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          },
+          {
+            "name": "votes_against",
+            "type": "u32"
+          },
+          {
+            "name": "votes_for",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "udt_union_v0": {
+        "lib": "",
+        "name": "ProposalStatus",
+        "cases": [
+          {
+            "void_v0": {
+              "name": "Active"
+            }
+          },
+          {
+            "void_v0": {
+              "name": "Passed"
+            }
+          },
+          {
+            "void_v0": {
+              "name": "Rejected"
+            }
+          },
+          {
+            "void_v0": {
+              "name": "Executed"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "udt_error_enum_v0": {
+        "lib": "",
+        "name": "Error",
+        "cases": [
+          {
+            "name": "Unauthorized",
+            "value": 201
+          },
+          {
+            "name": "AlreadyResident",
+            "value": 202
+          },
+          {
+            "name": "NotAResident",
+            "value": 203
+          },
+          {
+            "name": "NotEligible",
+            "value": 204
+          },
+          {
+            "name": "ProposalNotFound",
+            "value": 205
+          },
+          {
+            "name": "InvalidDuration",
+            "value": 206
+          },
+          {
+            "name": "InvalidAmount",
+            "value": 207
+          },
+          {
+            "name": "AlreadyVoted",
+            "value": 208
+          },
+          {
+            "name": "ProposalClosed",
+            "value": 209
+          },
+          {
+            "name": "ProposalNotActive",
+            "value": 210
+          },
+          {
+            "name": "InvalidOperator",
+            "value": 211
+          },
+          {
+            "name": "NotAContract",
+            "value": 212
+          }
+        ]
+      }
+    }
+  ]
+}

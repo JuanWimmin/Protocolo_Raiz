@@ -50,4 +50,35 @@ enum class RaizErrorCode {
      * `data/relayer/RelayerClient.kt` y `raiz-relayer/README.md` § Límites y cupos.
      */
     RATE_LIMITED,
+
+    // ── Errores de los contratos v2 (C1). ──
+    // Sus textos, como los de arriba, están en `strings_errors.xml` (`ui/i18n/ErrorTexts.kt`); la
+    // tabla número → código está en `data/chain/ContractErrors.kt`.
+
+    /** Governance `NotEligible`: la credencial se emitió después de crear la propuesta. */
+    NOT_ELIGIBLE,
+
+    /** Pool `TerritoryNotFound`. */
+    TERRITORY_NOT_FOUND,
+
+    /** Pool `MerchantNotFound`. */
+    MERCHANT_NOT_FOUND,
+
+    /** `InvalidAmount` del Pool o de Governance, y `NegativeAmountError` del token. */
+    INVALID_AMOUNT,
+
+    /** Governance `InvalidDuration`: la votación dura entre 3 y 14 días. */
+    INVALID_DURATION,
+
+    /** Governance `ProposalNotFound`. */
+    PROPOSAL_NOT_FOUND,
+
+    /** Treasury `ProposalNotPassed`: la propuesta no está aprobada (aún abierta, rechazada o ya ejecutada). */
+    PROPOSAL_NOT_PASSED,
+
+    /** Rewards `RewardNotFound`. */
+    REWARD_NOT_FOUND,
+
+    /** Token `TrustlineMissingError` (#13): una de las cuentas no tiene línea de confianza con el activo. */
+    NO_TRUSTLINE,
 }
