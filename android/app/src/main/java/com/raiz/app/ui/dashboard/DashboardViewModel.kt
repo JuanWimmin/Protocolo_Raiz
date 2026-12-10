@@ -1,18 +1,21 @@
 package com.raiz.app.ui.dashboard
 
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.raiz.app.R
 import com.raiz.app.data.local.ExecutionHashStore
 import com.raiz.app.data.model.Barrio
 import com.raiz.app.data.model.Execution
 import com.raiz.app.data.model.Proposal
 import com.raiz.app.data.model.ProposalStatus
-import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.stellar.DeploymentsLoader
 import com.raiz.app.data.stellar.SorobanClient
 import com.raiz.app.data.stellar.WalletManager
+import com.raiz.app.ui.i18n.UiText
+import com.raiz.app.ui.i18n.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,10 +26,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
+/**
+ * Nombres propios de los territorios sembrados en testnet (`scripts/seed_testnet.sh`). Son datos de
+ * demostración, no textos de la interfaz: se muestran tal cual en los dos idiomas (excepciones
+ * `const` en `android/i18n-exceptions.txt`).
+ */
+private object DashboardTerritoryNames {
+    const val CENTRO_HISTORICO = "Centro Histórico"
+    const val BARRIO_NORTE = "Barrio Norte"
+    const val COSTA_VIEJA = "Costa Vieja"
+}
+
 /** Estado de una acción on-chain por propuesta (tally/execute). */
 sealed interface ProposalActionState {
     data object Submitting : ProposalActionState
-    data class Failed(val message: String) : ProposalActionState
+
+    /** La acción no se hizo. [text] es lo que se muestra; el `message` técnico queda en el registro. */
+    data class Failed(val text: UiText) : ProposalActionState
 
     /**
      * Acción confirmada. `txHash` es el hash real de la transacción cuando la
@@ -39,7 +55,8 @@ data class DashboardUiState(
     val barriosMeta: List<Pair<String, String>> = BARRIOS,
     val selectedBarrioId: String = BARRIOS.first().first,
     val loading: Boolean = true,
-    val error: String? = null,
+    /** El texto del error de carga; el `message` técnico queda en el registro. */
+    val error: UiText? = null,
     val barrio: Barrio? = null,
     /** Ejecuciones de `get_execution_log`, ya correlacionadas con su hash real cuando existe. */
     val executions: List<Execution> = emptyList(),
@@ -96,9 +113,9 @@ data class DashboardUiState(
 
     companion object {
         val BARRIOS: List<Pair<String, String>> = listOf(
-            "ce47120000000000000000000000000000000000000000000000000000000001" to "Centro Histórico",
-            "bba17e0000000000000000000000000000000000000000000000000000000002" to "Barrio Norte",
-            "c057a9000000000000000000000000000000000000000000000000000000000a" to "Costa Vieja",
+            "ce47120000000000000000000000000000000000000000000000000000000001" to DashboardTerritoryNames.CENTRO_HISTORICO,
+            "bba17e0000000000000000000000000000000000000000000000000000000002" to DashboardTerritoryNames.BARRIO_NORTE,
+            "c057a9000000000000000000000000000000000000000000000000000000000a" to DashboardTerritoryNames.COSTA_VIEJA,
         )
     }
 }
@@ -174,13 +191,12 @@ class DashboardViewModel @Inject constructor(
         _state.update { it.copy(proposalAction = it.proposalAction + (proposalId to action)) }
     }
 
-    private fun noSignerMessage(verb: String): String =
-        if (walletManager.isPasskeyWallet()) {
-            "La firma con passkey aún no está disponible para esta acción. " +
-                "Importa una wallet de frase semilla (con XLM) para $verb."
-        } else {
-            "Necesitas una wallet conectada para $verb."
-        }
+    /**
+     * Sin firmante: con una wallet passkey, [passkey] (aún no firma esta acción); si no, [noWallet].
+     * Cada acción tiene sus dos textos completos.
+     */
+    private fun noSignerText(@StringRes passkey: Int, @StringRes noWallet: Int): UiText =
+        UiText.Resource(if (walletManager.isPasskeyWallet()) passkey else noWallet)
 
     /** Cierra la votación llamando tally on-chain. */
     fun closeVoting(proposalId: Long) {
@@ -188,7 +204,11 @@ class DashboardViewModel @Inject constructor(
             setAction(proposalId, ProposalActionState.Submitting)
             val signer = walletManager.currentKeyPair()
             if (signer == null) {
-                setAction(proposalId, ProposalActionState.Failed(noSignerMessage("cerrar la votación")))
+                val text = noSignerText(
+                    passkey = R.string.dashboard_proposal_close_error_passkey,
+                    noWallet = R.string.dashboard_proposal_close_error_no_wallet,
+                )
+                setAction(proposalId, ProposalActionState.Failed(text))
                 return@launch
             }
             when (val r = sorobanClient.tally(signer, proposalId)) {
@@ -197,7 +217,11 @@ class DashboardViewModel @Inject constructor(
                     setAction(proposalId, ProposalActionState.Ok())
                     loadFor(_state.value.selectedBarrioId)
                 }
-                is RaizResult.Error -> setAction(proposalId, ProposalActionState.Failed(r.message))
+                // El texto de su código (strings_errors.xml); el mensaje técnico, al registro.
+                is RaizResult.Error -> {
+                    Log.w(TAG, "Tally propuesta $proposalId falló: ${r.code} — ${r.message}")
+                    setAction(proposalId, ProposalActionState.Failed(r.code.toUiText()))
+                }
             }
         }
     }
@@ -216,7 +240,11 @@ class DashboardViewModel @Inject constructor(
             setAction(proposalId, ProposalActionState.Submitting)
             val signer = walletManager.currentKeyPair()
             if (signer == null) {
-                setAction(proposalId, ProposalActionState.Failed(noSignerMessage("ejecutar")))
+                val text = noSignerText(
+                    passkey = R.string.dashboard_proposal_execute_error_passkey,
+                    noWallet = R.string.dashboard_proposal_execute_error_no_wallet,
+                )
+                setAction(proposalId, ProposalActionState.Failed(text))
                 return@launch
             }
             val proposal = _state.value.proposals.firstOrNull { it.id == proposalId }
@@ -236,13 +264,11 @@ class DashboardViewModel @Inject constructor(
                     }
                     loadFor(_state.value.selectedBarrioId)
                 }
+                // El texto de su código (strings_errors.xml): QUORUM_NOT_REACHED, que trae el
+                // ProposalNotPassed del Treasury, ya tiene el suyo. El mensaje técnico, al registro.
                 is RaizResult.Error -> {
-                    val human = when (r.code) {
-                        RaizErrorCode.QUORUM_NOT_REACHED ->
-                            "No se pudo ejecutar: la propuesta no alcanzó quórum/mayoría, o ya fue ejecutada."
-                        else -> r.message
-                    }
-                    setAction(proposalId, ProposalActionState.Failed(human))
+                    Log.w(TAG, "Ejecutar propuesta $proposalId falló: ${r.code} — ${r.message}")
+                    setAction(proposalId, ProposalActionState.Failed(r.code.toUiText()))
                     // La tx pudo confirmarse aunque el sondeo fallara: recargar reconcilia
                     // (la propuesta desaparece de activas y su evento aparece en Ejecuciones).
                     loadFor(_state.value.selectedBarrioId)
@@ -273,12 +299,16 @@ class DashboardViewModel @Inject constructor(
             val proposals = (proposalsResult as? RaizResult.Success)?.data.orEmpty()
             val vaultShares = (vaultSharesResult as? RaizResult.Success)?.data ?: 0L
 
-            val executionsError = (executionsResult as? RaizResult.Error)?.message
-            if (executionsError != null) Log.w(TAG, "Dashboard $barrioId: get_execution_log falló: $executionsError")
-            val firstError = listOfNotNull(
-                (barrioResult as? RaizResult.Error)?.message,
-                executionsError,
-            ).firstOrNull()
+            // En pantalla, el texto del código del primer error; el mensaje técnico, al registro.
+            val barrioError = barrioResult as? RaizResult.Error
+            if (barrioError != null) {
+                Log.w(TAG, "Dashboard $barrioId: getBarrio falló: ${barrioError.code} — ${barrioError.message}")
+            }
+            val executionsError = executionsResult as? RaizResult.Error
+            if (executionsError != null) {
+                Log.w(TAG, "Dashboard $barrioId: get_execution_log falló: ${executionsError.code} — ${executionsError.message}")
+            }
+            val firstError = barrioError ?: executionsError
 
             // ── Fase 1: publicar ya lo leído, con los hashes que hay en caché ──
             val treasuryId = _state.value.contractTreasury
@@ -301,7 +331,7 @@ class DashboardViewModel @Inject constructor(
             _state.update {
                 if (gen != loadGen) it else it.copy(
                     loading = false,
-                    error = if (barrio == null) firstError else null,
+                    error = if (barrio == null) firstError?.code?.toUiText() else null,
                     barrio = barrio,
                     executions = rawExecutions.map { e ->
                         val local = cached[e.proposalId]

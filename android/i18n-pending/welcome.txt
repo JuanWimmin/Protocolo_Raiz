@@ -1,8 +1,0 @@
-android/app/src/main/java/com/raiz/app/ui/welcome/ChooseRoleScreen.kt
-android/app/src/main/java/com/raiz/app/ui/welcome/CrearCuentaScreen.kt
-android/app/src/main/java/com/raiz/app/ui/welcome/CreatePasskeyWalletScreen.kt
-android/app/src/main/java/com/raiz/app/ui/welcome/CreateWalletScreen.kt
-android/app/src/main/java/com/raiz/app/ui/welcome/ImportWalletScreen.kt
-android/app/src/main/java/com/raiz/app/ui/welcome/IniciarSesionScreen.kt
-android/app/src/main/java/com/raiz/app/ui/welcome/WelcomeScreen.kt
-android/app/src/main/java/com/raiz/app/ui/welcome/WelcomeViewModel.kt

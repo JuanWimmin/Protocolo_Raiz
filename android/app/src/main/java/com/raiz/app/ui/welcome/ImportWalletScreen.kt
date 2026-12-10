@@ -32,14 +32,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.raiz.app.R
+import com.raiz.app.ui.i18n.resolve
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizWhite
+
+/**
+ * Ejemplo del campo de la frase: las primeras palabras de la lista BIP-39 en inglés, la única que
+ * acepta la wallet. Son datos, no texto de la interfaz: se muestran igual en los dos idiomas
+ * (excepción `const` en `android/i18n-exceptions.txt`).
+ */
+private object ImportWalletPlaceholder {
+    const val BIP39_WORDS = "abandon ability able about above…"
+}
 
 /**
  * Importa una wallet existente desde una seed phrase. Acepta 12 o 24
@@ -70,17 +82,17 @@ fun ImportWalletScreen(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.Outlined.ArrowBack, contentDescription = "Atrás", tint = RaizBlack)
+                    Icon(Icons.Outlined.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = RaizBlack)
                 }
                 Text(
-                    text = "Importar wallet",
+                    text = stringResource(R.string.welcome_import_title),
                     style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                     color = RaizBlack,
                 )
             }
 
             Text(
-                text = "Escribe tus 12 (o 24) palabras de respaldo, separadas por espacios.",
+                text = stringResource(R.string.welcome_import_instructions),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.7f),
             )
@@ -96,7 +108,7 @@ fun ImportWalletScreen(
                     .height(180.dp),
                 placeholder = {
                     Text(
-                        "abandon ability able about above…",
+                        ImportWalletPlaceholder.BIP39_WORDS,
                         style = MaterialTheme.typography.bodyMedium.copy(
                             fontFamily = FontFamily.Monospace,
                         ),
@@ -119,7 +131,7 @@ fun ImportWalletScreen(
 
             if (state.error != null) {
                 Text(
-                    text = state.error ?: "",
+                    text = state.error?.resolve().orEmpty(),
                     color = Color(0xFFB00020),
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -144,7 +156,7 @@ fun ImportWalletScreen(
                 if (state.saving) {
                     CircularProgressIndicator(color = RaizWhite, strokeWidth = 2.dp)
                 } else {
-                    Text("Importar", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.welcome_import_submit), style = MaterialTheme.typography.labelLarge)
                 }
             }
         }

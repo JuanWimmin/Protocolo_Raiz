@@ -37,16 +37,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.raiz.app.R
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
-import com.raiz.app.data.model.WalletState
 import com.raiz.app.data.stellar.PasskeyWalletManager
+import com.raiz.app.ui.i18n.UiText
+import com.raiz.app.ui.i18n.resolve
+import com.raiz.app.ui.i18n.toUiText
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizError
 import com.raiz.app.ui.theme.RaizGreen
@@ -61,26 +65,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-// ── Stub compilable para signInWithPasskey ────────────────────────────────────
-//
-// Esta extension provee la firma esperada para que el archivo compile SIN que
-// PasskeyWalletManager tenga aún el método miembro real.
-//
-// Regla Kotlin: los métodos MIEMBRO tienen prioridad sobre extensiones con la
-// misma firma. En cuanto el agente kmp-stellar-integration añada
-//   suspend fun PasskeyWalletManager.signInWithPasskey(activity: Activity): RaizResult<WalletState>
-// como función MIEMBRO de la clase, esta extensión queda ignorada
-// automáticamente — sin necesidad de cambiar este archivo.
-private suspend fun PasskeyWalletManager.signInWithPasskey(
-    activity: Activity,
-): RaizResult<WalletState> =
-    // Stub temporal: devuelve un error descriptivo hasta que la implementación real llegue.
-    RaizResult.Error(
-        code = RaizErrorCode.UNKNOWN,
-        message = "Sign-in con passkey en desarrollo. " +
-                  "Usa «Con frase semilla» por ahora o espera la actualización.",
-    )
-
 // ── Estado UI ─────────────────────────────────────────────────────────────────
 
 /**
@@ -88,7 +72,9 @@ private suspend fun PasskeyWalletManager.signInWithPasskey(
  *
  * @param loading        true mientras se autentica la passkey (bloquea interacción).
  * @param success        true cuando el sign-in fue exitoso → la pantalla navega a la app.
- * @param error          Mensaje de error para el usuario; null si no hay error activo.
+ * @param error          Texto del error para el usuario (el de su código); null si no hay error
+ *                       activo. El mensaje técnico, incluido el del Credential Manager, queda en
+ *                       el registro.
  * @param noAccountFound true cuando el indexer de Soneso no encontró smart account
  *                       para la passkey presentada (código NOT_FOUND). Se muestra
  *                       una sección con CTA "Crear cuenta" en lugar del banner de error.
@@ -96,7 +82,7 @@ private suspend fun PasskeyWalletManager.signInWithPasskey(
 data class SignInUiState(
     val loading: Boolean = false,
     val success: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
     val noAccountFound: Boolean = false,
 )
 
@@ -120,8 +106,7 @@ class SignInViewModel @Inject constructor(
     /**
      * Inicia el flujo de autenticación con passkey.
      *
-     * Llama a [PasskeyWalletManager.signInWithPasskey] (extensión compilable hasta
-     * que el agente kmp-stellar-integration añada el método miembro real).
+     * Llama a [PasskeyWalletManager.signInWithPasskey].
      *
      * @param activity Activity activa — requerida por el Credential Manager del SO.
      */
@@ -129,8 +114,6 @@ class SignInViewModel @Inject constructor(
         if (_state.value.loading) return
         _state.update { it.copy(loading = true, error = null, noAccountFound = false) }
         viewModelScope.launch {
-            // La extensión-stub queda ignorada automáticamente ahora que
-            // PasskeyWalletManager.signInWithPasskey(Activity) es un método MIEMBRO real.
             when (val r = passkeyManager.signInWithPasskey(activity)) {
                 is RaizResult.Success -> {
                     Log.i(TAG, "Sign-in passkey exitoso: ${r.data.publicKey}")
@@ -141,11 +124,13 @@ class SignInViewModel @Inject constructor(
                     // NOT_FOUND significa que el indexer de Soneso no encontró un smart
                     // account para esta passkey → mostrar CTA "Crear cuenta" en lugar
                     // del banner de error genérico.
+                    // Lo demás: en pantalla, el texto de su código (strings_errors.xml); el
+                    // mensaje técnico, también el del Credential Manager, solo en el registro.
                     if (r.code == RaizErrorCode.NOT_FOUND) {
                         _state.update { it.copy(loading = false, noAccountFound = true) }
                     } else {
                         _state.update {
-                            it.copy(loading = false, error = mensajeError(r.code, r.message))
+                            it.copy(loading = false, error = r.code.toUiText())
                         }
                     }
                 }
@@ -158,13 +143,6 @@ class SignInViewModel @Inject constructor(
 
     /** Descarta el banner "no encontramos cuenta" (el usuario decidió cancelar o reintentar). */
     fun dismissNoAccount() = _state.update { it.copy(noAccountFound = false) }
-
-    private fun mensajeError(code: RaizErrorCode, msg: String): String = when (code) {
-        RaizErrorCode.NETWORK_ERROR -> "Error de red. Revisa tu conexión e inténtalo de nuevo."
-        RaizErrorCode.NOT_FOUND ->
-            "No encontramos una cuenta con esta passkey."
-        else -> msg
-    }
 
     private companion object { const val TAG = "RAIZ" }
 }
@@ -226,12 +204,12 @@ fun IniciarSesionScreen(
                 IconButton(onClick = onBack, enabled = !state.loading) {
                     Icon(
                         imageVector = Icons.Outlined.ArrowBack,
-                        contentDescription = "Volver",
+                        contentDescription = stringResource(R.string.welcome_sign_in_back),
                         tint = RaizBlack.copy(alpha = if (state.loading) 0.4f else 1f),
                     )
                 }
                 Text(
-                    text = "Entra a tu cuenta",
+                    text = stringResource(R.string.welcome_sign_in_title),
                     style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                     color = RaizBlack,
                 )
@@ -240,7 +218,7 @@ fun IniciarSesionScreen(
             Spacer(modifier = Modifier.size(8.dp))
 
             Text(
-                text = "Usa el mismo método con el que creaste tu wallet.",
+                text = stringResource(R.string.welcome_sign_in_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.65f),
                 modifier = Modifier.padding(horizontal = 4.dp),
@@ -252,9 +230,9 @@ fun IniciarSesionScreen(
             if (passkeyEnabled) {
                 SignInCard(
                     icon = Icons.Outlined.Fingerprint,
-                    title = "Con passkey",
-                    subtitle = if (state.loading) "Autenticando con el sistema operativo…"
-                               else "Usa tu huella, rostro o PIN para reconectar tu smart account.",
+                    title = stringResource(R.string.welcome_sign_in_passkey_title),
+                    subtitle = if (state.loading) stringResource(R.string.welcome_sign_in_passkey_authenticating)
+                               else stringResource(R.string.welcome_sign_in_passkey_description),
                     accent = RaizPurple,
                     loading = state.loading,
                     enabled = !state.loading,
@@ -296,8 +274,8 @@ fun IniciarSesionScreen(
             // Opción frase semilla — siempre disponible (navega fuera de esta pantalla)
             SignInCard(
                 icon = Icons.Outlined.VpnKey,
-                title = "Con frase semilla",
-                subtitle = "Escribe tus 12 palabras BIP-39 para recuperar el acceso a tu cuenta.",
+                title = stringResource(R.string.welcome_sign_in_seed_title),
+                subtitle = stringResource(R.string.welcome_sign_in_seed_description),
                 accent = RaizGreen,
                 loading = false,
                 enabled = !state.loading,   // deshabilitado mientras passkey está en progreso
@@ -309,7 +287,7 @@ fun IniciarSesionScreen(
             Spacer(modifier = Modifier.size(24.dp))
 
             Text(
-                text = "¿Aún no tienes cuenta? Vuelve atrás y elige «Crear cuenta».",
+                text = stringResource(R.string.welcome_sign_in_no_account_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = RaizBlack.copy(alpha = 0.45f),
                 modifier = Modifier.padding(horizontal = 4.dp),
@@ -410,7 +388,7 @@ private fun SignInCard(
  * @param onDismiss Llamado cuando el usuario toca el banner para cerrarlo.
  */
 @Composable
-private fun ErrorBanner(message: String, onDismiss: () -> Unit) {
+private fun ErrorBanner(message: UiText, onDismiss: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -420,7 +398,7 @@ private fun ErrorBanner(message: String, onDismiss: () -> Unit) {
             .padding(12.dp),
     ) {
         Text(
-            text = "$message  (toca para cerrar)",
+            text = stringResource(R.string.welcome_sign_in_error, message.resolve()),
             style = MaterialTheme.typography.bodySmall,
             color = RaizError,
         )
@@ -452,13 +430,12 @@ private fun NoAccountBanner(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            text = "No encontramos una cuenta con esta passkey",
+            text = stringResource(R.string.welcome_sign_in_not_found_title),
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
             color = RaizBlack,
         )
         Text(
-            text = "Puede que hayas creado la cuenta en otro dispositivo, " +
-                "o que esta passkey no este registrada en RAIZ aun.",
+            text = stringResource(R.string.welcome_sign_in_not_found_message),
             style = MaterialTheme.typography.bodySmall,
             color = RaizBlack.copy(alpha = 0.7f),
         )
@@ -474,7 +451,7 @@ private fun NoAccountBanner(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "Crear cuenta",
+                text = stringResource(R.string.welcome_sign_in_not_found_create),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 color = RaizBlack,
             )
@@ -489,7 +466,7 @@ private fun NoAccountBanner(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "Reintentar con otra passkey",
+                text = stringResource(R.string.welcome_sign_in_not_found_retry),
                 style = MaterialTheme.typography.bodySmall,
                 color = RaizBlack.copy(alpha = 0.5f),
             )

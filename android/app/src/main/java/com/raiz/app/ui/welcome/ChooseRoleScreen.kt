@@ -29,8 +29,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.raiz.app.R
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizPurple
@@ -61,12 +63,12 @@ fun ChooseRoleScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                text = "¿Cómo usarás RAÍZ?",
+                text = stringResource(R.string.welcome_role_title),
                 style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                 color = RaizBlack,
             )
             Text(
-                text = "Elige tu camino. Tu rol real se verifica on-chain y puedes cambiarlo después desde tu perfil.",
+                text = stringResource(R.string.welcome_role_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.65f),
             )
@@ -74,25 +76,25 @@ fun ChooseRoleScreen(
             RoleCard(
                 icon = Icons.Outlined.Person,
                 accent = RaizYellow,
-                title = "Soy turista",
-                desc = "Paga en comercios locales, aporta al barrio con el Tip y gana puntos canjeables por artesanías.",
-                cta = "Entrar como turista",
+                title = stringResource(R.string.welcome_role_payer_title),
+                desc = stringResource(R.string.welcome_role_payer_description),
+                cta = stringResource(R.string.welcome_role_payer_action),
                 onClick = onTourist,
             )
             RoleCard(
                 icon = Icons.Outlined.Storefront,
                 accent = RaizGreen,
-                title = "Tengo un negocio",
-                desc = "Regístralo para recibir pagos en USDC, aparecer en el mapa del barrio y sumar al fondo comunitario.",
-                cta = "Registrar mi negocio",
+                title = stringResource(R.string.welcome_role_merchant_title),
+                desc = stringResource(R.string.welcome_role_merchant_description),
+                cta = stringResource(R.string.welcome_role_merchant_action),
                 onClick = onMerchant,
             )
             RoleCard(
                 icon = Icons.Outlined.HowToVote,
                 accent = RaizPurple,
-                title = "Soy residente",
-                desc = "Propón y vota cómo se usa el fondo del barrio. Requiere que el admin de tu barrio te registre (token de residencia).",
-                cta = "Entrar y pedir acceso",
+                title = stringResource(R.string.welcome_role_resident_title),
+                desc = stringResource(R.string.welcome_role_resident_description),
+                cta = stringResource(R.string.welcome_role_resident_action),
                 onClick = onResident,
             )
         }

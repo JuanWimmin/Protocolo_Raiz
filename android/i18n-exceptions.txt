@@ -97,3 +97,21 @@ const DepositViewModel\.FUND_USDC_CODE
 # (DepositViewModel.journalFor): la capa de datos lo recoge y lo manda al registro; la pantalla
 # muestra el texto del código del error.
 const DepositViewModel\.JOURNAL_NOT_SAVED
+
+# B4
+# Nombres propios de los tres territorios sembrados en testnet (scripts/seed_testnet.sh), que el
+# panel de transparencia lista en su selector: son datos y se muestran tal cual en los dos idiomas.
+# Un objeto por archivo: la pista C los cambia por los territorios de v2.
+const DashboardTerritoryNames\.CENTRO_HISTORICO
+const DashboardTerritoryNames\.BARRIO_NORTE
+const DashboardTerritoryNames\.COSTA_VIEJA
+
+# Prefijos de las claves de las filas de propuestas y de ejecuciones del panel en su lista perezosa
+# (`items(key = …)`, que la excepción `call item` no cubre): separan las dos listas; no se muestran.
+const DashboardListKeys\.PROPOSAL
+const DashboardListKeys\.EXECUTION
+
+# Ejemplo del campo de la frase al importar una wallet (ImportWalletScreen): las primeras palabras de
+# la lista BIP-39 en inglés, la única que acepta la wallet. Son datos: se muestran igual en los dos
+# idiomas.
+const ImportWalletPlaceholder\.BIP39_WORDS

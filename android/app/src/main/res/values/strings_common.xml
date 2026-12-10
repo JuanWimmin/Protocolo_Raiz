@@ -35,4 +35,10 @@
     <string name="common_relayer_missing">Relayer not configured (raiz.relayer.url in local.properties)</string>
     <!-- Mientras el relayer firma un movimiento de fondos de la tesorería que rinde. -->
     <string name="common_verifying_territory">Verifying with the territory… it may take up to 1 minute</string>
+
+    <!-- B4 -->
+    <!-- El lema de la marca, bajo el nombre: la bienvenida y la pantalla de arranque (MainActivity). -->
+    <string name="common_tagline">You pay, the territory grows</string>
+    <!-- Enlace o descripción de un enlace a Stellar Expert: el panel y el perfil. -->
+    <string name="common_view_on_stellar_expert">View on Stellar Expert</string>
 </resources>

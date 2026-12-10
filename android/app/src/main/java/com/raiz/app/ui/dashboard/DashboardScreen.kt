@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -52,16 +53,29 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
+import com.raiz.app.R
 import com.raiz.app.data.model.Execution
 import com.raiz.app.data.model.Proposal
 import com.raiz.app.data.model.ProposalStatus
-import com.raiz.app.data.model.formatUsdc
+import com.raiz.app.ui.i18n.UiText
+import com.raiz.app.ui.i18n.resolve
+import com.raiz.app.ui.i18n.usdcText
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGrayLight
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizPurple
 import com.raiz.app.ui.theme.RaizWhite
 import com.raiz.app.ui.theme.RaizYellow
+
+/**
+ * Prefijos de las claves de las filas de propuestas y de ejecuciones en la lista perezosa
+ * (`items(key = …)`): separan las dos listas y no se muestran (excepciones `const` en
+ * `android/i18n-exceptions.txt`).
+ */
+private object DashboardListKeys {
+    const val PROPOSAL = "prop-"
+    const val EXECUTION = "exec-"
+}
 
 /**
  * Sexta pantalla del spec — Dashboard de transparencia pública.
@@ -92,7 +106,7 @@ fun DashboardScreen(
                 .padding(padding),
         ) {
             TopBar(
-                title = "Transparencia",
+                title = stringResource(R.string.dashboard_bar_title),
                 onBack = onBack,
                 onRefresh = viewModel::refresh,
             )
@@ -132,7 +146,7 @@ private fun TopBar(title: String, onBack: () -> Unit, onRefresh: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack) {
-            Icon(Icons.Outlined.ArrowBack, contentDescription = "Atrás", tint = RaizBlack)
+            Icon(Icons.Outlined.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = RaizBlack)
         }
         Text(
             text = title,
@@ -141,7 +155,7 @@ private fun TopBar(title: String, onBack: () -> Unit, onRefresh: () -> Unit) {
             modifier = Modifier.weight(1f),
         )
         IconButton(onClick = onRefresh) {
-            Icon(Icons.Outlined.Refresh, contentDescription = "Refrescar", tint = RaizBlack)
+            Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.dashboard_bar_refresh), tint = RaizBlack)
         }
     }
 }
@@ -198,7 +212,7 @@ private fun DashboardBody(
         // ── Propuestas (con countdown + acciones trustless) ──────────
         item("proposals-title") {
             Text(
-                text = "Propuestas activas (${state.proposals.size})",
+                text = stringResource(R.string.dashboard_proposals_title, state.proposals.size),
                 style = MaterialTheme.typography.labelLarge,
                 color = RaizBlack,
                 modifier = Modifier.padding(top = 8.dp),
@@ -210,14 +224,14 @@ private fun DashboardBody(
         if (visibleProposals.isEmpty()) {
             item("proposals-empty") {
                 Text(
-                    text = "No hay propuestas abiertas en este barrio.",
+                    text = stringResource(R.string.dashboard_proposals_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = RaizBlack.copy(alpha = 0.6f),
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
         } else {
-            items(visibleProposals, key = { "prop-${it.id}" }) { p ->
+            items(visibleProposals, key = { "${DashboardListKeys.PROPOSAL}${it.id}" }) { p ->
                 ProposalRow(
                     proposal = p,
                     nowUnix = nowUnix,
@@ -232,14 +246,14 @@ private fun DashboardBody(
         item("executions-title") {
             Column(modifier = Modifier.padding(top = 8.dp)) {
                 Text(
-                    text = if (state.executionsLoadFailed) "Ejecuciones registradas"
-                    else "Ejecuciones registradas (${state.executions.size})",
+                    text = if (state.executionsLoadFailed) stringResource(R.string.dashboard_executions_title)
+                    else stringResource(R.string.dashboard_executions_title_count, state.executions.size),
                     style = MaterialTheme.typography.labelLarge,
                     color = RaizBlack,
                 )
                 if (state.executions.isNotEmpty()) {
                     Text(
-                        text = "${state.verifiedExecutions} con transacción verificable en Stellar Expert",
+                        text = stringResource(R.string.dashboard_executions_verifiable, state.verifiedExecutions),
                         style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
                         color = RaizBlack.copy(alpha = 0.55f),
                     )
@@ -250,7 +264,7 @@ private fun DashboardBody(
             // Un fallo de lectura NO es "0 ejecuciones": decirlo, no pintar un dato falso.
             item("exec-failed") {
                 Text(
-                    text = "No se pudo leer el registro de ejecuciones de este barrio. Toca refrescar para reintentar.",
+                    text = stringResource(R.string.dashboard_executions_load_failed),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color(0xFFB00020),
                     modifier = Modifier.padding(vertical = 8.dp),
@@ -259,14 +273,14 @@ private fun DashboardBody(
         } else if (state.executions.isEmpty()) {
             item("exec-empty") {
                 Text(
-                    text = "Aún no hay propuestas ejecutadas en este barrio.",
+                    text = stringResource(R.string.dashboard_executions_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = RaizBlack.copy(alpha = 0.6f),
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
         } else {
-            items(state.executions, key = { "exec-${it.proposalId}" }) { exec ->
+            items(state.executions, key = { "${DashboardListKeys.EXECUTION}${it.proposalId}" }) { exec ->
                 ExecutionRow(
                     exec = exec,
                     eventsOk = state.executionEventsOk,
@@ -279,7 +293,7 @@ private fun DashboardBody(
         if (state.contractPool.isNotBlank()) {
             item("contracts-title") {
                 Text(
-                    text = "Contratos verificados",
+                    text = stringResource(R.string.dashboard_contracts_title),
                     style = MaterialTheme.typography.labelLarge,
                     color = RaizBlack,
                     modifier = Modifier.padding(top = 8.dp),
@@ -338,7 +352,7 @@ private fun ProposalRow(
                     color = RaizBlack,
                 )
                 Text(
-                    text = "Pide ${proposal.amountStroops.formatUsdc()} · #${proposal.id}",
+                    text = stringResource(R.string.dashboard_proposal_requested, usdcText(proposal.amountStroops), proposal.id),
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
                     color = RaizBlack.copy(alpha = 0.6f),
                 )
@@ -347,7 +361,7 @@ private fun ProposalRow(
 
         // Votos
         Text(
-            text = "${proposal.votesFor} a favor · ${proposal.votesAgainst} en contra",
+            text = stringResource(R.string.dashboard_proposal_votes, proposal.votesFor, proposal.votesAgainst),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.6f),
         )
@@ -367,11 +381,11 @@ private fun ProposalRow(
         // Estado y countdown
         Text(
             text = when {
-                isPassed -> "✓ Aprobada — lista para ejecutar"
-                proposal.status == ProposalStatus.REJECTED -> "✗ Rechazada"
-                proposal.status == ProposalStatus.EXECUTED -> "● Ejecutada"
-                closedActive -> "Votación cerrada · lista para ejecutar"
-                else -> "Cierra en ${formatCountdown(secondsToClose)}"
+                isPassed -> stringResource(R.string.dashboard_proposal_status_passed)
+                proposal.status == ProposalStatus.REJECTED -> stringResource(R.string.dashboard_proposal_status_rejected)
+                proposal.status == ProposalStatus.EXECUTED -> stringResource(R.string.dashboard_proposal_status_executed)
+                closedActive -> stringResource(R.string.dashboard_proposal_status_closed)
+                else -> stringResource(R.string.dashboard_proposal_status_closes_in, formatCountdown(secondsToClose))
             },
             style = MaterialTheme.typography.bodyMedium,
             color = when {
@@ -390,13 +404,17 @@ private fun ProposalRow(
                     modifier = Modifier.size(14.dp),
                 )
                 Spacer(modifier = Modifier.size(6.dp))
-                Text("Enviando a la red…", style = MaterialTheme.typography.bodyMedium, color = RaizBlack.copy(alpha = 0.7f))
+                Text(
+                    stringResource(R.string.dashboard_proposal_sending),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = RaizBlack.copy(alpha = 0.7f),
+                )
             }
             is ProposalActionState.Ok -> {
                 val txHash = action.txHash
                 if (txHash == null) {
                     Text(
-                        "✓ Acción confirmada on-chain",
+                        stringResource(R.string.dashboard_proposal_confirmed),
                         style = MaterialTheme.typography.bodyMedium,
                         color = RaizGreen,
                     )
@@ -405,13 +423,19 @@ private fun ProposalRow(
                     val context = LocalContext.current
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            "✓ Ejecutada on-chain · tx ${txHash.take(8)}…${txHash.takeLast(6)}",
+                            stringResource(R.string.dashboard_proposal_executed_tx, txHash.take(8), txHash.takeLast(6)),
                             style = MaterialTheme.typography.bodyMedium,
                             color = RaizGreen,
                         )
                         AssistChip(
                             onClick = { StellarExpert.open(context, StellarExpert.txUrl(txHash)) },
-                            label = { Text("Ver en Stellar Expert", style = MaterialTheme.typography.labelLarge, color = RaizWhite) },
+                            label = {
+                                Text(
+                                    stringResource(R.string.common_view_on_stellar_expert),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = RaizWhite,
+                                )
+                            },
                             trailingIcon = {
                                 Icon(Icons.Outlined.OpenInNew, contentDescription = null, tint = RaizWhite, modifier = Modifier.size(14.dp))
                             },
@@ -422,7 +446,7 @@ private fun ProposalRow(
                 }
             }
             is ProposalActionState.Failed -> Text(
-                action.message,
+                action.text.resolve(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color(0xFFB00020),
             )
@@ -443,7 +467,7 @@ private fun ProposalRow(
             ) {
                 Icon(Icons.Outlined.PlayArrow, contentDescription = null)
                 Spacer(modifier = Modifier.size(8.dp))
-                Text("Ejecutar trustless", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.dashboard_proposal_execute), style = MaterialTheme.typography.labelLarge)
             }
             else -> Unit
         }
@@ -460,22 +484,23 @@ private fun ProposalRow(
                 ),
                 shape = RoundedCornerShape(10.dp),
             ) {
-                Text("Cerrar votación", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.dashboard_proposal_close_voting), style = MaterialTheme.typography.labelLarge)
             }
             else -> Unit
         }
     }
 }
 
-/** Formato amigable de segundos → "3d 4h" / "12h 30m" / "5m". */
+/** Formato amigable de segundos → "3d 4h" / "12h 30m" / "5m", con las unidades de los recursos. */
+@Composable
 private fun formatCountdown(seconds: Long): String {
     val days = seconds / 86_400
     val hours = (seconds % 86_400) / 3_600
     val minutes = (seconds % 3_600) / 60
     return when {
-        days > 0 -> "${days}d ${hours}h"
-        hours > 0 -> "${hours}h ${minutes}m"
-        else -> "${minutes}m"
+        days > 0 -> stringResource(R.string.dashboard_proposal_countdown_days, days, hours)
+        hours > 0 -> stringResource(R.string.dashboard_proposal_countdown_hours, hours, minutes)
+        else -> stringResource(R.string.dashboard_proposal_countdown_minutes, minutes)
     }
 }
 
@@ -489,27 +514,28 @@ private fun StatsGrid(state: DashboardUiState) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatTile(
-                label = "Fondo disponible",
-                value = barrio.poolBalanceStroops.formatUsdc(),
+                label = stringResource(R.string.dashboard_stats_pool_balance),
+                value = usdcText(barrio.poolBalanceStroops),
                 accent = RaizGreen,
                 modifier = Modifier.weight(1f),
             )
             StatTile(
-                label = "Total recaudado",
-                value = barrio.totalCollectedStroops.formatUsdc(),
+                label = stringResource(R.string.dashboard_stats_total_collected),
+                value = usdcText(barrio.totalCollectedStroops),
                 accent = RaizPurple,
                 modifier = Modifier.weight(1f),
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatTile(
-                label = "Pagos al barrio",
+                label = stringResource(R.string.dashboard_stats_payments),
                 value = barrio.txCount.toString(),
                 accent = RaizBlack,
                 modifier = Modifier.weight(1f),
             )
+            // Visitantes únicos del contrato v1: los quita la pista C, no este bloque de textos.
             StatTile(
-                label = "Turistas únicos",
+                label = stringResource(R.string.dashboard_stats_unique_payers),
                 value = barrio.uniqueTourists.toString(),
                 accent = RaizBlack,
                 modifier = Modifier.weight(1f),
@@ -517,13 +543,13 @@ private fun StatsGrid(state: DashboardUiState) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatTile(
-                label = "Comercios RAÍZ",
+                label = stringResource(R.string.dashboard_stats_merchants),
                 value = state.merchantCount.toString(),
                 accent = RaizBlack,
                 modifier = Modifier.weight(1f),
             )
             StatTile(
-                label = "Ejecuciones",
+                label = stringResource(R.string.dashboard_stats_executions),
                 value = if (state.executionsLoadFailed) "—" else state.executions.size.toString(),
                 accent = RaizYellow,
                 modifier = Modifier.weight(1f),
@@ -581,7 +607,7 @@ private fun UsageBar(state: DashboardUiState) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            "Uso del fondo del barrio",
+            stringResource(R.string.dashboard_usage_title),
             style = MaterialTheme.typography.labelLarge,
             color = RaizBlack,
         )
@@ -613,14 +639,15 @@ private fun UsageBar(state: DashboardUiState) {
         Row(modifier = Modifier.fillMaxWidth()) {
             Text(
                 // Si get_execution_log falló, "0 USDC (0%)" sería un dato inventado.
-                text = if (state.executionsLoadFailed) "Ejecutado: sin dato (lectura fallida)"
-                else "Ejecutado: ${executedStroops.formatUsdc()} ($used%)",
+                text = if (state.executionsLoadFailed) stringResource(R.string.dashboard_usage_executed_unavailable)
+                else stringResource(R.string.dashboard_usage_executed, usdcText(executedStroops), used),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.7f),
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = if (state.executionsLoadFailed) "Disponible: —" else "Disponible: $available%",
+                text = if (state.executionsLoadFailed) stringResource(R.string.dashboard_usage_available_unavailable)
+                else stringResource(R.string.dashboard_usage_available, available),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizGreen,
             )
@@ -666,7 +693,7 @@ private fun ExecutionRow(exec: Execution, eventsOk: Boolean, eventsLoading: Bool
             Spacer(modifier = Modifier.size(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Propuesta #${exec.proposalId}",
+                    text = stringResource(R.string.dashboard_execution_title, exec.proposalId),
                     style = MaterialTheme.typography.labelLarge,
                     color = RaizBlack,
                 )
@@ -683,7 +710,7 @@ private fun ExecutionRow(exec: Execution, eventsOk: Boolean, eventsLoading: Bool
                 )
             }
             Text(
-                text = exec.amountStroops.formatUsdc(),
+                text = usdcText(exec.amountStroops),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 color = RaizGreen,
             )
@@ -697,8 +724,12 @@ private fun ExecutionRow(exec: Execution, eventsOk: Boolean, eventsLoading: Bool
                 // Procedencia a la vista: "archivo" = hash real tomado del índice versionado
                 // (el evento ya caducó en el RPC); sin sufijo = evento del RPC o envío de esta app.
                 // Textos medidos en Moto G04 (720 px, mono 12 sp ≈ 43 caracteres por línea).
-                text = (if (exec.realTxHashFromArchive) "Verificada (archivo)" else "Transacción verificada") +
-                    " · tx ${realHash.take(8)}…${realHash.takeLast(6)}",
+                text = stringResource(
+                    if (exec.realTxHashFromArchive) R.string.dashboard_execution_verified_archive
+                    else R.string.dashboard_execution_verified,
+                    realHash.take(8),
+                    realHash.takeLast(6),
+                ),
                 maxLines = 1,
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontSize = 12.sp,
@@ -710,7 +741,7 @@ private fun ExecutionRow(exec: Execution, eventsOk: Boolean, eventsLoading: Bool
                 onClick = { StellarExpert.open(context, StellarExpert.txUrl(realHash)) },
                 label = {
                     Text(
-                        "Ver en Stellar Expert",
+                        stringResource(R.string.common_view_on_stellar_expert),
                         style = MaterialTheme.typography.labelLarge,
                         color = RaizWhite,
                     )
@@ -730,9 +761,9 @@ private fun ExecutionRow(exec: Execution, eventsOk: Boolean, eventsLoading: Bool
             val couldHaveEvent = exec.executedAt >= System.currentTimeMillis() / 1000L - 8L * 24 * 3600
             Text(
                 text = when {
-                    eventsLoading && couldHaveEvent -> "Buscando la transacción en el RPC de Stellar…"
-                    !eventsOk -> "Hash de transacción no disponible ahora (RPC sin respuesta) · reintenta"
-                    else -> "Histórica · sin evento en la ventana del RPC (sin enlace a la tx)"
+                    eventsLoading && couldHaveEvent -> stringResource(R.string.dashboard_execution_searching)
+                    !eventsOk -> stringResource(R.string.dashboard_execution_rpc_unavailable)
+                    else -> stringResource(R.string.dashboard_execution_historical)
                 },
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
                 color = RaizBlack.copy(alpha = 0.55f),
@@ -760,11 +791,11 @@ private fun ContratosCard(state: DashboardUiState) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        ContratoFila(nombre = "Pool", address = state.contractPool)
-        ContratoFila(nombre = "Governance", address = state.contractGovernance)
-        ContratoFila(nombre = "Treasury", address = state.contractTreasury)
-        ContratoFila(nombre = "Rewards", address = state.contractRewards)
-        ContratoFila(nombre = "YieldAdapter", address = state.contractYieldAdapter)
+        ContratoFila(nombre = stringResource(R.string.dashboard_contracts_pool), address = state.contractPool)
+        ContratoFila(nombre = stringResource(R.string.dashboard_contracts_governance), address = state.contractGovernance)
+        ContratoFila(nombre = stringResource(R.string.dashboard_contracts_treasury), address = state.contractTreasury)
+        ContratoFila(nombre = stringResource(R.string.dashboard_contracts_rewards), address = state.contractRewards)
+        ContratoFila(nombre = stringResource(R.string.dashboard_contracts_yield_adapter), address = state.contractYieldAdapter)
     }
 }
 
@@ -797,7 +828,7 @@ private fun ContratoFila(nombre: String, address: String) {
         Spacer(modifier = Modifier.size(4.dp))
         Icon(
             imageVector = Icons.Outlined.OpenInNew,
-            contentDescription = "Ver contrato $nombre en Stellar Expert",
+            contentDescription = stringResource(R.string.dashboard_contracts_open, nombre),
             tint = RaizPurple,
             modifier = Modifier.size(14.dp),
         )
@@ -819,7 +850,7 @@ private fun LoadingState(padding: PaddingValues) {
 }
 
 @Composable
-private fun ErrorState(message: String) {
+private fun ErrorState(message: UiText) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -827,7 +858,7 @@ private fun ErrorState(message: String) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            "No pudimos cargar los datos.\n$message",
+            stringResource(R.string.dashboard_load_error, message.resolve()),
             color = RaizBlack.copy(alpha = 0.7f),
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -858,12 +889,12 @@ private fun YieldCta(onClick: () -> Unit) {
         Spacer(modifier = Modifier.size(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Tesorería que rinde",
+                text = stringResource(R.string.dashboard_yield_title),
                 style = MaterialTheme.typography.labelLarge,
                 color = RaizWhite,
             )
             Text(
-                text = "El fondo ocioso genera rendimiento variable en Blend",
+                text = stringResource(R.string.dashboard_yield_subtitle),
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
                 color = RaizWhite.copy(alpha = 0.85f),
             )
@@ -895,12 +926,12 @@ private fun VaultPositionCard(vaultStroops: Long) {
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Fondo rindiendo en Blend",
+                text = stringResource(R.string.dashboard_vault_title),
                 style = MaterialTheme.typography.labelLarge,
                 color = RaizBlack,
             )
             Text(
-                text = "${vaultStroops.formatUsdc()} del fondo de este barrio generan yield on-chain",
+                text = stringResource(R.string.dashboard_vault_message, usdcText(vaultStroops)),
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
                 color = RaizBlack.copy(alpha = 0.6f),
             )

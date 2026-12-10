@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -41,10 +42,13 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import com.raiz.app.data.model.RaizErrorCode
+import com.raiz.app.R
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.WalletState
 import com.raiz.app.data.stellar.PasskeyWalletManager
+import com.raiz.app.ui.i18n.UiText
+import com.raiz.app.ui.i18n.resolve
+import com.raiz.app.ui.i18n.toUiText
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizPurple
@@ -65,12 +69,13 @@ import javax.inject.Inject
  * @param loading     true mientras el SDK está procesando (WebAuthn + deploy).
  * @param createdWallet resultado exitoso — cuando no es null, la pantalla muestra
  *                     el C... del contrato y el botón "Continuar".
- * @param error       mensaje de error para el usuario, o null si no hay.
+ * @param error       el texto del error para el usuario (el de su código), o null si no hay. El
+ *                    mensaje técnico, incluido el del Credential Manager, queda en el registro.
  */
 data class CreatePasskeyUiState(
     val loading: Boolean = false,
     val createdWallet: WalletState? = null,
-    val error: String? = null,
+    val error: UiText? = null,
 )
 
 @HiltViewModel
@@ -87,9 +92,10 @@ class CreatePasskeyWalletViewModel @Inject constructor(
      * @param activity  Activity activa para que el Credential Manager del SO pueda
      *                  mostrar el diálogo de passkey. Se obtiene desde la UI via
      *                  `LocalContext.current as? Activity`.
-     * @param userName  Etiqueta visible para el usuario en el selector de passkey del SO.
+     * @param userName  Etiqueta visible para el usuario en el selector de passkey del SO
+     *                  (recurso `welcome_passkey_user_name`, que la pantalla lee y pasa).
      */
-    fun createWallet(activity: Activity, userName: String = "RAIZ Turista") {
+    fun createWallet(activity: Activity, userName: String) {
         if (_state.value.loading) return
         _state.update { it.copy(loading = true, error = null) }
         viewModelScope.launch {
@@ -98,10 +104,12 @@ class CreatePasskeyWalletViewModel @Inject constructor(
                     Log.i(TAG, "Smart wallet passkey lista: ${r.data.publicKey}")
                     _state.update { it.copy(loading = false, createdWallet = r.data) }
                 }
+                // En pantalla, el texto de su código (strings_errors.xml); el mensaje técnico,
+                // también el del Credential Manager, solo en el registro.
                 is RaizResult.Error -> {
                     Log.e(TAG, "createSmartWallet falló: ${r.code} — ${r.message}")
                     _state.update {
-                        it.copy(loading = false, error = humanError(r.code, r.message))
+                        it.copy(loading = false, error = r.code.toUiText())
                     }
                 }
             }
@@ -109,11 +117,6 @@ class CreatePasskeyWalletViewModel @Inject constructor(
     }
 
     fun dismissError() = _state.update { it.copy(error = null) }
-
-    private fun humanError(code: RaizErrorCode, msg: String): String = when (code) {
-        RaizErrorCode.NETWORK_ERROR -> "Error de red al desplegar el contrato. Revisa tu conexión."
-        else -> msg
-    }
 
     private companion object { const val TAG = "RAIZ" }
 }
@@ -148,6 +151,7 @@ fun CreatePasskeyWalletScreen(
     // El Activity context es necesario para el Credential Manager. Se obtiene
     // del LocalContext (que en el contexto de setContent { } es siempre la Activity).
     val context = LocalContext.current
+    val passkeyUserName = stringResource(R.string.welcome_passkey_user_name)
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(
@@ -176,7 +180,7 @@ fun CreatePasskeyWalletScreen(
             }
 
             Text(
-                text = "Wallet con passkey",
+                text = stringResource(R.string.welcome_passkey_title),
                 style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                 color = RaizBlack,
                 textAlign = TextAlign.Center,
@@ -193,7 +197,7 @@ fun CreatePasskeyWalletScreen(
                 InfoBlock()
 
                 // Error
-                state.error?.let { ErrorMessage(it) }
+                state.error?.let { ErrorMessage(it.resolve()) }
 
                 // Botón principal
                 if (state.loading) {
@@ -202,7 +206,7 @@ fun CreatePasskeyWalletScreen(
                         modifier = Modifier.size(48.dp),
                     )
                     Text(
-                        text = "Registrando passkey y desplegando contrato…",
+                        text = stringResource(R.string.welcome_passkey_creating),
                         style = MaterialTheme.typography.bodyMedium,
                         color = RaizBlack.copy(alpha = 0.6f),
                         textAlign = TextAlign.Center,
@@ -215,7 +219,7 @@ fun CreatePasskeyWalletScreen(
                             // y devolvemos un error amigable.
                             val activity = context as? Activity
                             if (activity != null) {
-                                vm.createWallet(activity)
+                                vm.createWallet(activity, passkeyUserName)
                             } else {
                                 Log.e("RAIZ", "CreatePasskeyWallet: contexto no es Activity")
                             }
@@ -229,7 +233,7 @@ fun CreatePasskeyWalletScreen(
                         Icon(Icons.Outlined.Fingerprint, contentDescription = null, tint = RaizWhite)
                         Spacer(Modifier.size(8.dp))
                         Text(
-                            text = "Crear con passkey",
+                            text = stringResource(R.string.welcome_passkey_create),
                             style = MaterialTheme.typography.labelLarge,
                             color = RaizWhite,
                         )
@@ -240,7 +244,7 @@ fun CreatePasskeyWalletScreen(
 
                 // Enlace de regreso
                 androidx.compose.material3.TextButton(onClick = onBack) {
-                    Text("← Volver", color = RaizBlack.copy(alpha = 0.5f))
+                    Text(stringResource(R.string.welcome_passkey_back), color = RaizBlack.copy(alpha = 0.5f))
                 }
             }
         }
@@ -259,18 +263,17 @@ private fun InfoBlock() {
     ) {
         Icon(Icons.Outlined.Info, contentDescription = null, tint = RaizPurple)
         Text(
-            text = "Tu passkey se genera en el hardware de este dispositivo (huella, rostro o PIN). " +
-                   "La clave privada nunca sale del chip de seguridad.\n\n" +
-                   "A diferencia de la seed phrase de 12 palabras, no hay nada que anotar — " +
-                   "pero si pierdes el dispositivo necesitarás recuperarla desde tu gestor de claves " +
-                   "(Google Password Manager, iCloud Keychain, etc.).",
+            text = stringResource(R.string.welcome_passkey_info),
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
             color = RaizBlack.copy(alpha = 0.75f),
         )
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
             Text(
-                text = "Atención: este dispositivo tiene Android ${Build.VERSION.RELEASE} " +
-                       "(API ${Build.VERSION.SDK_INT}). Se requiere Android 9 o superior.",
+                text = stringResource(
+                    R.string.welcome_passkey_android_required,
+                    Build.VERSION.RELEASE,
+                    Build.VERSION.SDK_INT,
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = androidx.compose.ui.graphics.Color(0xFFE53935),
                 fontWeight = FontWeight.SemiBold,
@@ -302,13 +305,13 @@ private fun SuccessBlock(contractId: String, onContinue: () -> Unit) {
         }
 
         Text(
-            text = "Wallet creada",
+            text = stringResource(R.string.welcome_passkey_created_title),
             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
             color = RaizGreen,
         )
 
         Text(
-            text = "Dirección del smart account:",
+            text = stringResource(R.string.welcome_passkey_created_address_label),
             style = MaterialTheme.typography.labelMedium,
             color = RaizBlack.copy(alpha = 0.6f),
         )
@@ -328,8 +331,7 @@ private fun SuccessBlock(contractId: String, onContinue: () -> Unit) {
         )
 
         Text(
-            text = "Esta es tu dirección de smart account en Stellar.\n" +
-                   "Los pagos y recompensas RAÍZ llegarán aquí.",
+            text = stringResource(R.string.welcome_passkey_created_message),
             style = MaterialTheme.typography.bodySmall,
             color = RaizBlack.copy(alpha = 0.55f),
             textAlign = TextAlign.Center,
@@ -345,7 +347,11 @@ private fun SuccessBlock(contractId: String, onContinue: () -> Unit) {
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(containerColor = RaizGreen),
         ) {
-            Text("Continuar  →", style = MaterialTheme.typography.labelLarge, color = RaizWhite)
+            Text(
+                stringResource(R.string.welcome_passkey_created_continue),
+                style = MaterialTheme.typography.labelLarge,
+                color = RaizWhite,
+            )
         }
     }
 }
