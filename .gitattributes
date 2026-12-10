@@ -28,3 +28,9 @@ contracts/key-classes.json text eol=lf
 # La copia de la app (interfaz y vectores v2, para sus tests): byte a byte la del monorepo, también
 # en Windows.
 android/app/src/test/resources/raiz-v2/**/*.json text eol=lf
+
+# Evidencia del despliegue de v2 siempre LF: verify exige la forma canónica de los JSON y
+# compara REPORT.md byte a byte, también en un checkout de Windows.
+evidence/** text eol=lf
+manifest.json text eol=lf
+deployments*.json text eol=lf

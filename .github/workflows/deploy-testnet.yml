@@ -1,0 +1,321 @@
+# Despliegue de v2 en testnet con manifiesto y evidencia (plan del SOW 2, 7.3).
+#
+# Manual: Actions → deploy-testnet → Run workflow, desde main y con la release. Tres jobs, cada
+# uno con el mínimo permiso:
+#   build   compila los cinco Wasm en la imagen fijada (contracts/scripts/build-wasm.sh),
+#           comprueba el presupuesto de tamaño y atesta su procedencia. Sin secretos.
+#   deploy  corre `deploy` de tools/evidence contra testnet. Es el único job del entorno
+#           testnet, y OPERATOR_SECRET solo entra en el paso de la herramienta.
+#   pr      sube manifest.json, deployments.json y evidence/e2/ a la rama
+#           deploy/<release>-<run_id>, lanza el CI sobre ella y abre el PR. Sin secretos.
+#
+# Lo que tiene que configurar una persona antes de la primera ejecución:
+#   - El entorno "testnet" (Settings → Environments → testnet) con el secreto OPERATOR_SECRET
+#     (clave S… del operador de v2) y la variable ADMIN_ADDRESS (cuenta G… del admin de v2,
+#     distinta del operador).
+#   - En ese mismo entorno, "Deployment branches and tags" limitado a solo main ("Selected
+#     branches and tags" con la regla main). Es lo único que impide que el código de otra rama
+#     reciba OPERATOR_SECRET: con workflow_dispatch, este archivo y tools/evidence salen de la
+#     rama elegida, así que un `if:` aquí no protege nada (esa rama puede quitarlo). Con la
+#     regla, GitHub no deja empezar el job deploy de una ejecución desde otra rama, y el
+#     secreto no llega a ese código.
+#     "Required reviewers" en el mismo entorno, si se quiere que una persona apruebe cada
+#     despliegue.
+#   - Settings → Actions → General → "Allow GitHub Actions to create and approve pull
+#     requests", para que el job pr pueda abrir el PR. Sin eso deja la rama subida y el enlace
+#     para abrirlo a mano en el resumen de la ejecución.
+#
+# El job build corre desde cualquier rama y atesta lo que compila; evidence.yml solo acepta
+# atestaciones de este workflow ejecutado desde main (gh attestation verify --source-ref
+# refs/heads/main).
+name: deploy-testnet
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Release que se despliega: vX.Y.Z o vX.Y.Z-etiqueta.N (por ejemplo v0.5.0-alpha.1)"
+        required: true
+        type: string
+
+permissions: {}
+
+# Nunca dos despliegues a la vez: el segundo espera a que termine el primero.
+concurrency:
+  group: deploy-testnet
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      # actions/attest: el token OIDC para el certificado de Sigstore y guardar la atestación.
+      id-token: write
+      attestations: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Los mismos que contracts.yml: versión exacta y SHA-256 del binario publicado en
+      # https://github.com/stellar/stellar-cli/releases.
+      STELLAR_CLI_VERSION: "30.0.1"
+      STELLAR_CLI_SHA256: "48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f"
+    outputs:
+      image: ${{ steps.build.outputs.image }}
+      cli-version: ${{ steps.build.outputs.cli-version }}
+      command: ${{ steps.build.outputs.command }}
+      sha256sums: ${{ steps.build.outputs.sha256sums }}
+    steps:
+      - name: Comprobar la entrada
+        env:
+          RELEASE: ${{ inputs.release }}
+        run: |
+          if [ "${GITHUB_REF_TYPE}" != "branch" ]; then
+            echo "::error::deploy-testnet se lanza desde una rama: el PR con la evidencia va contra ella"
+            exit 1
+          fi
+          if ! [[ "${RELEASE}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$ ]]; then
+            echo "::error::release tiene que ser vX.Y.Z o vX.Y.Z-etiqueta.N (por ejemplo v0.5.0-alpha.1)"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # stellar contract build --image corre `cargo metadata` en el anfitrión; la compilación
+      # usa el Rust de la imagen.
+      - name: Instalar el toolchain fijado
+        working-directory: contracts
+        run: rustup toolchain install --no-self-update
+
+      - name: Instalar stellar-cli (versión y SHA-256 fijos)
+        run: |
+          archive="stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "${RUNNER_TEMP}/${archive}" \
+            "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/${archive}"
+          echo "${STELLAR_CLI_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check --strict
+          mkdir -p "${RUNNER_TEMP}/stellar-cli"
+          tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}/stellar-cli" stellar
+          echo "${RUNNER_TEMP}/stellar-cli" >> "${GITHUB_PATH}"
+          "${RUNNER_TEMP}/stellar-cli/stellar" --version
+
+      - name: Compilar los cinco Wasm en la imagen fijada
+        id: build
+        run: |
+          bash contracts/scripts/build-wasm.sh
+          {
+            echo "image=$(bash contracts/scripts/build-wasm.sh --print-image)"
+            echo "cli-version=$(bash contracts/scripts/build-wasm.sh --print-cli-version)"
+            echo "command=$(bash contracts/scripts/build-wasm.sh --print-command)"
+            echo "sha256sums<<FIN_SHA256SUMS"
+            (cd contracts/wasm-out && sha256sum -- *.wasm)
+            echo "FIN_SHA256SUMS"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Presupuesto de tamaño
+        run: |
+          {
+            echo "### Wasm compilados en la imagen fijada (commit \`${GITHUB_SHA}\`)"
+            echo
+          } >> "${GITHUB_STEP_SUMMARY}"
+          bash contracts/scripts/wasm-size.sh contracts/wasm-out contracts/wasm-budget.txt | tee -a "${GITHUB_STEP_SUMMARY}"
+
+      - name: Atestar la procedencia de los cinco Wasm
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: contracts/wasm-out/*.wasm
+
+      - name: Guardar los Wasm
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wasm
+          path: contracts/wasm-out/*.wasm
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: testnet
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Sin caché de npm en el job que ve la clave: npm ci baja lo del package-lock.json.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: tools/evidence/.nvmrc
+          package-manager-cache: false
+
+      - name: Instalar la herramienta (sin scripts de instalación)
+        working-directory: tools/evidence
+        run: npm ci --ignore-scripts
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wasm
+          path: ${{ runner.temp }}/wasm
+
+      - name: Comprobar que son los Wasm que compiló y atestó build
+        env:
+          SHA256SUMS: ${{ needs.build.outputs.sha256sums }}
+        run: |
+          cd "${RUNNER_TEMP}/wasm"
+          printf '%s\n' "${SHA256SUMS}" | sha256sum --check --strict
+
+      # El único paso que ve la clave del operador. La herramienta no la escribe en ningún
+      # archivo ni en ninguna línea de salida.
+      - name: Desplegar en testnet
+        working-directory: tools/evidence
+        env:
+          OPERATOR_SECRET: ${{ secrets.OPERATOR_SECRET }}
+          ADMIN_ADDRESS: ${{ vars.ADMIN_ADDRESS }}
+          RELEASE: ${{ inputs.release }}
+          BUILD_IMAGE: ${{ needs.build.outputs.image }}
+          CLI_VERSION: ${{ needs.build.outputs.cli-version }}
+          BUILD_COMMAND: ${{ needs.build.outputs.command }}
+        run: |
+          node src/cli.ts deploy \
+            --wasm-dir "${RUNNER_TEMP}/wasm" \
+            --admin "${ADMIN_ADDRESS}" \
+            --release "${RELEASE}" \
+            --commit "${GITHUB_SHA}" \
+            --build-image "${BUILD_IMAGE}" \
+            --cli-version "${CLI_VERSION}" \
+            --build-command "${BUILD_COMMAND}" \
+            --out "${RUNNER_TEMP}/salida"
+
+      - name: Guardar lo que escribió la herramienta
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: salida
+          path: |
+            ${{ runner.temp }}/salida/manifest.json
+            ${{ runner.temp }}/salida/deployments.json
+            ${{ runner.temp }}/salida/evidence/
+          if-no-files-found: error
+
+      # Si se detuvo a mitad, lo escrito hasta ahí (carpeta .deploy-parcial-…) sirve para ver
+      # qué pasó. No es evidencia válida y no va a ningún PR. También si alguien cancela el job o
+      # si agota su timeout-minutes (GitHub lo cancela): failure() solo no cubre esos casos.
+      - name: Guardar lo escrito hasta el fallo
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: salida-parcial
+          path: ${{ runner.temp }}/salida/
+          include-hidden-files: true
+          if-no-files-found: ignore
+
+  pr:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      # Subir la rama, abrir el PR y lanzar el CI sobre la rama por workflow_dispatch.
+      contents: write
+      pull-requests: write
+      actions: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      RELEASE: ${{ inputs.release }}
+      BASE: ${{ github.ref_name }}
+      BRANCH: deploy/${{ inputs.release }}-${{ github.run_id }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # Con credenciales: este job sube la rama. No ejecuta nada que venga del despliegue;
+      # solo copia sus JSON.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: salida
+          path: ${{ runner.temp }}/salida
+
+      - name: Poner los archivos del despliegue en una rama nueva
+        run: |
+          git check-ref-format --branch "${BRANCH}" > /dev/null
+          git switch --create "${BRANCH}"
+          # El deployments.json de v1 se conserva como deployments.v1.json la primera vez.
+          if [ -f deployments.json ] && [ ! -e deployments.v1.json ]; then
+            git mv deployments.json deployments.v1.json
+          fi
+          cp "${RUNNER_TEMP}/salida/manifest.json" manifest.json
+          cp "${RUNNER_TEMP}/salida/deployments.json" deployments.json
+          rm -rf evidence/e2
+          mkdir -p evidence
+          cp -R "${RUNNER_TEMP}/salida/evidence/e2" evidence/e2
+          git add -A -- manifest.json deployments.json evidence/e2
+          git status --short
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet --message "deploy(testnet): ${RELEASE} — manifiesto, deployments.json y evidencia (ejecución ${GITHUB_RUN_ID})"
+          git push origin "${BRANCH}"
+
+      # Un PR que abre GITHUB_TOKEN deja sus ejecuciones de pull_request esperando aprobación
+      # (lo explica el cuerpo del PR). Los workflow_dispatch sí arrancan: se lanza el CI sobre
+      # la rama para que sus checks estén en el commit del PR desde el principio.
+      - name: Lanzar el CI sobre la rama
+        id: ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          launched=""
+          for workflow in contracts.yml evidence.yml; do
+            if gh workflow run "${workflow}" --ref "${BRANCH}"; then
+              launched="${launched} \`${workflow}\`"
+            else
+              echo "::warning::no se pudo lanzar ${workflow} sobre ${BRANCH}"
+            fi
+          done
+          echo "launched=${launched# }" >> "${GITHUB_OUTPUT}"
+
+      - name: Abrir el PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LAUNCHED: ${{ steps.ci.outputs.launched }}
+        run: |
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          body="${RUNNER_TEMP}/cuerpo-pr.md"
+          cat > "${body}" <<FIN_CUERPO
+          Despliegue de v2 en testnet, release \`${RELEASE}\`, compilado y desplegado desde el commit \`${GITHUB_SHA}\` por la ejecución ${run_url}.
+
+          - \`manifest.json\` (esquema \`raiz-manifest/1\`): compilación, cuenta que despliega, salts, IDs, hashes de Wasm, argumentos de los constructores, activo con su procedencia, tarifas y TTL medidos.
+          - \`deployments.json\` (esquema \`raiz-deployments/2\`). El de v1 queda en \`deployments.v1.json\`.
+          - \`evidence/e2/\`: un JSON por transacción (sobre, resultado y metadatos en XDR, tal como los devolvió \`getTransaction\`) y \`REPORT.md\` con los dos pagos.
+
+          ## Cómo se comprueba
+
+          - En local, sin red: \`cd tools/evidence && npm ci --ignore-scripts && npm run verify -- --check\`.
+          - En CI: el job \`evidence\` corre ese mismo \`verify --check\`, y \`verify-build\` recompila el commit del manifiesto con su imagen, compara los SHA-256 y verifica la atestación de cada Wasm.
+
+          ## Checks de este PR
+
+          Este PR lo abrió \`GITHUB_TOKEN\`, así que GitHub deja sus ejecuciones de \`pull_request\` esperando aprobación: alguien con permiso de escritura tiene que pulsar **Approve workflows to run** en la caja de fusión. Además, el despliegue lanzó por \`workflow_dispatch\` sobre la rama: ${LAUNCHED:-ninguno (mira los avisos de la ejecución)}; esos checks están en el commit de la rama. Si no aparece ninguno, se lanzan a mano desde Actions sobre \`${BRANCH}\`, o se cierra y se reabre el PR.
+          FIN_CUERPO
+          if ! gh pr create --base "${BASE}" --head "${BRANCH}" --title "deploy(testnet): ${RELEASE}" --body-file "${body}"; then
+            compare="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/${BASE}...${BRANCH}?expand=1"
+            {
+              echo "### No se pudo abrir el PR"
+              echo
+              echo "La rama \`${BRANCH}\` está subida. Para que este job lo abra hace falta activar Settings → Actions → General → \"Allow GitHub Actions to create and approve pull requests\"; mientras tanto se abre a mano: ${compare}"
+              echo
+              echo "Cuerpo propuesto:"
+              echo
+              cat "${body}"
+            } >> "${GITHUB_STEP_SUMMARY}"
+            echo "::error::no se pudo abrir el PR; la rama ${BRANCH} está subida y el enlace para abrirlo está en el resumen"
+            exit 1
+          fi
