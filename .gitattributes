@@ -19,6 +19,10 @@
 *.sh text eol=lf
 gradlew text eol=lf
 
+# Llaves que firman las versiones: lo lee ssh-keygen al verificar la firma de un tag
+# (scripts/verify-tag.sh y git verify-tag).
+allowed_signers text eol=lf
+
 # Vectores de los contratos: el relayer y la app los copian con su SHA-256, que tiene que ser
 # el mismo en Windows y en Linux.
 contracts/vectors/*.json text eol=lf

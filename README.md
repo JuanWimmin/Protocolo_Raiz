@@ -455,6 +455,8 @@ Apache 2.0 — ver [`LICENSE`](LICENSE) y [`NOTICE`](NOTICE). Las versiones v0.4
 
 Cómo contribuir: [`CONTRIBUTING.md`](CONTRIBUTING.md). Cómo reportar una vulnerabilidad: [`SECURITY.md`](SECURITY.md).
 
+Cómo se firma, se publica y se comprueba una versión (tags firmados y Releases): [`docs/release.md`](docs/release.md).
+
 ---
 
 > **"2% de cada pago, gobernado por el barrio, verificable en la cadena."**

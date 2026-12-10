@@ -1,0 +1,421 @@
+# Publicación de una versión del monorepo (plan del SOW 2: D-02, D-49 y 7.3), al empujar un tag
+# `v*`. Una persona firma el tag con su llave SSH y lo empuja; el workflow lo comprueba y, en un
+# alpha, deja un Release en borrador, que publica una persona (docs/release.md).
+#
+#   test   los tests de scripts/verify-tag.sh (scripts/verify-tag.test.sh), con repositorios y
+#          llaves de usar y tirar. Son el CI de la comprobación del tag: corren también en cada
+#          pull request y en cada push a main, sin filtro de rutas, y en un tag van antes de
+#          fiarse de ella.
+#   tag    el tag tiene una forma de D-49, lo firma una llave de `allowed_signers` (el de la rama
+#          principal), su commit está en la rama principal y, en un alpha, el tag es la `release`
+#          de deployments.json y de manifest.json de ese commit (una beta, una candidata o la
+#          final toman su versión del tag al compilar). Es scripts/verify-tag.sh, el mismo que
+#          corre quien recibe la versión.
+#   alpha  solo en un alpha (vX.Y.Z-alpha.N), que es el despliegue de los contratos. En el commit
+#          del tag están deployments.json, manifest.json y evidence/e2/; `verify --check` de
+#          tools/evidence pasa, sin red; los cinco Wasm, recompilados como en verify-build de
+#          evidence.yml, dan los SHA-256 del manifiesto, y cada uno tiene la atestación de
+#          deploy-testnet ejecutado desde main. Reúne los adjuntos con su SHA256SUMS. Solo lee.
+#   draft  crea con esos adjuntos el Release EN BORRADOR, marcado como prelanzamiento. Es el único
+#          job que puede escribir en el repositorio, y no compila ni ejecuta nada del commit.
+#
+# Una beta, una candidata o la final (vX.Y.Z-beta.N, vX.Y.Z-rc.N, vX.Y.Z) solo pasa por `tag`: el
+# APK y su Release los hace android-release.yml (plan, 9.2), y el log lo dice.
+#
+# La firma del tag no es una barrera contra quien puede empujar tags a este repositorio: un tag
+# trae su propia copia de este archivo y del script. Evita publicar por descuido un tag sin firmar
+# o firmado con otra llave, y deja a quien recibe la versión una comprobación que puede repetir
+# sin GitHub (docs/release.md).
+name: release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: verify-tag.sh (tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Tests de la comprobación del tag
+        run: bash scripts/verify-tag.test.sh
+
+  tag:
+    name: el tag está firmado y es el de la versión
+    needs: test
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      tag: ${{ steps.verify.outputs.tag }}
+      version: ${{ steps.verify.outputs.version }}
+      commit: ${{ steps.verify.outputs.commit }}
+      prerelease: ${{ steps.verify.outputs.prerelease }}
+      kind: ${{ steps.verify.outputs.kind }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Toda la historia: el script comprueba que el commit del tag está en la rama principal.
+          fetch-depth: 0
+          persist-credentials: false
+
+      # El checkout de un tag puede dejarlo apuntando al commit, sin el objeto del tag: aquí se
+      # trae el objeto, que es donde va la firma, y la rama principal.
+      - name: Traer el tag con su firma y la rama principal
+        env:
+          MAIN: ${{ github.event.repository.default_branch }}
+        run: |
+          git fetch --force --no-tags origin \
+            "+refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}" \
+            "+refs/heads/${MAIN}:refs/remotes/origin/${MAIN}"
+
+      - name: Comprobar el tag
+        id: verify
+        env:
+          MAIN: ${{ github.event.repository.default_branch }}
+        run: bash scripts/verify-tag.sh "${GITHUB_REF_NAME}" "origin/${MAIN}"
+
+      # Los demás jobs trabajan sobre el commit de esta pasada (GITHUB_SHA). Si el tag ya no
+      # apunta ahí, alguien lo movió después de empujarlo: no se publica.
+      - name: El commit comprobado es el de esta pasada
+        env:
+          COMMIT: ${{ steps.verify.outputs.commit }}
+        run: |
+          if [ "${COMMIT}" != "${GITHUB_SHA}" ]; then
+            echo "::error::El tag ${GITHUB_REF_NAME} apunta a ${COMMIT} y esta pasada es de ${GITHUB_SHA}: el tag se movió después de empujarlo"
+            exit 1
+          fi
+
+      - name: "Beta, candidata o final: aquí termina este workflow"
+        if: steps.verify.outputs.kind != 'alpha'
+        env:
+          KIND: ${{ steps.verify.outputs.kind }}
+        run: |
+          case "${KIND}" in
+            beta) what="una beta" ;;
+            rc) what="una candidata" ;;
+            *) what="la versión final" ;;
+          esac
+          message="${GITHUB_REF_NAME} es ${what}: este workflow solo comprueba el tag, y no compila ni publica nada. El APK y su Release los hace android-release.yml (plan del SOW 2, 9.2)."
+          echo "${message}"
+          echo "::notice::${message}"
+          echo "${message}" >> "${GITHUB_STEP_SUMMARY}"
+
+  alpha:
+    name: alpha (despliegue, evidencia y Wasm del commit etiquetado)
+    needs: tag
+    if: needs.tag.outputs.kind == 'alpha'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      # gh attestation verify lee las atestaciones del repositorio.
+      attestations: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      COMMIT: ${{ needs.tag.outputs.commit }}
+      # Los mismos que contracts.yml, deploy-testnet.yml y evidence.yml: versión exacta y SHA-256
+      # del binario publicado en https://github.com/stellar/stellar-cli/releases.
+      STELLAR_CLI_VERSION: "30.0.1"
+      STELLAR_CLI_SHA256: "48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f"
+    steps:
+      # El commit que comprobó `tag`, por su SHA, con la historia: el commit que compiló el
+      # despliegue tiene que estar en la del tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.tag.outputs.commit }}
+          fetch-depth: 0
+
+      # 1. Un alpha es un despliegue: su commit trae lo que deja el PR de deploy-testnet.
+      - name: El commit del tag trae el despliegue y su evidencia
+        run: |
+          status=0
+          for entry in blob:deployments.json blob:manifest.json tree:evidence/e2 \
+            blob:evidence/e2/REPORT.md blob:contracts/key-classes.json; do
+            want="${entry%%:*}"
+            path="${entry#*:}"
+            if [ "$(git cat-file -t "${COMMIT}:${path}" 2> /dev/null)" != "${want}" ]; then
+              echo "::error::el commit ${COMMIT} del tag ${GITHUB_REF_NAME} no trae ${path}"
+              status=1
+            fi
+          done
+          exit "${status}"
+
+      # 2. La evidencia cuadra y su REPORT.md es el que sale de ella. Sin red.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: tools/evidence/.nvmrc
+          # Sin caché en una versión: npm ci baja lo que fija el package-lock.json.
+          package-manager-cache: false
+
+      - name: Instalar tools/evidence (sin scripts de instalación)
+        working-directory: tools/evidence
+        run: npm ci --ignore-scripts
+
+      - name: verify --check de la evidencia, sin red
+        working-directory: tools/evidence
+        run: npm run verify -- --check
+
+      # 3. Se recompila lo que nombra el manifiesto, como en verify-build de evidence.yml: su
+      #    commit, con la imagen y la orden de ese commit. Los valores se validan antes de usarlos.
+      - name: Leer el manifiesto
+        id: manifest
+        run: |
+          fail() { echo "::error file=manifest.json::$*"; exit 1; }
+          commit="$(jq -r '.commit' manifest.json)"
+          image="$(jq -r '.build.image' manifest.json)"
+          cli_version="$(jq -r '.build.cliVersion' manifest.json)"
+          command="$(jq -r '.build.command' manifest.json)"
+          sums="$(jq -r '.contracts | to_entries[] | "\(.value.wasmSha256)  \(.key).wasm"' manifest.json)"
+          # Las mismas formas que exigen verify y evidence.yml; una línea cada uno.
+          re_commit='^[0-9a-f]{40}$'
+          re_image='^[a-z0-9][a-z0-9./_:-]*@sha256:[0-9a-f]{64}$'
+          re_version='^[0-9]+\.[0-9]+\.[0-9]+$'
+          re_command='^[A-Za-z0-9 ./@:_=&-]+$'
+          re_sum='^[0-9a-f]{64}  (pool|governance|treasury|rewards|yield_adapter)\.wasm$'
+          [[ "${commit}" =~ ${re_commit} ]] || fail "commit no es un SHA-1 de 40 hex"
+          [[ "${image}" =~ ${re_image} ]] || fail "build.image no está fijada por digest"
+          [[ "${cli_version}" =~ ${re_version} ]] || fail "build.cliVersion no es X.Y.Z"
+          [[ "${command}" =~ ${re_command} ]] || fail "build.command tiene caracteres que no se esperan"
+          count=0
+          while IFS= read -r line; do
+            [[ "${line}" =~ ${re_sum} ]] || fail "contracts tiene una entrada que no es <nombre>: wasmSha256 de los cinco contratos"
+            count=$((count + 1))
+          done <<< "${sums}"
+          [ "${count}" -eq 5 ] || fail "contracts tiene ${count} contratos y se esperan 5"
+          if ! git merge-base --is-ancestor "${commit}" "${COMMIT}"; then
+            fail "el commit ${commit}, que compiló el despliegue, no está en la historia del tag"
+          fi
+          {
+            echo "commit=${commit}"
+            echo "image=${image}"
+            echo "cli-version=${cli_version}"
+            echo "command=${command}"
+            echo "sha256sums<<FIN_SHA256SUMS"
+            echo "${sums}"
+            echo "FIN_SHA256SUMS"
+          } >> "${GITHUB_OUTPUT}"
+          echo "Se recompila el commit ${commit} con ${image}."
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ steps.manifest.outputs.commit }}
+          path: compilacion
+
+      # El script de ese commit tiene que dar la imagen, la versión y la orden que el manifiesto
+      # apunta: así lo que corre aquí es lo que se desplegó.
+      - name: La orden de compilación es la del manifiesto
+        working-directory: compilacion
+        env:
+          IMAGE: ${{ steps.manifest.outputs.image }}
+          CLI_VERSION: ${{ steps.manifest.outputs.cli-version }}
+          COMMAND: ${{ steps.manifest.outputs.command }}
+        run: |
+          status=0
+          for pair in "print-image:${IMAGE}" "print-cli-version:${CLI_VERSION}" "print-command:${COMMAND}"; do
+            flag="${pair%%:*}"
+            want="${pair#*:}"
+            got="$(bash contracts/scripts/build-wasm.sh "--${flag}")"
+            if [ "${got}" != "${want}" ]; then
+              echo "::error::contracts/scripts/build-wasm.sh --${flag} da \"${got}\" y el manifiesto dice \"${want}\""
+              status=1
+            fi
+          done
+          exit "${status}"
+
+      - name: Instalar el toolchain fijado
+        working-directory: compilacion/contracts
+        run: rustup toolchain install --no-self-update
+
+      - name: Instalar stellar-cli (versión y SHA-256 fijos)
+        run: |
+          archive="stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "${RUNNER_TEMP}/${archive}" \
+            "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/${archive}"
+          echo "${STELLAR_CLI_SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check --strict
+          mkdir -p "${RUNNER_TEMP}/stellar-cli"
+          tar -xzf "${RUNNER_TEMP}/${archive}" -C "${RUNNER_TEMP}/stellar-cli" stellar
+          echo "${RUNNER_TEMP}/stellar-cli" >> "${GITHUB_PATH}"
+          "${RUNNER_TEMP}/stellar-cli/stellar" --version
+
+      - name: Recompilar los cinco Wasm en la imagen fijada
+        working-directory: compilacion
+        # Como root, igual que verify-build de evidence.yml; lo explica la cabecera de
+        # contracts/scripts/build-wasm.sh: en Linux, stellar-cli 30.0.1 lanza el contenedor con
+        # el uid de quien la ejecuta, y en la imagen oficial el registro de cargo solo lo escribe
+        # root. sudo -E conserva CARGO_HOME y RUSTUP_HOME para el `cargo metadata` que la CLI
+        # corre en el anfitrión; PATH va aparte porque sudo lo reinicia. Los Wasm quedan de root,
+        # con permiso de lectura para todos.
+        run: sudo -E env "PATH=${PATH}" bash contracts/scripts/build-wasm.sh
+
+      - name: Son los Wasm del manifiesto
+        working-directory: compilacion/contracts/wasm-out
+        env:
+          EXPECTED: ${{ steps.manifest.outputs.sha256sums }}
+        run: |
+          printf '%s\n' "${EXPECTED}" | sha256sum --check --strict
+          count="$(find . -maxdepth 1 -name '*.wasm' | wc -l)"
+          if [ "${count}" -ne 5 ]; then
+            echo "::error::se esperaban 5 Wasm y hay ${count}"
+            exit 1
+          fi
+
+      # 4. Cada Wasm tiene la atestación de deploy-testnet ejecutado desde main sobre el commit
+      #    del manifiesto, como en evidence.yml: una hecha desde otra rama no vale.
+      - name: Atestación de cada Wasm
+        working-directory: compilacion/contracts/wasm-out
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ steps.manifest.outputs.commit }}
+        run: |
+          for wasm in *.wasm; do
+            gh attestation verify "${wasm}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/deploy-testnet.yml" \
+              --source-digest "${SOURCE}" \
+              --source-ref refs/heads/main \
+              --deny-self-hosted-runners
+          done
+
+      # 5. Los adjuntos. Los JSON y el REPORT son los blobs del commit etiquetado, tal cual. La
+      #    evidencia va en un tar reproducible: `git archive` de un commit pone a cada entrada la
+      #    fecha del commit, dueño root, los permisos de tar.umask (0002, fijado aquí) y el commit
+      #    en la cabecera, en el orden del árbol, y sin comprimir no depende de la versión de gzip
+      #    o de zlib. El fin de línea también va fijado: `git archive` lo convierte como en un
+      #    checkout, y con core.autocrlf=true (lo normal en Windows) saldría con CRLF si el
+      #    .gitattributes del commit no lo fijara ya para evidence/. Quien reciba la versión lo
+      #    rehace con la misma orden (docs/release.md).
+      - name: Reunir los adjuntos, SHA256SUMS y las notas
+        env:
+          SOURCE: ${{ steps.manifest.outputs.commit }}
+          IMAGE: ${{ steps.manifest.outputs.image }}
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: |
+          out="${RUNNER_TEMP}/release/adjuntos"
+          mkdir -p "${out}"
+          cp compilacion/contracts/wasm-out/*.wasm "${out}/"
+          git cat-file blob "${COMMIT}:manifest.json" > "${out}/manifest.json"
+          git cat-file blob "${COMMIT}:deployments.json" > "${out}/deployments.json"
+          git cat-file blob "${COMMIT}:evidence/e2/REPORT.md" > "${out}/REPORT.md"
+          git cat-file blob "${COMMIT}:contracts/key-classes.json" > "${out}/key-classes.json"
+          git -c core.autocrlf=false -c core.eol=lf -c tar.umask=0002 \
+            archive --format=tar --output="${out}/evidence-e2.tar" "${COMMIT}" evidence/e2
+          export LC_ALL=C
+          (cd "${out}" && sha256sum -- * > "${RUNNER_TEMP}/SHA256SUMS")
+          mv "${RUNNER_TEMP}/SHA256SUMS" "${out}/SHA256SUMS"
+          count="$(find "${out}" -maxdepth 1 -type f | wc -l)"
+          if [ "${count}" -ne 11 ]; then
+            echo "::error::se esperaban 11 adjuntos (cinco Wasm, cinco archivos del commit y SHA256SUMS) y hay ${count}"
+            exit 1
+          fi
+
+          repo="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          {
+            printf 'RAÍZ `%s`: los cinco contratos de v2 desplegados en testnet, con su manifiesto y la evidencia del despliegue (`evidence/e2/`). Es un alpha (D-49): no trae APK.\n\n' "${GITHUB_REF_NAME}"
+            printf -- '- Commit etiquetado: [`%s`](%s/commit/%s)\n' "${COMMIT}" "${repo}" "${COMMIT}"
+            printf -- '- Informe de la evidencia: [`evidence/e2/REPORT.md`](%s/blob/%s/evidence/e2/REPORT.md), generado sin red por `tools/evidence` desde el XDR de cada transacción\n' "${repo}" "${COMMIT}"
+            printf -- '- Manifiesto: [`manifest.json`](%s/blob/%s/manifest.json)\n' "${repo}" "${COMMIT}"
+            printf -- '- Los Wasm se compilaron desde el commit [`%s`](%s/commit/%s) con `%s`\n\n' "${SOURCE}" "${repo}" "${SOURCE}" "${IMAGE}"
+            printf '### Lo que comprobó el workflow `release`\n\n'
+            printf '1. El tag lo firma una llave de `allowed_signers` de `main`, su commit está en `main` y es la `release` de `deployments.json` y de `manifest.json` (`scripts/verify-tag.sh`).\n'
+            printf '2. `verify --check` de `tools/evidence`, sin red: la evidencia cuadra y el REPORT es el que sale de ella.\n'
+            printf '3. Los cinco Wasm, recompilados en la imagen fijada, dan los SHA-256 del manifiesto.\n'
+            printf '4. Cada Wasm tiene la atestación de `deploy-testnet` ejecutado desde `main` sobre ese commit.\n\n'
+            printf '### Adjuntos\n\n'
+            printf '| Archivo | Qué es |\n|---|---|\n'
+            printf '| `pool.wasm`, `governance.wasm`, `treasury.wasm`, `rewards.wasm`, `yield_adapter.wasm` | Los cinco contratos, recompilados: sus SHA-256 son los del manifiesto |\n'
+            printf '| `manifest.json` | El manifiesto del despliegue (`raiz-manifest/1`) |\n'
+            printf '| `deployments.json` | Las direcciones del despliegue (`raiz-deployments/2`) |\n'
+            printf '| `evidence-e2.tar` | `evidence/e2/` del commit etiquetado, empaquetada con `git archive` |\n'
+            printf '| `REPORT.md` | El informe de la evidencia |\n'
+            printf '| `key-classes.json` | `contracts/key-classes.json`, el inventario de claves de los contratos |\n'
+            printf '| `SHA256SUMS` | Los SHA-256 de los demás |\n\n'
+            printf 'Cómo se comprueba sin fiarse de GitHub: [`docs/release.md`](%s/blob/%s/docs/release.md).\n' "${repo}" "${COMMIT}"
+          } > "${RUNNER_TEMP}/release/notas.md"
+          {
+            echo "### Adjuntos del Release ${TAG}"
+            echo
+            echo '```'
+            cat "${out}/SHA256SUMS"
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Guardar los adjuntos y las notas
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-alpha
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+
+  # 6. El Release, en un job aparte: el permiso de escritura no convive con la compilación como
+  #    root de `alpha`, y aquí solo se suben los archivos que ese job comprobó.
+  draft:
+    name: Release en borrador
+    needs: [tag, alpha]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # crear el Release en borrador
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-alpha
+          path: ${{ runner.temp }}/release
+
+      - name: Los adjuntos son los que comprobó alpha
+        run: |
+          cd "${RUNNER_TEMP}/release/adjuntos"
+          sha256sum --check --strict SHA256SUMS
+
+      # Un borrador anterior de este mismo tag (una pasada repetida) se sustituye. Un Release ya
+      # publicado no se toca.
+      - name: Crear el Release en borrador
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: |
+          cd "${RUNNER_TEMP}/release"
+          gh api --paginate "repos/${GH_REPO}/releases" --jq ".[] | select(.tag_name == \"${GITHUB_REF_NAME}\") | \"\(.id) \(.draft)\"" > "${RUNNER_TEMP}/existentes.txt"
+          while read -r id draft; do
+            if [ "${draft}" != "true" ]; then
+              echo "::error::Ya hay un Release publicado para ${GITHUB_REF_NAME}: no se toca"
+              exit 1
+            fi
+            gh api -X DELETE "repos/${GH_REPO}/releases/${id}"
+          done < "${RUNNER_TEMP}/existentes.txt"
+
+          gh release create "${GITHUB_REF_NAME}" --draft --prerelease --verify-tag \
+            --title "RAÍZ ${TAG} — contratos v2 en testnet" --notes-file notas.md adjuntos/*
+          echo "Release en borrador creado. Lo publica una persona: ${GITHUB_SERVER_URL}/${GH_REPO}/releases" >> "${GITHUB_STEP_SUMMARY}"
