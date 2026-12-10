@@ -4,11 +4,14 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.raiz.app.BuildConfig
+import com.raiz.app.R
 import com.raiz.app.data.model.MerchantCategory
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.relayer.RelayerClient
 import com.raiz.app.data.stellar.RoleResolver
 import com.raiz.app.data.stellar.WalletManager
+import com.raiz.app.ui.i18n.UiText
+import com.raiz.app.ui.i18n.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,17 +30,28 @@ import javax.inject.Inject
 enum class OnboardingStep { INFO, LOCATION }
 
 /**
+ * Nombres propios de los territorios sembrados en testnet (`scripts/seed_testnet.sh`). Son datos de
+ * demostración, no textos de la interfaz: se muestran tal cual en los dos idiomas (excepciones
+ * `const` en `android/i18n-exceptions.txt`).
+ */
+private object MerchantTerritoryNames {
+    const val CENTRO_HISTORICO = "Centro Histórico"
+    const val BARRIO_NORTE = "Barrio Norte"
+    const val COSTA_VIEJA = "Costa Vieja"
+}
+
+/**
  * Coordenadas centrales de cada barrio (lat/lng × 1_000_000 como Int).
  * El comerciante hereda estas coordenadas si no elige una ubicación propia,
  * o como punto inicial del mapa picker.
  */
 private val BARRIO_INFO = linkedMapOf(
     "ce47120000000000000000000000000000000000000000000000000000000001" to
-        Triple("Centro Histórico", 10_421_500, -75_547_800),
+        Triple(MerchantTerritoryNames.CENTRO_HISTORICO, 10_421_500, -75_547_800),
     "bba17e0000000000000000000000000000000000000000000000000000000002" to
-        Triple("Barrio Norte", 4_670_000, -74_055_000),
+        Triple(MerchantTerritoryNames.BARRIO_NORTE, 4_670_000, -74_055_000),
     "c057a9000000000000000000000000000000000000000000000000000000000a" to
-        Triple("Costa Vieja", 10_405_500, -75_535_000),
+        Triple(MerchantTerritoryNames.COSTA_VIEJA, 10_405_500, -75_535_000),
 )
 
 data class BecomeMerchantUiState(
@@ -46,7 +60,8 @@ data class BecomeMerchantUiState(
     val barrioId: String = BARRIO_INFO.keys.first(),
     val submitting: Boolean = false,
     val success: Boolean = false,
-    val error: String? = null,
+    /** Lo que se muestra cuando algo falla; el `message` técnico de un error queda en el registro. */
+    val error: UiText? = null,
     // ── Paso activo del onboarding ─────────────────────────────────────
     val step: OnboardingStep = OnboardingStep.INFO,
     // ── Ubicación elegida por el comerciante (null = aún no eligió) ────
@@ -71,7 +86,7 @@ data class BecomeMerchantUiState(
     /** Huella del body enviado con [attemptKey]; si cambia, el próximo envío estrena key. */
     val attemptFingerprint: String? = null,
     /** Nota bajo el éxito, p. ej. "Este comercio ya estaba registrado" (409 MERCHANT_EXISTS, H3). */
-    val successNote: String? = null,
+    val successNote: UiText? = null,
 ) {
     val barrioOptions: List<Pair<String, String>>
         get() = BARRIO_INFO.entries.map { it.key to it.value.first }
@@ -193,9 +208,9 @@ class BecomeMerchantViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val token = BuildConfig.MAPBOX_TOKEN
-                val encoded = URLEncoder.encode(query, "UTF-8")
-                val urlStr = "https://api.mapbox.com/geocoding/v5/mapbox.places/$encoded.json" +
-                    "?access_token=$token&country=co&limit=1"
+                val encoded = URLEncoder.encode(query, Charsets.UTF_8.name())
+                val urlStr =
+                    "https://api.mapbox.com/geocoding/v5/mapbox.places/$encoded.json?access_token=$token&country=co&limit=1"
 
                 val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                     readTimeout = 8_000
@@ -209,7 +224,10 @@ class BecomeMerchantViewModel @Inject constructor(
                         _state.update {
                             it.copy(
                                 geocodingLoading = false,
-                                error = "No se pudo geocodificar (HTTP $responseCode). Toca el mapa.",
+                                error = UiText.Resource(
+                                    R.string.become_merchant_location_geocoding_failed,
+                                    listOf(responseCode),
+                                ),
                             )
                         }
                     }
@@ -225,7 +243,7 @@ class BecomeMerchantViewModel @Inject constructor(
                         _state.update {
                             it.copy(
                                 geocodingLoading = false,
-                                error = "No se encontró esa dirección. Toca el mapa para fijar la ubicación.",
+                                error = UiText.Resource(R.string.become_merchant_location_address_not_found),
                             )
                         }
                     }
@@ -260,7 +278,7 @@ class BecomeMerchantViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             geocodingLoading = false,
-                            error = "Error de red al buscar la dirección.",
+                            error = UiText.Resource(R.string.become_merchant_location_geocoding_network_error),
                         )
                     }
                 }
@@ -275,7 +293,7 @@ class BecomeMerchantViewModel @Inject constructor(
         if (!s.canSubmit) return
         if (!relayerClient.isConfigured()) {
             _state.update {
-                it.copy(error = "Relayer no configurado (raiz.relayer.url en local.properties)")
+                it.copy(error = UiText.Resource(R.string.become_merchant_location_relayer_missing))
             }
             return
         }
@@ -283,7 +301,9 @@ class BecomeMerchantViewModel @Inject constructor(
         viewModelScope.launch {
             val merchantAccount = walletManager.currentAccountId()
             if (merchantAccount == null) {
-                _state.update { it.copy(submitting = false, error = "No hay wallet activa.") }
+                _state.update {
+                    it.copy(submitting = false, error = UiText.Resource(R.string.become_merchant_location_no_wallet))
+                }
                 return@launch
             }
 
@@ -337,7 +357,11 @@ class BecomeMerchantViewModel @Inject constructor(
                             submitting = false,
                             success = true,
                             txHash = result.data,
-                            successNote = if (alreadyRegistered) MSG_ALREADY_REGISTERED else null,
+                            successNote = if (alreadyRegistered) {
+                                UiText.Resource(R.string.become_merchant_success_already_registered)
+                            } else {
+                                null
+                            },
                             // Intento cerrado con éxito definitivo: la key no se reutiliza más.
                             attemptKey = null,
                             attemptFingerprint = null,
@@ -345,9 +369,13 @@ class BecomeMerchantViewModel @Inject constructor(
                     }
                 }
                 // Error: se conserva attemptKey — "Reintentar" (volver a pulsar el botón
-                // sin tocar el formulario) reutiliza la misma key.
-                is RaizResult.Error -> _state.update {
-                    it.copy(submitting = false, error = result.message)
+                // sin tocar el formulario) reutiliza la misma key. En pantalla, el texto del
+                // código; el `message` del relayer, solo en el registro.
+                is RaizResult.Error -> {
+                    Log.e(TAG, "registerMerchant falló: ${result.code} — ${result.message}")
+                    _state.update {
+                        it.copy(submitting = false, error = result.code.toUiText())
+                    }
                 }
             }
         }
@@ -356,8 +384,6 @@ class BecomeMerchantViewModel @Inject constructor(
     private companion object {
         const val TAG = "RAIZ"
         const val MAX_NAME = 40
-        /** Texto del éxito idempotente (409 MERCHANT_EXISTS). Citado en docs/evidencia_sow/d1/regresion_dispositivo.md. */
-        const val MSG_ALREADY_REGISTERED = "Este comercio ya estaba registrado"
         val CONTROL_CHARS = Regex("""\p{Cntrl}""")
     }
 }

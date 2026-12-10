@@ -8,6 +8,8 @@ import com.raiz.app.data.model.RaizConstants
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.stellar.SorobanClient
 import com.raiz.app.data.stellar.WalletManager
+import com.raiz.app.ui.i18n.UiText
+import com.raiz.app.ui.i18n.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +28,7 @@ import javax.inject.Inject
  * [montoCobro] texto USDC que teclea el comerciante (vacío = cobro abierto).
  * [montoStroops] conversión de [montoCobro] a stroops; 0 = monto abierto.
  * [qrContent] contenido del QR: incluye monto si se especificó, si no solo la dirección.
+ * [error] lo que se muestra si no se pudo leer el historial; el `message` técnico queda en el registro.
  */
 data class CobrosUiState(
     val accountId: String = "",
@@ -33,7 +36,7 @@ data class CobrosUiState(
     val cobroCount: Int = 0,
     val ultimosCobros: List<PaymentRecord> = emptyList(),
     val loading: Boolean = true,
-    val error: String? = null,
+    val error: UiText? = null,
     // Orden de cobro por monto fijo
     val montoCobro: String = "",    // texto tal como lo escribe el comerciante (USDC)
     val montoStroops: Long = 0L,    // 0 = monto abierto; >0 = orden de cobro fija
@@ -96,8 +99,9 @@ class CobrosViewModel @Inject constructor(
                         )
                     }
                 }
-                is RaizResult.Error -> _state.update {
-                    it.copy(loading = false, error = r.message)
+                is RaizResult.Error -> {
+                    Log.e(TAG, "No se pudieron cargar las ventas: ${r.code} — ${r.message}")
+                    _state.update { it.copy(loading = false, error = r.code.toUiText()) }
                 }
             }
         }

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pantalla de cobros del comercio (ui/cobros), en español: los textos que la app ya mostraba. -->
+<resources>
+    <string name="cobros_bar_title">Mis cobros</string>
+    <string name="cobros_bar_refresh">Actualizar cobros</string>
+
+    <string name="cobros_amount_label">Monto a cobrar</string>
+    <string name="cobros_amount_hint_fixed">El turista escaneará este QR, verá el resumen de %1$s y confirmará el pago.</string>
+    <string name="cobros_amount_hint_open">Deja vacío para cobro abierto — el turista ingresa el monto antes de confirmar.</string>
+
+    <string name="cobros_qr_caption">Cobro · %1$s</string>
+
+    <string name="cobros_summary_title">Ventas recibidas</string>
+    <!-- one corrige el singular: antes decía "1 cobros en total". many: millones exactos (1000000). -->
+    <plurals name="cobros_summary_count">
+        <item quantity="one">%1$d cobro en total</item>
+        <item quantity="many">%1$d cobros en total</item>
+        <item quantity="other">%1$d cobros en total</item>
+    </plurals>
+
+    <string name="cobros_list_title">Últimos cobros</string>
+    <string name="cobros_list_empty">Aún no tienes cobros. Comparte tu QR con los turistas.</string>
+    <string name="cobros_row_icon">Cobro recibido</string>
+    <string name="cobros_row_received">Recibido · %1$s</string>
+    <string name="cobros_row_from">De %1$s</string>
+
+    <string name="cobros_error_message">No se pudieron cargar los cobros.\n%1$s</string>
+</resources>

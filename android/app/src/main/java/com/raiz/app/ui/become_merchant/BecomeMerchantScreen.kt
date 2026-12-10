@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -60,7 +61,11 @@ import com.mapbox.maps.extension.compose.MapboxMap
 import com.mapbox.maps.extension.compose.animation.viewport.rememberMapViewportState
 import com.mapbox.maps.extension.compose.annotation.generated.CircleAnnotation
 import com.mapbox.maps.plugin.gestures.gestures
+import com.raiz.app.R
 import com.raiz.app.data.model.MerchantCategory
+import com.raiz.app.ui.i18n.UiText
+import com.raiz.app.ui.i18n.resolve
+import com.raiz.app.ui.i18n.textRes
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizPurple
@@ -147,10 +152,10 @@ private fun StepInfo(
         // ── Cabecera ───────────────────────────────────────────────────
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Outlined.ArrowBack, contentDescription = "Atrás", tint = RaizBlack)
+                Icon(Icons.Outlined.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = RaizBlack)
             }
             Text(
-                "Soy comerciante",
+                stringResource(R.string.become_merchant_form_title),
                 style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                 color = RaizBlack,
             )
@@ -158,13 +163,13 @@ private fun StepInfo(
 
         // Indicador de progreso textual
         Text(
-            "Paso 1 de 2 · Datos del negocio",
+            stringResource(R.string.become_merchant_info_step),
             style = MaterialTheme.typography.labelMedium,
             color = RaizGreen,
         )
 
         Text(
-            text = "Registra tu negocio en RAÍZ. Tus clientes podrán pagarte en USDC y, con cada pago con Tip Barrio, aportar al fondo de tu zona.",
+            text = stringResource(R.string.become_merchant_info_intro),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.7f),
         )
@@ -173,8 +178,8 @@ private fun StepInfo(
         OutlinedTextField(
             value = state.name,
             onValueChange = onUpdateName,
-            label = { Text("Nombre del negocio") },
-            placeholder = { Text("Ej: Café Don Aurelio") },
+            label = { Text(stringResource(R.string.become_merchant_info_name_label)) },
+            placeholder = { Text(stringResource(R.string.become_merchant_info_name_placeholder)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(
@@ -190,14 +195,14 @@ private fun StepInfo(
 
         // ── Categoría ──────────────────────────────────────────────────
         Text(
-            "Categoría",
+            stringResource(R.string.become_merchant_info_category_label),
             style = MaterialTheme.typography.labelLarge,
             color = RaizBlack,
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(MerchantCategory.entries.toList()) { c ->
                 ChipChoice(
-                    label = c.label,
+                    label = stringResource(c.textRes()),
                     selected = state.category == c,
                     onClick = { onSelectCategory(c) },
                 )
@@ -206,7 +211,7 @@ private fun StepInfo(
 
         // ── Barrio ─────────────────────────────────────────────────────
         Text(
-            "Barrio",
+            stringResource(R.string.become_merchant_info_territory_label),
             style = MaterialTheme.typography.labelLarge,
             color = RaizBlack,
         )
@@ -222,7 +227,7 @@ private fun StepInfo(
 
         if (state.error != null) {
             Text(
-                text = state.error!!,
+                text = state.error!!.resolve(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color(0xFFB00020),
             )
@@ -249,7 +254,7 @@ private fun StepInfo(
         ) {
             Icon(Icons.Outlined.LocationOn, contentDescription = null)
             Spacer(modifier = Modifier.size(8.dp))
-            Text("Siguiente: Elegir ubicación", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.become_merchant_info_next), style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -296,10 +301,10 @@ private fun StepLocation(
         // ── Cabecera ───────────────────────────────────────────────────
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Outlined.ArrowBack, contentDescription = "Atrás", tint = RaizBlack)
+                Icon(Icons.Outlined.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = RaizBlack)
             }
             Text(
-                "Soy comerciante",
+                stringResource(R.string.become_merchant_form_title),
                 style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                 color = RaizBlack,
             )
@@ -307,13 +312,13 @@ private fun StepLocation(
 
         // Indicador de progreso textual
         Text(
-            "Paso 2 de 2 · Ubicación del negocio",
+            stringResource(R.string.become_merchant_location_step),
             style = MaterialTheme.typography.labelMedium,
             color = RaizGreen,
         )
 
         Text(
-            text = "Toca el mapa para fijar el pin o escribe la dirección y pulsa Buscar.",
+            text = stringResource(R.string.become_merchant_location_intro),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.7f),
         )
@@ -326,7 +331,7 @@ private fun StepLocation(
             OutlinedTextField(
                 value = state.addressQuery,
                 onValueChange = onAddressQueryChanged,
-                placeholder = { Text("Ej: Calle del Cuartel 36, Cartagena") },
+                placeholder = { Text(stringResource(R.string.become_merchant_location_address_placeholder)) },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -366,7 +371,7 @@ private fun StepLocation(
                         modifier = Modifier.size(18.dp),
                     )
                 } else {
-                    Icon(Icons.Outlined.Search, contentDescription = "Buscar dirección")
+                    Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.become_merchant_location_search))
                 }
             }
         }
@@ -438,7 +443,7 @@ private fun StepLocation(
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                 ) {
                     Text(
-                        "Toca el mapa para fijar la ubicación",
+                        stringResource(R.string.become_merchant_location_map_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = RaizWhite,
                     )
@@ -454,7 +459,7 @@ private fun StepLocation(
             ) {
                 Icon(
                     Icons.Outlined.LocationOn,
-                    contentDescription = "Ubicación fijada",
+                    contentDescription = stringResource(R.string.become_merchant_location_pinned),
                     tint = RaizGreen,
                     modifier = Modifier.size(18.dp),
                 )
@@ -478,7 +483,7 @@ private fun StepLocation(
         // ── Mensaje de error ──────────────────────────────────────────
         if (state.error != null) {
             Text(
-                text = state.error!!,
+                text = state.error!!.resolve(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color(0xFFB00020),
             )
@@ -501,7 +506,7 @@ private fun StepLocation(
                     modifier = Modifier.size(16.dp),
                 )
                 Text(
-                    "Verificando con el barrio… puede tardar hasta 1 minuto",
+                    stringResource(R.string.become_merchant_location_verifying),
                     style = MaterialTheme.typography.bodySmall,
                     color = RaizBlack.copy(alpha = 0.7f),
                 )
@@ -533,7 +538,7 @@ private fun StepLocation(
             } else {
                 Icon(Icons.Outlined.Storefront, contentDescription = null)
                 Spacer(modifier = Modifier.size(8.dp))
-                Text("Registrarme como comerciante", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.become_merchant_location_submit), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -555,7 +560,7 @@ private fun DemoNote() {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "Demo: el registro lo aprueba al instante el relayer del barrio (admin firma server-side). En producción pasaría por revisión del admin del barrio.",
+            stringResource(R.string.become_merchant_form_demo_note),
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
             color = RaizBlack.copy(alpha = 0.7f),
         )
@@ -574,7 +579,7 @@ private fun RelayerNotConfiguredNotice() {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "Relayer no configurado (raiz.relayer.url en local.properties)",
+            stringResource(R.string.become_merchant_location_relayer_missing),
             style = MaterialTheme.typography.bodySmall,
             color = Color(0xFFB00020),
         )
@@ -613,7 +618,7 @@ private fun SuccessContent(
     padding: PaddingValues,
     onDone: () -> Unit,
     txHash: String? = null,
-    note: String? = null,
+    note: UiText? = null,
 ) {
     val context = LocalContext.current
     Column(
@@ -640,13 +645,13 @@ private fun SuccessContent(
         }
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            "¡Negocio registrado!",
+            stringResource(R.string.become_merchant_success_title),
             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
             color = RaizBlack,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            "Tu address ya es un comercio RAÍZ. Cualquier turista podrá escanear tu QR (Perfil → Mi QR) y pagarte en USDC.",
+            stringResource(R.string.become_merchant_success_message),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.7f),
             modifier = Modifier.fillMaxWidth(),
@@ -655,7 +660,7 @@ private fun SuccessContent(
         if (note != null) {
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = note,
+                text = note.resolve(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizPurple,
                 modifier = Modifier.fillMaxWidth(),
@@ -665,7 +670,7 @@ private fun SuccessContent(
         if (txHash != null) {
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "Ver transacción en Stellar Expert →",
+                text = stringResource(R.string.become_merchant_success_view_tx),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizGreen,
                 modifier = Modifier.pointerInput(Unit) {
@@ -687,7 +692,7 @@ private fun SuccessContent(
             ),
             shape = RoundedCornerShape(14.dp),
         ) {
-            Text("Volver al perfil", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.become_merchant_success_done), style = MaterialTheme.typography.labelLarge)
         }
     }
 }

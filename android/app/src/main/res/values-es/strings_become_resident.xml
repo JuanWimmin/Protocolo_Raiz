@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pantalla "Soy residente" (ui/become_resident), en español: los textos que la app ya mostraba. -->
+<resources>
+    <string name="become_resident_form_title">Soy residente</string>
+    <string name="become_resident_form_intro">Elige el barrio donde resides. Podrás proponer y votar cómo se usa su fondo comunitario.</string>
+    <string name="become_resident_form_territory_label">Tu barrio</string>
+    <string name="become_resident_form_selected">Seleccionado</string>
+    <string name="become_resident_form_demo_note">Demo: el relayer del barrio aprueba tu residencia al instante (el admin firma en el servidor, no en tu teléfono) cuando pulses \"Verificar\" en Propuestas. En producción pasaría por validación de documentos de residencia.</string>
+    <string name="become_resident_form_confirm">Entrar como residente de %1$s</string>
+    <string name="become_resident_form_choose">Elige tu barrio</string>
+</resources>
