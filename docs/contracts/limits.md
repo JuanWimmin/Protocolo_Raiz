@@ -46,6 +46,8 @@ Los montos van en stroops del activo; con USDC, 10 000 000 stroops son 1 USDC.
 | Precios pequeños | Con aporte y un precio de 1 a 49 stroops, `c = 0`: el pago vale y no hay segunda transferencia | `pay_merchant` | `ct_pay_03_below_fifty_stroops_the_contribution_rounds_to_zero` |
 | Precios enormes | Un precio cuyo `precio × 200` no cabe en `i128` se rechaza con `InvalidAmount` | `pay_merchant` | `ct_pay_04_conservation_holds_at_the_edges_of_i128` |
 | Comisión | No hay: ningún pago transfiere al admin ni al operador | `pay_merchant` | `ct_pay_09_there_is_no_fee` |
+| El emisor del activo | Con el emisor del activo como pagador o como comercio, las variaciones de saldo no suman 0: gastar desde el emisor acuña y recibir en él quema. El comercio y el Pool reciben lo mismo de siempre. CT-PAY-04 vale para toda dirección que no sea el emisor | `pay_merchant` | `adv_pay04_with_the_issuer_as_payer_or_merchant_the_sum_is_not_zero` |
+| El territorio del aporte | La firma del pagador cubre comercio, precio y bandera, no el territorio: el aporte va al territorio en que está registrado el comercio cuando se ejecuta el pago. Entre la firma y el envío, el operador puede darlo de baja y registrarlo en otro (D-26) | `pay_merchant` | `adv_pay05_the_signature_does_not_fix_which_fund_gets_the_contribution` |
 | Colchón | Por defecto 2 000 bps (20 %); el admin lo fija entre 0 y 10 000. Se comprueba al invertir: `(saldo − monto) × 10 000 ≥ (saldo + invertido) × cushion_bps` | `__constructor`, `set_cushion_bps`, `deposit_idle_to_vault`; `DEFAULT_CUSHION_BPS` | `test_deposit_idle_to_vault_rejects_when_cushion_violated`, `test_deposit_idle_to_vault_exactly_at_cushion_boundary_ok`, `test_set_cushion_bps_rejects_over_10000` |
 
 ### Governance
@@ -58,12 +60,15 @@ Los montos van en stroops del activo; con USDC, 10 000 000 stroops son 1 USDC.
 | Quórum | 30 % del censo que tenía el territorio al crear la propuesta, contando votos a favor y en contra. Con censo 0 no hay quórum | `tally`; `QUORUM_PCT` | `test_tally_quorum_is_30_percent_and_not_less`, `test_tally_votes_against_count_for_the_quorum`, `ct_cred_05_*` |
 | Mayoría | Simple y estricta: más votos a favor que en contra. Un empate no pasa | `tally` | `test_tally_rejects_with_quorum_but_majority_against` |
 | Credenciales | Una por dirección, en un solo territorio | `issue_credential` (`AlreadyResident`) | `test_issue_credential_no_reissue` |
+| Una credencial y los demás territorios | `AlreadyResident` vale para todos los territorios, e `issue_credential` no pide la firma del residente: la autoridad de un territorio puede emitir a una dirección y dejarla sin poder ser residente en otro. Solo la revoca la autoridad del territorio de la credencial | `issue_credential`, `revoke_credential` | `adv_role_a_territory_admin_takes_an_address_away_from_another_territory` |
 | Quién vota | Solo una credencial que no sea posterior a la propuesta | `vote` (`NotEligible`) | `ct_cred_06_*`, `ct_cred_07_*` |
 | El ledger de creación | La hora se compara en segundos, y todas las transacciones de un ledger llevan la misma. En el ledger en que se crea una propuesta, y solo en ese, la autoridad emisora puede emitir credenciales que votan en ella sin contar en su censo: tres bastan para aprobar sola una de censo 10. También puede revocar a quien votó y emitirle otra credencial, en otra dirección, que vota de nuevo. CT-CRED-06 y 07 se cumplen desde el ledger siguiente. Cerrarlo del todo, la parte B, no cabe en el presupuesto de Wasm de Governance, y el PR #16 lo plantea al dueño | Comentario en `vote` | `limit_creation_ledger_a_credential_issued_after_the_proposal_votes_in_it`, `limit_creation_ledger_new_credentials_pass_a_proposal_alone`, `limit_creation_ledger_reissuing_to_another_address_votes_again` |
 | Monto | Mayor que 0. Al crear no se compara con el fondo; si al ejecutar no alcanza, la ejecución falla y nada cambia | `create_proposal`; `TreasuryContract::execute_proposal` | `ct_err_02_an_error_from_the_pool_arrives_with_the_number_of_the_pool` |
-| `description` | El código no le pone tope | `create_proposal` | — |
+| `description` | El código no le pone tope, aunque la regla del proyecto pide textos acotados | `create_proposal` | — |
 | Anular | No hay función para anular una propuesta ni para borrar un voto | Interfaz exportada | — |
 | Recuento | Lo pide cualquiera, tras `closes_at`. Hasta entonces la propuesta sigue `Active` y aparece en `list_active_proposals` | `tally`, `list_active_proposals` | `test_tally_before_close_returns_active`, `test_list_active_proposals_excludes_closed` |
+| Propuestas de un territorio | El índice `TerritoryProposals(T)` es una sola entrada que cada propuesta reescribe entera: 148 B fijos y 12 B por propuesta, y nada lo poda. Con 5 449 propuestas llega a los 64 KiB de una entrada, y desde ahí nadie más puede proponer en ese territorio. Cualquier residente puede llenarlo, sin ningún rol | `create_proposal` | `adv_dos_the_proposal_index_grows_twelve_bytes_per_proposal_and_never_shrinks`; a escala real, `adv_dos_one_resident_fills_the_proposal_index_of_a_territory`, ignorado porque tarda unos diez minutos (`cargo test -p governance adv_dos_one_resident -- --ignored`) |
+| `list_active_proposals` | Lee todas las propuestas del índice, también las cerradas. Con el Wasm que se despliega responde hasta 397 y falla desde 398: lee más de 400 entradas, el máximo de una transacción. En el entorno de test nativo el tope es una más, porque el código no ocupa una entrada. Con propuestas archivadas el tope baja | `list_active_proposals` | `adv_dos_on_the_deployed_wasm_list_active_proposals_stops_at_398_proposals`, `adv_dos_list_active_proposals_stops_answering_at_399_proposals` |
 | Territorios | Governance no comprueba que el territorio exista en el Pool: no guarda su dirección | `GovernanceConfig` | — |
 
 ### Treasury
@@ -75,6 +80,7 @@ Los montos van en stroops del activo; con USDC, 10 000 000 stroops son 1 USDC.
 | Quién ejecuta | Cualquiera, una sola vez por propuesta: una ya ejecutada da `ProposalNotPassed` | `execute_proposal` | `ct_role_01_executing_needs_nobodys_authorization` |
 | Inversión | Antes de pagar rescata todas las shares del territorio en el adaptador, aunque el saldo líquido alcance | `execute_proposal` | — |
 | `ref_hash` | No es el hash de la transacción de Stellar, que el contrato no conoce | `compute_ref_hash` | — |
+| Plazo de ejecución | No hay: una propuesta aprobada se puede ejecutar cuando el fondo alcance, meses después y fuera de orden. Si la ejecución falla por falta de fondos, la propuesta ni siquiera queda contada y sigue `Active` | `execute_proposal`, `tally` | `adv_exec_a_passed_proposal_stays_executable_forever` |
 
 ### Rewards
 
@@ -82,7 +88,7 @@ Los montos van en stroops del activo; con USDC, 10 000 000 stroops son 1 USDC.
 
 | Límite | Valor | Dónde | Test |
 |---|---|---|---|
-| Puntos | Uno por cada 100 000 stroops de aporte (0,01 USDC), con redondeo hacia abajo en cada pago. Un pago de menos de 5 000 000 stroops (0,5 USDC) da un aporte de menos de 100 000 y no suma puntos | `accrue_points`; `POINTS_PER_STROOP_DIVISOR` | `test_accrue_points_from_pool` |
+| Puntos | Uno por cada 100 000 stroops de aporte (0,01 USDC), con redondeo hacia abajo en cada pago. Un pago de menos de 5 000 000 stroops (0,5 USDC) da un aporte de menos de 100 000 y no suma puntos. Los puntos saturan en `u64::MAX`: una suma que no cabe no hace fallar el pago | `accrue_points`; `POINTS_PER_STROOP_DIVISOR` | `test_accrue_points_from_pool`, `adv_pay04_rewards_saturates_points_and_never_blocks_a_payment` |
 | Premios | `points_cost` y `stock` mayores que 0. No se pueden editar ni borrar. El código no pone tope a `name` ni a `image_ref`, ni comprueba el territorio | `register_reward` | `test_register_reward_invalid_params` |
 | Canje | Gasta los puntos y una unidad de stock; lo reclama solo el artesano del premio, una vez | `redeem`, `claim_redemption` | `test_redeem_out_of_stock`, `test_claim_redemption_no_double_claim`, `test_claim_redemption_rejects_non_artisan` |
 

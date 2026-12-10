@@ -3703,3 +3703,8 @@ fn test_list_territories_no_duplicates_on_re_register() {
 
 // TTL (sección 7.2.7 del plan), en su propio archivo: `test/ttl.rs`.
 mod ttl;
+
+// Revisión adversarial del E2, en `test/adv.rs`: lo que comprobó y los límites conocidos que
+// documentan docs/contracts/limits.md y roles.md. Si una corrección cambia uno de esos límites,
+// su test cambia con ella.
+mod adv;
