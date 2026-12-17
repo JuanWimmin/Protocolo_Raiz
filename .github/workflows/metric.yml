@@ -1,14 +1,17 @@
-# CI de tools/metric (plan del SOW 2, 9.5; E3, D1). No usa secretos ni toca la red de Stellar.
+# CI de tools/metric (plan del SOW 2, 9.5; E3, D1 y D2). No usa secretos.
 #
-#   metric   typecheck y tests de tools/metric, y `verify` de la métrica archivada en
+#   metric   sin red. Typecheck y tests de tools/metric, y `verify` de la métrica archivada en
 #            evidence/e3/metric/ contra deployments.json: el contrato y la red de la métrica son
 #            los del despliegue, y el valor sale de los eventos crudos archivados. Sin métrica
 #            archivada todavía, verify lo dice y pasa.
 #
-# El job que mide en testnet y compara con el relayer (9.5, "Job metric") necesita el relayer
-# 0.5.0 y el rango declarado: llega después, con D2.
+#   testnet  solo a mano (Actions → metric → Run workflow) y con el rango declarado en from_ledger y
+#            to_ledger. Mide en testnet con collect, comprueba lo leído con verify y lo compara con
+#            el relayer: falla si los conteos difieren o si el índice del relayer no cubre el rango.
+#            Deja la métrica y sus páginas crudas como artefacto: es lo que se archiva, con un pull
+#            request, en evidence/e3/metric/. El RPC conserva unos 7 días: tiene que correr esa semana.
 #
-# Corre en cada pull request y en cada push a main, sin filtro de rutas, como contracts.yml.
+# `metric` corre en cada pull request y en cada push a main, sin filtro de rutas, como contracts.yml.
 name: metric
 
 on:
@@ -16,6 +19,19 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      from_ledger:
+        description: "Primer ledger del rango declarado (vacío: solo el job metric, sin red)"
+        type: string
+        default: ""
+      to_ledger:
+        description: "Último ledger del rango declarado"
+        type: string
+        default: ""
+      relayer_url:
+        description: "Relayer con el que se compara"
+        type: string
+        default: "https://raiz-relayer-v2.fly.dev"
 
 permissions: {}
 
@@ -54,3 +70,55 @@ jobs:
       # --deployments siempre: ata la métrica archivada al Pool y a la red del despliegue.
       - name: verify de la métrica archivada
         run: node src/cli.ts verify --dir ../../evidence/e3/metric/ --deployments ../../deployments.json
+
+  testnet:
+    name: testnet (rango declarado, contra el relayer)
+    needs: metric
+    if: github.event_name == 'workflow_dispatch' && inputs.from_ledger != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: tools/metric
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: tools/metric/.nvmrc
+
+      - name: Instalar dependencias (sin scripts de instalación)
+        run: npm ci --ignore-scripts
+
+      - name: collect, desde la cadena
+        env:
+          FROM_LEDGER: ${{ inputs.from_ledger }}
+          TO_LEDGER: ${{ inputs.to_ledger }}
+        run: |
+          node src/cli.ts collect --rpc-url https://soroban-testnet.stellar.org \
+            --deployments ../../deployments.json \
+            --from-ledger "${FROM_LEDGER}" --to-ledger "${TO_LEDGER}" \
+            --out "${RUNNER_TEMP}/metric"
+
+      # Antes de comparar: si el relayer no coincide, lo leído de la cadena queda para mirarlo.
+      - name: Guardar la métrica y sus páginas crudas
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: metric
+          path: ${{ runner.temp }}/metric/
+          if-no-files-found: error
+
+      - name: verify, sin red
+        run: node src/cli.ts verify --dir "${RUNNER_TEMP}/metric" --deployments ../../deployments.json
+
+      - name: compare, contra el relayer
+        env:
+          RELAYER_URL: ${{ inputs.relayer_url }}
+        run: |
+          node src/cli.ts compare --relayer-url "${RELAYER_URL}" --dir "${RUNNER_TEMP}/metric" \
+            --deployments ../../deployments.json | tee -a "${GITHUB_STEP_SUMMARY}"
