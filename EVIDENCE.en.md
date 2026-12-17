@@ -50,10 +50,47 @@ Repository [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_R
 | | What is checked | Where it is | How it is checked |
 |---|---|---|---|
 | E2.1 | The signed tag resolves to the commit's SHA |  | **Pending**: the tag is signed on the commit that brings the deployment |
-| E2.2 | The manifest and `deployments.json` are at their path, with the v2 contract IDs |  | **Pending**: v2 is not deployed on testnet yet |
+| E2.2 | The manifest and `deployments.json` are at their path, with the v2 contract IDs | [Manifest](manifest.json)<br>[`deployments.json`](deployments.json)<br>[Deployment report (in Spanish)](evidence/e2/REPORT.md) | Automatic |
 | E2.3 | CI is green: payment vectors, contribution binding, revocation, upgrade and TTL |  | **Pending**: the run on the tagged commit will be linked |
-| E2.4 | Two testnet payments, without a contribution and with 2%: the merchant receives P and the fund receives c, in the events and in the balances |  | **Pending**: the v2 deployment makes them |
+| E2.4 | Two testnet payments, without a contribution and with 2%: the merchant receives P and the fund receives c, in the events and in the balances | [Both payments, with their events and balances (in Spanish)](evidence/e2/REPORT.md)<br>[Payment with the 2%](https://stellar.expert/explorer/testnet/tx/9f02fee8dd2be3db099c86ffb316f45f1cdc2e14a99dfcb7e1c584f86df6da6c)<br>[Payment without a contribution](https://stellar.expert/explorer/testnet/tx/8f200af1757cc0d5e66b09ab650c5dd169b97777ab18459ae4dfb662b553b60d) | Automatic |
 | E2.5 | Every storage key is listed with its durability and life cycle | [Keys and TTL](docs/contracts/keys.md)<br>[Classes declared by the code](contracts/key-classes.json) | Automatic: the links open |
+
+**v2 contracts on testnet** (`Test SDF Network ; September 2015`):
+
+- pool: [`CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N`](https://stellar.expert/explorer/testnet/contract/CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N)
+- governance: [`CAH4G6PX3GIKUJ5XQ3XOCQ5SV4VL4VFFUQXPDESCDIU5MQDWSAESFYVS`](https://stellar.expert/explorer/testnet/contract/CAH4G6PX3GIKUJ5XQ3XOCQ5SV4VL4VFFUQXPDESCDIU5MQDWSAESFYVS)
+- treasury: [`CC5KGCOMIRC4CM5V4BBOAEJ2D2W4A3WQNI7KUZPMTTYKC436XJZVRAUA`](https://stellar.expert/explorer/testnet/contract/CC5KGCOMIRC4CM5V4BBOAEJ2D2W4A3WQNI7KUZPMTTYKC436XJZVRAUA)
+- rewards: [`CAVS33D7LB56FXQBHMVLNKSOKMZBOTHNFC2QXGXWNJXPE2OSKJXHULWQ`](https://stellar.expert/explorer/testnet/contract/CAVS33D7LB56FXQBHMVLNKSOKMZBOTHNFC2QXGXWNJXPE2OSKJXHULWQ)
+- yield_adapter: [`CACGUKZJXGLKJGUHAIVIP24MCK3AH56G5RRXXNHP6WKUQNV4454G5QRX`](https://stellar.expert/explorer/testnet/contract/CACGUKZJXGLKJGUHAIVIP24MCK3AH56G5RRXXNHP6WKUQNV4454G5QRX)
+
+<details>
+<summary>Commands to repeat it</summary>
+
+**E2.2**, from `Protocolo_Raiz/tools/evidence`:
+
+```bash
+node src/cli.ts verify --check
+```
+
+Expected result: the IDs derive from the deployer and its salt, and the hashes from each Wasm's bytes; offline (`todo cuadra`)
+
+**E2.4**, from `Protocolo_Raiz/tools/evidence`:
+
+```bash
+node src/cli.ts verify --check
+```
+
+Expected result: P and c are recomputed from the archived transactions, in the events and in the balances; offline (`todo cuadra`)
+
+**E2.4**, from `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts tx 9f02fee8dd2be3db099c86ffb316f45f1cdc2e14a99dfcb7e1c584f86df6da6c 8f200af1757cc0d5e66b09ab650c5dd169b97777ab18459ae4dfb662b553b60d
+```
+
+Expected result: both are on testnet and succeeded
+
+</details>
 
 ## E3 · Territory-ready app
 

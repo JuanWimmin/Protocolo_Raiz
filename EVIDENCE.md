@@ -50,10 +50,47 @@ Repositorio [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_
 | | Qué se comprueba | Dónde está | Cómo se comprueba |
 |---|---|---|---|
 | E2.1 | El tag firmado resuelve al SHA del commit |  | **Pendiente**: el tag se firma sobre el commit que trae el despliegue |
-| E2.2 | El manifiesto y `deployments.json` están en su ruta, con los IDs de los contratos v2 |  | **Pendiente**: falta el despliegue de v2 en testnet |
+| E2.2 | El manifiesto y `deployments.json` están en su ruta, con los IDs de los contratos v2 | [Manifiesto](manifest.json)<br>[`deployments.json`](deployments.json)<br>[Informe del despliegue](evidence/e2/REPORT.md) | Automática |
 | E2.3 | El CI está en verde: vectores del pago, atadura del aporte, revocación, actualización y TTL |  | **Pendiente**: se enlaza el run del commit del tag |
-| E2.4 | Dos pagos en testnet, sin aporte y con el 2 %: el comercio recibe P y el fondo recibe c, en los eventos y en los saldos |  | **Pendiente**: los hace el despliegue de v2 |
+| E2.4 | Dos pagos en testnet, sin aporte y con el 2 %: el comercio recibe P y el fondo recibe c, en los eventos y en los saldos | [Los dos pagos, con sus eventos y sus saldos](evidence/e2/REPORT.md)<br>[Pago con el 2 %](https://stellar.expert/explorer/testnet/tx/9f02fee8dd2be3db099c86ffb316f45f1cdc2e14a99dfcb7e1c584f86df6da6c)<br>[Pago sin aporte](https://stellar.expert/explorer/testnet/tx/8f200af1757cc0d5e66b09ab650c5dd169b97777ab18459ae4dfb662b553b60d) | Automática |
 | E2.5 | Cada clave de almacenamiento está enumerada con su durabilidad y su ciclo de vida | [Claves y TTL](docs/contracts/keys.md)<br>[Clases que declara el código](contracts/key-classes.json) | Automática: los enlaces abren |
+
+**Contratos v2 en testnet** (`Test SDF Network ; September 2015`):
+
+- pool: [`CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N`](https://stellar.expert/explorer/testnet/contract/CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N)
+- governance: [`CAH4G6PX3GIKUJ5XQ3XOCQ5SV4VL4VFFUQXPDESCDIU5MQDWSAESFYVS`](https://stellar.expert/explorer/testnet/contract/CAH4G6PX3GIKUJ5XQ3XOCQ5SV4VL4VFFUQXPDESCDIU5MQDWSAESFYVS)
+- treasury: [`CC5KGCOMIRC4CM5V4BBOAEJ2D2W4A3WQNI7KUZPMTTYKC436XJZVRAUA`](https://stellar.expert/explorer/testnet/contract/CC5KGCOMIRC4CM5V4BBOAEJ2D2W4A3WQNI7KUZPMTTYKC436XJZVRAUA)
+- rewards: [`CAVS33D7LB56FXQBHMVLNKSOKMZBOTHNFC2QXGXWNJXPE2OSKJXHULWQ`](https://stellar.expert/explorer/testnet/contract/CAVS33D7LB56FXQBHMVLNKSOKMZBOTHNFC2QXGXWNJXPE2OSKJXHULWQ)
+- yield_adapter: [`CACGUKZJXGLKJGUHAIVIP24MCK3AH56G5RRXXNHP6WKUQNV4454G5QRX`](https://stellar.expert/explorer/testnet/contract/CACGUKZJXGLKJGUHAIVIP24MCK3AH56G5RRXXNHP6WKUQNV4454G5QRX)
+
+<details>
+<summary>Órdenes para repetirlo</summary>
+
+**E2.2**, desde `Protocolo_Raiz/tools/evidence`:
+
+```bash
+node src/cli.ts verify --check
+```
+
+Resultado esperado: los IDs salen del desplegador y su salt, y los hashes, de los bytes de cada Wasm; sin red (`todo cuadra`)
+
+**E2.4**, desde `Protocolo_Raiz/tools/evidence`:
+
+```bash
+node src/cli.ts verify --check
+```
+
+Resultado esperado: P y c se recalculan desde las transacciones archivadas, en los eventos y en los saldos; sin red (`todo cuadra`)
+
+**E2.4**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts tx 9f02fee8dd2be3db099c86ffb316f45f1cdc2e14a99dfcb7e1c584f86df6da6c 8f200af1757cc0d5e66b09ab650c5dd169b97777ab18459ae4dfb662b553b60d
+```
+
+Resultado esperado: las dos están en testnet y salieron bien
+
+</details>
 
 ## E3 · App lista para territorio
 
