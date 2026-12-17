@@ -54,6 +54,28 @@ val releaseSigning: Map<String, String> = releaseSigningVars.mapNotNull { name -
     providers.environmentVariable(name).orNull?.takeIf { it.isNotEmpty() }?.let { name to it }
 }.toMap()
 
+// El Android en el que corren los tests de Robolectric (com.raiz.app.a11y): el jar de la API 35. Por defecto
+// Robolectric lo baja él mismo de Maven Central al correr el primer test, fuera de Gradle: ni lockfile ni caché,
+// y en el CI, a merced de sus 429. Aquí lo resuelve Gradle, y Robolectric lo lee sin red de la carpeta donde quedó
+// (robolectric.offline y robolectric.dependency.dir, https://robolectric.org/configuring/). No va al classpath de
+// los tests: los que no son de Robolectric siguen con el android.jar de AGP.
+val robolectricAndroid: Configuration by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+
+/** Las propiedades de Robolectric sin red. La carpeta se pide al correr los tests, no al configurar el build. */
+class RobolectricOffline(
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NONE)
+    val androidJar: FileCollection,
+) : CommandLineArgumentProvider {
+    override fun asArguments(): Iterable<String> = listOf(
+        "-Drobolectric.offline=true",
+        "-Drobolectric.dependency.dir=${androidJar.singleFile.parent}",
+    )
+}
+
 android {
     namespace = "com.raiz.app"
     compileSdk = 35
@@ -146,6 +168,8 @@ android {
     testOptions {
         unitTests {
             isReturnDefaultValues = true
+            // Los tests de Robolectric leen el manifiesto y los recursos de la app ya fusionados.
+            isIncludeAndroidResources = true
             all { test ->
                 // StringResourcesTest y compañía leen res/values*/strings_*.xml del disco: sin
                 // declararlos como entrada, Gradle daría el test por al día (o lo sacaría de la
@@ -171,6 +195,9 @@ android {
                 test.inputs.files("../../deployments.json")
                     .withPropertyName("publishedDeployments")
                     .withPathSensitivity(PathSensitivity.RELATIVE)
+                // Vale para todos los tests JVM, aunque solo los de Robolectric usan el jar: así lo baja
+                // cualquier job del CI que corra tests, también el que escribe la caché de Gradle.
+                test.jvmArgumentProviders.add(RobolectricOffline(robolectricAndroid))
                 // El mensaje de un test que falla dice qué archivo y qué clave: que se vea entero.
                 test.testLogging.exceptionFormat = TestExceptionFormat.FULL
             }
@@ -282,6 +309,12 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.ktor.client.mock)
+
+    // Etiquetas de accesibilidad de las pantallas del SOW (com.raiz.app.a11y): Robolectric monta cada
+    // pantalla en la JVM y ui-test-junit4 da su árbol semántico.
+    testImplementation(libs.robolectric)
+    testImplementation(libs.compose.ui.test.junit4)
+    robolectricAndroid(libs.robolectric.android)
 }
 
 // Sin la llave del entorno, cualquier tarea que firme un release (el APK, el AAB y el APK universal que

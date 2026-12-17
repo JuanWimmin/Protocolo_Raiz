@@ -42,6 +42,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
@@ -61,6 +63,7 @@ import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizWhite
 import com.raiz.app.ui.theme.RaizYellow
 import com.raiz.app.ui.util.StellarExpert
+import com.raiz.app.ui.util.busyLabel
 
 /**
  * Pantalla de pago, contra el Pool v2 (C2). El comercio llega por la ruta (`merchant_address`, y el
@@ -87,6 +90,24 @@ fun PayScreen(
     // CreatePasskeyWalletScreen. En la rama de cuenta G… se ignora.
     val context = LocalContext.current
 
+    PayContent(
+        state = state,
+        onToggleContribution = viewModel::toggleContribution,
+        onRetryQuote = viewModel::retryQuote,
+        onConfirm = { viewModel.confirm(context as? Activity) },
+        onDone = onDone,
+    )
+}
+
+/** La pantalla sin ViewModel: lo que muestra sale de [state]. */
+@Composable
+internal fun PayContent(
+    state: PayUiState,
+    onToggleContribution: () -> Unit,
+    onRetryQuote: () -> Unit,
+    onConfirm: () -> Unit,
+    onDone: () -> Unit,
+) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         when (val s = state) {
             PayUiState.Loading -> Column(
@@ -102,9 +123,9 @@ fun PayScreen(
             }
             is PayUiState.Editing -> PayEditing(
                 state = s,
-                onToggleContribution = viewModel::toggleContribution,
-                onRetryQuote = viewModel::retryQuote,
-                onConfirm = { viewModel.confirm(context as? Activity) },
+                onToggleContribution = onToggleContribution,
+                onRetryQuote = onRetryQuote,
+                onConfirm = onConfirm,
                 contentPadding = padding,
             )
             is PayUiState.Paid -> PayPaid(
@@ -194,7 +215,8 @@ private fun PayEditing(
             enabled = state.canConfirm,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp),
+                .height(64.dp)
+                .busyLabel(state.submitting, stringResource(R.string.pay_editing_confirm)),
             colors = ButtonDefaults.buttonColors(
                 containerColor = RaizGreen,
                 contentColor = RaizWhite,
@@ -255,6 +277,7 @@ private fun ContributionToggle(
     enabled: Boolean,
     onToggle: () -> Unit,
 ) {
+    val label = stringResource(R.string.pay_editing_contribution_toggle)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -265,7 +288,7 @@ private fun ContributionToggle(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(R.string.pay_editing_contribution_toggle),
+                text = label,
                 style = MaterialTheme.typography.labelLarge,
                 color = RaizBlack,
             )
@@ -278,6 +301,8 @@ private fun ContributionToggle(
         Switch(
             checked = on,
             onCheckedChange = { onToggle() },
+            // El texto de al lado es otro nodo: sin esto, un lector de pantalla no dice qué se enciende.
+            modifier = Modifier.semantics { contentDescription = label },
             enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = RaizWhite,
