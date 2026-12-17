@@ -1,0 +1,196 @@
+# Corrida de la CLI de TTL en testnet (plan del SOW 2, 10.2; E4, T3). No usa secretos ni
+# environment.
+#
+#   testnet  solo a mano (Actions → ttl-testnet → Run workflow). Crea en el job una cuenta
+#            desechable, la fondea con Friendbot y corre, contra el despliegue de deployments.json
+#            y con el manifiesto versionado (tools/ttl/ttl-manifest.json, ya con sus ID y hashes):
+#            check → footprints → plan → submit → check. footprints es la completitud por huellas:
+#            si alguna clave de RAÍZ de las huellas no está en lo que la CLI enumera, para ahí y no
+#            planifica (salida 1); con funciones sin comprobar por falta de estado, avisa y sigue.
+#            Lo archivado que debe vivir queda fuera del plan (avisa) y el check final lo señala.
+#
+# La clave de la cuenta desechable vive solo en una variable del job, enmascarada antes de
+# guardarla: no sale en ningún log ni en el artefacto. Esa cuenta paga las extensiones con el XLM
+# de Friendbot; no hay ninguna clave del proyecto.
+#
+# Sin lista de credenciales: el job usa una lista vacía, así que no extiende ni comprueba las
+# credenciales (Credential), y las funciones de Governance que necesitan un residente quedan sin
+# comprobar en footprints. La lista sale del índice del relayer (`raiz-relayer audit ttl-list`) y no
+# se sube al repo ni llega por un input, que es público: las credenciales las mantiene quien opera,
+# en su máquina, con la misma CLI (tools/ttl/README.md).
+#
+# Deja como artefacto lo que se archiva, con un pull request, en evidence/e4/ttl/: plan/,
+# submit.json, footprints.json y REPORT.md, que también va al resumen del job. `verify` lo
+# comprueba sin red aquí, y el job ttl de ttl.yml lo vuelve a comprobar en cada pull request.
+name: ttl-testnet
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_days:
+        description: "Objetivo del plan, en días: se extiende hasta ahí lo que esté por debajo"
+        type: string
+        default: "120"
+      threshold_days:
+        description: "Umbral de los dos check, en días"
+        type: string
+        default: "30"
+
+permissions: {}
+
+concurrency:
+  group: ttl-testnet
+  cancel-in-progress: false
+
+jobs:
+  testnet:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: tools/ttl
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: tools/ttl/.nvmrc
+
+      - name: Instalar dependencias (sin scripts de instalación)
+        run: npm ci --ignore-scripts
+
+      - name: Comprobar los inputs
+        env:
+          TARGET_DAYS: ${{ inputs.target_days }}
+          THRESHOLD_DAYS: ${{ inputs.threshold_days }}
+        run: |
+          [[ "${TARGET_DAYS}" =~ ^[1-9][0-9]*$ ]] || { echo "::error::target_days tiene que ser un entero de días, desde 1"; exit 1; }
+          [[ "${THRESHOLD_DAYS}" =~ ^[0-9]+$ ]] || { echo "::error::threshold_days tiene que ser un entero de días"; exit 1; }
+          mkdir -p "${RUNNER_TEMP}/ttl"
+
+      # La clave secreta no se imprime nunca: se enmascara antes de pasarla a la variable del job.
+      - name: Crear la cuenta desechable
+        run: |
+          keys="$(node --input-type=module -e 'import { Keypair } from "@stellar/stellar-sdk"; const k = Keypair.random(); process.stdout.write(`${k.publicKey()} ${k.secret()}`);')"
+          secret="${keys#* }"
+          echo "::add-mask::${secret}"
+          {
+            echo "TTL_SOURCE=${keys%% *}"
+            echo "TTL_SECRET=${secret}"
+          } >> "${GITHUB_ENV}"
+          unset keys secret
+
+      - name: Fondearla con Friendbot
+        run: |
+          echo "Cuenta desechable: ${TTL_SOURCE}"
+          for attempt in 1 2 3 4 5; do
+            curl -fsS -o /dev/null "https://friendbot.stellar.org/?addr=${TTL_SOURCE}" && break
+            echo "Friendbot no respondió bien (intento ${attempt}); otra vez en 10 s."
+            sleep 10
+          done
+          # Existe cuando Horizon la ve (también si un intento la fondeó y su respuesta se perdió).
+          for attempt in $(seq 1 12); do
+            curl -fsS -o /dev/null "https://horizon-testnet.stellar.org/accounts/${TTL_SOURCE}" && exit 0
+            sleep 5
+          done
+          echo "::error::la cuenta desechable no existe en testnet: Friendbot no la fondeó"
+          exit 1
+
+      # Una lista vacía, a propósito: ver la cabecera.
+      - name: Lista de credenciales vacía
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const d = JSON.parse(fs.readFileSync("../../deployments.json", "utf8"));
+            const list = { schema: "raiz-ttl-list/1", list: "credentials", contract: d.contracts.governance.id, variant: "Credential", items: [] };
+            fs.writeFileSync(process.argv[1], JSON.stringify(list, null, 2) + "\n");
+          ' "${RUNNER_TEMP}/credentials.json"
+
+      - name: check, antes
+        env:
+          THRESHOLD_DAYS: ${{ inputs.threshold_days }}
+        run: |
+          code=0
+          node src/cli.ts check --manifest ttl-manifest.json --deployments ../../deployments.json \
+            --list "credentials=${RUNNER_TEMP}/credentials.json" --key-classes ../../contracts/key-classes.json \
+            --threshold-days "${THRESHOLD_DAYS}" || code=$?
+          # 1: algo por debajo del umbral o archivado; es lo que viene a arreglar el plan.
+          [[ "${code}" == 0 || "${code}" == 1 ]] || exit "${code}"
+
+      - name: footprints
+        run: |
+          code=0
+          node src/cli.ts footprints --manifest ttl-manifest.json --deployments ../../deployments.json \
+            --list "credentials=${RUNNER_TEMP}/credentials.json" --key-classes ../../contracts/key-classes.json \
+            --source "${TTL_SOURCE}" --out "${RUNNER_TEMP}/ttl/footprints.json" || code=$?
+          if [[ "${code}" == 3 ]]; then
+            echo "::warning::footprints: hay funciones sin comprobar por falta de estado o porque su simulación falló (footprints.json y REPORT.md dicen cuáles)"
+          elif [[ "${code}" != 0 ]]; then
+            echo "::error::footprints salió con ${code}: con 1, una clave de RAÍZ de las huellas no está en lo que enumera la CLI o una función no tiene caso; no se planifica"
+            exit "${code}"
+          fi
+
+      - name: plan
+        env:
+          TARGET_DAYS: ${{ inputs.target_days }}
+        run: |
+          code=0
+          node src/cli.ts plan --manifest ttl-manifest.json --deployments ../../deployments.json \
+            --list "credentials=${RUNNER_TEMP}/credentials.json" --key-classes ../../contracts/key-classes.json \
+            --source "${TTL_SOURCE}" --target-days "${TARGET_DAYS}" --out "${RUNNER_TEMP}/ttl/plan" || code=$?
+          if [[ "${code}" == 3 ]]; then
+            echo "::warning::plan: hay entradas que deben vivir archivadas; quedan fuera del plan, que no restaura"
+          elif [[ "${code}" != 0 ]]; then
+            exit "${code}"
+          fi
+
+      # TTL_SECRET llega de la variable del job; submit la lee de ahí y tapa en su salida todo lo
+      # que tenga forma de clave secreta.
+      - name: submit
+        id: submit
+        run: node src/cli.ts submit --plan "${RUNNER_TEMP}/ttl/plan" --secret-env TTL_SECRET --out "${RUNNER_TEMP}/ttl/submit.json"
+
+      - name: check, después
+        env:
+          THRESHOLD_DAYS: ${{ inputs.threshold_days }}
+        run: |
+          node src/cli.ts check --manifest ttl-manifest.json --deployments ../../deployments.json \
+            --list "credentials=${RUNNER_TEMP}/credentials.json" --key-classes ../../contracts/key-classes.json \
+            --threshold-days "${THRESHOLD_DAYS}"
+
+      # Con submit corrido, REPORT.md y verify van aunque submit o el check final fallen (entró una
+      # parte, la relectura no cuadra, archivadas que el plan deja fuera): si submit dejó su
+      # resultado, la evidencia de lo que pasó vale igual.
+      - name: REPORT.md
+        id: report
+        if: ${{ !cancelled() && steps.submit.outcome != 'skipped' }}
+        run: |
+          if [[ ! -f "${RUNNER_TEMP}/ttl/submit.json" ]]; then
+            echo "submit no dejó resultado: no hay REPORT.md."
+            exit 0
+          fi
+          node src/cli.ts report --dir "${RUNNER_TEMP}/ttl"
+          cat "${RUNNER_TEMP}/ttl/REPORT.md" >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: verify, sin red
+        if: ${{ !cancelled() && steps.report.outcome == 'success' }}
+        run: |
+          if [[ ! -f "${RUNNER_TEMP}/ttl/REPORT.md" ]]; then
+            echo "Sin REPORT.md: nada que verificar."
+            exit 0
+          fi
+          node src/cli.ts verify --dir "${RUNNER_TEMP}/ttl" --deployments ../../deployments.json
+
+      # También si algo falló: lo que haya escrito sirve para mirarlo. Nunca lleva la clave.
+      - name: Guardar la evidencia
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ttl-evidence
+          path: ${{ runner.temp }}/ttl/
+          if-no-files-found: warn

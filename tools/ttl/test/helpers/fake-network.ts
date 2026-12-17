@@ -63,6 +63,17 @@ interface Stored {
 
 export type FakeMethod = "getNetwork" | "getLedgerEntries" | "simulateTransaction" | "sendTransaction" | "getTransaction";
 
+/** Una invocación simulada que no es `config()`: el contrato, la función, sus argumentos y quién la paga. */
+export interface FakeInvocation {
+  contract: string;
+  fn: string;
+  args: xdr.ScVal[];
+  source: string;
+}
+
+/** Lo que responde su simulación: su huella, o un error. */
+export type FakeInvokeResult = { readOnly?: xdr.LedgerKey[]; readWrite?: xdr.LedgerKey[] } | { error: string };
+
 /** Una transacción que llegó a la red falsa. */
 interface Sent {
   tx: Transaction;
@@ -114,6 +125,10 @@ export class FakeNetwork implements TtlNetwork {
   readonly extensions: { keys: string[]; extendTo: number }[] = [];
   /** Si devuelve algo, la llamada número `n` (desde 1) de `method` lo lanza. */
   failWhen: ((method: FakeMethod, n: number) => unknown) | undefined;
+  /** La simulación de las invocaciones que no son `config()`; sin ella, fallan. */
+  invoke: ((call: FakeInvocation) => FakeInvokeResult | undefined) | undefined;
+  /** Las invocaciones simuladas (salvo `config()`), en orden. */
+  readonly invocations: FakeInvocation[] = [];
 
   put(key: xdr.LedgerKey, data: xdr.LedgerEntryData, liveUntil?: number, options: { evicted?: boolean } = {}): void {
     this.entries.set(keyB64(key), { data, liveUntil, evicted: options.evicted, lastModified: this.latestLedger - 10 });
@@ -169,15 +184,27 @@ export class FakeNetwork implements TtlNetwork {
       const contract = Address.fromScAddress(fn.invokeContract.contractAddress).toString();
       const name = fn.invokeContract.functionName.toString();
       const config = this.configs.get(contract);
-      if (name !== "config" || config === undefined || !this.entries.has(keyB64(instanceKeyOf(contract)))) {
-        return { ...base, error: "HostError: Error(WasmVm, MissingValue)" };
+      const exists = this.entries.has(keyB64(instanceKeyOf(contract)));
+      const call: FakeInvocation = { contract, fn: name, args: [...fn.invokeContract.args], source: tx.source };
+      if (name !== "config") this.invocations.push(call);
+      const answer = exists ? this.invoke?.(call) : undefined;
+      if (answer === undefined) {
+        if (name !== "config" || config === undefined || !exists) return { ...base, error: "HostError: Error(WasmVm, MissingValue)" };
+        return {
+          ...base,
+          results: [{ xdr: config.toXdr("base64"), auth: [] }],
+          transactionData: new SorobanDataBuilder().setReadOnly([instanceKeyOf(contract)]).setResourceFee(100).build().toXdr("base64"),
+          minResourceFee: "100",
+        };
       }
-      return {
-        ...base,
-        results: [{ xdr: config.toXdr("base64"), auth: [] }],
-        transactionData: new SorobanDataBuilder().setReadOnly([instanceKeyOf(contract)]).setResourceFee(100).build().toXdr("base64"),
-        minResourceFee: "100",
-      };
+      if ("error" in answer) return { ...base, error: answer.error };
+      const data = new SorobanDataBuilder()
+        .setReadOnly(answer.readOnly ?? [])
+        .setReadWrite(answer.readWrite ?? [])
+        .setResourceFee(100)
+        .build();
+      const result = name === "config" && config !== undefined ? config : xdr.ScVal.scvVoid();
+      return { ...base, results: [{ xdr: result.toXdr("base64"), auth: [] }], transactionData: data.toXdr("base64"), minResourceFee: "100" };
     }
     if (op.type !== "extendFootprintTtl") return { ...base, error: `operación no prevista: ${op.type}` };
     const envelope = tx.toEnvelope();

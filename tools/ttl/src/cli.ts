@@ -5,13 +5,24 @@
  *   node src/cli.ts plan   --manifest M --deployments D [--list NOMBRE=ARCHIVO …] [--key-classes K] [--rpc-url URL]
  *                          --source G… --target-days N [--inclusion-fee STROOPS] --out CARPETA
  *   node src/cli.ts submit --plan CARPETA --secret-env NOMBRE [--rpc-url URL] [--out ARCHIVO]
+ *   node src/cli.ts footprints --manifest M --deployments D [--list NOMBRE=ARCHIVO …] [--key-classes K] [--rpc-url URL]
+ *                          --source G… [--out ARCHIVO]
+ *   node src/cli.ts fill   --manifest M --deployments D
+ *   node src/cli.ts report --dir CARPETA
+ *   node src/cli.ts verify --dir CARPETA [--deployments D]
  *
- * check y plan solo leen la red y simulan. submit es lo único que firma y envía, y solo los XDR de
- * un plan; la clave sale de una variable de entorno y ninguna salida la muestra.
+ * check, plan y footprints solo leen la red y simulan; fill, report y verify no la usan. submit es
+ * lo único que firma y envía, y solo los XDR de un plan; la clave sale de una variable de entorno y
+ * ninguna salida la muestra.
  */
 import { parseArgs } from "node:util";
 import { canonicalJson } from "./canonical.ts";
+import { readDeployments } from "./deployments.ts";
 import { describeError, TtlError } from "./errors.ts";
+import { verifyEvidence, writeReport } from "./evidence.ts";
+import { assertFileFree, writeNewFile } from "./files.ts";
+import { fillManifest, readManifestText, writeManifestText } from "./fill.ts";
+import { footprints, renderFootprints, type FootprintsOutcome } from "./footprints.ts";
 import { ledgersToDays, daysToLedgers } from "./limits.ts";
 import { createStellarNetwork, type TtlNetwork } from "./network.ts";
 import { DEFAULT_INCLUSION_FEE, MAX_INCLUSION_FEE, plan } from "./plan.ts";
@@ -22,11 +33,11 @@ import { entryLabel, survey, type EntryState } from "./survey.ts";
 export const EXIT = {
   /** check: todo lo que debe vivir está por encima del umbral. plan: plan completo escrito. */
   OK: 0,
-  /** check: algo que debe vivir está por debajo del umbral o archivado. */
+  /** check: algo que debe vivir está por debajo del umbral o archivado. footprints: algún hallazgo o una función sin caso. */
   BELOW_THRESHOLD: 1,
   /** Argumentos que faltan o no tienen la forma esperada. */
   USAGE: 2,
-  /** plan: plan escrito, pero hay entradas que deben vivir archivadas y quedaron fuera. */
+  /** plan: plan escrito, pero hay entradas que deben vivir archivadas y quedaron fuera. footprints: sin hallazgos, con funciones sin comprobar. */
   ARCHIVED: 3,
   /** Fallo: validación, red, simulación o escritura. No se escribió nada. submit: no entró nada del plan. */
   FAILURE: 4,
@@ -35,6 +46,12 @@ export const EXIT = {
   /** submit: entró todo el plan, pero la relectura no cuadra (o no se pudo hacer). */
   REREAD: 6,
 } as const;
+
+const FOOTPRINTS_EXIT: Record<FootprintsOutcome, number> = {
+  complete: EXIT.OK,
+  findings: EXIT.BELOW_THRESHOLD,
+  incomplete: EXIT.ARCHIVED,
+};
 
 const SUBMIT_EXIT: Record<SubmitOutcome, number> = {
   complete: EXIT.OK,
@@ -53,6 +70,11 @@ Uso:
   node src/cli.ts plan   --manifest M --deployments D [--list NOMBRE=ARCHIVO …] [--key-classes K]
                          [--rpc-url URL] --source G… --target-days N [--inclusion-fee STROOPS] --out CARPETA
   node src/cli.ts submit --plan CARPETA --secret-env NOMBRE [--rpc-url URL] [--out ARCHIVO]
+  node src/cli.ts footprints --manifest M --deployments D [--list NOMBRE=ARCHIVO …] [--key-classes K]
+                         [--rpc-url URL] --source G… [--out ARCHIVO]
+  node src/cli.ts fill   --manifest M --deployments D
+  node src/cli.ts report --dir CARPETA
+  node src/cli.ts verify --dir CARPETA [--deployments D]
 
   check   Solo lee. Enumera las entradas del manifiesto, las valida contra la red y lista lo que
           debe vivir y tiene un TTL por debajo de N días, o está archivado.
@@ -62,16 +84,28 @@ Uso:
   submit  Comprueba el plan de CARPETA contra sí mismo y contra la red, firma sus XDR tal cual con
           la clave de la variable de entorno NOMBRE, los envía en orden, uno a uno, y relee. El
           resultado, en JSON, va por la salida y a ARCHIVO. Si se corta, se vuelve a correr igual.
+  footprints  Valida igual, simula desde la cuenta G… (que tiene que existir) cada función pública de
+          los contratos, con la lista de funciones de su Wasm en la cadena, y comprueba que cada
+          clave de RAÍZ de sus huellas esté en lo enumerado o tenga su razón. El informe, en JSON,
+          va a ARCHIVO (que no puede existir), entero o nada.
+  fill    Tras el despliegue (npm run manifest:fill): copia al manifiesto M el ID y el hash del Wasm
+          de cada contrato, y el ID del activo, desde D. Cambia solo esos valores. Sin red.
+  report  Sin red. Comprueba la evidencia de CARPETA (plan/, submit.json y footprints.json, como
+          evidence/e4/ttl/) y escribe su REPORT.md, que no puede existir.
+  verify  Sin red. Comprueba la evidencia de CARPETA: el plan cuadra consigo mismo, el resultado
+          es de ese plan, las huellas son de sus mismas entradas y REPORT.md sale de los tres; con
+          --deployments, las entradas son las de D. Sin CARPETA, lo dice y sale con 0.
 
   --list           El archivo de cada lista del manifiesto (regla list), p. ej. credentials=creds.json.
   --key-classes    contracts/key-classes.json: el manifiesto tiene que tener exactamente sus clases.
   --inclusion-fee  Comisión de inclusión por transacción, de ${DEFAULT_INCLUSION_FEE} (por defecto) a ${MAX_INCLUSION_FEE} stroops.
   --rpc-url        Por defecto, ${DEFAULT_RPC_URL}.
 
-Salida: 0 bien; 1 check: algo por debajo del umbral o archivado; 2 argumentos mal puestos;
-3 plan: escrito, pero hay archivadas que deben vivir fuera de él; 4 fallo (no se escribió nada;
-submit: no entró nada del plan); 5 submit: entró una parte; 6 submit: entró todo y la relectura
-no cuadra.`;
+Salida: 0 bien; 1 check: algo por debajo del umbral o archivado; footprints: algún hallazgo o
+una función sin caso; 2 argumentos mal puestos; 3 plan: escrito, pero hay archivadas que deben
+vivir fuera de él; footprints: sin hallazgos, con funciones sin comprobar; 4 fallo (no se escribió
+nada; submit: no entró nada del plan); 5 submit: entró una parte; 6 submit: entró todo y la
+relectura no cuadra.`;
 
 export interface Io {
   out(line: string): void;
@@ -122,6 +156,10 @@ const OPTIONS = {
   check: { ...COMMON, "threshold-days": { type: "string" } },
   plan: { ...COMMON, source: { type: "string" }, "target-days": { type: "string" }, "inclusion-fee": { type: "string" }, out: { type: "string" } },
   submit: { plan: { type: "string" }, "secret-env": { type: "string" }, "rpc-url": { type: "string" }, out: { type: "string" } },
+  footprints: { ...COMMON, source: { type: "string" }, out: { type: "string" } },
+  fill: { manifest: { type: "string" }, deployments: { type: "string" } },
+  report: { dir: { type: "string" } },
+  verify: { dir: { type: "string" }, deployments: { type: "string" } },
 } as const;
 
 type Command = keyof typeof OPTIONS;
@@ -280,6 +318,57 @@ async function run(command: Command, values: Record<string, unknown>, io: Io, de
     }
     case "submit":
       return runSubmit(values, io, deps, redactor);
+    case "footprints": {
+      const inputs = common(values);
+      const url = rpcUrl(values);
+      const source = required(values, "source");
+      const out = optional(values, "out");
+      if (out !== undefined) await assertFileFree(out);
+      const net = (deps.createNetwork ?? createStellarNetwork)(url);
+      const report = await footprints({ ...inputs, source, net });
+      if (out !== undefined) await writeNewFile(out, canonicalJson(report));
+      const lines = renderFootprints(report);
+      for (const line of lines.out) io.out(line);
+      for (const line of lines.err) io.err(line);
+      if (out !== undefined) io.out(`Informe escrito en ${out}.`);
+      return FOOTPRINTS_EXIT[report.outcome];
+    }
+    case "fill": {
+      const manifestPath = required(values, "manifest");
+      const deploymentsPath = required(values, "deployments");
+      const text = await readManifestText(manifestPath);
+      const { deployments } = await readDeployments(deploymentsPath);
+      const filled = fillManifest(text, deployments);
+      if (filled.changes.length === 0) {
+        io.out(`${manifestPath} ya lleva los ID y los hashes de ${deploymentsPath}: nada que cambiar.`);
+        return EXIT.OK;
+      }
+      await writeManifestText(manifestPath, filled.text);
+      io.out(`${manifestPath}: ${plural(filled.changes.length, "valor copiado", "valores copiados")} de ${deploymentsPath}.`);
+      for (const change of filled.changes) io.out(`  ${change.field}: ${change.from} → ${change.to}`);
+      return EXIT.OK;
+    }
+    case "report": {
+      const dir = required(values, "dir");
+      const e = await writeReport(dir);
+      io.out(`REPORT.md escrito en ${dir}: plan ${e.plan.planHash}, envío ${e.submit.outcome}, huellas ${e.footprints.outcome}.`);
+      return EXIT.OK;
+    }
+    case "verify": {
+      const dir = required(values, "dir");
+      const deploymentsPath = optional(values, "deployments");
+      const e = await verifyEvidence(dir, deploymentsPath);
+      if (e === undefined) {
+        io.out(`En ${dir} no hay evidencia de TTL todavía: nada que verificar.`);
+        return EXIT.OK;
+      }
+      io.out(
+        `Evidencia de TTL en ${dir}: el plan ${e.plan.planHash} cuadra consigo mismo; el resultado de submit (${e.submit.outcome}) es de ese plan; ` +
+          `el informe de huellas (${e.footprints.outcome}) tiene sus mismas entradas; REPORT.md sale de los tres` +
+          `${deploymentsPath === undefined ? "" : `; y las entradas son las de ${deploymentsPath}`}.`,
+      );
+      return EXIT.OK;
+    }
   }
 }
 

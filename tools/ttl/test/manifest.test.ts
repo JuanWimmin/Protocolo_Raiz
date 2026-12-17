@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { TtlError } from "../src/errors.ts";
 import { PENDING, parseManifest, pendingFields } from "../src/manifest.ts";
-import { MANIFEST_FILE } from "./helpers/scenario.ts";
+import { MANIFEST_FILE, unfilledManifest } from "./helpers/scenario.ts";
 
 async function committed(): Promise<Record<string, any>> {
   return JSON.parse(await readFile(MANIFEST_FILE, "utf8")) as Record<string, any>;
@@ -38,8 +38,8 @@ describe("el manifiesto de v2", () => {
     expect(manifest.networkPassphrase).toBe("Test SDF Network ; September 2015");
   });
 
-  it("lleva el relleno a la vista: los cinco ID, los cinco hashes y el ID del activo", async () => {
-    const manifest = parseManifest(await committed(), "ttl-manifest.json");
+  it("antes de un despliegue lleva el relleno a la vista: los cinco ID, los cinco hashes y el ID del activo", async () => {
+    const manifest = parseManifest(JSON.parse(await unfilledManifest()), "ttl-manifest.json");
     expect(PENDING).toBe("PENDIENTE-DESPLIEGUE-V2");
     expect(pendingFields(manifest)).toEqual([
       "contracts.pool.id",

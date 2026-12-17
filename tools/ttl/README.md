@@ -7,11 +7,15 @@ Mantiene vivas las entradas de los contratos de RAÍZ (plan del SOW 2, 10.2). Le
 - `check` dice qué está por debajo de un umbral (solo lee);
 - `plan` escribe un plan de extensión: transacciones `ExtendFootprintTTL` **sin firmar**, con los
   recursos y la comisión de la simulación;
-- `submit` comprueba el plan contra sí mismo y contra la red, lo firma tal cual, lo envía y relee.
+- `submit` comprueba el plan contra sí mismo y contra la red, lo firma tal cual, lo envía y relee;
+- `footprints` simula cada función pública de los cinco contratos y comprueba que toda clave de
+  RAÍZ de sus huellas esté en lo que la CLI enumera (completitud, segundo nivel);
+- `fill` copia al manifiesto los ID y hashes de `deployments.json` tras el despliegue;
+- `report` y `verify` escriben y comprueban, sin red, la evidencia de una corrida en testnet.
 
-`check` y `plan` solo leen y simulan. `submit` es lo único que firma y envía, y solo los XDR de un
-plan, con la clave de una variable de entorno. Node 24, sin más dependencias que
-`@stellar/stellar-sdk`.
+`check`, `plan` y `footprints` solo leen y simulan. `submit` es lo único que firma y envía, y solo
+los XDR de un plan, con la clave de una variable de entorno. `fill`, `report` y `verify` no usan
+la red. Node 24, sin más dependencias que `@stellar/stellar-sdk`.
 
 ```bash
 cd tools/ttl
@@ -34,6 +38,15 @@ node src/cli.ts plan --manifest ttl-manifest.json --deployments ../../deployment
 read -rs RAIZ_TTL_SECRET && export RAIZ_TTL_SECRET   # se teclea sin eco: no queda en el historial
 node src/cli.ts submit --plan plan-ttl/ --secret-env RAIZ_TTL_SECRET [--rpc-url URL] --out resultado.json
 unset RAIZ_TTL_SECRET
+
+node src/cli.ts footprints --manifest ttl-manifest.json --deployments ../../deployments.json \
+  --list credentials=credenciales.json --key-classes ../../contracts/key-classes.json \
+  [--rpc-url URL] --source G… --out huellas.json
+
+npm run manifest:fill        # = node src/cli.ts fill --manifest ttl-manifest.json --deployments ../../deployments.json
+
+node src/cli.ts report --dir <carpeta>
+node src/cli.ts verify --dir ../../evidence/e4/ttl --deployments ../../deployments.json
 ```
 
 | Opción | Qué es |
@@ -41,36 +54,42 @@ unset RAIZ_TTL_SECRET
 | `--manifest` | El manifiesto de claves (formato abajo). |
 | `--deployments` | `deployments.json` del despliegue, esquema `raiz-deployments/2` (plan 4.5). |
 | `--list NOMBRE=ARCHIVO` | El archivo de cada lista que usa el manifiesto (regla `list`). Una por lista; faltar una es un error de uso. |
-| `--key-classes ARCHIVO` | `check` y `plan`, opcional: `contracts/key-classes.json`. El manifiesto tiene que tener exactamente sus clases (abajo). |
+| `--key-classes ARCHIVO` | `check`, `plan` y `footprints`, opcional: `contracts/key-classes.json`. El manifiesto tiene que tener exactamente sus clases (abajo). |
 | `--rpc-url` | El RPC. Por defecto `https://soroban-testnet.stellar.org`. Tiene que ser de la red del manifiesto. |
 | `--threshold-days N` | `check`: el umbral. Por debajo: TTL menor que N días. Un TTL igual al umbral no está por debajo. |
-| `--source G…` | `plan`: la cuenta que paga y firma. Tiene que existir: su secuencia fija la de las transacciones. |
+| `--source G…` | `plan`: la cuenta que paga y firma. Tiene que existir: su secuencia fija la de las transacciones. `footprints`: la cuenta de origen de las simulaciones; tiene que existir y no firma nada. |
 | `--target-days N` | `plan`: el objetivo. Se extiende lo que esté por debajo de N días hasta N días. |
 | `--inclusion-fee STROOPS` | `plan`: la comisión de inclusión de cada transacción. Por defecto 100; de 100 a 10 000 000 (1 XLM). |
 | `--out CARPETA` | `plan`: donde se escribe. Tiene que no existir o estar vacía: un plan no se sobrescribe. |
 | `--plan CARPETA` | `submit`: la carpeta que escribió `plan`. No se toca. |
 | `--secret-env NOMBRE` | `submit`: la variable de entorno con la clave secreta (`S…`) de la cuenta que paga el plan. Nunca un argumento ni un archivo. |
-| `--out ARCHIVO` | `submit`, opcional: también escribe ahí el resultado. Se sobrescribe: el de la última pasada vale por los anteriores. |
+| `--out ARCHIVO` | `submit`, opcional: también escribe ahí el resultado. Se sobrescribe: el de la última pasada vale por los anteriores. `footprints`, opcional: el informe, entero o nada; el archivo no puede existir. |
+| `--dir CARPETA` | `report` y `verify`: la carpeta de la evidencia (abajo), como `--dir` de `tools/evidence` y de `tools/metric`. |
+| `--deployments` (`verify`) | Opcional: la evidencia tiene que ser de ese `deployments.json` (la huella de su contenido es la del plan). |
 
 Los días se pasan a ledgers con el ritmo que publica la red (`ledgerTargetCloseTimeMilliseconds`;
 en testnet, 5 s: 17 280 ledgers por día), redondeando hacia arriba.
 
 ### Códigos de salida
 
-| Código | `check` | `plan` | `submit` |
-| --- | --- | --- | --- |
-| 0 | Todo lo que debe vivir está por encima del umbral. | Plan completo escrito. | Todo el plan entró (en esta pasada o en una anterior) y la relectura cuadra. |
-| 1 | Algo que debe vivir está por debajo del umbral, o archivado. Lo lista. | — | — |
-| 2 | Argumentos que faltan o mal puestos (también un objetivo que pasa del máximo de la red). | Igual. | Igual; también si la variable de `--secret-env` no está o está vacía. |
-| 3 | — | Plan escrito, pero hay entradas que deben vivir archivadas: quedan fuera y se listan. | — |
-| 4 | Fallo: validación, red o RPC. | Fallo: validación, red, simulación o escritura. **No se escribió nada.** | **No entró nada del plan**: paró antes de enviar (plan tocado, clave, red, caducado, secuencia) o lo enviado se rechazó o se perdió. |
-| 5 | — | — | **Entró una parte**: algo entró y lo siguiente se rechazó, falló o se perdió, o el RPC cayó con una en vuelo y no se sabe si entró. |
-| 6 | — | — | **Entró todo, pero la relectura no cuadra** (o no se pudo hacer). |
+| Código | `check` | `plan` | `submit` | `footprints` |
+| --- | --- | --- | --- | --- |
+| 0 | Todo lo que debe vivir está por encima del umbral. | Plan completo escrito. | Todo el plan entró (en esta pasada o en una anterior) y la relectura cuadra. | Toda función comprobada o con su razón, y toda clave de RAÍZ de las huellas en regla. |
+| 1 | Algo que debe vivir está por debajo del umbral, o archivado. Lo lista. | — | — | **Hallazgos**: una clave de RAÍZ fuera de lo enumerado sin razón, o una función sin caso. |
+| 2 | Argumentos que faltan o mal puestos (también un objetivo que pasa del máximo de la red). | Igual. | Igual; también si la variable de `--secret-env` no está o está vacía. | Igual. |
+| 3 | — | Plan escrito, pero hay entradas que deben vivir archivadas: quedan fuera y se listan. | — | Sin hallazgos, pero con funciones sin comprobar (falta estado o su simulación falló). |
+| 4 | Fallo: validación, red o RPC. | Fallo: validación, red, simulación o escritura. **No se escribió nada.** | **No entró nada del plan**: paró antes de enviar (plan tocado, clave, red, caducado, secuencia) o lo enviado se rechazó o se perdió. | Fallo: validación, red, un Wasm sin especificación o escritura. **No se escribió nada.** |
+| 5 | — | — | **Entró una parte**: algo entró y lo siguiente se rechazó, falló o se perdió, o el RPC cayó con una en vuelo y no se sabe si entró. | — |
+| 6 | — | — | **Entró todo, pero la relectura no cuadra** (o no se pudo hacer). | — |
+
+`fill`, `report` y `verify`: 0 bien (`verify`, también sin carpeta de evidencia: lo dice), 2
+argumentos mal puestos y 4 fallo, sin escribir nada.
 
 Los errores salen como `error (CÓDIGO): mensaje`, con un código estable: `MANIFEST`,
 `DEPLOYMENTS`, `MISMATCH`, `LIST`, `NETWORK`, `CONTRACT`, `INDEX`, `MISSING`, `SOURCE`, `LIMITS`,
 `SIMULATION`, `RPC`, `OUTPUT`, `CLASSES`; en `submit`, además, `PLAN`, `SECRET`, `EXPIRED`,
-`SEQUENCE`, `SUBMIT` y `REREAD`; y `USAGE` (salida 2).
+`SEQUENCE`, `SUBMIT` y `REREAD`; en `report` y `verify`, `EVIDENCE` (y `PLAN`); y `USAGE`
+(salida 2).
 
 ## El manifiesto (`raiz-ttl-manifest/1`)
 
@@ -137,9 +156,9 @@ Campos de `deployments.json` que puede nombrar el manifiesto: `admin`, `operator
 - **IDs y hashes, en los dos archivos.** El manifiesto lleva el `id` y el `wasmHash` de cada
   contrato, y `deployments.json` también. Mientras v2 no esté desplegado, el manifiesto lleva el
   relleno visible `PENDIENTE-DESPLIEGUE-V2` y la CLI se niega a correr; tras el despliegue se
-  copian. Con valores, la CLI exige que el manifiesto y `deployments.json` coincidan entre sí
-  (`MISMATCH`) y con la cadena: el contrato existe, ejecuta ese Wasm y su `config()` devuelve las
-  referencias de `deployments.json` (`CONTRACT`).
+  copian con `npm run manifest:fill` (abajo). Con valores, la CLI exige que el manifiesto y
+  `deployments.json` coincidan entre sí (`MISMATCH`) y con la cadena: el contrato existe, ejecuta
+  ese Wasm y su `config()` devuelve las referencias de `deployments.json` (`CONTRACT`).
 - **`Proposal(n)` sin `when`.** Debe vivir siempre, también cerrada: así lo dicen
   `key-classes.json` y la decisión del E2 (`contracts/governance/src/lib.rs`, `DataKey::class`), y
   `list_active_proposals` lee todas las propuestas del territorio, de modo que una cerrada
@@ -149,6 +168,19 @@ Campos de `deployments.json` que puede nombrar el manifiesto: `admin`, `operator
   activo (SAC) son claves `static` de un contrato que no es de RAÍZ: `Balance(Address)`
   persistente, `optional` (sin saldo no hay entrada). No son clases de RAÍZ. La CLI comprueba que
   el ID es el de `deployments.json` y que el contrato es el de un activo (`stellar-asset`).
+
+### Tras el despliegue: `fill`
+
+`npm run manifest:fill` (`node src/cli.ts fill --manifest ttl-manifest.json --deployments
+../../deployments.json`) copia al manifiesto el `id` y el `wasmHash` de cada contrato y el `id`
+del activo desde `deployments.json` (esquema 2), y cambia solo esos valores: el resto del texto
+del manifiesto, con su formato y sus finales de línea, queda igual. Sin red. Se niega si los dos
+archivos no son de la misma red, si a `deployments.json` le falta un contrato del manifiesto o si
+un contrato ajeno lleva un `wasmHash` de relleno (se copia a mano). Escribe todo o nada; otra
+pasada no cambia nada.
+
+`test/fill.test.ts` falla si el manifiesto lleva relleno o no coincide con el `deployments.json` de la
+raíz del repo: un despliegue nuevo y su manifiesto van en el mismo pull request.
 
 ## El archivo de una lista (`raiz-ttl-list/1`)
 
@@ -314,9 +346,114 @@ con `--key-classes`, que hace de una clase que falta, que sobra o que difiere un
 salida 4, sin archivos), antes de tocar la red. Las clases de `foreign` no son de RAÍZ y no
 cuentan.
 
-## Lo que no hace (T3)
+## Completitud por huellas (segundo nivel): `footprints`
+
+El primer nivel ve si al manifiesto le falta una clase; no ve una regla de enumeración mal escrita
+(un `forEach` con otra fuente, un `range` con otro contador), que deja fuera claves que existen.
+`footprints` simula cada función pública de los cinco contratos contra la red y exige que toda
+clave de un contrato de RAÍZ que aparezca en sus huellas esté en lo que la CLI enumera, o tenga
+una razón declarada para no estarlo. Valida igual que `check` (con `--key-classes`, también el
+primer nivel) y no firma ni envía nada: basta una cuenta de origen que exista (`--source`).
+
+- **La lista de funciones sale de la cadena**: de la especificación (`contractspecv0`) del Wasm que
+  ejecuta cada contrato. Una función que la cadena tiene y la CLI no conoce sale sin caso (salida
+  1); un caso de una función que la cadena ya no tiene no se usa.
+- **Cada función tiene un caso o una razón** (`CASES` en `src/footprints.ts`). Hoy, con razón:
+  cada `__constructor` (solo corre al crear el contrato) y `yield_adapter.deposit` (solo corre
+  dentro de `pool.deposit_idle_to_vault`, que le transfiere antes el activo; sola, falla siempre,
+  y su huella va dentro de la de esa función). Un caso cuyos argumentos no cuadran con la firma
+  de la cadena cuenta como sin caso.
+- **Los argumentos salen del estado real**, de lo que la CLI enumera y de sus valores: el
+  territorio con más comercios y el primero de su índice; el territorio con más fondo líquido para
+  retirar o invertir; el de más porciones para rescatar; un comercio con trustline del activo
+  para cobrar (paga el emisor del activo, que no necesita saldo); la primera credencial de la
+  lista; la propuesta abierta para votar, la cerrada para contar, la aprobada para ejecutar; la
+  primera ejecución, el primer premio, el último canje sin reclamar y el artesano de su premio.
+  Las direcciones y los bytes nuevos (un comercio o un territorio por registrar) se derivan de una
+  etiqueta fija: son los mismos en cada corrida.
+- **Sin el estado que pide una función** (ninguna propuesta, una lista de credenciales vacía), el
+  caso pone un valor de relleno, se simula igual y la función queda **sin comprobar**, con lo que
+  falta y el error de la simulación. Una simulación que falla con estado real (una propuesta que
+  aún no se puede ejecutar, un residente que ya votó) también la deja sin comprobar, con su error.
+  Ninguna de las dos cuenta como comprobada: sin hallazgos, la salida es 3.
+
+**Cómo se clasifica cada clave** de una huella comprobada:
+
+| Clase | Qué es | ¿Hallazgo? |
+| --- | --- | --- |
+| `enumerated` | Está en lo que la CLI enumera (también una `optional` ausente, o un saldo del activo que enumera). | No |
+| `new` | No existe, la llamada la escribe y es de una clase que se enumera, y la misma llamada escribe el índice del que la CLI la sacará: el contador de su `range` o una entrada de la fuente de su `forEach`; las de una `list` las trae la lista. | No |
+| `may-archive` | De una clase con `enumerate: null` (`Vote`, `Points`, `Redemption`), con su variante, sus argumentos y sus tipos. | No |
+| `absent` | De una clase del manifiesto, no existe y la llamada solo la lee. | No |
+| `auth` | El nonce de una autorización (`LedgerKeyNonce`), bajo la cuenta o el contrato que firma. | No |
+| `foreign` | De otro contrato (el activo, Blend) o su código. | No |
+| `account` | Una cuenta o una trustline. | No |
+| `not-enumerated` | De un contrato de RAÍZ, existe y la CLI no la enumera. | **Sí** |
+| `new-without-index` | La llamada la crea y no escribe el índice del que la CLI la sacaría (o es de una clase `static`). | **Sí** |
+| `unknown` | De un contrato de RAÍZ y de ninguna clase persistente del manifiesto, temporal, o su instancia sin enumerar. | **Sí** |
+
+### Las tres decisiones
+
+1. **Claves que la llamada crearía.** No pueden estar enumeradas porque aún no existen. Valen si
+   la misma llamada escribe el índice del que la CLI las sacará cuando existan (`new`); si no, son
+   un hallazgo (`new-without-index`): esa clave nacería y la CLI no la encontraría nunca. Una que
+   no existe y la llamada solo lee no tiene nada que mantener (`absent`).
+2. **Clases con `enumerate: null`** (`Vote`, `Points`, `Redemption`): pueden archivarse y la CLI
+   no las mantiene a propósito, así que valen sin estar enumeradas (`may-archive`), existan o no,
+   siempre que la clave sea de la clase.
+3. **Entradas de otros contratos y de cuentas**: no son de RAÍZ. Se listan en el informe y no
+   cuentan (`foreign`, `account`), salvo las que la CLI sí enumera, como los saldos del Pool y del
+   adaptador en el activo, que salen como `enumerated`. Los nonce de autorización (`auth`) los crea
+   cada firma y caducan solos; al simular sola una función que solo puede llamar otro contrato
+   (`withdraw_to`, `accrue_points`, `mark_executed`…), la simulación graba la firma de ese
+   contrato y su nonce va bajo un contrato de RAÍZ: tampoco cuenta.
+
+**El informe** (`--out`, JSON canónico, esquema `raiz-ttl-footprints/1`) lleva la red, el ledger,
+la cuenta de origen, las huellas de las entradas (las mismas que las del plan), el desenlace
+(`complete`, `findings` o `incomplete`), los totales, y por función su estado (`checked`,
+`declared`, `no-case` o `unchecked`), su razón o su error, sus argumentos y cada clave de su huella
+con su acceso, si existía y su clase; y los hallazgos aparte. La salida estándar lleva un resumen
+y una línea por función; la de errores, los hallazgos, las funciones sin caso y las sin comprobar.
+Un hallazgo no se arregla tocando el manifiesto a ciegas: dice la función y la clave, y el cambio
+del manifiesto se decide aparte.
+
+## La evidencia de testnet: `ttl-testnet.yml`, `report` y `verify`
+
+`.github/workflows/ttl-testnet.yml` corre solo a mano (Actions → ttl-testnet → Run workflow, con
+`target_days` y `threshold_days`), sin secretos ni environment: crea una cuenta desechable en el
+job (su clave vive en una variable del job, enmascarada, y no sale en ningún log ni artefacto), la
+fondea con Friendbot y corre `check` → `footprints` → `plan` → `submit` → `check` contra el
+despliegue de `deployments.json`. Con hallazgos en `footprints` para ahí y no planifica.
+
+**Sin lista de credenciales.** El job usa una lista vacía, a propósito: la lista sale del índice
+del relayer (`raiz-relayer audit ttl-list`), que no se sirve en público, y no se sube al repo ni
+llega por un input (son públicos). Así, el job no extiende ni comprueba las credenciales, y las
+funciones de Governance que necesitan un residente quedan sin comprobar en `footprints`. Las
+credenciales las mantiene quien opera, en su máquina, con la lista recién sacada y estas mismas
+órdenes.
+
+Deja como artefacto lo que se archiva, con un pull request, en `evidence/e4/ttl/`:
+
+- `plan/` — la carpeta que escribió `plan`;
+- `submit.json` — el resultado de `submit`, con el hash, el ledger y la comisión cobrada de cada
+  transacción y el TTL antes y después de cada entrada;
+- `footprints.json` — el informe de `footprints`;
+- `REPORT.md` — un resumen corto que escribe `report` desde los tres: el plan, la tabla de
+  transacciones (hash, estado, ledger, comisión máxima y cobrada, código de la red), el TTL más
+  bajo antes y después de cada clase y lo que quedó sin comprobar en las huellas.
+
+`verify --dir CARPETA [--deployments D]` lo comprueba todo **sin red**: el plan cuadra
+consigo mismo (lo mismo que `submit` antes de firmar), `submit.json` es de ese plan (su
+`planHash`, sus transacciones, sus entradas y un desenlace coherente con ellas), `footprints.json`
+tiene las mismas entradas que el plan (manifiesto, `deployments.json` y listas) y cuadra consigo
+mismo, y `REPORT.md` es el que sale de los tres; con `--deployments`, el plan se hizo con ese
+archivo. La carpeta lleva esos cuatro y nada más. Sin carpeta, lo dice y sale con 0, como el
+`verify` de `tools/evidence` y de `tools/metric`. El job `ttl` de `ttl.yml` lo corre en cada pull
+request sobre `evidence/e4/ttl/` contra el `deployments.json` de la raíz.
+
+## Lo que no hace
 
 - Restaurar entradas archivadas (`RestoreFootprint`): `plan` solo las reporta y `submit` no
   restaura.
-- La completitud por huellas (el segundo nivel) y la corrida contra testnet con los contratos de
-  v2, que aún no están desplegados (T3), y la documentación de operación en `docs/ttl.md` (K1).
+- Mantener las credenciales desde el workflow de testnet (ver arriba).
+- La documentación de operación en `docs/ttl.md` (K1).
