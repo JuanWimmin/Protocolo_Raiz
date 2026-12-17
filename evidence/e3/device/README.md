@@ -20,9 +20,9 @@ Lo leyó del teléfono [`scripts/device-evidence.ps1`](../../../scripts/device-e
 
 ## Guion y resultados
 
-Los pasos 1 a 8 son los de la [lista de punta a punta](../../../docs/checklist-rc.md). Los toques los hizo un programa conectado por USB, sobre la app tal como se publica. Se detiene si la pantalla no enseña el texto esperado, así que los textos entre comillas aparecieron.
+Los pasos 1 a 8 son los de la [lista de punta a punta](../../../docs/checklist-rc.md). Los toques los hizo un programa conectado por USB, sobre la app tal como se publica. Se detiene si la pantalla no enseña el texto esperado, así que los textos entre comillas aparecieron. La hora es la del final de cada paso, después de su transacción.
 
-| Paso | Qué se hizo | Qué pasó | Hora (UTC) |
+| Paso | Qué se hizo | Qué pasó | Terminó (UTC) |
 |---|---|---|---|
 | – | Con otra cuenta, registrar un comercio en el territorio de prueba "Evidencia E2", sin nombre | Antes de enviar nada, enseñó el consentimiento y pidió aceptarlo. Después: "¡Negocio registrado!" | 2026-12-17 16:33:54 |
 | 1 | Abrir la app recién instalada | La primera pantalla dice "Solo testnet, sin auditoría, no apta para dinero real." | 2026-12-17 16:34:06 |
