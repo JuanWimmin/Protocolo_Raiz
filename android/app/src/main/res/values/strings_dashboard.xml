@@ -9,13 +9,14 @@
     <string name="dashboard_bar_refresh">Refresh</string>
     <!-- No se pudo leer el territorio. %1$s: el texto del error (strings_errors.xml). -->
     <string name="dashboard_load_error">Couldn\'t load the data.\n%1$s</string>
+    <!-- La app no trae el despliegue de v2: no hay contratos que leer. -->
+    <string name="dashboard_no_deployment">The transparency panel is not available in this version of the app yet.</string>
+    <string name="dashboard_territories_empty">There are no registered territories yet.</string>
 
     <!-- Cifras del fondo del territorio. -->
     <string name="dashboard_stats_pool_balance">Available fund</string>
     <string name="dashboard_stats_total_collected">Total collected</string>
     <string name="dashboard_stats_payments">Payments to the territory</string>
-    <!-- Visitantes únicos del contrato v1: los quita la pista C (9.4 del plan). -->
-    <string name="dashboard_stats_unique_payers">Unique payers</string>
     <string name="dashboard_stats_merchants">RAÍZ merchants</string>
     <string name="dashboard_stats_executions">Executions</string>
 
@@ -30,16 +31,32 @@
 
     <!-- Posición del fondo en Blend. -->
     <string name="dashboard_vault_title">Fund earning yield on Blend</string>
-    <!-- %1$s: el monto con su unidad, ya formateado (usdcText). -->
+    <!-- Lo que valen hoy sus participaciones. %1$s: el monto con su unidad, ya formateado (usdcText). -->
     <string name="dashboard_vault_message">%1$s of this territory\'s fund is earning yield on-chain</string>
+    <!-- Las participaciones del fondo en el vault, que no son USDC. %1$,d: el número, con los
+         separadores de miles del idioma. -->
+    <string name="dashboard_vault_shares">%1$,d vault shares</string>
+    <string name="dashboard_vault_unavailable">Couldn\'t read the fund\'s position in the vault.</string>
 
     <!-- Entrada a la tesorería que rinde (el mismo título que treasury_yield_title). -->
     <string name="dashboard_yield_title">Treasury yield</string>
     <string name="dashboard_yield_subtitle">The idle fund earns variable yield on Blend</string>
 
-    <!-- Propuestas activas. %1$d: cuántas hay. -->
-    <string name="dashboard_proposals_title">Active proposals (%1$d)</string>
+    <!-- Propuestas activas. %1$d: cuántas hay; sin número si no se pudieron leer. -->
+    <string name="dashboard_proposals_title">Active proposals</string>
+    <string name="dashboard_proposals_title_count">Active proposals (%1$d)</string>
     <string name="dashboard_proposals_empty">There are no open proposals in this territory.</string>
+    <string name="dashboard_proposals_load_failed">Couldn\'t read this territory\'s proposals. Tap refresh to try again.</string>
+
+    <!-- Propuestas que alguien ya contó y se aprobaron, pero nadie ejecutó. %1$d: cuántas hay. Se
+         buscan en los eventos del RPC, que guarda unos 7 días: si la búsqueda no se completó, no se
+         dice que no hay ninguna, y el título va sin número. -->
+    <string name="dashboard_approved_title">Approved, waiting to be executed</string>
+    <string name="dashboard_approved_title_count">Approved, waiting to be executed (%1$d)</string>
+    <string name="dashboard_approved_searching">Looking for approved proposals that nobody has executed…</string>
+    <string name="dashboard_approved_incomplete">Not everything could be checked: there may be approved proposals waiting that aren\'t shown here. Tap refresh to try again.</string>
+    <string name="dashboard_approved_none">None among the votes closed in about the last 7 days. An older one wouldn\'t show up here.</string>
+    <string name="dashboard_approved_scope">This covers votes closed in about the last 7 days. An older one wouldn\'t show up here.</string>
 
     <!-- Tarjeta de una propuesta. %1$s: el monto con su unidad (usdcText); %2$d: su número. -->
     <string name="dashboard_proposal_requested">Requests %1$s · #%2$d</string>
@@ -50,6 +67,8 @@
     <string name="dashboard_proposal_status_executed">● Executed</string>
     <!-- Cerrada y aún activa: el Treasury hace el recuento al ejecutar. -->
     <string name="dashboard_proposal_status_closed">Voting closed · ready to execute</string>
+    <!-- Cerrada y aún activa, sin quórum o sin mayoría: ejecutarla fallaría. -->
+    <string name="dashboard_proposal_status_closed_short">Voting closed · not enough votes to pass</string>
     <!-- %1$s: el tiempo que falta (dashboard_proposal_countdown_…). -->
     <string name="dashboard_proposal_status_closes_in">Closes in %1$s</string>
     <!-- Tiempo que falta: días y horas, horas y minutos, o minutos. -->
@@ -57,24 +76,28 @@
     <string name="dashboard_proposal_countdown_hours">%1$dh %2$dm</string>
     <string name="dashboard_proposal_countdown_minutes">%1$dm</string>
     <string name="dashboard_proposal_sending">Sending to the network…</string>
-    <!-- Recuento hecho (tally): sin hash que enlazar. -->
-    <string name="dashboard_proposal_confirmed">✓ Action confirmed on-chain</string>
-    <!-- %1$s…%2$s: el principio y el final del hash de la transacción. -->
+    <!-- Lo que pasó con la transacción que envió la app. %1$s…%2$s: el principio y el final de su hash. -->
     <string name="dashboard_proposal_executed_tx">✓ Executed on-chain · tx %1$s…%2$s</string>
+    <string name="dashboard_proposal_tally_passed_tx">✓ Voting closed: the proposal passed · tx %1$s…%2$s</string>
+    <string name="dashboard_proposal_tally_rejected_tx">✓ Voting closed: the proposal didn\'t pass · tx %1$s…%2$s</string>
+    <string name="dashboard_proposal_tally_executed_tx">This proposal was already executed · tx %1$s…%2$s</string>
+    <!-- El contrato contestó que la votación sigue abierta: la hora del teléfono va por delante. -->
+    <string name="dashboard_proposal_tally_open_tx">The network doesn\'t consider the voting closed yet: try again in a few minutes · tx %1$s…%2$s</string>
+    <!-- El recuento entró, pero su resultado no se pudo leer. -->
+    <string name="dashboard_proposal_tally_done_tx">✓ Voting closed on-chain. Tap refresh to see the result · tx %1$s…%2$s</string>
+    <!-- Enviada y sin veredicto de la red: se comprueba antes de repetir. -->
+    <string name="dashboard_proposal_pending_tx">Sent, and the network hasn\'t confirmed it yet: check it before trying again · tx %1$s…%2$s</string>
     <string name="dashboard_proposal_execute">Execute trustlessly</string>
     <string name="dashboard_proposal_close_voting">Close voting</string>
-    <!-- Sin firmante para cerrar la votación o para ejecutar: la wallet passkey aún no firma estas
-         acciones, o no hay wallet. -->
-    <string name="dashboard_proposal_close_error_passkey">Passkey signing isn\'t available for this action yet. Import a seed phrase wallet (with XLM) to close the voting.</string>
+    <!-- Sin wallet para cerrar la votación o para ejecutar. -->
     <string name="dashboard_proposal_close_error_no_wallet">You need a connected wallet to close the voting.</string>
-    <string name="dashboard_proposal_execute_error_passkey">Passkey signing isn\'t available for this action yet. Import a seed phrase wallet (with XLM) to execute it.</string>
     <string name="dashboard_proposal_execute_error_no_wallet">You need a connected wallet to execute it.</string>
+    <!-- El fondo no alcanza: Pool.withdraw_to (106) o el contrato del activo (10). -->
+    <string name="dashboard_proposal_execute_error_no_funds">The territory\'s fund doesn\'t have enough balance for this proposal.</string>
 
     <!-- Ejecuciones registradas en el Treasury. %1$d: cuántas hay. -->
     <string name="dashboard_executions_title">Recorded executions</string>
     <string name="dashboard_executions_title_count">Recorded executions (%1$d)</string>
-    <!-- %1$d: las que tienen el hash real de su transacción. -->
-    <string name="dashboard_executions_verifiable">%1$d with a transaction you can verify on Stellar Expert</string>
     <string name="dashboard_executions_load_failed">Couldn\'t read this territory\'s execution log. Tap refresh to try again.</string>
     <string name="dashboard_executions_empty">No proposals have been executed in this territory yet.</string>
 
@@ -82,8 +105,8 @@
     <string name="dashboard_execution_title">Proposal #%1$d</string>
     <!-- Una línea de 12 sp mono en el Moto G04: ≈ 43 caracteres con el hash. %1$s…%2$s: el principio
          y el final del hash. "archive": el hash sale del índice versionado de la app. -->
-    <string name="dashboard_execution_verified">Verified transaction · tx %1$s…%2$s</string>
-    <string name="dashboard_execution_verified_archive">Verified (archive) · tx %1$s…%2$s</string>
+    <string name="dashboard_execution_tx">Transaction · tx %1$s…%2$s</string>
+    <string name="dashboard_execution_tx_archive">Transaction (archive) · tx %1$s…%2$s</string>
     <string name="dashboard_execution_searching">Looking for the transaction on the Stellar RPC…</string>
     <string name="dashboard_execution_rpc_unavailable">Transaction hash not available right now (RPC not responding) · try again</string>
     <string name="dashboard_execution_historical">Historical · no event in the RPC window (no link to the tx)</string>

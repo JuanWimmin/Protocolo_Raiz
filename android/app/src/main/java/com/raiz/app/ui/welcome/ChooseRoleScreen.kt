@@ -43,9 +43,9 @@ import com.raiz.app.ui.theme.RaizYellow
  * Selección de intención al registrarse (tras crear/importar wallet).
  *
  * Importante: el ROL REAL se verifica/gana on-chain — esta pantalla solo
- * enruta al flujo correcto. "Turista" entra directo; "Comerciante" abre el
- * alta de negocio; "Residente" entra (la residencia la mintea el admin del
- * barrio, no es auto-asignable).
+ * enruta al flujo correcto. "Pagador" entra directo; "Comerciante" abre el
+ * alta de negocio; "Residente" entra (la credencial de residente la emite el
+ * admin de su territorio, no es auto-asignable).
  */
 @Composable
 fun ChooseRoleScreen(

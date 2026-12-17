@@ -4,8 +4,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * Espejo de `deployments.json` (raíz del repo, copiado a assets/ en el build).
- * Generado por scripts/deploy_testnet.sh tras desplegar los 5 contratos.
+ * Espejo de `assets/deployments.json`, el despliegue de v1. La app solo toma de aquí la red y el
+ * USDC del fondo, que son los mismos en v2; los contratos salen de `assets/deployments.v2.json`
+ * (`data/chain/DeploymentsV2.kt`).
  */
 @Serializable
 data class Deployments(
@@ -17,26 +18,15 @@ data class Deployments(
     val governance: String,
     val treasury: String,
     val rewards: String,
-    @SerialName("protocol_fee_bps") val protocolFeeBps: Int,
     @SerialName("deployed_at") val deployedAt: String,
     // Campos opcionales — null si no están en deployments.json (backward-compat).
     // `ignoreUnknownKeys = true` en DeploymentsLoader hace que claves no
-    // mapeadas aquí (p. ej. las viejas `defindex_vault`/`defindex_usdc` que
-    // puedan seguir presentes en el asset hasta el re-deploy F1) se ignoren
-    // sin romper el parseo.
-    /**
-     * Contrato `yield_adapter` propio de RAÍZ (F1: Blend v2 directo). Null
-     * hasta el re-deploy F1 — mientras tanto [com.raiz.app.data.stellar.BlendClient]
-     * degrada con gracia (APY del adapter no disponible, resto de la
-     * pantalla Yield sigue funcionando con los datos del pool Blend).
-     */
+    // mapeadas aquí (p. ej. `protocol_fee_bps`, o las viejas `defindex_vault`/
+    // `defindex_usdc` que puedan seguir presentes en el asset hasta el
+    // re-deploy F1) se ignoren sin romper el parseo.
+    /** Contrato `yield_adapter` de v1. */
     @SerialName("yield_adapter") val yieldAdapter: String? = null,
-    /**
-     * Pool USDC de Blend v2 (TestnetV2) contra el que lee [com.raiz.app.data.stellar.BlendClient]
-     * directamente (TVL/utilización del pool completo). Si es null, se usa
-     * el fallback fijo `RaizConstants.BLEND_POOL_TESTNET` — Blend ya vive en
-     * testnet independientemente del deploy de RAÍZ.
-     */
+    /** Pool USDC de Blend v2 (TestnetV2). */
     @SerialName("blend_pool") val blendPool: String? = null,
     /**
      * Emisor (G...) del USDC para operaciones clásicas en Horizon (trustline,

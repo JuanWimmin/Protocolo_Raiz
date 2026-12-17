@@ -8,15 +8,33 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
+ * Los hashes de transacción ya conocidos de las ejecuciones de un contrato Treasury, por número de
+ * propuesta. Es una interfaz para que el test del panel no necesite las preferencias de Android.
+ */
+interface ExecutionHashes {
+    fun save(treasuryId: String, proposalId: Long, txHash: String)
+
+    /** Los que guardó este teléfono. */
+    fun all(treasuryId: String): Map<Long, String>
+
+    /** Los del archivo versionado con la app. */
+    fun archive(treasuryId: String): Map<Long, String>
+}
+
+/**
  * Caché local de hashes reales de transacción de las ejecuciones del Treasury
  * (D2 del SOW). Se alimenta de dos fuentes:
  *   1. el camino feliz: cuando ESTA app dispara `execute_proposal`, el hash se
  *      conoce al firmar/enviar;
- *   2. los eventos `execution` leídos del RPC mientras siguen en su ventana de
+ *   2. los eventos `execution_v2` leídos del RPC mientras siguen en su ventana de
  *      retención (~7 días en testnet).
  *
  * Así el dashboard sigue enlazando a Stellar Expert cuando el evento ya salió de
  * la ventana. Es una caché por dispositivo, no una fuente de verdad.
+ *
+ * Sigue haciendo falta con v2 (C6): el Treasury tampoco guarda el hash en su registro
+ * (`ref_hash` es una referencia, no una transacción) y sus eventos caducan igual en el
+ * RPC. Sin este almacén, el enlace de cada ejecución desaparecería a la semana.
  *
  * La clave incluye el **contrato Treasury**: `proposal_id` es un contador que
  * vuelve a empezar en cada redeploy, y sin el contrato en la clave un hash viejo
@@ -25,17 +43,17 @@ import javax.inject.Singleton
 @Singleton
 class ExecutionHashStore @Inject constructor(
     @ApplicationContext private val appContext: Context,
-) {
+) : ExecutionHashes {
     private val prefs: SharedPreferences =
         appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun save(treasuryId: String, proposalId: Long, txHash: String) {
+    override fun save(treasuryId: String, proposalId: Long, txHash: String) {
         if (txHash.isBlank()) return
         prefs.edit().putString(key(treasuryId, proposalId), txHash).apply()
     }
 
     /** Hashes guardados para ese contrato Treasury, indexados por proposal_id. */
-    fun all(treasuryId: String): Map<Long, String> {
+    override fun all(treasuryId: String): Map<Long, String> {
         val prefix = prefix(treasuryId)
         return prefs.all.mapNotNull { (k, v) ->
             if (!k.startsWith(prefix)) return@mapNotNull null
@@ -54,7 +72,7 @@ class ExecutionHashStore @Inject constructor(
      * cierto durante 7 días. El evento del RPC y la caché local tienen prioridad, y
      * la UI lo etiqueta como archivo — no se hace pasar por un evento en vivo.
      */
-    fun archive(treasuryId: String): Map<Long, String> = archiveByTreasury[treasuryId].orEmpty()
+    override fun archive(treasuryId: String): Map<Long, String> = archiveByTreasury[treasuryId].orEmpty()
 
     private val archiveByTreasury: Map<String, Map<Long, String>> by lazy {
         runCatching {

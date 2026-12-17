@@ -56,21 +56,21 @@ import kotlinx.coroutines.launch
  *  1. Círculo verde cuyo trazo se dibuja con Animatable 0→1 (500 ms tween).
  *  2. Checkmark (✓) que escala con spring medium-bouncy al terminar el círculo.
  *  3. Título + subtítulo entran con fadeIn + slideInVertically (300 ms, 200 ms después).
- *  4. [Opcional] Cápsula "+X USDC al barrio" con scaleIn bouncy + fade (350 ms después del texto).
+ *  4. [Opcional] Cápsula "+X USDC al territorio" con scaleIn bouncy + fade (350 ms después del texto).
  *     El borde de la cápsula pulsa verde 3 veces para reforzar la tesis de RAÍZ:
- *     "Tu pago hace crecer el barrio".
+ *     "Tu pago hace crecer el territorio".
  *
- * @param titulo         Línea principal. Ej: "¡Pago exitoso!"
- * @param subtitulo      Segunda línea opcional. Ej: "5.00 USDC a Café Don Aurelio"
- * @param tipBarrioUsdc  Monto del aporte ya formateado con su unidad, en el idioma de la pantalla
- *                       (`usdcText()`, ui/i18n/UsdcFormat.kt). Ej: "0.1 USDC". Null si no hay aporte.
- * @param modifier       Modificador externo para posicionar el composable.
+ * @param titulo            Línea principal. Ej: "¡Pago exitoso!"
+ * @param subtitulo         Segunda línea opcional. Ej: "5.00 USDC a Café Don Aurelio"
+ * @param contributionUsdc  Monto del aporte ya formateado con su unidad, en el idioma de la pantalla
+ *                          (`usdcText()`, ui/i18n/UsdcFormat.kt). Ej: "0.1 USDC". Null si no hay aporte.
+ * @param modifier          Modificador externo para posicionar el composable.
  */
 @Composable
 fun RaizSuccessAnimation(
     titulo: String,
     subtitulo: String? = null,
-    tipBarrioUsdc: String? = null,
+    contributionUsdc: String? = null,
     modifier: Modifier = Modifier,
 ) {
     // Progreso del trazo del círculo: 0.0 (sin dibujar) → 1.0 (vuelta completa)
@@ -82,8 +82,8 @@ fun RaizSuccessAnimation(
     // Visibilidad del bloque de texto (título + subtítulo)
     var showTexto by remember { mutableStateOf(false) }
 
-    // Visibilidad de la cápsula de aporte al barrio
-    var showBarrio by remember { mutableStateOf(false) }
+    // Visibilidad de la cápsula del aporte al territorio
+    var showContribution by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         // Fase 1: traza el círculo verde en 500 ms
@@ -104,9 +104,9 @@ fun RaizSuccessAnimation(
         // Fase 3: texto principal 200 ms después del check
         delay(200L)
         showTexto = true
-        // Fase 4: cápsula barrio 350 ms después del texto
+        // Fase 4: cápsula del aporte 350 ms después del texto
         delay(350L)
-        showBarrio = true
+        showContribution = true
     }
 
     Column(
@@ -201,11 +201,11 @@ fun RaizSuccessAnimation(
             }
         }
 
-        // Cápsula de aporte al barrio — solo si hay tip activo en este pago
-        if (tipBarrioUsdc != null) {
+        // Cápsula del aporte al territorio — solo si este pago lo llevó
+        if (contributionUsdc != null) {
             Spacer(Modifier.height(16.dp))
             AnimatedVisibility(
-                visible = showBarrio,
+                visible = showContribution,
                 enter = fadeIn(animationSpec = tween(durationMillis = 400)) +
                     scaleIn(
                         animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy),
@@ -216,20 +216,20 @@ fun RaizSuccessAnimation(
                         initialOffsetY = { it / 2 },
                     ),
             ) {
-                BarrioContribucionCard(tipBarrioUsdc = tipBarrioUsdc)
+                ContributionCard(contributionUsdc = contributionUsdc)
             }
         }
     }
 }
 
 /**
- * Cápsula verde que comunica la contribución al barrio.
+ * Cápsula verde que comunica el aporte al territorio.
  *
  * El borde pulsa su alpha 3 veces (1.0 → 0.3 → 1.0) para enfatizar el momento
- * "tu pago hace crecer el barrio" — la tesis central de RAÍZ.
+ * "tu pago hace crecer el territorio" — la tesis central de RAÍZ.
  */
 @Composable
-private fun BarrioContribucionCard(tipBarrioUsdc: String) {
+private fun ContributionCard(contributionUsdc: String) {
     // 3 pulsaciones del borde: ~760 ms cada latido
     val pulso = remember { Animatable(1f) }
     LaunchedEffect(Unit) {
@@ -260,7 +260,7 @@ private fun BarrioContribucionCard(tipBarrioUsdc: String) {
         )
         Column {
             Text(
-                text = stringResource(R.string.common_success_contribution_amount, tipBarrioUsdc),
+                text = stringResource(R.string.common_success_contribution_amount, contributionUsdc),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 color = RaizGreen,
             )

@@ -38,5 +38,5 @@
     <string name="rewards_card_error_no_wallet">No hay wallet configurada para canjear.</string>
 
     <string name="rewards_list_error">No pudimos cargar los premios.\n%1$s</string>
-    <string name="rewards_list_empty">Aún no hay premios en los barrios RAÍZ.</string>
+    <string name="rewards_list_empty">Aún no hay premios en los territorios RAÍZ.</string>
 </resources>

@@ -2,10 +2,10 @@
 <!-- Gobernanza (ui/governance), en español. -->
 <resources>
     <string name="governance_proposals_title">Propuestas</string>
-    <string name="governance_proposals_default_territory">Mi barrio</string>
+    <string name="governance_proposals_default_territory">Mi territorio</string>
     <string name="governance_proposals_refresh">Actualizar propuestas</string>
     <string name="governance_proposals_create">Crear propuesta</string>
-    <string name="governance_proposals_empty">No hay propuestas activas en tu barrio.</string>
+    <string name="governance_proposals_empty">No hay propuestas activas en tu territorio.</string>
     <string name="governance_proposals_empty_hint">Usa el botón + para crear la primera.</string>
     <string name="governance_proposals_error">No se pudieron cargar las propuestas.\n%1$s</string>
     <string name="governance_error_no_wallet">No hay una wallet en este teléfono.</string>
@@ -48,7 +48,7 @@
 
     <string name="governance_create_title">Nueva propuesta</string>
     <!-- Antes decía que la tesorería ejecutaba "automáticamente": en v2 alguien la pide al cerrar la votación. -->
-    <string name="governance_create_intro">Propón cómo usar el fondo del barrio. Los residentes votarán y, si se alcanzan el quórum y la mayoría, al cerrar la votación cualquiera puede pedir a la tesorería que haga la transferencia.</string>
+    <string name="governance_create_intro">Propón cómo usar el fondo del territorio. Los residentes votarán y, si se alcanzan el quórum y la mayoría, al cerrar la votación cualquiera puede pedir a la tesorería que haga la transferencia.</string>
     <string name="governance_create_description_label">Descripción</string>
     <string name="governance_create_description_placeholder">Ej: Pintar el mural de la plaza central</string>
     <string name="governance_create_amount_label">Monto solicitado (USDC)</string>

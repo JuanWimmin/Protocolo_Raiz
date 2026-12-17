@@ -1,5 +1,6 @@
 package com.raiz.app.ui.dashboard
 
+import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +36,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,12 +54,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import com.raiz.app.R
-import com.raiz.app.data.model.Execution
-import com.raiz.app.data.model.Proposal
-import com.raiz.app.data.model.ProposalStatus
-import com.raiz.app.ui.i18n.UiText
+import com.raiz.app.data.chain.ContractsV2
 import com.raiz.app.ui.i18n.resolve
 import com.raiz.app.ui.i18n.usdcText
+import com.raiz.app.ui.territory.TerritoryChips
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGrayLight
 import com.raiz.app.ui.theme.RaizGreen
@@ -77,18 +75,22 @@ private object DashboardListKeys {
     const val EXECUTION = "exec-"
 }
 
+/** Rojo de los mensajes de error. */
+private val ErrorRed = Color(0xFFB00020)
+
 /**
  * Sexta pantalla del spec — Dashboard de transparencia pública.
  *
- * Sin login (accesible desde Welcome). Muestra para cada barrio:
- *   - Stats del Pool (pool_balance / total_collected / tx_count / unique_tourists).
+ * Sin login (accesible desde Welcome). Muestra para cada territorio, con los contratos de v2 (C6):
+ *   - Cifras del Pool (fondo, total recaudado, pagos, comercios) y ejecuciones del Treasury.
  *   - Barra apilada: % usado del fondo (ejecuciones) vs % disponible.
+ *   - Las propuestas activas y las que se aprobaron y nadie ejecutó, con sus botones.
  *   - Lista de ejecuciones registradas en Treasury. Cada una enlaza a su
  *     transacción REAL en Stellar Expert cuando el hash se conoce (evento
- *     `execution` del RPC o capturado al ejecutar desde esta app); si no,
+ *     `execution_v2` del RPC o capturado al ejecutar desde esta app); si no,
  *     se marca como "histórica" sin link (D2 del SOW).
  *
- * Selector de barrio en chips arriba.
+ * Selector de territorio en chips arriba: los que registra el Pool, con su nombre en la cadena.
  */
 @Composable
 fun DashboardScreen(
@@ -97,7 +99,8 @@ fun DashboardScreen(
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
-    val nowUnix = remember { System.currentTimeMillis() / 1000L }
+    // El Credential Manager la necesita para que una wallet passkey firme.
+    val activity = LocalContext.current as? Activity
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(
@@ -111,27 +114,33 @@ fun DashboardScreen(
                 onRefresh = viewModel::refresh,
             )
 
-            BarrioSelector(
-                barrios = state.barriosMeta,
-                selected = state.selectedBarrioId,
-                onSelect = viewModel::selectBarrio,
+            TerritoryChips(
+                territories = state.territories.orEmpty(),
+                selected = state.selectedTerritoryId,
+                onSelect = { id -> if (id != null) viewModel.selectTerritory(id) },
+                unselectedColor = RaizGrayLight.copy(alpha = 0.5f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
             )
 
             // Entrada a "Tesorería que rinde" — siempre visible (no depende de
-            // que carguen los datos on-chain del barrio).
+            // que carguen los datos on-chain del territorio).
             Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 YieldCta(onClick = onOpenYield)
             }
 
+            val error = state.error
             when {
-                state.loading && state.barrio == null -> LoadingState(PaddingValues(0.dp))
-                state.error != null && state.barrio == null -> ErrorState(state.error!!)
-                state.barrio != null -> DashboardBody(
+                state.territory != null -> DashboardBody(
                     state = state,
-                    nowUnix = nowUnix,
-                    onCloseVoting = viewModel::closeVoting,
-                    onExecute = viewModel::executeProposal,
+                    onCloseVoting = { viewModel.closeVoting(it, activity) },
+                    onExecute = { viewModel.executeProposal(it, activity) },
                 )
+                state.loading -> LoadingState(PaddingValues(0.dp))
+                state.noDeployment -> MessageState(stringResource(R.string.dashboard_no_deployment))
+                error != null -> MessageState(stringResource(R.string.dashboard_load_error, error.resolve()))
+                state.territories?.isEmpty() == true -> MessageState(stringResource(R.string.dashboard_territories_empty))
             }
         }
     }
@@ -161,40 +170,8 @@ private fun TopBar(title: String, onBack: () -> Unit, onRefresh: () -> Unit) {
 }
 
 @Composable
-private fun BarrioSelector(
-    barrios: List<Pair<String, String>>,
-    selected: String,
-    onSelect: (String) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        barrios.forEach { (id, name) ->
-            AssistChip(
-                onClick = { onSelect(id) },
-                label = {
-                    Text(
-                        name,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (id == selected) RaizWhite else RaizBlack,
-                    )
-                },
-                colors = AssistChipDefaults.assistChipColors(
-                    containerColor = if (id == selected) RaizGreen else RaizGrayLight.copy(alpha = 0.5f),
-                ),
-                border = null,
-            )
-        }
-    }
-}
-
-@Composable
 private fun DashboardBody(
     state: DashboardUiState,
-    nowUnix: Long,
     onCloseVoting: (Long) -> Unit,
     onExecute: (Long) -> Unit,
 ) {
@@ -203,94 +180,100 @@ private fun DashboardBody(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // Refrescar no pudo releer el territorio: se dice, y lo de abajo es lo último que se leyó.
+        state.error?.let { error ->
+            item("error") { ErrorNote(stringResource(R.string.dashboard_load_error, error.resolve())) }
+        }
         item("stats") { StatsGrid(state = state) }
         item("usage") { UsageBar(state = state) }
-        if (state.vaultSharesStroops > 0L) {
-            item("vault-pos") { VaultPositionCard(state.vaultSharesStroops) }
+        // Sin participaciones no hay posición que enseñar; si no se pudieron leer, se dice.
+        if (state.vaultShares != 0L) {
+            item("vault-pos") { VaultPositionCard(shares = state.vaultShares, value = state.vaultValue) }
         }
 
         // ── Propuestas (con countdown + acciones trustless) ──────────
         item("proposals-title") {
             Text(
-                text = stringResource(R.string.dashboard_proposals_title, state.proposals.size),
+                text = state.activeCount?.let { stringResource(R.string.dashboard_proposals_title_count, it) }
+                    ?: stringResource(R.string.dashboard_proposals_title),
                 style = MaterialTheme.typography.labelLarge,
                 color = RaizBlack,
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
-        // visibleProposals = activas + las que esta sesión acaba de ejecutar (para
-        // que la card conserve el hash real aunque la propuesta ya no sea Active).
-        val visibleProposals = state.visibleProposals
-        if (visibleProposals.isEmpty()) {
-            item("proposals-empty") {
-                Text(
-                    text = stringResource(R.string.dashboard_proposals_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = RaizBlack.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(vertical = 8.dp),
-                )
-            }
-        } else {
-            items(visibleProposals, key = { "${DashboardListKeys.PROPOSAL}${it.id}" }) { p ->
-                ProposalRow(
-                    proposal = p,
-                    nowUnix = nowUnix,
-                    action = state.proposalAction[p.id],
-                    onCloseVoting = { onCloseVoting(p.id) },
-                    onExecute = { onExecute(p.id) },
-                )
-            }
+        // Activas + las que esta sesión acaba de ejecutar o contar (para que la card
+        // conserve el hash real aunque la propuesta ya no sea Active).
+        val openCards = state.openCards
+        if (state.proposalsLoadFailed) {
+            // Un fallo de lectura no es "no hay propuestas".
+            item("proposals-failed") { ErrorNote(stringResource(R.string.dashboard_proposals_load_failed)) }
+        } else if (openCards.isEmpty()) {
+            item("proposals-empty") { Note(stringResource(R.string.dashboard_proposals_empty)) }
+        }
+        items(openCards, key = { "${DashboardListKeys.PROPOSAL}${it.proposal.id}" }) { card ->
+            ProposalRow(
+                card = card,
+                onCloseVoting = { onCloseVoting(card.proposal.id) },
+                onExecute = { onExecute(card.proposal.id) },
+            )
+        }
+
+        // ── Aprobadas que nadie ejecutó ──────────────────────────────
+        // En cuanto alguien cierra el recuento salen de las activas: se buscan en los
+        // eventos del RPC, que guarda unos 7 días. Nunca se afirma más que eso.
+        val approvedCards = state.approvedCards
+        item("approved-title") {
+            Text(
+                text = state.waitingCount?.let { stringResource(R.string.dashboard_approved_title_count, it) }
+                    ?: stringResource(R.string.dashboard_approved_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = RaizBlack,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+        items(approvedCards, key = { "${DashboardListKeys.PROPOSAL}${it.proposal.id}" }) { card ->
+            ProposalRow(
+                card = card,
+                onCloseVoting = { onCloseVoting(card.proposal.id) },
+                onExecute = { onExecute(card.proposal.id) },
+            )
+        }
+        item("approved-search") {
+            Note(
+                stringResource(
+                    when (state.approvedSearch) {
+                        ApprovedSearch.SEARCHING -> R.string.dashboard_approved_searching
+                        ApprovedSearch.INCOMPLETE -> R.string.dashboard_approved_incomplete
+                        ApprovedSearch.COMPLETE ->
+                            if (approvedCards.isEmpty()) R.string.dashboard_approved_none else R.string.dashboard_approved_scope
+                    },
+                ),
+            )
         }
 
         // ── Ejecuciones registradas ──────────────────────────────────
         item("executions-title") {
-            Column(modifier = Modifier.padding(top = 8.dp)) {
-                Text(
-                    text = if (state.executionsLoadFailed) stringResource(R.string.dashboard_executions_title)
-                    else stringResource(R.string.dashboard_executions_title_count, state.executions.size),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = RaizBlack,
-                )
-                if (state.executions.isNotEmpty()) {
-                    Text(
-                        text = stringResource(R.string.dashboard_executions_verifiable, state.verifiedExecutions),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
-                        color = RaizBlack.copy(alpha = 0.55f),
-                    )
-                }
-            }
+            Text(
+                text = if (state.executionsLoadFailed) stringResource(R.string.dashboard_executions_title)
+                else stringResource(R.string.dashboard_executions_title_count, state.executions.size),
+                style = MaterialTheme.typography.labelLarge,
+                color = RaizBlack,
+                modifier = Modifier.padding(top = 8.dp),
+            )
         }
         if (state.executionsLoadFailed) {
             // Un fallo de lectura NO es "0 ejecuciones": decirlo, no pintar un dato falso.
-            item("exec-failed") {
-                Text(
-                    text = stringResource(R.string.dashboard_executions_load_failed),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFFB00020),
-                    modifier = Modifier.padding(vertical = 8.dp),
-                )
-            }
+            item("exec-failed") { ErrorNote(stringResource(R.string.dashboard_executions_load_failed)) }
         } else if (state.executions.isEmpty()) {
-            item("exec-empty") {
-                Text(
-                    text = stringResource(R.string.dashboard_executions_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = RaizBlack.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(vertical = 8.dp),
-                )
-            }
+            item("exec-empty") { Note(stringResource(R.string.dashboard_executions_empty)) }
         } else {
-            items(state.executions, key = { "${DashboardListKeys.EXECUTION}${it.proposalId}" }) { exec ->
-                ExecutionRow(
-                    exec = exec,
-                    eventsOk = state.executionEventsOk,
-                    eventsLoading = state.executionEventsLoading,
-                )
+            items(state.executions, key = { "${DashboardListKeys.EXECUTION}${it.execution.proposalId}" }) { row ->
+                ExecutionRow(row)
             }
         }
 
         // ── Contratos verificados (footer de transparencia) ──────────────
-        if (state.contractPool.isNotBlank()) {
+        state.contracts?.let { contracts ->
             item("contracts-title") {
                 Text(
                     text = stringResource(R.string.dashboard_contracts_title),
@@ -300,30 +283,62 @@ private fun DashboardBody(
                 )
             }
             item("contracts") {
-                ContratosCard(state = state)
+                ContratosCard(contracts)
             }
         }
     }
 }
 
+/** Un aviso de la lista: un estado vacío o el alcance de una búsqueda. */
+@Composable
+private fun Note(text: String) = Text(
+    text = text,
+    style = MaterialTheme.typography.bodyMedium,
+    color = RaizBlack.copy(alpha = 0.6f),
+    modifier = Modifier.padding(vertical = 8.dp),
+)
+
+/** Algo que no se pudo leer. */
+@Composable
+private fun ErrorNote(text: String) = Text(
+    text = text,
+    style = MaterialTheme.typography.bodyMedium,
+    color = ErrorRed,
+    modifier = Modifier.padding(vertical = 8.dp),
+)
+
+/** El enlace a una transacción en Stellar Expert. */
+@Composable
+private fun TransactionChip(txHash: String, leadingIcon: (@Composable () -> Unit)? = null) {
+    val context = LocalContext.current
+    AssistChip(
+        onClick = { StellarExpert.open(context, StellarExpert.txUrl(txHash)) },
+        label = {
+            Text(
+                stringResource(R.string.common_view_on_stellar_expert),
+                style = MaterialTheme.typography.labelLarge,
+                color = RaizWhite,
+            )
+        },
+        leadingIcon = leadingIcon,
+        trailingIcon = {
+            Icon(Icons.Outlined.OpenInNew, contentDescription = null, tint = RaizWhite, modifier = Modifier.size(14.dp))
+        },
+        colors = AssistChipDefaults.assistChipColors(containerColor = RaizGreen),
+        border = null,
+    )
+}
+
 @Composable
 private fun ProposalRow(
-    proposal: Proposal,
-    nowUnix: Long,
-    action: ProposalActionState?,
+    card: ProposalCard,
     onCloseVoting: () -> Unit,
     onExecute: () -> Unit,
 ) {
-    val secondsToClose = (proposal.closesAt - nowUnix).coerceAtLeast(0L)
-    val closed = proposal.closesAt <= nowUnix
-    val isPassed = proposal.status == ProposalStatus.PASSED
-    // `list_active_proposals` solo devuelve propuestas Active: si se exigiera Passed,
-    // "Ejecutar" sería inalcanzable (tras el tally la propuesta desaparece de la lista).
-    // El Treasury hace el tally dentro de `execute_proposal`, así que una propuesta
-    // cerrada y aún Active se puede ejecutar directamente.
-    val closedActive = closed && proposal.status == ProposalStatus.ACTIVE
-    val canExecute = isPassed || closedActive
-    val executedHere = action is ProposalActionState.Ok && action.txHash != null
+    val proposal = card.proposal
+    val action = card.action
+    val submitting = action is ProposalActionState.Submitting
+    val totalVotes = proposal.votesFor + proposal.votesAgainst
 
     Column(
         modifier = Modifier
@@ -352,7 +367,7 @@ private fun ProposalRow(
                     color = RaizBlack,
                 )
                 Text(
-                    text = stringResource(R.string.dashboard_proposal_requested, usdcText(proposal.amountStroops), proposal.id),
+                    text = stringResource(R.string.dashboard_proposal_requested, usdcText(proposal.amount), proposal.id),
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
                     color = RaizBlack.copy(alpha = 0.6f),
                 )
@@ -367,8 +382,8 @@ private fun ProposalRow(
         )
         LinearProgressIndicator(
             progress = {
-                if (proposal.totalVotes == 0) 0f
-                else proposal.votesFor.toFloat() / proposal.totalVotes
+                if (totalVotes == 0L) 0f
+                else proposal.votesFor.toFloat() / totalVotes
             },
             modifier = Modifier
                 .fillMaxWidth()
@@ -380,18 +395,19 @@ private fun ProposalRow(
 
         // Estado y countdown
         Text(
-            text = when {
-                isPassed -> stringResource(R.string.dashboard_proposal_status_passed)
-                proposal.status == ProposalStatus.REJECTED -> stringResource(R.string.dashboard_proposal_status_rejected)
-                proposal.status == ProposalStatus.EXECUTED -> stringResource(R.string.dashboard_proposal_status_executed)
-                closedActive -> stringResource(R.string.dashboard_proposal_status_closed)
-                else -> stringResource(R.string.dashboard_proposal_status_closes_in, formatCountdown(secondsToClose))
+            text = when (card.phase) {
+                ProposalPhase.PASSED -> stringResource(R.string.dashboard_proposal_status_passed)
+                ProposalPhase.REJECTED -> stringResource(R.string.dashboard_proposal_status_rejected)
+                ProposalPhase.EXECUTED -> stringResource(R.string.dashboard_proposal_status_executed)
+                ProposalPhase.CLOSED_PASSING -> stringResource(R.string.dashboard_proposal_status_closed)
+                ProposalPhase.CLOSED_SHORT -> stringResource(R.string.dashboard_proposal_status_closed_short)
+                ProposalPhase.OPEN -> stringResource(R.string.dashboard_proposal_status_closes_in, formatCountdown(card.secondsToClose))
             },
             style = MaterialTheme.typography.bodyMedium,
-            color = when {
-                isPassed || closedActive || proposal.status == ProposalStatus.EXECUTED -> RaizGreen
-                proposal.status == ProposalStatus.REJECTED -> Color(0xFFB00020)
-                else -> RaizBlack.copy(alpha = 0.7f)
+            color = when (card.phase) {
+                ProposalPhase.PASSED, ProposalPhase.CLOSED_PASSING, ProposalPhase.EXECUTED -> RaizGreen
+                ProposalPhase.REJECTED -> ErrorRed
+                ProposalPhase.OPEN, ProposalPhase.CLOSED_SHORT -> RaizBlack.copy(alpha = 0.7f)
             },
         )
 
@@ -410,54 +426,28 @@ private fun ProposalRow(
                     color = RaizBlack.copy(alpha = 0.7f),
                 )
             }
-            is ProposalActionState.Ok -> {
-                val txHash = action.txHash
-                if (txHash == null) {
-                    Text(
-                        stringResource(R.string.dashboard_proposal_confirmed),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = RaizGreen,
-                    )
-                } else {
-                    // Camino feliz D2: el hash lo devolvió el sendTransaction de ESTA app.
-                    val context = LocalContext.current
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            stringResource(R.string.dashboard_proposal_executed_tx, txHash.take(8), txHash.takeLast(6)),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = RaizGreen,
-                        )
-                        AssistChip(
-                            onClick = { StellarExpert.open(context, StellarExpert.txUrl(txHash)) },
-                            label = {
-                                Text(
-                                    stringResource(R.string.common_view_on_stellar_expert),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = RaizWhite,
-                                )
-                            },
-                            trailingIcon = {
-                                Icon(Icons.Outlined.OpenInNew, contentDescription = null, tint = RaizWhite, modifier = Modifier.size(14.dp))
-                            },
-                            colors = AssistChipDefaults.assistChipColors(containerColor = RaizGreen),
-                            border = null,
-                        )
-                    }
-                }
+            // Camino feliz D2: el hash es el de la transacción que envió ESTA app.
+            is ProposalActionState.Sent -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    action.text.resolve(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (action.settled) RaizGreen else RaizBlack.copy(alpha = 0.7f),
+                )
+                TransactionChip(action.txHash)
             }
             is ProposalActionState.Failed -> Text(
                 action.text.resolve(),
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFFB00020),
+                color = ErrorRed,
             )
             null -> Unit
         }
 
-        // Botón según estado
-        when {
-            canExecute && !executedHere -> Button(
+        // Botones según estado: los decide proposalCard().
+        if (card.canExecute) {
+            Button(
                 onClick = onExecute,
-                enabled = action !is ProposalActionState.Submitting,
+                enabled = !submitting,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = RaizGreen,
@@ -469,14 +459,13 @@ private fun ProposalRow(
                 Spacer(modifier = Modifier.size(8.dp))
                 Text(stringResource(R.string.dashboard_proposal_execute), style = MaterialTheme.typography.labelLarge)
             }
-            else -> Unit
         }
-        // Secundario: si la ejecución falló (p. ej. sin quórum), permitir registrar el
-        // resultado on-chain con `tally` para que la propuesta salga de "activas".
-        when {
-            closedActive && action is ProposalActionState.Failed -> Button(
+        // Registrar el resultado on-chain con `tally` para que la propuesta salga de
+        // "activas": sin votos suficientes, o si la ejecución falló.
+        if (card.canCloseVoting) {
+            Button(
                 onClick = onCloseVoting,
-                enabled = action !is ProposalActionState.Submitting,
+                enabled = !submitting,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = RaizYellow,
@@ -486,7 +475,6 @@ private fun ProposalRow(
             ) {
                 Text(stringResource(R.string.dashboard_proposal_close_voting), style = MaterialTheme.typography.labelLarge)
             }
-            else -> Unit
         }
     }
 }
@@ -510,18 +498,19 @@ private fun formatCountdown(seconds: Long): String {
 
 @Composable
 private fun StatsGrid(state: DashboardUiState) {
-    val barrio = state.barrio ?: return
+    val territory = state.territory ?: return
+    // "—": no se pudo leer. Un cero es un dato.
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatTile(
                 label = stringResource(R.string.dashboard_stats_pool_balance),
-                value = usdcText(barrio.poolBalanceStroops),
+                value = state.poolBalance?.let { usdcText(it) } ?: "—",
                 accent = RaizGreen,
                 modifier = Modifier.weight(1f),
             )
             StatTile(
                 label = stringResource(R.string.dashboard_stats_total_collected),
-                value = usdcText(barrio.totalCollectedStroops),
+                value = usdcText(territory.totalCollected),
                 accent = RaizPurple,
                 modifier = Modifier.weight(1f),
             )
@@ -529,32 +518,23 @@ private fun StatsGrid(state: DashboardUiState) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatTile(
                 label = stringResource(R.string.dashboard_stats_payments),
-                value = barrio.txCount.toString(),
+                value = territory.paymentCount.toString(),
                 accent = RaizBlack,
                 modifier = Modifier.weight(1f),
             )
-            // Visitantes únicos del contrato v1: los quita la pista C, no este bloque de textos.
-            StatTile(
-                label = stringResource(R.string.dashboard_stats_unique_payers),
-                value = barrio.uniqueTourists.toString(),
-                accent = RaizBlack,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatTile(
                 label = stringResource(R.string.dashboard_stats_merchants),
-                value = state.merchantCount.toString(),
+                value = state.merchantCount?.toString() ?: "—",
                 accent = RaizBlack,
                 modifier = Modifier.weight(1f),
             )
-            StatTile(
-                label = stringResource(R.string.dashboard_stats_executions),
-                value = if (state.executionsLoadFailed) "—" else state.executions.size.toString(),
-                accent = RaizYellow,
-                modifier = Modifier.weight(1f),
-            )
         }
+        StatTile(
+            label = stringResource(R.string.dashboard_stats_executions),
+            value = if (state.executionsLoadFailed) "—" else state.executions.size.toString(),
+            accent = RaizYellow,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -594,7 +574,6 @@ private fun StatTile(
 
 @Composable
 private fun UsageBar(state: DashboardUiState) {
-    val executedStroops = state.totalExecutedStroops
     val used = state.usedPct
     val available = (100 - used).coerceAtLeast(0)
 
@@ -640,7 +619,7 @@ private fun UsageBar(state: DashboardUiState) {
             Text(
                 // Si get_execution_log falló, "0 USDC (0%)" sería un dato inventado.
                 text = if (state.executionsLoadFailed) stringResource(R.string.dashboard_usage_executed_unavailable)
-                else stringResource(R.string.dashboard_usage_executed, usdcText(executedStroops), used),
+                else stringResource(R.string.dashboard_usage_executed, usdcText(state.totalExecuted), used),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.7f),
                 modifier = Modifier.weight(1f),
@@ -661,16 +640,17 @@ private fun UsageBar(state: DashboardUiState) {
 
 /**
  * Fila de ejecución (D2 del SOW): si conocemos el hash REAL de la transacción
- * (evento `execution` del RPC o capturado por esta app al ejecutar), mostramos
+ * (evento `execution_v2` del RPC o capturado por esta app al ejecutar), mostramos
  * el chip "Ver en Stellar Expert" que abre la tx. Si no, la ejecución es
  * "histórica": está en `get_execution_log` pero su evento ya salió de la
  * ventana de retención del RPC — y NUNCA inventamos un link.
  *
- * `Execution.txHash` (sha256 determinístico del contrato) es un ID de
- * auditoría, no un tx hash: no se muestra como tal.
+ * `Execution.refHash` es una referencia que calcula el contrato, no un tx hash: no se
+ * muestra ni se enlaza.
  */
 @Composable
-private fun ExecutionRow(exec: Execution, eventsOk: Boolean, eventsLoading: Boolean) {
+private fun ExecutionRow(row: DashboardExecution) {
+    val exec = row.execution
     val context = LocalContext.current
     Column(
         modifier = Modifier
@@ -710,79 +690,61 @@ private fun ExecutionRow(exec: Execution, eventsOk: Boolean, eventsLoading: Bool
                 )
             }
             Text(
-                text = usdcText(exec.amountStroops),
+                text = usdcText(exec.amount),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 color = RaizGreen,
             )
         }
 
-        val realHash = exec.realTxHash
-        if (realHash != null) {
-            // Hash en su propia línea, encima del chip: probado en Moto G04 (720 px), al
-            // lado del chip no cabe y se cortaba por la derecha.
-            Text(
-                // Procedencia a la vista: "archivo" = hash real tomado del índice versionado
-                // (el evento ya caducó en el RPC); sin sufijo = evento del RPC o envío de esta app.
-                // Textos medidos en Moto G04 (720 px, mono 12 sp ≈ 43 caracteres por línea).
-                text = stringResource(
-                    if (exec.realTxHashFromArchive) R.string.dashboard_execution_verified_archive
-                    else R.string.dashboard_execution_verified,
-                    realHash.take(8),
-                    realHash.takeLast(6),
-                ),
-                maxLines = 1,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace,
-                ),
-                color = RaizBlack.copy(alpha = 0.6f),
-            )
-            AssistChip(
-                onClick = { StellarExpert.open(context, StellarExpert.txUrl(realHash)) },
-                label = {
-                    Text(
-                        stringResource(R.string.common_view_on_stellar_expert),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = RaizWhite,
-                    )
-                },
-                leadingIcon = {
+        when (val link = row.link) {
+            is ExecutionLink.Known -> {
+                // Hash en su propia línea, encima del chip: probado en Moto G04 (720 px), al
+                // lado del chip no cabe y se cortaba por la derecha.
+                Text(
+                    // Procedencia a la vista: "archivo" = hash real tomado del índice versionado
+                    // (el evento ya caducó en el RPC); sin sufijo = evento del RPC o envío de esta app.
+                    // Textos medidos en Moto G04 (720 px, mono 12 sp ≈ 43 caracteres por línea).
+                    text = stringResource(
+                        if (link.fromArchive) R.string.dashboard_execution_tx_archive else R.string.dashboard_execution_tx,
+                        link.txHash.take(8),
+                        link.txHash.takeLast(6),
+                    ),
+                    maxLines = 1,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                    ),
+                    color = RaizBlack.copy(alpha = 0.6f),
+                )
+                TransactionChip(link.txHash) {
                     Icon(Icons.Outlined.Verified, contentDescription = null, tint = RaizWhite, modifier = Modifier.size(16.dp))
-                },
-                trailingIcon = {
-                    Icon(Icons.Outlined.OpenInNew, contentDescription = null, tint = RaizWhite, modifier = Modifier.size(14.dp))
-                },
-                colors = AssistChipDefaults.assistChipColors(containerColor = RaizGreen),
-                border = null,
-            )
-        } else {
-            // Solo una ejecución reciente puede tener aún su evento en el RPC (~7 días):
-            // las antiguas son "históricas" desde el primer momento, no "buscando".
-            val couldHaveEvent = exec.executedAt >= System.currentTimeMillis() / 1000L - 8L * 24 * 3600
-            Text(
-                text = when {
-                    eventsLoading && couldHaveEvent -> stringResource(R.string.dashboard_execution_searching)
-                    !eventsOk -> stringResource(R.string.dashboard_execution_rpc_unavailable)
-                    else -> stringResource(R.string.dashboard_execution_historical)
-                },
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
-                color = RaizBlack.copy(alpha = 0.55f),
-            )
+                }
+            }
+            ExecutionLink.Searching -> NoLink(stringResource(R.string.dashboard_execution_searching))
+            ExecutionLink.Unavailable -> NoLink(stringResource(R.string.dashboard_execution_rpc_unavailable))
+            ExecutionLink.Historical -> NoLink(stringResource(R.string.dashboard_execution_historical))
         }
     }
 }
+
+/** Por qué una ejecución no enlaza a su transacción. */
+@Composable
+private fun NoLink(text: String) = Text(
+    text = text,
+    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
+    color = RaizBlack.copy(alpha = 0.55f),
+)
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Contratos verificados
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Card footer de transparencia: lista los 5 contratos Soroban desplegados con
+ * Card footer de transparencia: lista los 5 contratos Soroban del despliegue de v2 con
  * su dirección C… truncada y un enlace a Stellar Expert para cada uno.
- * Solo se muestra si [DashboardUiState.contractPool] no está vacío (deployments cargados).
  */
 @Composable
-private fun ContratosCard(state: DashboardUiState) {
+private fun ContratosCard(contracts: ContractsV2) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -791,17 +753,16 @@ private fun ContratosCard(state: DashboardUiState) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        ContratoFila(nombre = stringResource(R.string.dashboard_contracts_pool), address = state.contractPool)
-        ContratoFila(nombre = stringResource(R.string.dashboard_contracts_governance), address = state.contractGovernance)
-        ContratoFila(nombre = stringResource(R.string.dashboard_contracts_treasury), address = state.contractTreasury)
-        ContratoFila(nombre = stringResource(R.string.dashboard_contracts_rewards), address = state.contractRewards)
-        ContratoFila(nombre = stringResource(R.string.dashboard_contracts_yield_adapter), address = state.contractYieldAdapter)
+        ContratoFila(nombre = stringResource(R.string.dashboard_contracts_pool), address = contracts.pool.id)
+        ContratoFila(nombre = stringResource(R.string.dashboard_contracts_governance), address = contracts.governance.id)
+        ContratoFila(nombre = stringResource(R.string.dashboard_contracts_treasury), address = contracts.treasury.id)
+        ContratoFila(nombre = stringResource(R.string.dashboard_contracts_rewards), address = contracts.rewards.id)
+        ContratoFila(nombre = stringResource(R.string.dashboard_contracts_yield_adapter), address = contracts.yieldAdapter.id)
     }
 }
 
 @Composable
 private fun ContratoFila(nombre: String, address: String) {
-    if (address.isBlank()) return
     val context = LocalContext.current
     Row(
         modifier = Modifier
@@ -849,8 +810,9 @@ private fun LoadingState(padding: PaddingValues) {
     ) { CircularProgressIndicator(color = RaizGreen) }
 }
 
+/** Sin nada que enseñar del territorio: por qué. */
 @Composable
-private fun ErrorState(message: UiText) {
+private fun MessageState(message: String) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -858,7 +820,7 @@ private fun ErrorState(message: UiText) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            stringResource(R.string.dashboard_load_error, message.resolve()),
+            message,
             color = RaizBlack.copy(alpha = 0.7f),
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -903,9 +865,13 @@ private fun YieldCta(onClick: () -> Unit) {
     }
 }
 
-/** Camino A: posición del fondo del barrio en Blend v2, vía yield_adapter (cross-contract). */
+/**
+ * Camino A: posición del fondo del territorio en Blend v2, vía yield_adapter (cross-contract): lo que
+ * valen hoy sus participaciones ([value], si se pudo leer) y cuántas son ([shares], que no son USDC;
+ * `null`: no se pudieron leer).
+ */
 @Composable
-private fun VaultPositionCard(vaultStroops: Long) {
+private fun VaultPositionCard(shares: Long?, value: Long?) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -930,11 +896,17 @@ private fun VaultPositionCard(vaultStroops: Long) {
                 style = MaterialTheme.typography.labelLarge,
                 color = RaizBlack,
             )
-            Text(
-                text = stringResource(R.string.dashboard_vault_message, usdcText(vaultStroops)),
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
-                color = RaizBlack.copy(alpha = 0.6f),
-            )
+            listOfNotNull(
+                value?.let { stringResource(R.string.dashboard_vault_message, usdcText(it)) },
+                shares?.let { stringResource(R.string.dashboard_vault_shares, it) }
+                    ?: stringResource(R.string.dashboard_vault_unavailable),
+            ).forEach { line ->
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
+                    color = RaizBlack.copy(alpha = 0.6f),
+                )
+            }
         }
     }
 }

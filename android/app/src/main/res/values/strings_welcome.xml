@@ -22,7 +22,7 @@
     <string name="welcome_role_merchant_description">Register it to receive USDC payments, appear on the territory map and add to the community fund.</string>
     <string name="welcome_role_merchant_action">Register my business</string>
     <string name="welcome_role_resident_title">I\'m a resident</string>
-    <string name="welcome_role_resident_description">Propose and vote on how the territory\'s fund is used. Your territory\'s admin has to register you (resident credential).</string>
+    <string name="welcome_role_resident_description">Propose and vote on how the territory\'s fund is used. You need an invitation code from whoever operates it: redeeming it gives you your resident credential.</string>
     <string name="welcome_role_resident_action">Enter and request access</string>
 
     <!-- Crear cuenta: elegir cómo se protege la wallet. -->

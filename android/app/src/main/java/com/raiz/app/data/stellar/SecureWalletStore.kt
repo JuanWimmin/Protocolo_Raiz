@@ -154,11 +154,20 @@ class SecureWalletStore @Inject constructor(
      * elegía en el onboarding, que ya no existe: con v2 el territorio sale de la invitación. Se lee
      * en ProposalsScreen. No es sensible; se limpia con [clear] al hacer logout.
      *
+     * Con él se guarda la hora del canje: de ella depende [recentResidentTerritory].
+     *
      * El código de invitación no se guarda nunca: es un secreto al portador.
      */
-    fun saveResidentTerritory(address: String, territoryId: String) {
-        prefs.edit().putString(KEY_RESIDENT_TERRITORY + address, territoryId).apply()
-    }
+    fun saveResidentTerritory(address: String, territoryId: String) = redeemed.save(address, territoryId)
+
+    /**
+     * El territorio canjeado por [address] hace una hora o menos, o null: el respaldo mientras la
+     * credencial recién emitida no se ve en la red. Uno guardado sin hora, de antes de C6, cuenta
+     * como caducado. Ver [RedeemedTerritories].
+     */
+    fun recentResidentTerritory(address: String): String? = redeemed.recent(address)
+
+    private val redeemed = RedeemedTerritories({ prefs }, KEY_RESIDENT_TERRITORY, KEY_RESIDENT_TERRITORY_AT)
 
     /** El territorio de la credencial de [address] que se guardó al canjear su invitación, o null. */
     fun residentTerritory(address: String): String? = prefs.getString(KEY_RESIDENT_TERRITORY + address, null)
@@ -381,6 +390,8 @@ class SecureWalletStore @Inject constructor(
         const val KEY_PASSKEY_CONTRACT_ID = "passkey_contract_id"
         // Rol preferido (no sensible — se limpia con .clear() en logout)
         const val KEY_PREFERRED_ROLE = "preferred_role"
+        // Hora del canje de la invitación, en milisegundos Unix, con la dirección como sufijo.
+        const val KEY_RESIDENT_TERRITORY_AT = "resident_territory_at:"
         // Territorio de la credencial de residente, con la dirección como sufijo (canje de la
         // invitación). Sustituye a "pending_resident_barrio", el barrio elegido en el onboarding
         // de v1, que ya no se escribe ni se lee (lo que quede de él se va con el logout).

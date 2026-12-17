@@ -3,6 +3,15 @@
 <resources>
     <!-- Mientras carga la lista de comercios. -->
     <string name="map_loading">Looking for merchants…</string>
+    <!-- La app no trae el despliegue de v2: no hay comercios que leer. -->
+    <string name="map_no_deployment">The merchant map is not available in this version of the app yet.</string>
+    <!-- No se pudo leer ningún comercio; la píldora se toca para reintentar. %1$s: el texto del error
+         (strings_errors.xml). -->
+    <string name="map_load_failed">Couldn\'t load the merchants. %1$s Tap to try again.</string>
+    <!-- Se leyó una parte de los comercios; la píldora se toca para reintentar. -->
+    <string name="map_load_partial">Some merchants may be missing. Tap to try again.</string>
+    <!-- Selector de territorio: los comercios de todos. -->
+    <string name="map_territory_all">All</string>
     <!-- Píldora con cuántos comercios hay en el mapa. -->
     <plurals name="map_merchant_count">
         <item quantity="one">%1$d merchant</item>
@@ -10,8 +19,8 @@
     </plurals>
 
     <!-- Hoja del comercio que se toca en el mapa. -->
-    <!-- Descripción del icono de comercio verificado, para lectores de pantalla. -->
-    <string name="map_sheet_verified">Verified</string>
     <string name="map_sheet_info">RAÍZ merchant — accepts USDC payments with a 2% contribution to the community fund.</string>
+    <!-- El cuadro del mapa es la celda que guarda el contrato (GeoCell), no la puerta del comercio. -->
+    <string name="map_sheet_cell">The square on the map is its approximate location: a thousandth of a degree, about 110 meters per side at most.</string>
     <string name="map_sheet_pay_here">Pay here</string>
 </resources>

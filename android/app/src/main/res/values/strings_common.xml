@@ -22,6 +22,9 @@
     <!-- %1$s: el aporte con su unidad, ya formateado (usdcText). -->
     <string name="common_success_contribution_amount">+%1$s to the territory</string>
     <string name="common_success_contribution_message">Your payment helps the territory grow</string>
+    <!-- Un territorio cuyo nombre no se pudo leer, en el selector del panel y del mapa. %1$s: el
+         principio de su identificador. -->
+    <string name="common_territory_unnamed">Territory %1$s…</string>
 
     <!-- B1 -->
     <!-- Descripción del botón de volver atrás de una cabecera, para lectores de pantalla. -->

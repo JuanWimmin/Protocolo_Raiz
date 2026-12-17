@@ -1,23 +1,33 @@
 package com.raiz.app.ui.dashboard
 
+import android.app.Activity
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.raiz.app.R
+import com.raiz.app.data.chain.DeploymentsV2Source
+import com.raiz.app.data.chain.GovernanceClient
+import com.raiz.app.data.chain.PoolClient
+import com.raiz.app.data.chain.TreasuryClient
+import com.raiz.app.data.chain.TxOutcome
 import com.raiz.app.data.local.ExecutionHashStore
-import com.raiz.app.data.model.Barrio
-import com.raiz.app.data.model.Execution
-import com.raiz.app.data.model.Proposal
-import com.raiz.app.data.model.ProposalStatus
+import com.raiz.app.data.local.ExecutionHashes
+import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
-import com.raiz.app.data.stellar.DeploymentsLoader
-import com.raiz.app.data.stellar.SorobanClient
-import com.raiz.app.data.stellar.WalletManager
+import com.raiz.app.data.model.v2.Proposal
+import com.raiz.app.data.model.v2.ProposalStatus
+import com.raiz.app.data.wallet.SignerWallet
+import com.raiz.app.data.wallet.WalletSigner
+import com.raiz.app.data.wallet.authorize
 import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.toUiText
+import com.raiz.app.ui.territory.TerritoryList
+import com.raiz.app.ui.territory.readTerritories
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,362 +37,321 @@ import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 /**
- * Nombres propios de los territorios sembrados en testnet (`scripts/seed_testnet.sh`). Son datos de
- * demostración, no textos de la interfaz: se muestran tal cual en los dos idiomas (excepciones
- * `const` en `android/i18n-exceptions.txt`).
+ * El panel de transparencia contra los contratos de v2 (C6).
+ *
+ * Los territorios salen de la cadena y cada cifra, de su lectura; lo que no se pudo leer queda en
+ * `null`, nunca en cero. Los datos se publican en cuanto están. Aparte se barren los eventos que guarda
+ * el RPC (unos 7 días) para dos cosas: el enlace de cada ejecución a su transacción (`execution_v2`) y
+ * las propuestas que alguien cerró y nadie ejecutó (`proposal_tallied`), que el contrato no lista. Un
+ * barrido que no termina se dice: no se afirma que no haya nada.
+ *
+ * Cerrar una votación y ejecutar una propuesta los puede pedir cualquiera: firma la cuenta `G…` o
+ * autoriza la passkey por su kit ([authorize]), como en la gobernanza (C5).
  */
-private object DashboardTerritoryNames {
-    const val CENTRO_HISTORICO = "Centro Histórico"
-    const val BARRIO_NORTE = "Barrio Norte"
-    const val COSTA_VIEJA = "Costa Vieja"
-}
-
-/** Estado de una acción on-chain por propuesta (tally/execute). */
-sealed interface ProposalActionState {
-    data object Submitting : ProposalActionState
-
-    /** La acción no se hizo. [text] es lo que se muestra; el `message` técnico queda en el registro. */
-    data class Failed(val text: UiText) : ProposalActionState
-
-    /**
-     * Acción confirmada. `txHash` es el hash real de la transacción cuando la
-     * acción fue `execute_proposal` (camino feliz de D2); null para `tally`.
-     */
-    data class Ok(val txHash: String? = null) : ProposalActionState
-}
-
-data class DashboardUiState(
-    val barriosMeta: List<Pair<String, String>> = BARRIOS,
-    val selectedBarrioId: String = BARRIOS.first().first,
-    val loading: Boolean = true,
-    /** El texto del error de carga; el `message` técnico queda en el registro. */
-    val error: UiText? = null,
-    val barrio: Barrio? = null,
-    /** Ejecuciones de `get_execution_log`, ya correlacionadas con su hash real cuando existe. */
-    val executions: List<Execution> = emptyList(),
-    /**
-     * true si `get_execution_log` FALLÓ (red, o entrada archivada que el RPC quiere
-     * auto-restaurar y el SDK rechaza sin firmante). La UI no debe pintar entonces
-     * "0 ejecuciones" como si fuera un dato.
-     */
-    val executionsLoadFailed: Boolean = false,
-    /** true mientras se buscan en el RPC los eventos de las ejecuciones recientes sin hash. */
-    val executionEventsLoading: Boolean = false,
-    /** false si esa búsqueda falló o expiró: una fila sin hash puede ser reciente, no "histórica". */
-    val executionEventsOk: Boolean = true,
-    val merchantCount: Int = 0,
-    val proposals: List<Proposal> = emptyList(),
-    /**
-     * Propuestas que ESTA sesión ejecutó. `list_active_proposals` deja de devolverlas
-     * en cuanto pasan a Executed, así que se conservan aquí para que la card siga
-     * mostrando el hash real y el enlace (camino feliz de D2).
-     */
-    val recentlyExecuted: List<Proposal> = emptyList(),
-    val proposalAction: Map<Long, ProposalActionState> = emptyMap(),
-    /** Camino A: shares del fondo del barrio en la fuente de yield (F1: Blend v2 vía yield_adapter; ≈ USDC a precio 1.0). */
-    val vaultSharesStroops: Long = 0L,
-    // Direcciones C… de los contratos desplegados — vacías hasta que DeploymentsLoader cargue.
-    val contractPool: String = "",
-    val contractGovernance: String = "",
-    val contractTreasury: String = "",
-    val contractRewards: String = "",
-    val contractYieldAdapter: String = "",
-) {
-    val selectedBarrioName: String
-        get() = barriosMeta.firstOrNull { it.first == selectedBarrioId }?.second
-            ?: selectedBarrioId.take(8)
-
-    val totalExecutedStroops: Long get() = executions.sumOf { it.amountStroops }
-
-    val verifiedExecutions: Int get() = executions.count { it.verified }
-
-    /** Propuestas activas + las que esta sesión ejecutó en el barrio seleccionado. */
-    val visibleProposals: List<Proposal>
-        get() {
-            val activeIds = proposals.map { it.id }.toSet()
-            return proposals + recentlyExecuted.filter {
-                it.id !in activeIds && it.barrioId.equals(selectedBarrioId, ignoreCase = true)
-            }
-        }
-
-    val usedPct: Int
-        get() {
-            val total = barrio?.totalCollectedStroops ?: 0L
-            return if (total <= 0) 0 else ((totalExecutedStroops * 100) / total).toInt().coerceIn(0, 100)
-        }
-
-    companion object {
-        val BARRIOS: List<Pair<String, String>> = listOf(
-            "ce47120000000000000000000000000000000000000000000000000000000001" to DashboardTerritoryNames.CENTRO_HISTORICO,
-            "bba17e0000000000000000000000000000000000000000000000000000000002" to DashboardTerritoryNames.BARRIO_NORTE,
-            "c057a9000000000000000000000000000000000000000000000000000000000a" to DashboardTerritoryNames.COSTA_VIEJA,
-        )
-    }
-}
-
 @HiltViewModel
-class DashboardViewModel @Inject constructor(
-    private val sorobanClient: SorobanClient,
-    private val walletManager: WalletManager,
-    private val deploymentsLoader: DeploymentsLoader,
-    private val executionHashStore: ExecutionHashStore,
+class DashboardViewModel internal constructor(
+    private val pool: PoolClient,
+    private val governance: GovernanceClient,
+    private val treasury: TreasuryClient,
+    private val wallet: SignerWallet,
+    private val deployments: DeploymentsV2Source,
+    private val hashes: ExecutionHashes,
+    private val nowSec: () -> Long,
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        pool: PoolClient,
+        governance: GovernanceClient,
+        treasury: TreasuryClient,
+        wallet: SignerWallet,
+        deployments: DeploymentsV2Source,
+        hashes: ExecutionHashStore,
+    ) : this(pool, governance, treasury, wallet, deployments, hashes, nowSec = { System.currentTimeMillis() / 1_000L })
 
     private val _state = MutableStateFlow(DashboardUiState())
     val state: StateFlow<DashboardUiState> = _state.asStateFlow()
 
-    // Solo se tocan en Main (viewModelScope = Dispatchers.Main.immediate).
-    private var loadGen = 0
+    /** La lectura en curso. Cambiar de territorio o refrescar la cancela: no pinta nada después. */
     private var loadJob: Job? = null
 
     init {
-        // Carga las direcciones de contratos desde deployments.json (en assets/).
-        // Si el archivo no existe o falla, los campos quedan vacíos y la sección
-        // "Contratos verificados" del Dashboard no se muestra.
-        runCatching { deploymentsLoader.load() }.getOrNull()?.let { deps ->
-            _state.update {
-                it.copy(
-                    contractPool       = deps.pool,
-                    contractGovernance = deps.governance,
-                    contractTreasury   = deps.treasury,
-                    contractRewards    = deps.rewards,
-                    contractYieldAdapter = deps.yieldAdapter.orEmpty(),
+        refresh()
+    }
+
+    /** Relee los territorios y el elegido, y quita los avisos de lo que falló o quedó sin veredicto. */
+    fun refresh() {
+        _state.update { it.copy(loading = true, error = null, proposalAction = it.proposalAction.known()) }
+        load { loadTerritories() }
+    }
+
+    fun selectTerritory(territoryId: String) {
+        if (territoryId == _state.value.selectedTerritoryId) return
+        _state.update { it.forTerritory(territoryId) }
+        load { loadTerritory(territoryId) }
+    }
+
+    /** Cierra el recuento de una votación que ya terminó (`Governance.tally`). */
+    fun closeVoting(proposalId: Long, activity: Activity? = null) {
+        val proposal = offered(proposalId) { it.canCloseVoting } ?: return
+        send(proposal, R.string.dashboard_proposal_close_error_no_wallet) { signer ->
+            val result = signer.authorize(
+                activity,
+                byAccount = { governance.tally(it, proposalId) },
+                bySmartAccount = { governance.tally(it, proposalId) },
+            )
+            when (result) {
+                is RaizResult.Success -> tallied(proposal, result.data)
+                is RaizResult.Error -> Answer(ProposalActionState.Failed(result.code.toUiText()))
+            }
+        }
+    }
+
+    /**
+     * Ejecuta una propuesta aprobada, contada o no: `Treasury.execute_proposal` cuenta antes de pagar.
+     * El hash de la transacción se conoce al enviarla: se enseña en la tarjeta y se guarda para que la
+     * fila de la ejecución siga enlazada cuando su evento salga del RPC.
+     */
+    fun executeProposal(proposalId: Long, activity: Activity? = null) {
+        val proposal = offered(proposalId) { it.canExecute } ?: return
+        val approvedSection = _state.value.approvedCards.any { it.proposal.id == proposalId }
+        send(proposal, R.string.dashboard_proposal_execute_error_no_wallet) { signer ->
+            val result = signer.authorize(
+                activity,
+                byAccount = { treasury.executeProposal(it, proposalId) },
+                bySmartAccount = { treasury.executeProposal(it, proposalId) },
+            )
+            when (result) {
+                is RaizResult.Success -> when (val outcome = result.data) {
+                    is TxOutcome.Pending -> sent(R.string.dashboard_proposal_pending_tx, outcome)
+                    is TxOutcome.Confirmed, is TxOutcome.ConfirmedUnreadable -> {
+                        hashes.save(treasuryId(), proposalId, outcome.txHash)
+                        sent(R.string.dashboard_proposal_executed_tx, outcome, proposal.settledAs(ProposalStatus.EXECUTED, approvedSection))
+                    }
+                }
+                is RaizResult.Error -> Answer(
+                    ProposalActionState.Failed(
+                        when (result.code) {
+                            // `Pool.withdraw_to` (106) o el contrato del activo (10): el fondo no tiene ese saldo.
+                            RaizErrorCode.INVALID_AMOUNT, RaizErrorCode.INSUFFICIENT_BALANCE ->
+                                UiText.Resource(R.string.dashboard_proposal_execute_error_no_funds)
+                            else -> result.code.toUiText()
+                        },
+                    ),
                 )
             }
         }
-        loadFor(_state.value.selectedBarrioId)
     }
 
-    fun selectBarrio(barrioId: String) {
-        if (barrioId == _state.value.selectedBarrioId) return
-        // Limpia TODO lo que depende del barrio: mientras carga el nuevo no deben
-        // verse fondos, ejecuciones ni hashes del anterior bajo el chip del nuevo.
+    // ── lo que se envía desde una tarjeta ──────────────────────────────────
+
+    /** Lo que queda en la tarjeta tras enviar y, si se sabe cómo quedó la propuesta, [settled]. */
+    private class Answer(val action: ProposalActionState, val settled: SettledProposal? = null)
+
+    private fun tallied(proposal: Proposal, outcome: TxOutcome<ProposalStatus>): Answer = when (outcome) {
+        is TxOutcome.Pending -> sent(R.string.dashboard_proposal_pending_tx, outcome)
+        is TxOutcome.ConfirmedUnreadable -> sent(R.string.dashboard_proposal_tally_done_tx, outcome)
+        is TxOutcome.Confirmed -> when (val status = outcome.value) {
+            // La hora del teléfono va por delante de la red: allí la votación sigue abierta.
+            ProposalStatus.ACTIVE -> sent(R.string.dashboard_proposal_tally_open_tx, outcome)
+            ProposalStatus.PASSED -> sent(R.string.dashboard_proposal_tally_passed_tx, outcome, proposal.settledAs(status, approvedSection = true))
+            ProposalStatus.REJECTED -> sent(R.string.dashboard_proposal_tally_rejected_tx, outcome, proposal.settledAs(status))
+            ProposalStatus.EXECUTED -> sent(R.string.dashboard_proposal_tally_executed_tx, outcome, proposal.settledAs(status))
+        }
+    }
+
+    /** La transacción salió: [text] lleva el principio y el final de su hash. Sin [settled] no se sabe cómo quedó. */
+    private fun sent(@StringRes text: Int, outcome: TxOutcome<*>, settled: SettledProposal? = null): Answer {
+        val hash = outcome.txHash
+        return Answer(ProposalActionState.Sent(UiText.Resource(text, listOf(hash.take(8), hash.takeLast(6))), hash, settled = settled != null), settled)
+    }
+
+    private fun Proposal.settledAs(status: ProposalStatus, approvedSection: Boolean = false) =
+        SettledProposal(copy(status = status), approvedSection)
+
+    /** La propuesta de una tarjeta que ofrece [allows] y no está enviando nada; `null` si no. */
+    private fun offered(proposalId: Long, allows: (ProposalCard) -> Boolean): Proposal? {
+        val state = _state.value
+        val card = (state.openCards + state.approvedCards).firstOrNull { it.proposal.id == proposalId } ?: return null
+        return card.proposal.takeIf { card.action != ProposalActionState.Submitting && allows(card) }
+    }
+
+    private fun send(proposal: Proposal, @StringRes noWallet: Int, submit: suspend (WalletSigner) -> Answer) {
+        publish(proposal.id, Answer(ProposalActionState.Submitting))
+        viewModelScope.launch {
+            val signer = wallet.signer()
+            if (signer == null) {
+                publish(proposal.id, Answer(ProposalActionState.Failed(UiText.Resource(noWallet))))
+                return@launch
+            }
+            publish(proposal.id, submit(signer))
+            // Lo demás (fondo, ejecuciones, listas) lo dice la red. También si falló: pudo cerrarla o
+            // ejecutarla otra persona.
+            if (_state.value.selectedTerritoryId == proposal.territoryId) load { loadTerritory(proposal.territoryId) }
+        }
+    }
+
+    private fun publish(proposalId: Long, answer: Answer) = _state.update { state ->
+        state.copy(
+            proposalAction = state.proposalAction + (proposalId to answer.action),
+            settled = if (answer.settled == null) state.settled else state.settled.filter { it.proposal.id != proposalId } + answer.settled,
+        )
+    }
+
+    /** Los avisos que siguen tras refrescar: lo que se está enviando y lo que se sabe cómo quedó. */
+    private fun Map<Long, ProposalActionState>.known(): Map<Long, ProposalActionState> =
+        filterValues { it is ProposalActionState.Submitting || (it is ProposalActionState.Sent && it.settled) }
+
+    // ── lecturas ───────────────────────────────────────────────────────────
+
+    private fun load(read: suspend () -> Unit) {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch { read() }
+    }
+
+    private suspend fun loadTerritories() {
+        val territories = when (val read = readTerritories(deployments, pool)) {
+            TerritoryList.NoDeployment -> {
+                _state.value = DashboardUiState(loading = false, noDeployment = true)
+                return
+            }
+            is TerritoryList.Ready -> read.territories
+            // Con la lista de antes, el territorio elegido se puede releer igual.
+            is TerritoryList.Failed -> _state.value.territories ?: run {
+                _state.update { it.copy(loading = false, error = read.code.toUiText()) }
+                return
+            }
+        }
+        val current = _state.value.selectedTerritoryId
+        val selected = current?.takeIf { id -> territories.any { it.id == id } } ?: territories.firstOrNull()?.id
+        _state.update { state ->
+            (if (selected == current) state else state.forTerritory(selected))
+                .copy(territories = territories, contracts = deployments.load().getOrNull()?.contracts)
+        }
+        if (selected == null) _state.update { it.copy(loading = false) } else loadTerritory(selected)
+    }
+
+    private suspend fun loadTerritory(id: String): Unit = coroutineScope {
+        _state.update { it.copy(loading = true, error = null, approvedSearch = ApprovedSearch.SEARCHING) }
+        val territory = async { pool.getTerritory(id) }
+        val balance = async { pool.getPoolBalance(id).getOrNull() }
+        val merchants = async { pool.listMerchants(id).getOrNull() }
+        val active = async { governance.listActiveProposals(id).getOrNull() }
+        val log = async { treasury.getExecutionLog(id).getOrNull() }
+        val vaultShares = async { pool.getVaultShares(id).getOrNull() }
+        val vaultValue = async { if ((vaultShares.await() ?: 0L) > 0L) pool.getVaultValue(id).getOrNull() else null }
+
+        val read = territory.await()
+        val poolBalance = balance.await() ?: read.getOrNull()?.poolBalance // el mismo saldo, en la ficha del territorio
+        val merchantCount = merchants.await()?.merchants?.size
+        val proposals = active.await()
+        val shares = vaultShares.await()
+        val value = vaultValue.await()
+        val executions = log.await()
+        val executed = executions.orEmpty().map { it.proposalId }.toSet()
+        val now = nowSec()
+        val links = knownLinks()
+        val rows = executions.orEmpty().map { execution ->
+            val recent = execution.executedAt >= now - EVENT_RETENTION_SEC
+            DashboardExecution(execution, links[execution.proposalId] ?: if (recent) ExecutionLink.Searching else ExecutionLink.Historical)
+        }
+        _state.update { state ->
+            state.copy(
+                loading = false,
+                error = (read as? RaizResult.Error)?.code?.toUiText(),
+                territory = read.getOrNull() ?: state.territory,
+                poolBalance = poolBalance,
+                merchantCount = merchantCount,
+                proposals = proposals.orEmpty(),
+                proposalsLoadFailed = proposals == null,
+                // Las encontradas antes siguen a la vista mientras se vuelve a buscar.
+                approved = state.approved.filter { it.id !in executed },
+                settled = state.settled.map { if (it.proposal.id in executed) it.proposal.settledAs(ProposalStatus.EXECUTED, it.approvedSection) else it },
+                executions = rows,
+                executionsLoadFailed = executions == null,
+                vaultShares = shares,
+                vaultValue = value,
+                nowSec = now,
+            )
+        }
+        if (rows.any { it.link == ExecutionLink.Searching }) launch { linkExecutions(id) }
+        launch { findApproved(id, executed) }
+    }
+
+    /** Las transacciones ya conocidas, por propuesta. Lo que guardó este teléfono va antes que el archivo de la app. */
+    private fun knownLinks(): Map<Long, ExecutionLink> {
+        val treasuryId = treasuryId()
+        return hashes.archive(treasuryId).mapValues { ExecutionLink.Known(it.value, fromArchive = true) } +
+            hashes.all(treasuryId).mapValues { ExecutionLink.Known(it.value) }
+    }
+
+    /** Enlaza las ejecuciones recientes a la transacción de su evento `execution_v2`. */
+    private suspend fun linkExecutions(territoryId: String) {
+        val sweep = withTimeoutOrNull(EVENTS_TIMEOUT_MS) { treasury.executionEvents(territoryId).getOrNull() }
+        val found = sweep?.events.orEmpty().associate { it.value.proposalId to it.txHash }
+        // Cuando el evento salga del RPC, el enlace saldrá de aquí.
+        found.forEach { (proposalId, txHash) -> hashes.save(treasuryId(), proposalId, txHash) }
+        val missing = if (sweep?.complete == true) ExecutionLink.Historical else ExecutionLink.Unavailable
+        _state.update { state ->
+            state.copy(
+                executions = state.executions.map { row ->
+                    if (row.link != ExecutionLink.Searching) row
+                    else row.copy(link = found[row.execution.proposalId]?.let { ExecutionLink.Known(it) } ?: missing)
+                },
+            )
+        }
+    }
+
+    /**
+     * Busca las propuestas aprobadas que nadie ejecutó: las que un recuento dejó `Passed` (eventos
+     * `proposal_tallied`) y siguen así en `get_proposal`. Las ya encontradas se vuelven a mirar aunque su
+     * evento ya no esté. No se pregunta por las que el registro da por ejecutadas ([executed]) ni por
+     * las que contó o ejecutó esta sesión.
+     */
+    private suspend fun findApproved(territoryId: String, executed: Set<Long>) {
+        val known = executed + _state.value.settled.map { it.proposal.id }
+        // Se parte de las ya encontradas: solo salen si la red dice que ya no están aprobadas.
+        val approved = _state.value.approved.associateBy { it.id }.toMutableMap()
+        val complete = withTimeoutOrNull(EVENTS_TIMEOUT_MS) {
+            val sweep = governance.talliedProposals(territoryId).getOrNull() ?: return@withTimeoutOrNull false
+            val passed = sweep.events.filter { it.value.status == ProposalStatus.PASSED }.map { it.value.proposalId }
+            var readAll = true
+            for (id in (passed + approved.keys).distinct() - known) {
+                when (val read = governance.getProposal(id)) {
+                    is RaizResult.Success -> if (read.data.status == ProposalStatus.PASSED) approved[id] = read.data else approved -= id
+                    is RaizResult.Error -> readAll = false
+                }
+            }
+            sweep.complete && readAll
+        }
+        if (complete == null) Log.w(TAG, "panel: la búsqueda de propuestas aprobadas no terminó en ${EVENTS_TIMEOUT_MS / 1_000} s")
         _state.update {
             it.copy(
-                selectedBarrioId = barrioId,
-                loading = true,
-                error = null,
-                barrio = null,
-                executions = emptyList(),
-                executionsLoadFailed = false,
-                executionEventsLoading = false,
-                executionEventsOk = true,
-                proposals = emptyList(),
-                merchantCount = 0,
-                vaultSharesStroops = 0L,
-                proposalAction = it.proposalAction.keepLive(),
+                approved = approved.values.toList(),
+                approvedSearch = if (complete == true) ApprovedSearch.COMPLETE else ApprovedSearch.INCOMPLETE,
             )
         }
-        loadFor(barrioId)
     }
 
-    fun refresh() {
-        _state.update { it.copy(proposalAction = it.proposalAction.keepLive()) }
-        loadFor(_state.value.selectedBarrioId)
-    }
+    /** El Treasury del despliegue: los hashes se guardan por contrato, porque cada despliegue vuelve a numerar. */
+    private fun treasuryId(): String = _state.value.contracts?.treasury?.id.orEmpty()
 
-    /** Conserva acciones en curso y ejecuciones confirmadas (llevan el hash real). */
-    private fun Map<Long, ProposalActionState>.keepLive(): Map<Long, ProposalActionState> =
-        filterValues { v ->
-            v is ProposalActionState.Submitting || (v is ProposalActionState.Ok && v.txHash != null)
-        }
-
-    private fun setAction(proposalId: Long, action: ProposalActionState) {
-        _state.update { it.copy(proposalAction = it.proposalAction + (proposalId to action)) }
-    }
-
-    /**
-     * Sin firmante: con una wallet passkey, [passkey] (aún no firma esta acción); si no, [noWallet].
-     * Cada acción tiene sus dos textos completos.
-     */
-    private fun noSignerText(@StringRes passkey: Int, @StringRes noWallet: Int): UiText =
-        UiText.Resource(if (walletManager.isPasskeyWallet()) passkey else noWallet)
-
-    /** Cierra la votación llamando tally on-chain. */
-    fun closeVoting(proposalId: Long) {
-        viewModelScope.launch {
-            setAction(proposalId, ProposalActionState.Submitting)
-            val signer = walletManager.currentKeyPair()
-            if (signer == null) {
-                val text = noSignerText(
-                    passkey = R.string.dashboard_proposal_close_error_passkey,
-                    noWallet = R.string.dashboard_proposal_close_error_no_wallet,
-                )
-                setAction(proposalId, ProposalActionState.Failed(text))
-                return@launch
-            }
-            when (val r = sorobanClient.tally(signer, proposalId)) {
-                is RaizResult.Success -> {
-                    Log.i(TAG, "Tally propuesta $proposalId → ${r.data}")
-                    setAction(proposalId, ProposalActionState.Ok())
-                    loadFor(_state.value.selectedBarrioId)
-                }
-                // El texto de su código (strings_errors.xml); el mensaje técnico, al registro.
-                is RaizResult.Error -> {
-                    Log.w(TAG, "Tally propuesta $proposalId falló: ${r.code} — ${r.message}")
-                    setAction(proposalId, ProposalActionState.Failed(r.code.toUiText()))
-                }
-            }
-        }
-    }
-
-    /**
-     * Ejecuta una propuesta via Treasury — trustless. Vale para propuestas Passed y
-     * para las Active ya cerradas: el Treasury hace el `tally` dentro de la misma tx.
-     *
-     * Camino feliz de D2: el hash real se conoce al firmar/enviar; se muestra en la
-     * card (que se conserva en `recentlyExecuted` aunque la propuesta deje de ser
-     * Active) y se persiste en [ExecutionHashStore] para que la fila de "Ejecuciones"
-     * siga enlazando a Stellar Expert cuando el evento salga de la ventana del RPC.
-     */
-    fun executeProposal(proposalId: Long) {
-        viewModelScope.launch {
-            setAction(proposalId, ProposalActionState.Submitting)
-            val signer = walletManager.currentKeyPair()
-            if (signer == null) {
-                val text = noSignerText(
-                    passkey = R.string.dashboard_proposal_execute_error_passkey,
-                    noWallet = R.string.dashboard_proposal_execute_error_no_wallet,
-                )
-                setAction(proposalId, ProposalActionState.Failed(text))
-                return@launch
-            }
-            val proposal = _state.value.proposals.firstOrNull { it.id == proposalId }
-            when (val r = sorobanClient.executeProposal(signer, proposalId)) {
-                is RaizResult.Success -> {
-                    val txHash = r.data
-                    Log.i(TAG, "Propuesta $proposalId ejecutada on-chain → tx $txHash")
-                    executionHashStore.save(_state.value.contractTreasury, proposalId, txHash)
-                    _state.update {
-                        it.copy(
-                            proposalAction = it.proposalAction + (proposalId to ProposalActionState.Ok(txHash)),
-                            recentlyExecuted = if (proposal == null) it.recentlyExecuted else {
-                                it.recentlyExecuted.filter { p -> p.id != proposalId } +
-                                    proposal.copy(status = ProposalStatus.EXECUTED)
-                            },
-                        )
-                    }
-                    loadFor(_state.value.selectedBarrioId)
-                }
-                // El texto de su código (strings_errors.xml): QUORUM_NOT_REACHED, que trae el
-                // ProposalNotPassed del Treasury, ya tiene el suyo. El mensaje técnico, al registro.
-                is RaizResult.Error -> {
-                    Log.w(TAG, "Ejecutar propuesta $proposalId falló: ${r.code} — ${r.message}")
-                    setAction(proposalId, ProposalActionState.Failed(r.code.toUiText()))
-                    // La tx pudo confirmarse aunque el sondeo fallara: recargar reconcilia
-                    // (la propuesta desaparece de activas y su evento aparece en Ejecuciones).
-                    loadFor(_state.value.selectedBarrioId)
-                }
-            }
-        }
-    }
-
-    private fun loadFor(barrioId: String) {
-        // Token de generación: si el usuario cambia de barrio o refresca mientras
-        // esta carga está en vuelo, su resultado se descarta entero. No depende de la
-        // cancelación (varias lecturas de SorobanClient se tragan CancellationException).
-        val gen = ++loadGen
-        loadJob?.cancel()
-        loadJob = viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null) }
-
-            val barrioResult = sorobanClient.getBarrio(barrioId)
-            val executionsResult = sorobanClient.getExecutionLog(barrioId)
-            val merchantsResult = sorobanClient.listMerchants(barrioId)
-            val proposalsResult = sorobanClient.listActiveProposals(barrioId)
-            val vaultSharesResult = sorobanClient.getVaultShares(barrioId)
-            if (gen != loadGen) return@launch
-
-            val barrio = (barrioResult as? RaizResult.Success)?.data
-            val rawExecutions = (executionsResult as? RaizResult.Success)?.data.orEmpty()
-            val merchants = (merchantsResult as? RaizResult.Success)?.data.orEmpty()
-            val proposals = (proposalsResult as? RaizResult.Success)?.data.orEmpty()
-            val vaultShares = (vaultSharesResult as? RaizResult.Success)?.data ?: 0L
-
-            // En pantalla, el texto del código del primer error; el mensaje técnico, al registro.
-            val barrioError = barrioResult as? RaizResult.Error
-            if (barrioError != null) {
-                Log.w(TAG, "Dashboard $barrioId: getBarrio falló: ${barrioError.code} — ${barrioError.message}")
-            }
-            val executionsError = executionsResult as? RaizResult.Error
-            if (executionsError != null) {
-                Log.w(TAG, "Dashboard $barrioId: get_execution_log falló: ${executionsError.code} — ${executionsError.message}")
-            }
-            val firstError = barrioError ?: executionsError
-
-            // ── Fase 1: publicar ya lo leído, con los hashes que hay en caché ──
-            val treasuryId = _state.value.contractTreasury
-            val cached = executionHashStore.all(treasuryId)
-            // Respaldo versionado para ejecuciones cuyo evento ya caducó en el RPC.
-            val archive = executionHashStore.archive(treasuryId)
-            val nowSec = System.currentTimeMillis() / 1000L
-            // Solo pueden tener evento en el RPC las ejecuciones sin hash conocido y
-            // dentro de la retención (~7 días; 8 de margen por desfase de reloj).
-            val pending = rawExecutions.filter {
-                it.proposalId !in cached && it.proposalId !in archive &&
-                    it.executedAt >= nowSec - EVENT_RETENTION_SEC
-            }
-            Log.i(
-                TAG,
-                "Dashboard $barrioId: pool=${barrio?.poolBalanceUsdc} executions=${rawExecutions.size} " +
-                    "(en caché=${rawExecutions.count { it.proposalId in cached }}, por buscar=${pending.size}) " +
-                    "proposals=${proposals.size}",
-            )
-            _state.update {
-                if (gen != loadGen) it else it.copy(
-                    loading = false,
-                    error = if (barrio == null) firstError?.code?.toUiText() else null,
-                    barrio = barrio,
-                    executions = rawExecutions.map { e ->
-                        val local = cached[e.proposalId]
-                        e.copy(
-                            realTxHash = local ?: archive[e.proposalId],
-                            realTxHashFromArchive = local == null && archive[e.proposalId] != null,
-                        )
-                    },
-                    executionsLoadFailed = executionsError != null,
-                    executionEventsLoading = pending.isNotEmpty(),
-                    executionEventsOk = true,
-                    merchantCount = merchants.size,
-                    proposals = proposals,
-                    vaultSharesStroops = vaultShares,
-                )
-            }
-            if (pending.isEmpty()) return@launch
-
-            // ── Fase 2: correlación D2 por proposal_id con los eventos del RPC ──
-            val ev = withTimeoutOrNull(EVENTS_TIMEOUT_MS) {
-                sorobanClient.executionEvents(barrioId, sinceEpochSec = pending.minOf { it.executedAt })
-            }
-            if (gen != loadGen) return@launch
-            val fromEvents = (ev as? RaizResult.Success)?.data
-                ?.associate { it.proposalId to it.txHash }
-                .orEmpty()
-            if (ev !is RaizResult.Success) {
-                Log.w(TAG, "Dashboard $barrioId: eventos execution no disponibles: ${(ev as? RaizResult.Error)?.message ?: "timeout"}")
-            }
-            // Guardar también lo que viene del RPC: pasada la ventana seguirá enlazando.
-            fromEvents.forEach { (id, hash) -> executionHashStore.save(treasuryId, id, hash) }
-            _state.update {
-                if (gen != loadGen) it else it.copy(
-                    executions = it.executions.map { e ->
-                        val live = fromEvents[e.proposalId]
-                        if (live == null) e else e.copy(realTxHash = live, realTxHashFromArchive = false)
-                    },
-                    executionEventsLoading = false,
-                    executionEventsOk = ev is RaizResult.Success,
-                )
-            }
-        }
-    }
+    /** Otro territorio: de lo leído del anterior no queda nada a la vista. */
+    private fun DashboardUiState.forTerritory(id: String?) = DashboardUiState(
+        territories = territories,
+        selectedTerritoryId = id,
+        settled = settled,
+        proposalAction = proposalAction.known(),
+        contracts = contracts,
+    )
 
     private companion object {
         const val TAG = "RAIZ"
 
-        /** Retención de eventos del RPC (~7 días) con un día de margen. */
-        const val EVENT_RETENTION_SEC = 8L * 24 * 3600
+        /** Lo que guarda el RPC (unos 7 días), con un día de margen. */
+        const val EVENT_RETENTION_SEC = 8L * 24 * 3_600
 
-        /** Tope del barrido de eventos: el resto del dashboard ya está publicado. */
+        /** Tope de cada búsqueda de eventos: el resto del panel ya está a la vista. */
         const val EVENTS_TIMEOUT_MS = 90_000L
     }
 }

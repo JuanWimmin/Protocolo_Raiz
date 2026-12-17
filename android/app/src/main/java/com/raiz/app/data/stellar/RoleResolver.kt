@@ -1,29 +1,33 @@
 package com.raiz.app.data.stellar
 
 import android.util.Log
+import com.raiz.app.data.chain.GovernanceClient
+import com.raiz.app.data.chain.PoolClient
+import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.RoleContext
 import com.raiz.app.data.model.UserRole
+import com.raiz.app.data.wallet.SignerWallet
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Detecta el rol del usuario consultando on-chain:
+ * Detecta el rol de una wallet consultando los contratos de v2 (C6):
  *
- *   1. ¿Tiene ResidentToken en Governance? → RESIDENT (priorizado)
- *   2. ¿Su address aparece en alguno de los barrios via list_merchants? → MERCHANT
- *   3. Si nada → TOURIST
+ *   1. ¿Tiene su credencial en Governance (`get_credential`)? → RESIDENT (priorizado). Si la red no la
+ *      muestra, vale el canje hecho en este teléfono hace una hora o menos
+ *      ([SignerWallet.redeemedTerritory]); en cuanto se ve, manda la de la red.
+ *   2. ¿El Pool la tiene registrada (`get_merchant`)? → MERCHANT, sin recorrer los territorios.
+ *   3. Si nada → TOURIST, un pagador.
  *
- * Para el demo del hackathon usamos los 3 barrios del seed
- * (Centro Histórico, Barrio Norte, Costa Vieja). En producción esto
- * cambiaría a un índice global de barrios o solo el barrio activo.
- *
- * El resolver es idempotente; cachea el resultado entre llamadas para el
- * mismo address para evitar re-consultas innecesarias.
+ * Lo que contestó la red se guarda en memoria para no volver a preguntar por la misma wallet. No se
+ * guarda lo que puede cambiar solo: el canje, que caduca, ni un "pagador" que salió de no poder leer.
  */
 @Singleton
 class RoleResolver @Inject constructor(
-    private val sorobanClient: SorobanClient,
+    private val governance: GovernanceClient,
+    private val pool: PoolClient,
+    private val wallet: SignerWallet,
 ) {
     private val cache = mutableMapOf<String, RoleContext>()
 
@@ -31,57 +35,23 @@ class RoleResolver @Inject constructor(
         cache[address]?.let { return it }
 
         // 1. ¿Es residente?
-        when (val r = sorobanClient.getResident(address)) {
-            is RaizResult.Success -> {
-                val ctx = RoleContext(
-                    role = UserRole.RESIDENT,
-                    barrioId = r.data.barrioId,
-                    barrioName = barrioNameFor(r.data.barrioId),
-                )
-                Log.i(TAG, "Rol detectado: RESIDENT @ ${ctx.barrioName}")
-                cache[address] = ctx
-                return ctx
-            }
-            is RaizResult.Error -> {
-                // NOT_FOUND es lo esperado para no-residentes. Otros errores
-                // los tratamos como "no determinable" pero seguimos con
-                // detección merchant para no bloquear.
-            }
+        val notResident = when (val read = governance.getCredential(address)) {
+            is RaizResult.Success -> return remember(address, inTerritory(UserRole.RESIDENT, read.data.territoryId))
+            is RaizResult.Error -> read.code == RaizErrorCode.NOT_A_RESIDENT
+        }
+        wallet.redeemedTerritory(address)?.let { return inTerritory(UserRole.RESIDENT, it.lowercase()) }
+
+        // 2. ¿Es comerciante?
+        val notMerchant = when (val read = pool.getMerchant(address)) {
+            is RaizResult.Success -> return remember(address, inTerritory(UserRole.MERCHANT, read.data.territoryId))
+            is RaizResult.Error -> read.code == RaizErrorCode.MERCHANT_NOT_FOUND
         }
 
-        // 2. ¿Es comerciante? Itera los barrios ON-CHAIN (list_barrios). Si el
-        //    contrato aún no expone list_barrios (deploy previo) o lo devuelve
-        //    vacío, cae al fallback de los barrios del seed.
-        val barrioIds = when (val lb = sorobanClient.listBarrios()) {
-            is RaizResult.Success -> lb.data.ifEmpty { DEMO_BARRIOS.keys.toList() }
-            is RaizResult.Error -> DEMO_BARRIOS.keys.toList()
-        }
-        for (barrioId in barrioIds) {
-            when (val r = sorobanClient.listMerchants(barrioId)) {
-                is RaizResult.Success -> {
-                    val isMerchant = r.data.any { it.address == address }
-                    if (isMerchant) {
-                        val barrioName = barrioNameFor(barrioId)
-                        val ctx = RoleContext(
-                            role = UserRole.MERCHANT,
-                            barrioId = barrioId,
-                            barrioName = barrioName,
-                        )
-                        Log.i(TAG, "Rol detectado: MERCHANT @ $barrioName")
-                        cache[address] = ctx
-                        return ctx
-                    }
-                }
-                is RaizResult.Error ->
-                    Log.w(TAG, "listMerchants(${barrioNameFor(barrioId)}) falló: ${r.message}")
-            }
-        }
-
-        // 3. Default
-        val ctx = RoleContext(role = UserRole.TOURIST)
-        Log.i(TAG, "Rol detectado: TOURIST")
-        cache[address] = ctx
-        return ctx
+        // 3. Por defecto. Solo se recuerda si la red contestó que no es ninguna de las dos.
+        val payer = RoleContext(role = UserRole.TOURIST)
+        if (notResident && notMerchant) return remember(address, payer)
+        Log.w(TAG, "Rol sin confirmar: alguna lectura falló; entra como TOURIST y se volverá a preguntar")
+        return payer
     }
 
     /** Forzar invalidación de cache (p.ej. tras logout o swap de wallet). */
@@ -89,16 +59,19 @@ class RoleResolver @Inject constructor(
         cache.clear()
     }
 
-    private fun barrioNameFor(barrioId: String): String =
-        DEMO_BARRIOS[barrioId] ?: barrioId.take(8) + "…"
+    private fun remember(address: String, context: RoleContext): RoleContext {
+        Log.i(TAG, "Rol detectado: ${context.role}")
+        cache[address] = context
+        return context
+    }
+
+    /** El rol en su territorio, con el nombre que trae la cadena o, sin él, el principio del identificador. */
+    private suspend fun inTerritory(role: UserRole, territoryId: String): RoleContext {
+        val name = pool.getTerritory(territoryId).getOrNull()?.name?.ifBlank { null }
+        return RoleContext(role, barrioId = territoryId, barrioName = name ?: (territoryId.take(8) + "…"))
+    }
 
     private companion object {
         const val TAG = "RAIZ"
-        // Mapa hex → nombre legible. Los 3 barrios del seed.
-        val DEMO_BARRIOS: LinkedHashMap<String, String> = linkedMapOf(
-            "ce47120000000000000000000000000000000000000000000000000000000001" to "Centro Histórico",
-            "bba17e0000000000000000000000000000000000000000000000000000000002" to "Barrio Norte",
-            "c057a9000000000000000000000000000000000000000000000000000000000a" to "Costa Vieja",
-        )
     }
 }
