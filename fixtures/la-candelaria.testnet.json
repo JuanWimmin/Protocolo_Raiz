@@ -1,7 +1,7 @@
 {
   "schema": "raiz-territory-fixture/1",
   "network": "testnet",
-  "notice": "Datos sintéticos para la demo en testnet: ni nombres reales ni direcciones postales. Los comercios son de muestra. Sus direcciones G… salen de pares de llaves generados en memoria y descartados, así que nadie tiene su clave secreta: se ven en el mapa y en la cadena, pero ninguno puede crear la trustline ni cobrar. Un pago de prueba se le hace a un comercio que su dueño registró desde la app.",
+  "notice": "Datos sintéticos para la demo en testnet: ni nombres reales ni direcciones postales. Los comercios son de muestra. Sus cuentas pueden cobrar el USDC de prueba del despliegue, así que sirven para probar un pago desde el mapa de la app. Nadie puede mover lo que reciben: se crearon con claves descartadas, y en la cadena se ve que esas claves ya no tienen peso.",
   "territory": {
     "slug": "la-candelaria",
     "id": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8",
@@ -18,14 +18,14 @@
     ]
   },
   "merchants": [
-    { "address": "GDKAH5RN7246G36H4W4N2AKGA34GGSXDIM4LNJ4N42EJDK2WNWMCM3SK", "name": "Café de muestra Uno", "category": "cafe", "latE3": 4598, "lngE3": -74074 },
-    { "address": "GD6D5PP4SOOR3KXPJJVMV3SMCSQ75KE244NB6H3OCKAZ3LK3TK2X2RBH", "name": "Restaurante de muestra Dos", "category": "restaurante", "latE3": 4597, "lngE3": -74070 },
-    { "address": "GCP24EPWUZTVKHFIAHWK6WYPEUDH6JLWVBUZGTYGI5ANDV37QKYD6MGM", "name": "Artesanías de muestra Tres", "category": "artesania", "latE3": 4596, "lngE3": -74068 },
-    { "address": "GAADKZJAVRTVT6HV2CMMS6ZTLVJIFABSQMXQILK3XC36H777XX5YCBM3", "name": "Tienda de muestra Cuatro", "category": "tienda", "latE3": 4599, "lngE3": -74076 },
-    { "address": "GBYDZPAGJV7PHFVTBZILS4KQAA533FWPNNQBSCBWJJEL7TJCEEJV5TX3", "name": "Centro cultural de muestra Cinco", "category": "cultura", "latE3": 4597, "lngE3": -74073 },
-    { "address": "GAKVMRVJASB4LDSRDCP2XEZJPLJB4HUI7JY5QJC6NCXKUR6IPT3MNARR", "name": "Hostal de muestra Seis", "category": "hospedaje", "latE3": 4595, "lngE3": -74071 },
-    { "address": "GAKEWCHZUQOLTH25R766FPCGXIYJ7INCSINOZTYDO4PMK6MMJ2JMH4WN", "name": "Café de muestra Siete", "category": "cafe", "latE3": 4600, "lngE3": -74072 },
-    { "address": "GDKNQ3XP7TBF2W56BC6RERICD7XRZC7DX3W24GT3EJ4TGJX6VPPZCM4C", "name": "Taller de muestra Ocho", "category": "artesania", "latE3": 4593, "lngE3": -74070 },
-    { "address": "GD23Q6LQQZTRV3NYEL4I5ZZUVZN6YU2EDWGUFCQUWIXEHT5T3UFCHDM4", "name": "Librería de muestra Nueve", "category": "tienda", "latE3": 4594, "lngE3": -74075 }
+    { "address": "GB4GD6OUXEO753CZBLVZWL3T36YES5ZITGNUCN4J5Z5IAN54WKE4VUTM", "name": "Café de muestra Uno", "category": "cafe", "latE3": 4598, "lngE3": -74074 },
+    { "address": "GAERQFHEZ2LXZHP547457OWTFNHI7E7U6MZIDQ3424WSTNN6PMTMYEMF", "name": "Restaurante de muestra Dos", "category": "restaurante", "latE3": 4597, "lngE3": -74070 },
+    { "address": "GB3RUQ2O7QY6WZGCHJ6QM3IXENMD3M6UABIQE44QANJLKOOIFCX636V6", "name": "Artesanías de muestra Tres", "category": "artesania", "latE3": 4596, "lngE3": -74068 },
+    { "address": "GC4LPBCEDDFPBQ6B5RJTWZDXASNGQNML7FGL4ULINQK5FKXMZ762T34P", "name": "Tienda de muestra Cuatro", "category": "tienda", "latE3": 4599, "lngE3": -74076 },
+    { "address": "GDVXOT7ZVRGLCV76THYX5QGLREHQFJ7JTZDPHY77D7PC5ZC6VCFF23JM", "name": "Centro cultural de muestra Cinco", "category": "cultura", "latE3": 4597, "lngE3": -74073 },
+    { "address": "GCCXQ5FAEGEFVWES5MBS7WP4JC55FWUWM7E6WQTMSKBNSOEQHMCKP3J7", "name": "Hostal de muestra Seis", "category": "hospedaje", "latE3": 4595, "lngE3": -74071 },
+    { "address": "GA22DX3NE64XX4CFYL6MDGQZJHZOYNSLFZRHDQEF33R7XGCKB7KYVJMY", "name": "Café de muestra Siete", "category": "cafe", "latE3": 4600, "lngE3": -74072 },
+    { "address": "GDKVUUD3WAQ4VRELUTRUT2GG5KBBXUVXXN7XHNES5J7CTSIWIBQK5BMH", "name": "Taller de muestra Ocho", "category": "artesania", "latE3": 4593, "lngE3": -74070 },
+    { "address": "GCRK5UXOPCW5Y3KD4N4UK3UXZXOERTMIYV3PEFUMIKJ4FVJ5HPFYBWK3", "name": "Librería de muestra Nueve", "category": "tienda", "latE3": 4594, "lngE3": -74075 }
   ]
 }

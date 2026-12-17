@@ -10,6 +10,7 @@
   },
   "scripts": {
     "seed": "node src/cli.ts",
+    "sample-accounts": "node src/sample-accounts.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
