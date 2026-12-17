@@ -1,0 +1,51 @@
+# Comprueba la documentación (plan del SOW 2, 10.3; E4, K1). No usa secretos ni la red.
+#
+#   docs   scripts/check_docs.py sobre docs/ y los README de tools/: los enlaces internos llevan a un
+#          archivo y a un ancla que existen, y los comandos citados existen en el repo. Los documentos
+#          históricos y los comandos del relayer quedan fuera; qué se comprueba y cómo se marca está
+#          en la cabecera del script.
+#
+# En un pull request corre si cambia algo que los documentos citan por su nombre: ellos mismos, los
+# README, los scripts, tools/ o los workflows. Un PR que solo mueve un archivo de android/ o de
+# contracts/ no lo lanza, y puede romper un enlace: por eso en main corre siempre. Con ese filtro,
+# "docs" no sirve como check requerido: un PR que no toque esas rutas lo esperaría para siempre.
+name: docs
+
+on:
+  pull_request:
+    paths:
+      - "docs/**"
+      - "**/README*.md"
+      - "EVIDENCE*.md"
+      - "CONTRIBUTING.md"
+      - "scripts/**"
+      - "contracts/scripts/**"
+      - "tools/**"
+      - ".github/workflows/**"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  docs:
+    name: enlaces y comandos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Autoprueba (detecta cada tipo de fallo)
+        run: python3 -I scripts/check_docs.py --self-test
+
+      - name: Enlaces y comandos de la documentación
+        run: python3 -I scripts/check_docs.py --summary "${GITHUB_STEP_SUMMARY}"

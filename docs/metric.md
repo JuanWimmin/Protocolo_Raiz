@@ -30,9 +30,10 @@ Un valor parcial no se publica como completo:
 
 ## Cómo se recalcula
 
-Desde `tools/metric` (Node 24, `npm ci` la primera vez):
+Con Node 24 y, la primera vez, `npm ci`:
 
 ```sh
+cd tools/metric
 node src/cli.ts collect --rpc-url https://soroban-testnet.stellar.org \
   --deployments ../../deployments.json --from-ledger A --to-ledger B \
   --out ../../evidence/e3/metric/
@@ -67,7 +68,7 @@ La landing (`landing/index.html`, "El aporte, medido") lee `GET /v1/metrics/cont
 
 ### Qué queda archivado
 
-```
+```text
 evidence/e3/metric/
   metric.json       el resultado
   pages/0001.json   cada página de getEvents: { request, response }, con la

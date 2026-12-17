@@ -1,0 +1,177 @@
+# Arquitectura de RAÍZ v2
+
+**Solo testnet, sin auditoría de seguridad, no apto para dinero real.**
+
+RAÍZ cobra pagos a comercios en la red de pruebas de Stellar. Quien paga puede añadir un aporte del 2 %, que va al fondo del territorio del comercio. Los residentes de ese territorio que tienen una credencial proponen en qué gastar el fondo y votan. Un contrato paga las propuestas aprobadas.
+
+Este documento dice qué piezas hay, quién firma cada cosa, dónde queda cada dato y cómo funcionan los flujos principales de v2. La v1 está descrita en [ARQUITECTURA_TECNICA.md](ARQUITECTURA_TECNICA.md).
+
+Las direcciones de los contratos están en [`deployments.json`](../deployments.json) y no se copian aquí. El archivo de v2 lleva el campo `schema` con el valor `raiz-deployments/2`. Si no lo lleva, todavía es el de v1.
+
+## Las piezas
+
+```mermaid
+flowchart TB
+    subgraph telefono["Teléfono de la persona"]
+        app["App Android<br/>guarda y usa la wallet"]
+    end
+
+    subgraph servidor["Servidor de quien opera"]
+        relayer["raiz-relayer<br/>firma por la cuenta del operador"]
+    end
+
+    subgraph ajenos["Servicios que RAÍZ no controla"]
+        rpc["RPC de Soroban"]
+        horizon["Horizon"]
+        passkeys["Relayer e indexador<br/>de wallets passkey"]
+        anchor["Anchor de prueba<br/>testanchor.stellar.org"]
+    end
+
+    subgraph red["Stellar testnet"]
+        pool["Pool"]
+        treasury["Treasury"]
+        governance["Governance"]
+        rewards["Rewards"]
+        adapter["yield_adapter"]
+        asset["Contrato del activo<br/>USDC de Blend"]
+        blend["Pool de Blend v2"]
+    end
+
+    app -->|"registro de comercio y canje de invitación"| relayer
+    app -->|"lecturas simuladas y transacciones firmadas"| rpc
+    app -->|"operaciones de wallets passkey"| passkeys
+    app -->|"cuentas clásicas y conversión del depósito"| horizon
+    app -->|"SEP-1, SEP-10 y SEP-24"| anchor
+    relayer -->|"transacciones firmadas y eventos"| rpc
+    relayer -->|"firmantes y transacciones pasadas"| horizon
+    rpc --> red
+    horizon --> red
+    passkeys --> red
+    anchor -->|"paga el USDC del anchor"| red
+    pool -->|"accrue_points"| rewards
+    pool -->|"deposit y withdraw"| adapter
+    pool -->|"transfer"| asset
+    adapter -->|"submit y claim"| blend
+    treasury -->|"tally y mark_executed"| governance
+    treasury -->|"redeem_from_vault y withdraw_to"| pool
+```
+
+| Pieza | Qué hace | Dónde está |
+|---|---|---|
+| App Android | Paga, registra comercios, canjea invitaciones, propone, vota, ejecuta propuestas, canjea premios y deposita con el anchor. Guarda la wallet de la persona | [`android/`](../android) |
+| `raiz-relayer` | Firma las operaciones de la cuenta del operador. También publica un índice de eventos y la métrica del aporte | [Su repositorio](https://github.com/JuanWimmin/raiz-relayer) |
+| Pool | Cobra los pagos y guarda el fondo de cada territorio y el registro de territorios y comercios | [`contracts/pool`](../contracts/pool/src/lib.rs) |
+| Governance | Emite y revoca credenciales, y lleva las propuestas, los votos y el recuento | [`contracts/governance`](../contracts/governance/src/lib.rs) |
+| Treasury | Comprueba que una propuesta está aprobada y la paga del fondo | [`contracts/treasury`](../contracts/treasury/src/lib.rs) |
+| Rewards | Da puntos por los aportes y lleva los premios y sus canjes | [`contracts/rewards`](../contracts/rewards/src/lib.rs) |
+| `yield_adapter` | Deposita en Blend la parte del fondo que el operador invierte, y lleva la cuenta de cada territorio | [`contracts/yield_adapter`](../contracts/yield_adapter/src/lib.rs) |
+| RPC de Soroban y Horizon | Las dos puertas a la red. Por el RPC pasan los contratos y sus eventos; por Horizon, las cuentas clásicas y la conversión del depósito | Los de la Stellar Development Foundation para testnet |
+| Relayer e indexador de wallets passkey | Envían y pagan las transacciones de una wallet passkey, y la encuentran al volver a entrar con la misma passkey | Servicios públicos; sus direcciones, en [`PasskeyWalletManager.kt`](../android/app/src/main/java/com/raiz/app/data/stellar/PasskeyWalletManager.kt) |
+| Anchor de prueba | Entrega USDC de prueba a cambio de un depósito simulado | [Qué hace y qué no](sep10-sep24-limits.md) |
+| Mapbox | Da el mapa y la búsqueda de direcciones. Ve la zona que se mira y el texto que se busca | [Cómo se configura](raiz_mapbox_setup.md) |
+| Landing | Página estática. Su panel pide al relayer cuántos pagos llevan aporte | [`landing/`](../landing), [metric.md](metric.md) |
+
+Los contratos se llaman entre sí por las direcciones que recibieron al desplegarse, y ninguna función las cambia. La tabla de llamadas está en [contracts/README.md](contracts/README.md#cómo-se-relacionan).
+
+La app lee los contratos v2 de su copia del archivo de despliegue, `android/app/src/main/assets/deployments.v2.json`, que escribe el mismo workflow que despliega. Sin esa copia, ninguna operación de v2 llega a la red.
+
+## Quién firma qué
+
+Una firma autoriza una transacción en la red. La única excepción de esta tabla son las llaves del operador, que firman peticiones al relayer.
+
+| Quién | Qué firma | Dónde está su clave |
+|---|---|---|
+| Quien paga | `Pool.pay_merchant`, su pago. `Rewards.redeem`, el canje de sus puntos por un premio | En su teléfono |
+| Quien reside | `Governance.create_proposal` y `Governance.vote`. Necesita una credencial del territorio | En su teléfono |
+| El comercio | Nada para cobrar. `Pool.deregister_merchant`, si quiere darse de baja por sí mismo: el contrato lo admite, pero la app no lo ofrece | En su teléfono |
+| El artesano de un premio | `Rewards.claim_redemption`, para marcar un canje como entregado. La app no lo ofrece | En su wallet |
+| La cuenta del operador | El alta de territorios, comercios y premios; la baja de comercios; las credenciales de los territorios sin admin propio; y los movimientos del fondo entre el Pool y el adaptador | En el servidor del relayer |
+| El admin de un territorio | Las credenciales de su territorio, en lugar del operador. Es un rol opcional, que nombra el admin | La decide quien tenga ese rol |
+| El admin | `upgrade` en los cinco contratos, `set_operator`, `set_territory_admin`, `set_cushion_bps` y `claim_blnd` | En frío: nunca en CI ni en el relayer |
+| Una llave del operador | Peticiones HTTP al relayer, nunca transacciones. Cada llave sirve para una sola cosa: invitaciones (`invites`), alta de territorios y baja de comercios (`registry`) o revocación de credenciales (`credentials`) | En el equipo de la persona que la usa. El relayer solo tiene la clave pública |
+| Cualquiera | `Governance.tally` y `Treasury.execute_proposal`, que no piden ningún rol | En su wallet |
+
+Tres consecuencias que conviene tener claras:
+
+- Quien tenga la clave del admin puede cambiar el código de los cinco contratos, sin retardo ni segunda firma.
+- Quien emite las credenciales decide quién vota. Donde no hay admin de territorio, es la cuenta del operador.
+- El fondo solo sale por una propuesta aprobada: la cuenta del operador no puede pagar de él. Pero quien controle esa cuenta puede emitir credenciales a direcciones suyas y aprobar con ellas una propuesta. Qué se puede hacer entonces está en [Un relayer comprometido](contracts/roles.md#un-relayer-comprometido).
+
+El detalle, función por función y con sus tests, está en [contracts/roles.md](contracts/roles.md). Las llaves del operador están en [el manual de operación del relayer](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/operations.md#llaves-del-operador-y-sus-propósitos).
+
+### Dos tipos de wallet
+
+- **Frase semilla.** Es una cuenta normal de Stellar, con dirección `G…`. El teléfono firma la transacción y la cuenta paga la comisión de la red.
+- **Passkey.** Es un contrato, con dirección `C…`. La persona autoriza con la passkey del teléfono, y la transacción la envía y la paga un servicio público de terceros. La app nunca firma por esta wallet con otra clave.
+
+Para los contratos son iguales: los dos tipos pagan, proponen y votan. Cambia el depósito con el anchor, como explica [sep10-sep24-limits.md](sep10-sep24-limits.md).
+
+## Dónde queda cada dato
+
+Lo que está en la cadena es público y no se borra. Esta tabla recoge lo que más importa a quien usa RAÍZ; el detalle del relayer está en [su inventario de datos](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/data-inventory.md).
+
+| Dato | En la cadena | En el relayer | En el teléfono |
+|---|---|---|---|
+| Un pago | El comercio, el territorio, el precio y el aporte, en el evento `payment_v2`. Ese evento no dice quién pagó, pero sí lo dicen la transacción y los eventos del contrato del activo | El evento y el hash de la transacción, sin quién pagó | El recibo. Guarda hasta 200 por wallet |
+| Un comercio | Su dirección, su nombre si lo dio, la categoría, la celda del mapa y el hash del consentimiento | Su dirección, el territorio y el hash del consentimiento, en un registro que no se borra. El nombre y la celda, solo en la transacción firmada, que se borra 24 horas después de terminar | Nada. La posición sin redondear tampoco sale hacia el relayer ni hacia la cadena |
+| Una credencial | La dirección del residente, el territorio y la fecha | La invitación con la que se pidió y la dirección que la usó. No se borra | El territorio |
+| Un código de invitación | No llega | Solo su hash | No se guarda |
+| Propuestas y votos | Todo, también qué votó cada dirección | No los guarda | No los guarda |
+| Puntos y canjes de premios | Los puntos de cada pagador y sus canjes, con su dirección | No los guarda | No los guarda |
+| Las claves | No llegan | La de la cuenta del operador, como secreto del servidor | La frase semilla, cifrada con una clave del Android Keystore. De una wallet passkey, solo el identificador de la credencial y la dirección |
+| La IP | No llega | Un seudónimo que cambia cada día. La IP no se guarda | No aplica |
+
+Cerrar la sesión de la app borra del teléfono la wallet, los recibos y el territorio. No borra la cuenta puente que usa una wallet passkey para depositar, porque podría tener dinero en camino. Desinstalar la app borra todo lo que guardó.
+
+## Los flujos que importan
+
+### Pago con aporte
+
+1. La app lee del Pool el comercio y lo enseña con su precio. El aporte viene encendido y se puede apagar.
+2. La app simula `pay_merchant` en el RPC. El aporte y el total que enseña son los que devuelve el contrato: la app no los calcula.
+3. La persona autoriza el pago con su wallet. Lo que firma incluye el comercio, el precio y si hay aporte.
+4. El Pool pasa el precio entero al comercio. Si hay aporte, pasa además el 2 % del precio al fondo, lo suma al territorio del comercio y pide a Rewards los puntos del pagador. No hay comisión de RAÍZ.
+5. El Pool publica `payment_v2`. La app saca de ese evento el recibo y lo guarda en el teléfono.
+
+Con un precio de menos de 50 stroops el aporte se redondea a cero y el pago vale igual. Código: [`PayViewModel.kt`](../android/app/src/main/java/com/raiz/app/ui/pay/PayViewModel.kt), [`PoolClient.kt`](../android/app/src/main/java/com/raiz/app/data/chain/PoolClient.kt) y `pay_merchant` en el [Pool](contracts/reference.md#pool).
+
+### Invitación y credencial
+
+1. Una persona con una llave `invites` genera los códigos en su equipo, para un territorio y con fecha de vencimiento. Al relayer le manda solo los hashes.
+2. Esa persona entrega cada código a un residente, por fuera de RAÍZ. Comprobar que de verdad reside ahí es cosa suya.
+3. El residente escribe el código en la app. La app comprueba que esté bien escrito y lo manda al relayer con la dirección de la wallet.
+4. El relayer comprueba que el código existe y sigue valiendo, y firma `Governance.issue_credential` con la cuenta del operador.
+5. La app lee la credencial en Governance. Desde ese momento la persona puede proponer, y votar lo que se proponga después.
+
+El código es al portador: lo puede usar quien lo tenga, y no prueba quién controla la dirección. Una dirección solo tiene una credencial, en un solo territorio. En un territorio con admin propio el contrato rechaza al relayer, y las credenciales las firma ese admin. Para revocar hace falta una llave `credentials`; los votos ya emitidos siguen contando.
+
+Formato del código: [invite-code.md](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/invite-code.md) del relayer. Código de la app: [`InviteCode.kt`](../android/app/src/main/java/com/raiz/app/data/invite/InviteCode.kt) y [`ui/invite/`](../android/app/src/main/java/com/raiz/app/ui/invite).
+
+### Propuesta, voto y ejecución
+
+1. Un residente crea una propuesta con una descripción, un monto, un destinatario y un plazo de 3 a 14 días. Governance guarda cuántos residentes tenía el territorio en ese momento: ese es el censo de la propuesta.
+2. Los residentes votan una vez por dirección. El voto es público. Una credencial emitida después de la propuesta no vota en ella.
+3. Cuando vence el plazo, cualquiera puede pedir la ejecución al Treasury. Este hace el recuento en Governance: la propuesta pasa si votó al menos el 30 % del censo y hubo más votos a favor que en contra.
+4. Si pasó, el Treasury rescata lo que el territorio tuviera invertido, paga el monto al destinatario, registra la ejecución y publica `execution_v2`. Todo va en una sola transacción.
+5. Si el fondo no alcanza, la ejecución falla y nada cambia. Se puede volver a intentar más adelante.
+
+No hay forma de anular una propuesta. Los casos límite, como los votos en el mismo ledger en que se crea la propuesta, están en [contracts/limits.md](contracts/limits.md#governance).
+
+### Registro y baja de comercio
+
+1. La app enseña el [consentimiento](consent/README.md) y no deja seguir sin aceptarlo.
+2. La persona da la categoría, el territorio, la posición y, si quiere, un nombre. La app redondea la posición a la milésima de grado, una celda de unos 111 m de lado en latitud.
+3. La app manda esos datos al relayer con el hash del consentimiento. La dirección es la de la wallet del teléfono.
+4. El relayer comprueba que ese consentimiento está en su lista y que el territorio existe, y firma `Pool.register_merchant` con la cuenta del operador.
+5. Desde entonces se le puede pagar. El evento `merchant_registered` no lleva el nombre, pero cualquiera lo lee en el Pool.
+
+Para darse de baja, el comercio se lo pide a quien opera el territorio, que usa una llave `registry`. El contrato también acepta la baja firmada por el propio comercio, aunque la app no la ofrece. Un comercio dado de baja no puede cobrar. Lo que ya se publicó en la cadena no se borra.
+
+Código: [`ui/become_merchant/`](../android/app/src/main/java/com/raiz/app/ui/become_merchant) y [`GeoCell.kt`](../android/app/src/main/java/com/raiz/app/data/model/v2/GeoCell.kt). Para montar un territorio entero, con sus comercios y residentes: [onboarding-territorio.md](onboarding-territorio.md).
+
+## Dónde sigue
+
+- [limits.md](limits.md): lo que RAÍZ no garantiza.
+- [contracts/](contracts/README.md): cada función, evento, error y clave de los contratos.
+- [ttl.md](ttl.md): cómo se mantienen vivos los contratos y cuánto cuesta.
+- [deployment.md](deployment.md): del commit al despliegue, y cómo comprobarlo.

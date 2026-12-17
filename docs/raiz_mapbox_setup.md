@@ -1,3 +1,5 @@
+> **Para compilar la app ya no hace falta ningún token.** Hoy Mapbox sirve el SDK sin credenciales, así que el Paso 1 es opcional. El token público sí hace falta para ver el mapa: sin él, la app arranca y el mapa queda gris. El Paso 6 es un esqueleto para la versión 1, no el código de hoy.
+
 # Setup de Mapbox para RAÍZ (Android · Kotlin · Jetpack Compose)
 
 Guía paso a paso. Mapbox es el primer tropiezo común en Android porque necesita
