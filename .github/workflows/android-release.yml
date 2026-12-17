@@ -2,14 +2,18 @@
 # una candidata o la final. El alpha del E2 (vX.Y.Z-alpha.N) no compila APK: ningún patrón de abajo lo
 # incluye, y lo lleva release.yml, que con estos tags solo comprueba el tag.
 #
-#   build  en el entorno protegido `release`, con permiso solo de lectura. Los tests JVM; el APK de
-#          release firmado con la llave del entorno (se decodifica a un archivo temporal fuera del árbol
-#          y se borra pase lo que pase); su huella de firma es RAIZ_SIGNING_SHA256 y su versionName, el
-#          del tag; el buscador de claves privadas de Stellar sobre el APK; el SBOM CycloneDX del
-#          classpath de release y el SHA-256 del APK.
+#   build  en el entorno protegido `release`, con permiso solo de lectura. El tag, firmado por una
+#          llave de allowed_signers (scripts/verify-tag.sh); RAIZ_SIGNING_SHA256, la huella declarada en
+#          android/signing-cert.sha256. Los tests JVM; el APK de release firmado con la llave del entorno
+#          (se decodifica a un archivo temporal fuera del árbol y se borra pase lo que pase); su huella
+#          de firma es RAIZ_SIGNING_SHA256 y su versionName, el del tag; el buscador de claves privadas
+#          de Stellar y de tokens secretos de Mapbox sobre el APK; el SBOM CycloneDX del classpath de
+#          release y el SHA-256 del APK.
 #   draft  no compila nada: atesta la procedencia del APK y crea el Release EN BORRADOR con el APK, su
 #          .sha256 y el SBOM. Lo publica una persona; este workflow nunca publica. Si ya hay un Release
 #          publicado con ese tag, falla sin tocar nada.
+#
+# Al publicarlo, verify-apk.yml lo comprueba con sus ocho comprobaciones (docs/release.md).
 #
 # Los secretos y las variables del entorno `release`, y cómo se crea la llave: README.md, "Release de la
 # app". Ningún secreto entra en un `run:`: pasan por `env`. La caché de Gradle se lee y nunca se escribe:
@@ -51,13 +55,43 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Toda la historia: verify-tag.sh comprueba que el commit del tag está en la rama principal.
+          fetch-depth: 0
           persist-credentials: false
 
-      # A2 (plan 9.2, verify-apk ampliado): aquí va scripts/verify-tag.sh, la firma del tag contra allowed_signers.
+      # El tag lo firma una llave de allowed_signers de la rama principal y su commit está en ella
+      # (scripts/verify-tag.sh, como en release.yml). El checkout de un tag puede dejarlo apuntando al
+      # commit, sin el objeto del tag: aquí se trae el objeto, que es donde va la firma, y la rama
+      # principal.
+      - name: Traer el tag con su firma y la rama principal
+        env:
+          MAIN: ${{ github.event.repository.default_branch }}
+        run: |
+          git fetch --force --no-tags origin \
+            "+refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}" \
+            "+refs/heads/${MAIN}:refs/remotes/origin/${MAIN}"
+
+      - name: El tag está firmado por una llave de allowed_signers
+        id: tag
+        env:
+          MAIN: ${{ github.event.repository.default_branch }}
+        run: bash ../scripts/verify-tag.sh "${GITHUB_REF_NAME}" "origin/${MAIN}"
+
+      # Lo que se compila es el commit de esta pasada (GITHUB_SHA). Si el tag ya no apunta ahí, alguien
+      # lo movió después de empujarlo: no se compila.
+      - name: El commit comprobado es el de esta pasada
+        env:
+          COMMIT: ${{ steps.tag.outputs.commit }}
+        run: |
+          if [ "${COMMIT}" != "${GITHUB_SHA}" ]; then
+            echo "::error::El tag ${GITHUB_REF_NAME} apunta a ${COMMIT} y esta pasada es de ${GITHUB_SHA}: el tag se movió después de empujarlo"
+            exit 1
+          fi
 
       # Antes de compilar: un Release ya publicado no se toca, y sin la llave, la huella o los valores de
-      # la app no hay release que hacer. El tag solo trae cifras, puntos, "-beta." o "-rc." (los patrones
-      # de arriba).
+      # la app no hay release que hacer. La huella del entorno tiene que ser la que declara el repositorio
+      # en android/signing-cert.sha256, la que exige verify-apk (comprobación 5). El tag solo trae
+      # cifras, puntos, "-beta." o "-rc." (los patrones de arriba).
       - name: Ningún Release publicado con este tag, y el entorno release completo
         env:
           GH_TOKEN: ${{ github.token }}
@@ -86,6 +120,16 @@ jobs:
           if [ -n "${RAIZ_SIGNING_SHA256}" ] && ! [[ "${RAIZ_SIGNING_SHA256//:/}" =~ ^[0-9A-Fa-f]{64}$ ]]; then
             echo "::error::RAIZ_SIGNING_SHA256 no es una huella SHA-256: 64 cifras hexadecimales, con o sin dos puntos"
             status=1
+          fi
+          if ! declared="$(python3 -I ../scripts/verify_release.py declared signing-cert.sha256 2> "${RUNNER_TEMP}/huella.txt")"; then
+            echo "::error::$(cat "${RUNNER_TEMP}/huella.txt"). Sin huella declarada no hay release (README.md, \"Release de la app\")"
+            status=1
+          elif [ -n "${RAIZ_SIGNING_SHA256}" ]; then
+            have="$(printf '%s' "${RAIZ_SIGNING_SHA256//:/}" | tr '[:lower:]' '[:upper:]')"
+            if [ "${have}" != "${declared//:/}" ]; then
+              echo "::error::RAIZ_SIGNING_SHA256 no es la huella declarada en android/signing-cert.sha256 (${declared})"
+              status=1
+            fi
           fi
           if [ -n "${RAIZ_MAPBOX_TOKEN}" ] && [[ "${RAIZ_MAPBOX_TOKEN}" != pk.* ]]; then
             echo "::error::RAIZ_MAPBOX_TOKEN no es un token público de Mapbox (pk.…): un token secreto no va nunca en el APK"
@@ -176,7 +220,7 @@ jobs:
             echo "signing-sha256=${got}"
           } >> "${GITHUB_OUTPUT}"
 
-      - name: Ninguna clave privada de Stellar en el APK
+      - name: Ni claves privadas de Stellar ni tokens secretos de Mapbox en el APK
         run: |
           python3 -I ../scripts/verify_apk_no_secrets.py --self-test
           admin="$(python3 -I -c 'import json; print(json.load(open("../deployments.json"))["admin"])')"

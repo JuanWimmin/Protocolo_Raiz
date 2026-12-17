@@ -25,10 +25,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,6 +41,12 @@ import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizWhite
 import com.raiz.app.ui.theme.RaizYellow
+
+/** Las marcas de esta pantalla para las pruebas automáticas; no se muestran. */
+internal object WelcomeTags {
+    /** La de la pantalla entera: `scripts/smoke_emulator.sh` la busca con este nombre. */
+    const val SCREEN = "raiz-welcome"
+}
 
 /**
  * Pantalla de entrada cuando no hay wallet guardada en el dispositivo.
@@ -52,15 +62,23 @@ import com.raiz.app.ui.theme.RaizYellow
  * @param onCreateAccount   Usuario nuevo         → CrearCuentaScreen.
  * @param onSeeDashboard    Navega al Dashboard de transparencia pública.
  */
+@OptIn(ExperimentalComposeUiApi::class) // testTagsAsResourceId
 @Composable
 fun WelcomeScreen(
     onSignIn: () -> Unit,
     onCreateAccount: () -> Unit,
     onSeeDashboard: () -> Unit = {},
 ) {
-    Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
+    // La marca de esta pantalla para la prueba de humo de verify-apk (plan del SOW 2, 9.2): el
+    // emulador la encuentra como resource-id con uiautomator, sin depender del idioma ni de los
+    // textos. No cambia nada de lo que se ve.
+    Scaffold(
+        modifier = Modifier.semantics { testTagsAsResourceId = true },
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { padding ->
         Column(
             modifier = Modifier
+                .testTag(WelcomeTags.SCREEN)
                 .fillMaxSize()
                 .padding(padding)
                 .padding(horizontal = 24.dp, vertical = 32.dp),

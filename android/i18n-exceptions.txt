@@ -89,6 +89,11 @@ const DashboardListKeys\.EXECUTION
 # idiomas.
 const ImportWalletPlaceholder\.BIP39_WORDS
 
+# A2
+# Marca de la pantalla de bienvenida (WelcomeScreen): la prueba de humo de verify-apk
+# (scripts/smoke_emulator.sh) la busca como resource-id. Es semántica para las pruebas; no se muestra.
+const WelcomeTags\.SCREEN
+
 # B2
 # Nombres propios de los territorios sembrados en testnet (scripts/seed_testnet.sh) que muestra el
 # mapa: son datos y se muestran tal cual en los dos idiomas. Un objeto por archivo: la pista C los

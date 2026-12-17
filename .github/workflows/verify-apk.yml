@@ -1,16 +1,36 @@
-name: verify-apk
-
-# Evidencia D1 del SOW Instaward: "release APK with zero embedded secrets, verifiable by
-# decompilation". Descarga el APK publicado en un Release, lo abre (es un zip) y busca claves
-# privadas de Stellar en todos sus archivos. El resultado queda en el resumen de la ejecucion,
-# que cualquiera puede leer sin instalar nada. Mismo script que se corre en local:
-#   python scripts/verify_apk_no_secrets.py <ruta o URL del APK>
+# Comprueba el APK de la app (plan del SOW 2, 9.2 y 9.7; evidencia D1 del SOW Instaward: "release
+# APK with zero embedded secrets, verifiable by decompilation"). Ocho comprobaciones, cada una en una
+# línea del resumen de la ejecución, con su resultado y lo que se miró:
 #
-# Que Release se verifica:
-#   - al publicarse uno, ese. Si no trae APK (una version solo de contratos, como la alpha
-#     del E2), el resumen lo dice, el paso de busqueda se salta y la ejecucion no falla;
-#   - a mano con un tag, ese, y si no trae APK la ejecucion falla: se pidio ese;
-#   - sin tag (a mano o al cambiar el script en main), el publicado mas reciente que trae APK.
+#   1. Procedencia   la atestación del APK es de este repositorio, de android-release.yml y de ese tag
+#   2. Tag firmado   scripts/verify-tag.sh
+#   3. SHA-256       el del APK descargado es el de su .sha256 publicado
+#   4. Sin secretos  ni claves privadas de Stellar ni tokens secretos de Mapbox (sk.):
+#                    scripts/verify_apk_no_secrets.py y su autoprueba
+#   5. Firma         la huella del APK es la de android/signing-cert.sha256, y el assetlinks.json de
+#                    raizapp.xyz la autoriza para com.raiz.app
+#   6. Lockfiles     en el commit del tag, volver a resolver las dependencias no cambia ningún lockfile
+#   7. SBOM          adjunto, y lista el SDK de Stellar con la versión que pide libs.versions.toml
+#   8. Humo          en un emulador: se instala, se abre, llega a la pantalla de bienvenida y el
+#                    registro no tiene ningún cierre inesperado
+#
+# La lógica está en scripts/verify_release.py y scripts/smoke_emulator.sh, con sus tests en
+# scripts/tests; aquí solo se descarga o se compila lo que se mira. Una comprobación que no se pudo
+# hacer no pasa: el resumen lo dice y la ejecución falla.
+#
+# Qué se comprueba:
+#   - al publicarse un Release, ese. De la 0.5.0 en adelante, las ocho. Uno anterior (v0.4.0 y antes)
+#     no tiene atestación, ni SBOM, ni tag firmado: solo se buscan secretos, como antes, y el resumen
+#     dice por qué no tocan las otras siete. Un Release sin APK (el alpha de los contratos) no tiene
+#     nada que comprobar: el resumen lo dice y la ejecución no falla;
+#   - a mano con un tag, ese, y si no trae APK la ejecución falla: se pidió ese; sin tag, o al cambiar
+#     en main lo que comprueba, el último publicado que trae APK;
+#   - en un pull request que toca la verificación, un APK de release compilado aquí y firmado con una
+#     llave de usar y tirar, con las comprobaciones que no necesitan un Release (4, 6, 7 y 8) y el
+#     mismo código que con un Release.
+#
+# Lo que dicen el tag o el Release llega a los scripts por `env`, nunca dentro de un `run:`.
+name: verify-apk
 
 on:
   release:
@@ -18,66 +38,483 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag del Release a verificar (vacio = el ultimo publicado que trae APK)"
+        description: "Tag del Release a comprobar (vacío = el último publicado que trae APK)"
         required: false
         default: ""
   push:
     branches: [main]
-    paths: ["scripts/verify_apk_no_secrets.py", ".github/workflows/verify-apk.yml"]
+    paths:
+      - .github/workflows/verify-apk.yml
+      - scripts/verify_apk_no_secrets.py
+      - scripts/verify_release.py
+      - scripts/smoke_emulator.sh
+  pull_request:
+    paths:
+      - .github/workflows/verify-apk.yml
+      - scripts/verify_apk_no_secrets.py
+      - scripts/verify_release.py
+      - scripts/smoke_emulator.sh
+      - scripts/tests/**
+      - android/signing-cert.sha256
+      - android/app/src/main/java/com/raiz/app/ui/welcome/WelcomeScreen.kt
 
-permissions:
-  contents: read
+permissions: {}
+
+concurrency:
+  group: verify-apk-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.tag || github.event.release.tag_name || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  verify:
+  tests:
+    name: Tests de los verificadores
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # Demuestra que el buscador SI encuentra una clave cuando la hay: planta una clave
-      # aleatoria en un APK de mentira (bytecode, UTF-16, zip anidado) y exige detectarla.
-      - name: Autoprueba del verificador
-        run: python3 scripts/verify_apk_no_secrets.py --self-test
+      # Planta una clave de Stellar y un token sk. de Mapbox en un APK de mentira (bytecode, UTF-16,
+      # zip anidado) y exige encontrarlos, sin contar el token público pk.
+      - name: Autoprueba del buscador de secretos
+        run: python3 -I scripts/verify_apk_no_secrets.py --self-test
 
-      - name: Localizar el APK del Release
-        id: apk
+      - name: Tests de verify_release.py y del buscador
+        run: python3 -I -m unittest discover -s scripts/tests -v
+
+  subject:
+    name: Lo que se comprueba
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      mode: ${{ steps.what.outputs.mode }}
+      tag: ${{ steps.what.outputs.tag }}
+      commit: ${{ steps.what.outputs.commit }}
+      apk: ${{ steps.release.outputs.apk || steps.pr.outputs.apk }}
+      sbom: ${{ steps.release.outputs.sbom || steps.pr.outputs.sbom }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # El Release: el del evento, el pedido a mano o el último publicado que trae APK. El tag se
+      # comprueba antes de usarlo en ninguna orden: solo vX.Y.Z, con -alpha.N, -beta.N o -rc.N.
+      - name: Qué se comprueba
+        id: what
         env:
           GH_TOKEN: ${{ github.token }}
           TAG_INPUT: ${{ inputs.tag }}
           TAG_RELEASE: ${{ github.event.release.tag_name }}
         run: |
-          TAG="${TAG_INPUT:-$TAG_RELEASE}"
-          if [ -z "$TAG" ]; then
-            # Los 100 Releases mas recientes bastan: el repo tiene pocos y crece de uno en uno.
-            TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-              --jq '[.[] | select(.draft | not) | select(any(.assets[]; .name | endswith(".apk")))] | sort_by(.published_at) | last | .tag_name // ""')
-            if [ -z "$TAG" ]; then
-              echo "Ninguno de los 100 Releases publicados mas recientes trae un APK." >&2
+          if [ "${GITHUB_EVENT_NAME}" = pull_request ]; then
+            { echo "mode=pr"; echo "commit=${GITHUB_SHA}"; } >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          tag="${TAG_INPUT:-${TAG_RELEASE}}"
+          if [ -z "${tag}" ]; then
+            # Los 100 Releases más recientes bastan: el repo tiene pocos y crece de uno en uno.
+            tag="$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+              --jq '[.[] | select(.draft | not) | select(any(.assets[]; .name | endswith(".apk")))] | sort_by(.published_at) | last | .tag_name // ""')"
+            if [ -z "${tag}" ]; then
+              echo "::error::Ninguno de los 100 Releases publicados más recientes trae un APK"
               exit 1
             fi
           fi
-          URL=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
-            --jq '[.assets[] | select(.name | endswith(".apk"))][0].url // ""')
-          if [ -z "$URL" ]; then
-            if [ "$GITHUB_EVENT_NAME" = "release" ]; then
-              echo "El Release $TAG no trae ningun APK: no hay nada que verificar."
-              printf '### verify-apk\n\nEl Release `%s` no trae ningun APK (por ejemplo, una version solo de contratos): no hay nada que verificar y la busqueda no se ha hecho.\n' "$TAG" >> "$GITHUB_STEP_SUMMARY"
-              echo "url=" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            echo "El Release $TAG no tiene ningun APK adjunto." >&2
+          if ! mode="$(python3 -I scripts/verify_release.py mode "${tag}")"; then
+            echo "::error::Lo pedido no es un tag de versión (vX.Y.Z, vX.Y.Z-alpha.N, -beta.N o -rc.N)"
             exit 1
           fi
-          echo "Release: $TAG"
-          echo "APK:     $URL"
-          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          names="$(gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name')"
+          if ! printf '%s\n' "${names}" | grep -q '\.apk$'; then
+            if [ "${GITHUB_EVENT_NAME}" = release ]; then
+              echo "El Release ${tag} no trae ningún APK: no hay nada que comprobar."
+              { echo "mode=sin-apk"; echo "tag=${tag}"; } >> "${GITHUB_OUTPUT}"
+              exit 0
+            fi
+            echo "::error::El Release ${tag} no trae ningún APK, y se pidió comprobar ese"
+            exit 1
+          fi
+          git fetch --depth=1 --no-tags origin "+refs/tags/${tag}:refs/tags/${tag}"
+          commit="$(git rev-parse --verify "refs/tags/${tag}^{commit}")"
+          echo "Release ${tag} (commit ${commit}): ${mode}"
+          { echo "mode=${mode}"; echo "tag=${tag}"; echo "commit=${commit}"; } >> "${GITHUB_OUTPUT}"
 
-      - name: Buscar claves privadas de Stellar en el APK
-        if: steps.apk.outputs.url != ''
+      - name: El APK del Release, su .sha256 y el SBOM
+        id: release
+        if: steps.what.outputs.mode == 'release' || steps.what.outputs.mode == 'legacy'
         env:
-          APK_URL: ${{ steps.apk.outputs.url }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.what.outputs.tag }}
         run: |
-          ADMIN=$(python3 -c "import json; print(json.load(open('deployments.json'))['admin'])")
-          python3 scripts/verify_apk_no_secrets.py "$APK_URL" --public "$ADMIN" --summary "$GITHUB_STEP_SUMMARY"
+          names="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name')"
+          apk="$(printf '%s\n' "${names}" | grep '\.apk$')"
+          if [ "$(printf '%s\n' "${apk}" | wc -l)" -ne 1 ]; then
+            echo "::error::El Release ${TAG} trae más de un APK: no se sabe cuál comprobar"
+            exit 1
+          fi
+          sbom="$(printf '%s\n' "${names}" | grep '\.cdx\.json$' | head -n 1 || true)"
+          patterns=(--pattern "${apk}")
+          if printf '%s\n' "${names}" | grep -qxF "${apk}.sha256"; then patterns+=(--pattern "${apk}.sha256"); fi
+          if [ -n "${sbom}" ]; then patterns+=(--pattern "${sbom}"); fi
+          gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}" --dir "${RUNNER_TEMP}/sujeto" "${patterns[@]}"
+          ls -l "${RUNNER_TEMP}/sujeto"
+          { echo "apk=${apk}"; echo "sbom=${sbom}"; } >> "${GITHUB_OUTPUT}"
+
+      # Un pull request: el APK de release, compilado aquí y firmado con una llave de usar y tirar que
+      # se crea en este paso y se borra al terminarlo, pase lo que pase; y su SBOM. Sin secretos ni
+      # variables de ningún entorno. La caché de Gradle, la de android.yml, solo se lee.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.what.outputs.mode == 'pr'
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle*
+            android/**/gradle-wrapper.properties
+            android/gradle.properties
+            android/gradle/libs.versions.toml
+            .github/workflows/android.yml
+          cache-read-only: true
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        if: steps.what.outputs.mode == 'pr'
+        with:
+          cache-provider: external
+
+      - name: APK de release con una llave de usar y tirar, y su SBOM
+        id: pr
+        if: steps.what.outputs.mode == 'pr'
+        working-directory: android
+        run: |
+          umask 077
+          keystore="${RUNNER_TEMP}/llave-de-usar-y-tirar.p12"
+          trap 'rm -f "${keystore}"' EXIT
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::${password}"
+          keytool -genkeypair -noprompt -keystore "${keystore}" -storetype PKCS12 -alias verify-apk \
+            -keyalg RSA -keysize 2048 -validity 2 -dname "CN=verify-apk, O=Protocolo RAIZ" \
+            -storepass "${password}" -keypass "${password}"
+          RAIZ_KEYSTORE_FILE="${keystore}" RAIZ_KEYSTORE_PASSWORD="${password}" RAIZ_KEY_ALIAS=verify-apk \
+            RAIZ_KEY_PASSWORD="${password}" bash ./gradlew :app:assembleRelease :app:cyclonedxDirectBom
+          mkdir -p "${RUNNER_TEMP}/sujeto"
+          cp app/build/outputs/apk/release/app-release.apk "${RUNNER_TEMP}/sujeto/raiz-pr.apk"
+          cp app/build/reports/cyclonedx-direct/bom.json "${RUNNER_TEMP}/sujeto/raiz-pr.cdx.json"
+          { echo "apk=raiz-pr.apk"; echo "sbom=raiz-pr.cdx.json"; } >> "${GITHUB_OUTPUT}"
+
+      - name: Guardar lo que se comprueba
+        if: steps.release.outcome == 'success' || steps.pr.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sujeto
+          path: ${{ runner.temp }}/sujeto/
+          if-no-files-found: error
+          retention-days: 7
+
+  static:
+    name: Procedencia, tag, SHA-256, secretos, firma y SBOM
+    needs: subject
+    if: contains(fromJSON('["release", "legacy", "pr"]'), needs.subject.outputs.mode)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      attestations: read # gh attestation verify
+    defaults:
+      run:
+        shell: bash
+    env:
+      MODE: ${{ needs.subject.outputs.mode }}
+      TAG: ${{ needs.subject.outputs.tag }}
+      COMMIT: ${{ needs.subject.outputs.commit }}
+      APK_NAME: ${{ needs.subject.outputs.apk }}
+      SBOM_NAME: ${{ needs.subject.outputs.sbom }}
+      MAIN: ${{ github.event.repository.default_branch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Toda la historia con un Release: verify-tag.sh comprueba que el commit del tag está en la
+          # rama principal.
+          fetch-depth: ${{ needs.subject.outputs.mode == 'release' && '0' || '1' }}
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sujeto
+          path: ${{ runner.temp }}/sujeto
+
+      # El checkout de un tag puede dejarlo apuntando al commit, sin el objeto del tag: aquí se trae
+      # el objeto, que es donde va la firma, y la rama principal.
+      - name: Carpetas de trabajo, el tag con su firma y la rama principal
+        run: |
+          mkdir -p "${RUNNER_TEMP}/resultados" "${RUNNER_TEMP}/trabajo"
+          if [ "${MODE}" = release ]; then
+            git fetch --force --no-tags origin \
+              "+refs/tags/${TAG}:refs/tags/${TAG}" \
+              "+refs/heads/${MAIN}:refs/remotes/origin/${MAIN}"
+          fi
+
+      # Cada comprobación corre aunque falle la anterior, y deja su resultado para el resumen.
+      - name: "1. Procedencia"
+        if: ${{ !cancelled() && env.MODE == 'release' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          work="${RUNNER_TEMP}/trabajo"
+          apk="${RUNNER_TEMP}/sujeto/${APK_NAME}"
+          code=0
+          gh attestation verify "${apk}" --repo "${GITHUB_REPOSITORY}" \
+            --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/android-release.yml" \
+            --source-ref "refs/tags/${TAG}" --source-digest "${COMMIT}" --deny-self-hosted-runners \
+            --format json > "${work}/atestacion.json" 2> "${work}/atestacion.err" || code=$?
+          cat "${work}/atestacion.err"
+          python3 -I scripts/verify_release.py provenance --gh-exit "${code}" --gh-json "${work}/atestacion.json" \
+            --gh-stderr "${work}/atestacion.err" --repo "${GITHUB_REPOSITORY}" --tag "${TAG}" \
+            --commit "${COMMIT}" --apk "${apk}" --out "${RUNNER_TEMP}/resultados"
+
+      - name: "2. Tag firmado"
+        if: ${{ !cancelled() && env.MODE == 'release' }}
+        run: |
+          work="${RUNNER_TEMP}/trabajo"
+          code=0
+          GITHUB_OUTPUT="" bash scripts/verify-tag.sh "${TAG}" "origin/${MAIN}" > "${work}/tag.txt" 2>&1 || code=$?
+          cat "${work}/tag.txt"
+          python3 -I scripts/verify_release.py tag-result --exit "${code}" --output "${work}/tag.txt" \
+            --out "${RUNNER_TEMP}/resultados"
+
+      - name: "3. SHA-256"
+        if: ${{ !cancelled() && env.MODE == 'release' }}
+        run: |
+          python3 -I scripts/verify_release.py sha256 --apk "${RUNNER_TEMP}/sujeto/${APK_NAME}" \
+            --sha256-file "${RUNNER_TEMP}/sujeto/${APK_NAME}.sha256" --out "${RUNNER_TEMP}/resultados"
+
+      # La autoprueba demuestra que el buscador encuentra una clave y un token sk. plantados: sin ella,
+      # su "cero" no vale. La dirección pública del admin (no es secreta) se informa si aparece.
+      - name: "4. Sin secretos"
+        if: ${{ !cancelled() }}
+        run: |
+          work="${RUNNER_TEMP}/trabajo"
+          self_test=0
+          python3 -I scripts/verify_apk_no_secrets.py --self-test || self_test=$?
+          admin="$(python3 -I -c 'import json; print(json.load(open("deployments.json")).get("admin") or "")' || true)"
+          public=()
+          if [ -n "${admin}" ]; then public=(--public "${admin}"); fi
+          scan=0
+          python3 -I scripts/verify_apk_no_secrets.py "${RUNNER_TEMP}/sujeto/${APK_NAME}" "${public[@]}" \
+            --summary "${GITHUB_STEP_SUMMARY}" --json "${work}/secretos.json" || scan=$?
+          python3 -I scripts/verify_release.py secrets-result --self-test-exit "${self_test}" --exit "${scan}" \
+            --json "${work}/secretos.json" --out "${RUNNER_TEMP}/resultados"
+
+      # La huella declarada es la del commit del tag. assetlinks.json se pide sin seguir redirecciones,
+      # como lo pide Android.
+      - name: "5. Firma"
+        if: ${{ !cancelled() && env.MODE == 'release' }}
+        env:
+          ASSETLINKS: https://raizapp.xyz/.well-known/assetlinks.json
+        run: |
+          work="${RUNNER_TEMP}/trabajo"
+          build_tools="$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          code=0
+          "${build_tools}/apksigner" verify --print-certs "${RUNNER_TEMP}/sujeto/${APK_NAME}" \
+            > "${work}/certificados.txt" 2>&1 || code=$?
+          cat "${work}/certificados.txt"
+          git show "${COMMIT}:android/signing-cert.sha256" > "${work}/signing-cert.sha256" 2> /dev/null \
+            || rm -f "${work}/signing-cert.sha256"
+          curl --fail --silent --show-error --proto '=https' --max-time 30 --retry 3 \
+            --output "${work}/assetlinks.json" "${ASSETLINKS}" || rm -f "${work}/assetlinks.json"
+          python3 -I scripts/verify_release.py fingerprint --certs-exit "${code}" \
+            --certs "${work}/certificados.txt" --declared "${work}/signing-cert.sha256" \
+            --assetlinks "${work}/assetlinks.json" --assetlinks-url "${ASSETLINKS}" --out "${RUNNER_TEMP}/resultados"
+
+      - name: "7. SBOM"
+        if: ${{ !cancelled() && (env.MODE == 'release' || env.MODE == 'pr') }}
+        run: |
+          work="${RUNNER_TEMP}/trabajo"
+          git show "${COMMIT}:android/gradle/libs.versions.toml" > "${work}/libs.versions.toml" \
+            || rm -f "${work}/libs.versions.toml"
+          python3 -I scripts/verify_release.py sbom --sbom "${RUNNER_TEMP}/sujeto/${SBOM_NAME}" \
+            --toml "${work}/libs.versions.toml" --out "${RUNNER_TEMP}/resultados"
+
+      - name: Guardar los resultados
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: resultados-estaticas
+          path: ${{ runner.temp }}/resultados/
+          if-no-files-found: ignore
+
+  # No necesita el APK: corre aunque no se haya podido descargar o compilar.
+  lockfiles:
+    name: Lockfiles
+    needs: subject
+    if: ${{ !cancelled() && contains(fromJSON('["release", "pr"]'), needs.subject.outputs.mode) && needs.subject.outputs.commit != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      COMMIT: ${{ needs.subject.outputs.commit }}
+    steps:
+      # Los verificadores, de esta pasada; lo que se comprueba, del commit del tag (o del pull request).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.subject.outputs.commit }}
+          path: objetivo
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+          cache-dependency-path: |
+            objetivo/android/**/*.gradle*
+            objetivo/android/**/gradle-wrapper.properties
+            objetivo/android/gradle.properties
+            objetivo/android/gradle/libs.versions.toml
+            objetivo/.github/workflows/android.yml
+          cache-read-only: true
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: external
+
+      # La orden con la que se regeneran (android/build.gradle.kts): resuelve todas las
+      # configuraciones y reescribe los lockfiles. Si no cambia ninguno, lo resuelto es lo bloqueado.
+      - name: "6. Lockfiles"
+        working-directory: objetivo/android
+        run: |
+          code=0
+          bash ./gradlew dependencies :app:dependencies :buildSrc:dependencies --write-locks \
+            --no-configuration-cache > "${RUNNER_TEMP}/dependencias.txt" || code=$?
+          tail -n 20 "${RUNNER_TEMP}/dependencias.txt"
+          git -C .. status --short -- '*.lockfile'
+          git -C .. diff --stat -- '*.lockfile'
+          python3 -I "${GITHUB_WORKSPACE}/scripts/verify_release.py" lockfiles --repo .. --gradle-exit "${code}" \
+            --commit "${COMMIT}" --out "${RUNNER_TEMP}/resultados"
+
+      - name: Guardar el resultado
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: resultados-lockfiles
+          path: ${{ runner.temp }}/resultados/
+          if-no-files-found: ignore
+
+  smoke:
+    name: Humo en emulador
+    needs: subject
+    if: contains(fromJSON('["release", "pr"]'), needs.subject.outputs.mode)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sujeto
+          path: ${{ runner.temp }}/sujeto
+
+      # Aceleración por hardware para el emulador, como la documenta GitHub para sus runners Linux:
+      # https://github.blog/changelog/2024-04-02-github-actions-hardware-accelerated-android-virtualization-now-available/
+      - name: KVM para el emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          if [ ! -w /dev/kvm ]; then
+            echo "::error::El runner no ofrece KVM: sin aceleración no corre el emulador, y la comprobación 8 no se puede hacer"
+            exit 1
+          fi
+
+      # Android 14 (API 34, el del Motorola G04 de las pruebas), imagen google_apis x86_64: el APK
+      # lleva las librerías nativas de Mapbox para x86_64. Con disable-linux-hw-accel en false, el
+      # emulador no arranca sin KVM: nunca corre sin aceleración.
+      - name: "8. Humo en emulador"
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env:
+          APK_FILE: ${{ runner.temp }}/sujeto/${{ needs.subject.outputs.apk }}
+          SMOKE_DIR: ${{ runner.temp }}/humo
+          RESULTS_DIR: ${{ runner.temp }}/resultados
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-linux-hw-accel: false
+          script: bash scripts/smoke_emulator.sh "$APK_FILE" "$SMOKE_DIR" "$RESULTS_DIR"
+
+      - name: Guardar la captura y el registro del emulador
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: humo
+          path: ${{ runner.temp }}/humo/
+          if-no-files-found: ignore
+
+      - name: Guardar el resultado
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: resultados-humo
+          path: ${{ runner.temp }}/resultados/
+          if-no-files-found: ignore
+
+  # Las ocho en el resumen, una línea cada una. Falla si alguna de las que tocan no pasó, aunque sea
+  # porque no se pudo hacer.
+  summary:
+    name: Resumen
+    needs: [tests, subject, static, lockfiles, smoke]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true # sin resultados, cada comprobación que toca sale como no hecha
+        with:
+          pattern: resultados-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/resultados
+
+      - name: Las ocho comprobaciones
+        env:
+          MODE: ${{ needs.subject.outputs.mode }}
+          TAG: ${{ needs.subject.outputs.tag }}
+          TESTS: ${{ needs.tests.result }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          label="${TAG}"
+          if [ "${MODE}" = pr ]; then label="pull request #${PR_NUMBER}, commit ${GITHUB_SHA}"; fi
+          python3 -I scripts/verify_release.py summary --dir "${RUNNER_TEMP}/resultados" --mode "${MODE}" \
+            --tag "${label}" --tests "${TESTS}" --summary "${GITHUB_STEP_SUMMARY}"
