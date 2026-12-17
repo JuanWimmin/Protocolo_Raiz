@@ -38,4 +38,12 @@ Los quince límites son los de la sección 13 del plan del SOW 2, con sus mismas
 | 14 | La app no tiene una opción de exportar. Una wallet de frase semilla se recupera con las 12 palabras que se anotaron al crearla | [deployment.md](deployment.md#la-app) |
 | 15 | Cuenta pagos, no personas | [metric.md](metric.md#límites) |
 
+## Testnet se reinicia
+
+La red de pruebas de Stellar se borra entera varias veces al año. Con ella se van los contratos, los comercios, las credenciales, los saldos y las transacciones que cita la evidencia. Según su documentación, los reinicios se avisan con al menos dos semanas, en 2026 no queda ninguno previsto y los de 2027 no están anunciados ([Stellar, consultado el 17-dic-2026](https://developers.stellar.org/docs/networks)).
+
+Después de un reinicio hay que desplegar los contratos otra vez y volver a dar de alta el territorio. También hace falta una versión nueva de la app, porque lleva dentro las direcciones de los contratos ([deployment.md](deployment.md)).
+
+## Otras listas
+
 Hay dos listas más. Los límites de los contratos, con su valor y su test, están en [contracts/limits.md](contracts/limits.md). Los del depósito con el anchor de prueba están en [sep10-sep24-limits.md](sep10-sep24-limits.md).
