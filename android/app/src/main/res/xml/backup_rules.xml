@@ -6,9 +6,11 @@
         dentro de shared_prefs/, con su extensión .xml: sin ella la regla no casa con nada.
           - raiz_wallet.xml  → frase semilla / referencia passkey de la wallet.
           - raiz_deposit.xml → cuentas de depósito de las wallets passkey (SecureWalletStore).
-        Ambos van cifrados con una clave del Android Keystore que no se exporta: copiados a otro
+          - stellar_smart_account_prefs.xml → lo que guarda la biblioteca de las wallets passkey.
+        Los tres van cifrados con una clave del Android Keystore que no se exporta: copiados a otro
         teléfono serían ilegibles (y romperían el arranque), así que se excluyen.
     -->
     <exclude domain="sharedpref" path="raiz_wallet.xml"/>
     <exclude domain="sharedpref" path="raiz_deposit.xml"/>
+    <exclude domain="sharedpref" path="stellar_smart_account_prefs.xml"/>
 </full-backup-content>

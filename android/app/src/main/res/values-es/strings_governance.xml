@@ -55,7 +55,8 @@
     <!-- Antes "Ej: 50.00": el monto de ejemplo sigue el idioma ("Ej: 50,00"). -->
     <string name="governance_create_amount_placeholder">Ej: %1$s</string>
     <string name="governance_create_amount_error">Ingresa un monto mayor a 0</string>
-    <string name="governance_create_amount_stroops">%1$d stroops</string>
+    <!-- Cómo se entendió lo que se tecleó: "1.000" se lee como 1. -->
+    <string name="governance_create_amount_read">La propuesta pedirá %1$s</string>
     <string name="governance_create_recipient_label">Beneficiario (Stellar address G…)</string>
     <string name="governance_create_recipient_placeholder">GABC…</string>
     <string name="governance_create_recipient_error">Debe ser una Stellar address G… de 56 caracteres</string>

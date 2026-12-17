@@ -75,6 +75,7 @@ import com.raiz.app.data.model.UserRole
 import com.raiz.app.ui.components.QrCard
 import com.raiz.app.ui.components.RaizBottomNav
 import com.raiz.app.ui.components.RaizDestination
+import com.raiz.app.ui.i18n.NO_VALUE
 import com.raiz.app.ui.i18n.resolve
 import com.raiz.app.ui.i18n.usdcText
 import com.raiz.app.ui.theme.RaizBlack
@@ -291,15 +292,15 @@ private fun RoleChip(role: UserRole) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
-private fun BalancesRow(usdcStroops: Long, points: Long) {
+private fun BalancesRow(usdcStroops: Long?, points: Long?) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        BalanceTile(stringResource(R.string.profile_balance_usdc), usdcText(usdcStroops), RaizGreen, Modifier.weight(1f))
-        BalanceTile(stringResource(R.string.common_points), points.toString(), RaizPurple, Modifier.weight(1f))
+        BalanceTile(stringResource(R.string.profile_balance_usdc), usdcStroops?.let { usdcText(it) } ?: NO_VALUE, RaizGreen, Modifier.weight(1f))
+        BalanceTile(stringResource(R.string.common_points), points?.toString() ?: NO_VALUE, RaizPurple, Modifier.weight(1f))
     }
 }
 

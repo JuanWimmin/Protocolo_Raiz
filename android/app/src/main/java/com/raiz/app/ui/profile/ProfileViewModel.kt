@@ -106,7 +106,7 @@ class ProfileViewModel @Inject constructor(
      * Suscribe al balance USDC:
      *   - Passkey (C...): lectura puntual inicial — las actualizaciones se delegan
      *     al loop de auto-refresco periódico (un solo loop activo por ViewModel).
-     *   - Clásica (G...): flow SSE de Horizon con actualizaciones en tiempo real.
+     *   - Clásica (G...): Horizon cada pocos segundos. Sin red se queda el último saldo leído.
      */
     private fun observeBalance() {
         viewModelScope.launch {
@@ -119,16 +119,15 @@ class ProfileViewModel @Inject constructor(
                 return@launch
             }
 
-            // Wallet clásica G...: SSE de Horizon.
-            horizonStream.usdcBalanceFlow(accountId).collect { stroops ->
-                _state.update { it.copy(wallet = it.wallet.copy(usdcBalanceStroops = stroops)) }
+            horizonStream.accountFlow(accountId).collect { account ->
+                _state.update { it.copy(wallet = it.wallet.copy(usdcBalanceStroops = account?.fundUsdcStroops ?: 0L)) }
             }
         }
     }
 
     /**
      * Una sola lectura del saldo USDC para wallets passkey (smart accounts C...).
-     * Para wallets clásicas no hace nada — el SSE de Horizon gestiona el saldo.
+     * Para wallets clásicas no hace nada: su saldo ya se lee cada pocos segundos.
      * Se invoca en la carga inicial y en cada ciclo de refresh().
      */
     private suspend fun refreshBalanceOnce() {

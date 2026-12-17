@@ -9,8 +9,7 @@ import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * "Foto" de una cuenta clásica (G…) leída de Horizon en UNA llamada, con lo justo para decidir
- * el siguiente paso de un depósito. Distingue lo que `HorizonStream.getAssetBalance` no puede:
- * "sin trustline" (`null`) de "saldo 0".
+ * el siguiente paso de un depósito y del alta. Distingue "sin trustline" (`null`) de "saldo 0".
  *
  * @property sequence número de secuencia de la cuenta. Sirve para saber si la foto ya refleja
  *   una transacción propia: la refleja si `sequence >= secuencia de esa transacción`.

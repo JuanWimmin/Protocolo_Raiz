@@ -35,6 +35,9 @@ object UsdcFormat {
     }
 }
 
+/** Lo que se enseña en el sitio de un dato que aún no se conoce. No es un cero. */
+const val NO_VALUE = "—"
+
 /** Solo el número, en el idioma de la pantalla. */
 @Composable
 fun usdcNumber(stroops: Long, minDecimals: Int = 0): String =

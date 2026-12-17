@@ -21,9 +21,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -34,7 +32,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.net.HttpURLConnection
 import java.net.URL
-import kotlin.coroutines.coroutineContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -50,25 +47,30 @@ data class StrictSendQuote(
     val path: List<Asset>,
 )
 
+/** Lo que da [read] cada [intervalMs]. Un fallo no emite nada: quien lo muestra se queda con lo último que se leyó. */
+internal fun <T> readings(intervalMs: Long, read: suspend () -> RaizResult<T>): Flow<T> = flow {
+    while (true) {
+        when (val result = read()) {
+            is RaizResult.Success -> emit(result.data)
+            is RaizResult.Error -> Unit
+        }
+        delay(intervalMs)
+    }
+}
+
 /**
- * Stream del balance USDC de una cuenta Stellar y operaciones Horizon auxiliares.
+ * La cuenta Stellar de la persona y operaciones Horizon auxiliares.
  *
  * El SDK Soneso NO expone SSE (Horizon `stream`) en `PaymentsRequestBuilder`,
- * así que usamos polling cada `intervalMs` con `accounts().account(id)`.
- * 5s es suficiente para el demo; cuando integremos pagos reales podemos bajar
- * a 2s o cambiar a SSE manual con OkHttp si la libertad de Horizon lo soporta.
- *
- * Devuelve `0L` ante cualquier error de red (no rompe el flow — el VM puede
- * mostrar "sin red" si necesita).
+ * así que [accountFlow] pregunta cada pocos segundos.
  *
  * ── NOTA DNS (TAREA 2) ──────────────────────────────────────────────────────
  * En Android se pueden ver errores transitorios del tipo:
  *   "Unable to resolve host 'horizon-testnet.stellar.org': No address associated
  *    with hostname"
  * causados por breves pérdidas de conectividad (cambio WiFi→datos, VPN, etc.)
- * El polling [usdcBalanceFlow] los absorbe (devuelve 0L y reintenta en el
- * próximo tick). La escritura ([enableUsdcTrustline]) usa [withRetryOnDns]
- * con backoff 1s/2s.
+ * [accountSnapshot] y [enableUsdcTrustline] reintentan con [withRetryOnDns]
+ * (backoff 1s/2s).
  */
 @Singleton
 class HorizonStream @Inject constructor(
@@ -97,78 +99,11 @@ class HorizonStream @Inject constructor(
     }
 
     /**
-     * Flow del balance USDC (el de Blend, el que usa el pool) en stroops. Delega en
-     * [assetBalanceFlow] — se conserva como método propio porque es, con diferencia,
-     * el asset que más se consulta en la app (BalanceCard, pagos, etc.).
+     * La cuenta [accountId] cada [intervalMs]: sus saldos y lo que le falta para usarlos; `null` si no existe en la red. Solo
+     * emite lo que se pudo leer: sin red se conserva lo último, no se enseña un 0.
      */
-    fun usdcBalanceFlow(
-        accountId: String,
-        intervalMs: Long = 5_000L,
-    ): Flow<Long> = assetBalanceFlow(accountId, "USDC", usdcIssuer, intervalMs)
-
-    /** One-shot balance USDC de Blend (sin polling). Útil para verificaciones puntuales. */
-    suspend fun getUsdcBalance(accountId: String): Long = getAssetBalance(accountId, "USDC", usdcIssuer)
-
-    /**
-     * Flow del balance de cualquier asset clásico (`code`/`issuer`) en stroops.
-     * Mismo patrón de polling que [usdcBalanceFlow] — pensado para el USDC del
-     * anchor de prueba (D3, `RaizConstants.ANCHOR_USDC_CODE`/`ANCHOR_USDC_ISSUER`),
-     * distinto del USDC de Blend que usa el pool.
-     *
-     * Emite `0L` si la cuenta no tiene trustline a ese asset o el balance es nulo.
-     * `distinctUntilChanged` evita re-emisiones espurias del mismo valor.
-     */
-    fun assetBalanceFlow(
-        accountId: String,
-        code: String,
-        issuer: String,
-        intervalMs: Long = 5_000L,
-    ): Flow<Long> = flow {
-        while (coroutineContext.isActive) {
-            val stroops = fetchAssetBalance(accountId, code, issuer)
-            emit(stroops)
-            delay(intervalMs)
-        }
-    }.distinctUntilChanged()
-
-    /** One-shot balance de cualquier asset clásico (sin polling). */
-    suspend fun getAssetBalance(accountId: String, code: String, issuer: String): Long =
-        withContext(Dispatchers.IO) {
-            fetchAssetBalance(accountId, code, issuer)
-        }
-
-    /**
-     * Igual que [getAssetBalance] pero distingue "no se pudo leer" (`null`) de "saldo 0"
-     * (sin trustline o balance 0). Para lecturas puntuales cuyo resultado decide qué ve el
-     * usuario (p. ej. si hay USDC del anchor que convertir): un fallo de red no debe
-     * convertirse en un 0 falso. Reintenta errores transitorios ([withRetryOnDns]).
-     */
-    suspend fun getAssetBalanceOrNull(accountId: String, code: String, issuer: String): Long? =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                withRetryOnDns {
-                    val account = horizonServer.accounts().account(accountId)
-                    account.balances.firstOrNull { b -> b.assetCode == code && b.assetIssuer == issuer }
-                        ?.balance?.toUsdcStroops() ?: 0L
-                }
-            }.getOrElse { e ->
-                Log.w(TAG, "getAssetBalanceOrNull falló ($code): ${e.message}")
-                null
-            }
-        }
-
-    private suspend fun fetchAssetBalance(accountId: String, code: String, issuer: String): Long {
-        return runCatching {
-            val account = horizonServer.accounts().account(accountId)
-            val asset = account.balances.firstOrNull { b ->
-                b.assetCode == code && b.assetIssuer == issuer
-            }
-            asset?.balance?.toUsdcStroops() ?: 0L
-        }.getOrElse { e ->
-            Log.w(TAG, "horizon poll falló ($code/$issuer): ${e.message}")
-            0L
-        }
-    }
+    fun accountFlow(accountId: String, intervalMs: Long = 5_000L): Flow<ClassicAccountSnapshot?> =
+        readings(intervalMs) { accountSnapshot(accountId, RaizConstants.ANCHOR_USDC_ISSUER) }
 
     /**
      * Historial de pagos de una cuenta. Implementado con HTTP directo a

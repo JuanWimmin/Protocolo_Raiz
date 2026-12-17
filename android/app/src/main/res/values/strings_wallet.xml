@@ -35,7 +35,7 @@
     <string name="wallet_setup_usdc_title">Step 3 · Get USDC</string>
     <string name="wallet_setup_usdc_body">Deposit with the SDF test anchor. The USDC reaches your wallet ready to pay.</string>
     <string name="wallet_setup_usdc_deposit">Deposit (test anchor)</string>
-    <!-- Faucet del relayer: contingencia que solo se ofrece en builds debug. -->
+    <!-- El USDC de prueba del relayer, en un toque. -->
     <string name="wallet_setup_usdc_faucet">Demo USDC (Blend) · relayer</string>
     <!-- No hay wallet activa que firme la trustline. -->
     <string name="wallet_setup_error_no_wallet">There\'s no active wallet to sign with.</string>

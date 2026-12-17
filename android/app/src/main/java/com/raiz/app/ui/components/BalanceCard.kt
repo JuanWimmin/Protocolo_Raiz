@@ -25,6 +25,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.raiz.app.R
+import com.raiz.app.ui.i18n.NO_VALUE
 import com.raiz.app.ui.i18n.usdcText
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGrayLight
@@ -35,7 +36,8 @@ import com.raiz.app.ui.theme.RaizWhite
 /**
  * Card negro con el balance USDC del turista. Pieza visual central de
  * WalletScreen. El monto sale de `usdcText`: hasta 3 decimales, sin ceros
- * sobrantes y con los separadores del idioma ("5 USDC", "4,5 USDC").
+ * sobrantes y con los separadores del idioma ("5 USDC", "4,5 USDC"). Mientras
+ * no se haya podido leer (`null`) va una raya, no un cero.
  *
  * Diseño aprobado: fondo `RaizBlack`, texto blanco, acento amarillo en el
  * ícono de wallet.
@@ -45,7 +47,7 @@ import com.raiz.app.ui.theme.RaizWhite
  */
 @Composable
 fun BalanceCard(
-    balanceStroops: Long,
+    balanceStroops: Long?,
     publicKey: String,
     modifier: Modifier = Modifier,
     onAddressTap: () -> Unit = {},
@@ -71,7 +73,7 @@ fun BalanceCard(
         )
         // Balance grande
         Text(
-            text = usdcText(balanceStroops),
+            text = balanceStroops?.let { usdcText(it) } ?: NO_VALUE,
             style = MaterialTheme.typography.displayLarge.copy(
                 fontSize = 44.sp,
                 lineHeight = 48.sp,

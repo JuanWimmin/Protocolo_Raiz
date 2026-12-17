@@ -76,8 +76,8 @@
     <!-- %1$s: un monto de ejemplo, ya formateado con el idioma (usdcNumber). -->
     <string name="governance_create_amount_placeholder">e.g. %1$s</string>
     <string name="governance_create_amount_error">Enter an amount greater than 0</string>
-    <!-- El monto tecleado en stroops (7 decimales), sin separadores. -->
-    <string name="governance_create_amount_stroops">%1$d stroops</string>
+    <!-- Cómo se entendió lo que se tecleó: "1,000" se lee como 1. %1$s: el monto con su unidad (usdcText). -->
+    <string name="governance_create_amount_read">The proposal will ask for %1$s</string>
     <string name="governance_create_recipient_label">Recipient (Stellar address G…)</string>
     <!-- El principio de una dirección de Stellar de ejemplo: igual en los dos idiomas. -->
     <string name="governance_create_recipient_placeholder">GABC…</string>

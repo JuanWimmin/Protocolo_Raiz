@@ -14,8 +14,9 @@ data class ContractErrorName(val contract: String, val name: String)
  * - [TOKEN] son los errores del contrato de activos de Stellar (SAC), que es el token del fondo:
  *   `ContractError` de `soroban-env-host/src/builtin_contracts/contract_error.rs` en rs-soroban-env
  *   (commit fced8a1241038f7b944f5e75bffda7023d55ddbf, 18-feb-2026). Usan números pequeños (1–15)
- *   que no son de RAÍZ, y solo se leen así cuando el host dice que los lanzó el contrato del activo
- *   (`asset.contract` del despliegue).
+ *   que no son de RAÍZ, y se leen así cuando el host dice que los lanzó el contrato del activo
+ *   (`asset.contract` del despliegue) o cuando no se sabe quién: el kit de las wallets passkey solo
+ *   da el número.
  */
 object ContractErrors {
     val RAIZ: Map<Long, ContractErrorName> = buildMap<Long, ContractErrorName> {
@@ -109,14 +110,19 @@ object ContractErrors {
         else -> TOKEN_CODES[number] ?: RaizErrorCode.SIMULATION_FAILED
     }
 
+    /** ¿Lo lanzó el token? Sin saber quién, sí si el número es suyo: no hay ninguno que también sea de RAÍZ. */
+    private fun fromToken(failure: ChainFailure.Contract, assetContract: String?): Boolean =
+        if (failure.contractId == null) failure.number in TOKEN else failure.contractId == assetContract
+
     /**
      * El código de un fallo. Un error de contrato se lee con la tabla del token si lo lanzó
-     * [assetContract]; con la de RAÍZ si lo lanzó un contrato de [raizContracts] o no se sabe quién;
-     * y es `UNKNOWN` si lo lanzó otro contrato (el pool de Blend, una wallet) o el número no está.
+     * [assetContract]; con la de RAÍZ si lo lanzó un contrato de [raizContracts]; si no se sabe quién,
+     * con la que tenga el número; y es `UNKNOWN` si lo lanzó otro contrato (el pool de Blend, una
+     * wallet) o el número no está.
      */
     fun code(failure: ChainFailure, assetContract: String?, raizContracts: Set<String>): RaizErrorCode = when (failure) {
         is ChainFailure.Contract -> when {
-            failure.contractId != null && failure.contractId == assetContract -> codeForToken(failure.number)
+            fromToken(failure, assetContract) -> codeForToken(failure.number)
             failure.contractId == null || failure.contractId in raizContracts -> codeForRaiz(failure.number)
             else -> RaizErrorCode.UNKNOWN
         }
@@ -132,7 +138,7 @@ object ContractErrors {
     /** Diagnóstico para el registro, con el nombre del error si se conoce. Nunca va a la pantalla. */
     fun describe(failure: ChainFailure, assetContract: String?): String = when (failure) {
         is ChainFailure.Contract -> {
-            val name = if (failure.contractId != null && failure.contractId == assetContract) {
+            val name = if (fromToken(failure, assetContract)) {
                 TOKEN[failure.number]?.let { "token.$it" }
             } else {
                 RAIZ[failure.number]?.let { "${it.contract}.${it.name}" }

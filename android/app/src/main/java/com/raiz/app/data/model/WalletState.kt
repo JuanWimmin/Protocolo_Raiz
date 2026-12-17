@@ -7,12 +7,10 @@ package com.raiz.app.data.model
  */
 data class WalletState(
     val publicKey: String,                // G... cuenta Stellar
-    val usdcBalanceStroops: Long,         // saldo USDC en stroops
+    val usdcBalanceStroops: Long?,        // saldo USDC en stroops; null = aún no se pudo leer
     val xlmBalanceStroops: Long,          // saldo XLM en stroops (para fees)
-    val points: Long,                     // puntos acumulados (read del contrato Rewards)
+    val points: Long?,                    // puntos acumulados (read del contrato Rewards); null = aún no se pudo leer
     val authMethod: WalletAuthMethod,
-) {
-    val usdcBalance: Double get() = usdcBalanceStroops.toUsdc()
-}
+)
 
 enum class WalletAuthMethod { PASSKEY, SEED_PHRASE }

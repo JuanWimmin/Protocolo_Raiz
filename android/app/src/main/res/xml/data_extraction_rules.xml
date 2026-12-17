@@ -7,13 +7,18 @@
         shared_prefs/, con su extensión .xml: sin ella la regla no casa con nada.
           - raiz_wallet.xml  → frase semilla / referencia passkey de la wallet.
           - raiz_deposit.xml → cuentas de depósito de las wallets passkey (SecureWalletStore).
+          - stellar_smart_account_prefs.xml → lo que guarda la biblioteca de las wallets passkey. Va
+            cifrado con una clave que no sale de este teléfono: en otro no se podría abrir, y fallarían
+            crear la wallet y volver a entrar.
     -->
     <cloud-backup>
         <exclude domain="sharedpref" path="raiz_wallet.xml"/>
         <exclude domain="sharedpref" path="raiz_deposit.xml"/>
+        <exclude domain="sharedpref" path="stellar_smart_account_prefs.xml"/>
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="raiz_wallet.xml"/>
         <exclude domain="sharedpref" path="raiz_deposit.xml"/>
+        <exclude domain="sharedpref" path="stellar_smart_account_prefs.xml"/>
     </device-transfer>
 </data-extraction-rules>
