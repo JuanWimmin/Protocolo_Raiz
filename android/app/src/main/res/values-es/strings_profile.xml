@@ -29,6 +29,7 @@
     <string name="profile_qr_hint">Comparte este QR para recibir pagos en USDC</string>
 
     <string name="profile_settings_become_merchant">Registrarme como comerciante</string>
+    <string name="profile_settings_redeem_invite">Tengo un código de invitación</string>
     <string name="profile_settings_logout">Cerrar sesión y salir</string>
     <string name="profile_settings_delete_account">Eliminar cuenta</string>
 

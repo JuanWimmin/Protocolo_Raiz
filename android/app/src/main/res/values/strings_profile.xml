@@ -44,6 +44,8 @@
 
     <!-- Configuración. -->
     <string name="profile_settings_become_merchant">Register as a merchant</string>
+    <!-- Lleva a canjear el código que da quien coordina el territorio (strings_invite.xml). -->
+    <string name="profile_settings_redeem_invite">I have an invitation code</string>
     <string name="profile_settings_logout">Sign out</string>
     <string name="profile_settings_delete_account">Delete account</string>
 

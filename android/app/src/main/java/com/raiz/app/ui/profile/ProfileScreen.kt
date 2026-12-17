@@ -91,7 +91,7 @@ import com.raiz.app.ui.theme.RaizYellow
  *                  si la cuenta es un comercio, y los pagos clásicos de Horizon (salientes +
  *                  entrantes)
  *   QR           → QR de cobro (también útil para el comerciante)
- *   CONFIGURACION → seguridad (biométrico), alta de comercio, logout
+ *   CONFIGURACION → seguridad (biométrico), alta de comercio, canje de invitación, logout
  */
 private enum class ProfileTab(@StringRes val labelRes: Int) {
     HISTORIAL(R.string.profile_tab_history),
@@ -115,6 +115,7 @@ fun ProfileScreen(
     onNavigateProposals: () -> Unit = {},
     onNavigateCobros: () -> Unit = {},
     onBecomeMerchant: () -> Unit = {},
+    onRedeemInvite: () -> Unit = {},
     onLogout: () -> Unit = {},
     /** Abre la pantalla Depositar (para terminar un depósito en camino antes de cerrar sesión). */
     onNavigateDeposit: () -> Unit = {},
@@ -194,6 +195,7 @@ fun ProfileScreen(
                     onLogout = onLogout,
                     onFinishDeposit = onNavigateDeposit,
                     onBecomeMerchant = onBecomeMerchant,
+                    onRedeemInvite = onRedeemInvite,
                 )
             }
         }
@@ -629,6 +631,7 @@ private fun ConfigTab(
     /** Lleva a Depositar para terminar un depósito que quedó a medio camino. */
     onFinishDeposit: () -> Unit,
     onBecomeMerchant: () -> Unit,
+    onRedeemInvite: () -> Unit,
 ) {
     // Estado local para el diálogo de confirmación de "Eliminar cuenta".
     var mostrarDialogoEliminar by remember { mutableStateOf(false) }
@@ -661,6 +664,17 @@ private fun ConfigTab(
                 ),
             ) {
                 Text(stringResource(R.string.profile_settings_become_merchant), style = MaterialTheme.typography.labelLarge)
+            }
+            // Cambio a residente. Propuestas, la otra entrada al canje, solo sale en la barra de quien
+            // ya es residente o eligió serlo al crear la cuenta: quien recupera su wallet no la ve.
+            OutlinedButton(
+                onClick = onRedeemInvite,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = RaizGreen,
+                ),
+            ) {
+                Text(stringResource(R.string.profile_settings_redeem_invite), style = MaterialTheme.typography.labelLarge)
             }
         }
 

@@ -470,6 +470,7 @@ private fun RaizApp(
                 onNavigateProposals = { goTo(Routes.PROPOSALS) },
                 onNavigateCobros    = { goTo(Routes.COBROS) },
                 onBecomeMerchant    = { nav.navigate(Routes.BECOME_MERCHANT) },
+                onRedeemInvite      = { nav.navigate(Routes.REDEEM_INVITE) },
                 // Aviso de "depósito en camino" antes de cerrar sesión → terminarlo en Depositar.
                 onNavigateDeposit   = { nav.navigate(Routes.DEPOSIT) },
                 onLogout = {
@@ -548,15 +549,18 @@ private fun RaizApp(
                 currentRole = currentRole,
             )
         }
-        // Canje del código de invitación, desde el aviso de Propuestas. Con el
-        // canje hecho se abre Propuestas de nuevo (la de antes aún cree que la
-        // persona no es residente): sale del backstack y entra una nueva.
+        // Canje del código de invitación, desde el aviso de Propuestas o desde
+        // Perfil. Con el canje hecho la persona ya es residente: se guarda el rol
+        // y se abre una Propuestas nueva sobre Inicio (la de antes, si la había,
+        // aún cree que no lo es).
         composable(Routes.REDEEM_INVITE) {
             RedeemInviteScreen(
                 onBack = { nav.popBackStack() },
                 onDone = {
+                    onSetPreferredRole(UserRole.RESIDENT)
+                    currentRole = UserRole.RESIDENT
                     nav.navigate(Routes.PROPOSALS) {
-                        popUpTo(Routes.PROPOSALS) { inclusive = true }
+                        popUpTo(Routes.WALLET)
                     }
                 },
             )
