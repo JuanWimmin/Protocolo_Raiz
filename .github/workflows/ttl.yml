@@ -1,12 +1,14 @@
-# CI de tools/ttl, la CLI de TTL (plan del SOW 2, 10.2; E4, T1). No usa secretos ni toca la red
-# de Stellar: typecheck y tests, con una red falsa en memoria.
+# CI de tools/ttl, la CLI de TTL (plan del SOW 2, 10.2; E4, T1 y T2). No usa secretos ni toca la
+# red de Stellar: typecheck y tests, con una red falsa en memoria.
 #
-#   ttl   typecheck y tests de tools/ttl: el manifiesto versionado tiene la forma del esquema,
-#         la codificación de las claves coincide con la referencia de Rust
-#         (contracts/vectors/storage_keys.json), y check y plan validan, enumeran, trocean y
-#         escriben todo o nada contra la red falsa.
+#   ttl   typecheck y tests de tools/ttl: el manifiesto versionado tiene la forma del esquema y
+#         exactamente las clases de contracts/key-classes.json, la codificación de las claves
+#         coincide con la referencia de Rust (contracts/vectors/storage_keys.json), check y plan
+#         validan, enumeran, trocean y escriben todo o nada, y submit comprueba el plan, envía en
+#         orden y relee, todo contra la red falsa.
 #
-# Corre en cada pull request y en cada push a main, sin filtro de rutas, como contracts.yml.
+# Corre en cada pull request y en cada push a main, sin filtro de rutas, como contracts.yml: un
+# cambio en contracts/key-classes.json también lo dispara.
 name: ttl
 
 on:

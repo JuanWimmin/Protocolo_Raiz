@@ -29,8 +29,22 @@ export type TtlErrorCode =
   | "SIMULATION"
   /** El RPC falló o respondió algo que no cuadra. */
   | "RPC"
-  /** La carpeta del plan no se puede escribir. */
-  | "OUTPUT";
+  /** La carpeta del plan, o el resultado de submit, no se puede escribir. */
+  | "OUTPUT"
+  /** El manifiesto no tiene las clases de `key-classes.json` (completitud, primer nivel). */
+  | "CLASSES"
+  /** submit: la carpeta del plan no cuadra consigo misma (planHash, archivos o un XDR). */
+  | "PLAN"
+  /** submit: la clave secreta no es válida o no es de la cuenta que paga el plan. */
+  | "SECRET"
+  /** submit: el plan caducó o no le queda margen para enviar lo que falta. */
+  | "EXPIRED"
+  /** submit: la secuencia de la cuenta no es la que espera el plan. */
+  | "SEQUENCE"
+  /** submit: la red rechazó una transacción, falló al aplicarla o no entró antes de caducar. */
+  | "SUBMIT"
+  /** submit: la relectura no cuadra con lo que se aplicó. */
+  | "REREAD";
 
 export class TtlError extends Error {
   readonly code: TtlErrorCode;

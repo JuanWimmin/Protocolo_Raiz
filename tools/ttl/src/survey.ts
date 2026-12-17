@@ -22,6 +22,7 @@
 import { Account, Address, contract, Contract, TimeoutInfinite, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { deploymentsValue, readDeployments, type Deployments } from "./deployments.ts";
 import { TtlError } from "./errors.ts";
+import { checkClasses } from "./classes.ts";
 import { argProblem, argText, classKey, codeKey, contractDataKey, encodeArg, instanceKey, scValTypeName } from "./keys.ts";
 import { readLimits, type NetworkLimits } from "./limits.ts";
 import { readList, type OperatorList } from "./lists.ts";
@@ -33,6 +34,8 @@ export interface SurveyInputs {
   deploymentsPath: string;
   /** Nombre de cada lista del manifiesto → su archivo. */
   lists: Record<string, string>;
+  /** Con él, el manifiesto tiene que tener exactamente sus clases (completitud, primer nivel). */
+  keyClassesPath?: string | undefined;
   net: TtlNetwork;
 }
 
@@ -92,6 +95,7 @@ interface Read {
 
 export async function survey(inputs: SurveyInputs): Promise<Survey> {
   const { manifest, sha256: manifestSha } = await readManifest(inputs.manifestPath);
+  if (inputs.keyClassesPath !== undefined) await checkClasses(manifest, inputs.keyClassesPath);
   const pending = pendingFields(manifest);
   if (pending.length > 0) {
     throw new TtlError(

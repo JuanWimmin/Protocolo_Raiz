@@ -5,7 +5,7 @@ import { type Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { afterEach, describe, expect, it } from "vitest";
 import { canonicalJson } from "../src/canonical.ts";
 import { EXIT, main } from "../src/cli.ts";
-import { plan } from "../src/plan.ts";
+import { MAX_INCLUSION_FEE, plan } from "../src/plan.ts";
 import { SIGNATURE_BYTES, TESTNET_PASSPHRASE } from "./helpers/fake-network.ts";
 import { addr, bytes32, capture, DAY, removeTempDirs, scenario, type Scenario } from "./helpers/scenario.ts";
 
@@ -33,6 +33,7 @@ interface PlanTx {
 }
 interface PlanFile {
   schema: string;
+  inclusionFee: number;
   planHash: string;
   ledger: number;
   validity: { maxLedger: number };
@@ -43,9 +44,9 @@ interface PlanFile {
   totals: Record<string, number | string>;
 }
 
-async function runPlan(s: Scenario, out: string, targetDays = 120) {
+async function runPlan(s: Scenario, out: string, targetDays = 120, extra: string[] = []) {
   const t = capture();
-  const code = await main(["plan", ...s.common(), "--source", s.source, "--target-days", String(targetDays), "--out", out], t.io, {
+  const code = await main(["plan", ...s.common(), "--source", s.source, "--target-days", String(targetDays), "--out", out, ...extra], t.io, {
     createNetwork: () => s.net,
   });
   return { code, out: t.out.join("\n"), err: t.err.join("\n") };
@@ -242,6 +243,24 @@ describe("ttl plan", () => {
     expect(r.code).toBe(EXIT.FAILURE);
     expect(r.err).toContain("ya tiene contenido");
     expect(await readdir(out)).toEqual(["otro.txt"]);
+  });
+
+  it("--inclusion-fee: la comisión de inclusión, 100 por defecto, desde 100 y con tope", async () => {
+    const s = await scenario();
+    const out = join(s.dir, "caro");
+    expect((await runPlan(s, out, 120, ["--inclusion-fee", "5000"])).code).toBe(EXIT.OK);
+    const p = await readPlan(out);
+    expect(p.inclusionFee).toBe(5000);
+    const [tx] = p.transactions as [PlanTx];
+    expect(tx.fee).toBe(String(5000n + BigInt(tx.resourceFee)));
+    const built = TransactionBuilder.fromXDR((await readFile(join(out, tx.file), "utf8")).trim(), TESTNET_PASSPHRASE);
+    expect(built.fee).toBe(tx.fee);
+    expect(await readFile(join(out, "instructions.md"), "utf8")).toContain("Comisión de inclusión: 5000 stroops por transacción");
+    for (const bad of ["99", String(MAX_INCLUSION_FEE + 1), "1e3", "100.5", "cien"]) {
+      const r = await runPlan(s, join(s.dir, `mal-${bad}`), 120, ["--inclusion-fee", bad]);
+      expect(r.code, bad).toBe(EXIT.USAGE);
+      expect(r.err, bad).toContain(`--inclusion-fee va en stroops, de 100 a ${MAX_INCLUSION_FEE}`);
+    }
   });
 
   it("un objetivo por encima del máximo de la red es un error de uso", async () => {
