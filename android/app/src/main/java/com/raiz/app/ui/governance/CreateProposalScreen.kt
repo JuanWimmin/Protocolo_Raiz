@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import android.app.Activity
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -94,6 +95,9 @@ fun CreateProposalScreen(
     // Una wallet passkey firma con su passkey: el Credential Manager necesita la Activity.
     val context = LocalContext.current
 
+    // Si se saliera mientras se envía, la propuesta podría crearse sin que nadie lo dijera.
+    BackHandler(enabled = state.submitting) {}
+
     CreateProposalContent(
         state = state,
         onBack = onBack,
@@ -141,7 +145,7 @@ internal fun CreateProposalContent(
         ) {
             // ── Header con botón atrás ─────────────────────────────────
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
+                IconButton(onClick = onBack, enabled = !state.submitting) {
                     Icon(Icons.Outlined.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = RaizBlack)
                 }
                 Text(

@@ -75,6 +75,8 @@ fun RedeemInviteScreen(
     val state by viewModel.state.collectAsState()
     val redeemed = state.phase is RedeemPhase.Redeemed
     BackHandler(enabled = redeemed, onBack = onDone)
+    // Si se saliera mientras se canjea, el código se gastaría sin que la app guardara que ya es residente.
+    BackHandler(enabled = state.phase == RedeemPhase.Redeeming) {}
     RedeemInviteContent(
         state = state,
         onTyped = viewModel::onTyped,
@@ -110,7 +112,7 @@ fun RedeemInviteContent(
         ) {
             // ── Cabecera ───────────────────────────────────────────────────
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
+                IconButton(onClick = onBack, enabled = state.phase != RedeemPhase.Redeeming) {
                     Icon(Icons.Outlined.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = RaizBlack)
                 }
                 Text(

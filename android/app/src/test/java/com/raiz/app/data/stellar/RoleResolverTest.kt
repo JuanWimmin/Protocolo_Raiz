@@ -38,6 +38,7 @@ class RoleResolverTest {
     private val fake = FakeContractInvoker()
 
     private val tourist = RoleContext(UserRole.TOURIST)
+    private val unconfirmed = RoleContext(UserRole.TOURIST, confirmed = false)
     private val resident = RoleContext(UserRole.RESIDENT, TERRITORY, "La Candelaria")
 
     init {
@@ -143,7 +144,7 @@ class RoleResolverTest {
             notAMerchant()
             down(function)
             val unsure = resolver()
-            assertEquals(tourist, unsure.resolve(SIGNER))
+            assertEquals(unconfirmed, unsure.resolve(SIGNER))
             fake.simulateReturns("get_credential", credentialValue(SIGNER, issuedAt = 500L))
             assertEquals(function, resident, unsure.resolve(SIGNER))
         }
@@ -173,7 +174,7 @@ class RoleResolverTest {
             if (deployed) V2Fixtures.source.load() else RaizResult.Error(RaizErrorCode.NOT_FOUND, "deployments.v2")
         }
         val resolver = RoleResolver(GovernanceClient(fake, source), PoolClient(fake, source), FakeSignerWallet(null))
-        assertEquals(tourist, resolver.resolve(SIGNER))
+        assertEquals(unconfirmed, resolver.resolve(SIGNER))
         assertTrue(fake.records.isEmpty())
 
         deployed = true

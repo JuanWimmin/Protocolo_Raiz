@@ -117,6 +117,8 @@ fun BecomeMerchantScreen(
     BackHandler(enabled = !state.success && state.step != OnboardingStep.CONSENT) {
         if (state.step == OnboardingStep.LOCATION) viewModel.backToInfoStep() else viewModel.backToConsentStep()
     }
+    // Ya registrado, salir con Atrás es lo mismo que con el botón: la app guarda que es un comercio.
+    BackHandler(enabled = state.success, onBack = onSuccess)
 
     BecomeMerchantContent(
         state = state,

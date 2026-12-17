@@ -16,18 +16,16 @@ internal suspend fun OZSmartAccountKit.reconnect(credentialId: String, contractI
 /**
  * Pide una passkey de RAÍZ, la que elija la persona, y entra a su wallet. Sirve en un teléfono que no guarda cuál es.
  *
- * `fresh = true` es lo que hace que se pida. Con los valores por defecto, la biblioteca (Soneso 1.6.0) recupera su propia
- * sesión, que dura siete días y sobrevive a cerrar la de la app, y si no la hay devuelve `null`: quien reinstalaba la app no
- * podía volver a entrar.
+ * La dirección de una wallet sale de su passkey: se calcula y se entra a esa. `connectWallet` de la biblioteca (Soneso 1.6.0) no
+ * sirve para esto. Con sus valores por defecto no pide la passkey. Con `fresh = true` la pide, pero si la wallet no está en la red
+ * le pregunta a un buscador externo y da por buena la que conteste, que puede ser de otra persona.
  *
- * La dirección de una wallet sale de su passkey, y la biblioteca entra a ella si está en la red. Si no está, pregunta a un
- * buscador externo y da por buena la que le diga. Aquí esa no vale: sería la wallet de otra persona, y quien recibiera dinero
- * en ella lo perdería. Lanza [WalletException.NotFound] si la passkey no tiene wallet.
+ * Lanza [WalletException.NotFound] si la passkey no tiene wallet en esta red.
  */
 internal suspend fun OZSmartAccountKit.signInWithAnyPasskey(): ConnectWalletResult.Connected {
-    val found = walletOperations.connectWallet(ConnectWalletOptions(fresh = true))
-    if (found is ConnectWalletResult.Connected && found.contractId == passkeyWalletAddress(found.credentialId)) return found
-    throw WalletException.NotFound("la passkey elegida no tiene wallet en esta red (${found?.javaClass?.simpleName})", null)
+    val credentialId = walletOperations.authenticatePasskey().credentialId
+    return reconnect(credentialId, passkeyWalletAddress(credentialId))
+        ?: throw WalletException.NotFound("la passkey elegida no tiene wallet en esta red", null)
 }
 
 /** La dirección de la wallet de la passkey [credentialId], como la calcula la biblioteca al crearla. */

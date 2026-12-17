@@ -169,4 +169,40 @@ class RewardsViewModelTest {
         assertEquals(UiText.Resource(R.string.error_network_error), vm.state.value.error)
         assertTrue(vm.state.value.sections.isEmpty())
     }
+
+    @Test
+    fun `si no se pueden leer los premios no se dice que no los hay`() {
+        seedChain()
+        down("list_rewards")
+
+        val vm = viewModel()
+        assertEquals(UiText.Resource(R.string.error_network_error), vm.state.value.error)
+
+        // "Reintentar", con la red de vuelta.
+        seedChain()
+        vm.refresh()
+        assertNull(vm.state.value.error)
+        assertEquals(listOf(mochila, ruana), vm.state.value.sections.single().rewards)
+    }
+
+    @Test
+    fun `al volver a la pantalla se releen los puntos, y lo que no se puede leer se queda como estaba`() {
+        seedChain(points = 0L)
+        val vm = viewModel()
+        assertEquals(0L, vm.state.value.points)
+
+        seedChain(points = 2L)
+        vm.refresh()
+        assertEquals(2L, vm.state.value.points)
+
+        val before = vm.state.value
+        for (functions in listOf(listOf("list_territories"), listOf("list_rewards"), listOf("get_points", "list_territories"))) {
+            seedChain(points = 2L)
+            functions.forEach(::down)
+            vm.refresh()
+            assertEquals("$functions", before, vm.state.value)
+        }
+    }
+
+    private fun down(function: String) = fake.onSimulate(function) { ChainResult.Failed(ChainFailure.Network("sin red")) }
 }

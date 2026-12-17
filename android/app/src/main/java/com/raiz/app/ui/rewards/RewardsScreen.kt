@@ -1,6 +1,7 @@
 package com.raiz.app.ui.rewards
 
 import android.app.Activity
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +51,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.raiz.app.R
 import com.raiz.app.data.model.UserRole
 import com.raiz.app.data.model.v2.Reward
@@ -98,6 +101,10 @@ fun RewardsScreen(
     // Una wallet passkey canjea con su passkey: el Credential Manager necesita la Activity.
     val context = LocalContext.current
 
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    // Si se saliera mientras se envía un canje, se perdería su número.
+    BackHandler(enabled = state.redeemState.containsValue(RedeemStatus.Submitting)) {}
+
     Scaffold(
         bottomBar = {
             RaizBottomNav(
@@ -121,7 +128,7 @@ fun RewardsScreen(
         val error = state.error
         when {
             state.loading -> LoadingContent(padding)
-            error != null -> ErrorContent(error, padding)
+            error != null -> ErrorContent(error, padding, onRetry = viewModel::refresh)
             state.sections.isEmpty() -> EmptyContent(padding)
             else -> RewardsList(
                 state = state,
@@ -456,19 +463,23 @@ private fun LoadingContent(padding: PaddingValues) {
 }
 
 @Composable
-private fun ErrorContent(error: UiText, padding: PaddingValues) {
-    Box(
+private fun ErrorContent(error: UiText, padding: PaddingValues, onRetry: () -> Unit) {
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(padding)
             .padding(24.dp),
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) {
         Text(
             stringResource(R.string.rewards_list_error, error.resolve()),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.7f),
         )
+        TextButton(onClick = onRetry) {
+            Text(stringResource(R.string.rewards_card_retry), color = RaizGreen)
+        }
     }
 }
 

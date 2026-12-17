@@ -51,7 +51,7 @@ class RoleResolver @Inject constructor(
         val payer = RoleContext(role = UserRole.TOURIST)
         if (notResident && notMerchant) return remember(address, payer)
         Log.w(TAG, "Rol sin confirmar: alguna lectura falló; entra como TOURIST y se volverá a preguntar")
-        return payer
+        return payer.copy(confirmed = false)
     }
 
     /** Forzar invalidación de cache (p.ej. tras logout o swap de wallet). */

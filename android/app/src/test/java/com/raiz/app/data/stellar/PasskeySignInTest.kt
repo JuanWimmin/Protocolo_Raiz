@@ -66,7 +66,6 @@ class PasskeySignInTest {
         network.deployed += WALLET
         assertEquals(WALLET, signIn())
         assertEquals(listOf<List<AllowCredential>?>(null), passkey.requests)
-        assertEquals("si la wallet está en la red, no se pregunta a nadie por ella", 0, network.lookups)
     }
 
     @Test
@@ -81,18 +80,16 @@ class PasskeySignInTest {
     @Test
     fun `una passkey sin wallet lo dice`() {
         assertEquals(RaizErrorCode.NOT_FOUND, signIn())
-        assertEquals(1, network.lookups)
+        assertEquals(1, passkey.requests.size)
     }
 
     @Test
-    fun `la wallet que diga el buscador no vale si no es la de la passkey`() {
-        // La de la passkey no está en la red, y el buscador contesta con una o varias de otras personas, que sí están.
-        network.deployed += listOf(V2Fixtures.POOL, V2Fixtures.BLEND_POOL)
+    fun `no se pregunta a ningun buscador de wallets`() {
+        // Uno conoce una wallet para esta passkey, pero no es la suya: quien entrara ahí recibiría el dinero en la de otro.
+        network.deployed += V2Fixtures.POOL
         network.index += V2Fixtures.POOL
         assertEquals(RaizErrorCode.NOT_FOUND, signIn())
-        network.index += V2Fixtures.BLEND_POOL
-        assertEquals(RaizErrorCode.NOT_FOUND, signIn())
-        assertEquals(2, network.lookups)
+        assertEquals(0, network.lookups)
     }
 
     @Test
@@ -127,7 +124,7 @@ class PasskeySignInTest {
         override suspend fun authenticate(challenge: ByteArray, allowCredentials: List<AllowCredential>?): WebAuthnAuthenticationResult {
             requests += allowCredentials
             if (cancels) throw WebAuthnException.Cancelled()
-            return WebAuthnAuthenticationResult(Base64.getUrlDecoder().decode(CREDENTIAL), ByteArray(37), "{}".toByteArray(), ByteArray(64))
+            return WebAuthnAuthenticationResult(Base64.getUrlDecoder().decode(CREDENTIAL), ByteArray(37), "{}".toByteArray(), SIGNATURE)
         }
     }
 
@@ -188,6 +185,9 @@ class PasskeySignInTest {
         const val CREDENTIAL = "s0kHk5z4HJozeOkxL8kpoVx5TicTQLH25TpKd0e8IvE"
         const val WALLET = "CCLCCBU2K6V6JWFGRIFSER2JQRRUOKX46TOKY476O2PFXFYIV7KDW76J"
         const val ONE_DAY_MS = 86_400_000L
+
+        /** Una firma ECDSA en DER, como la de un teléfono: r = 1, s = 1. La biblioteca lee su forma, no comprueba la firma. */
+        val SIGNATURE = byteArrayOf(0x30, 6, 2, 1, 1, 2, 1, 1)
         val LENGTH = Regex("content-length: *(\\d+)", RegexOption.IGNORE_CASE)
         val ID = Regex("\"id\"\\s*:\\s*\"([^\"]*)\"")
         val KEY = Regex("\"keys\"\\s*:\\s*\\[\\s*\"([^\"]+)\"")

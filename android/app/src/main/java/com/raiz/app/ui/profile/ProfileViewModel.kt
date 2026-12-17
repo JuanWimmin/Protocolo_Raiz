@@ -173,11 +173,12 @@ class ProfileViewModel @Inject constructor(
      *  2. Los pagos clásicos de Horizon, entrantes y salientes (el faucet de una wallet semilla,
      *     por ejemplo). Las transferencias de un pago a comercio que ya está en el diario no se repiten.
      *  3. Los cobros, solo si el rol ya resuelto es el de un comercio: [resolveRole] recarga al saberlo.
+     *
+     * Lo que ya se ve se queda hasta que llega lo nuevo.
      */
     fun loadHistory() {
         historyJob?.cancel()
         historyJob = viewModelScope.launch {
-            _state.update { it.copy(historyLoading = true, historyError = null) }
             val accountId = walletManager.currentAccountId()
             if (accountId == null) {
                 _state.update { it.copy(history = emptyList(), historyLoading = false) }
@@ -198,8 +199,10 @@ class ProfileViewModel @Inject constructor(
      * Llamado desde ON_RESUME y desde el loop de auto-refresco periódico.
      */
     fun refresh() {
-        loadHistory()
+        // Una lectura que tarda más que el refresco no se corta: si no, no acabaría nunca.
+        if (historyJob?.isActive != true) loadHistory()
         loadPoints()
+        resolveRole()
         viewModelScope.launch { refreshBalanceOnce() }
         refreshDepositInTransit()
     }
@@ -219,6 +222,8 @@ class ProfileViewModel @Inject constructor(
         viewModelScope.launch {
             val accountId = walletManager.currentAccountId() ?: return@launch
             val role = roleResolver.resolve(accountId)
+            val before = _state.value.detectedRole
+            if (role == before || (before != null && !role.confirmed)) return@launch
             Log.i(TAG, "Rol detectado en perfil: ${role.role}")
             _state.update { it.copy(detectedRole = role) }
             if (role.role == UserRole.MERCHANT) loadHistory()
