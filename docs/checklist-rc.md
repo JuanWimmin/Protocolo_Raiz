@@ -23,7 +23,7 @@ La grabación y los datos del teléfono los saca [`scripts/device-evidence.ps1`]
 | 1 | Instalar el APK del Release y abrir la app | La primera pantalla dice "Solo testnet, sin auditoría, no apta para dinero real." |
 | 2 | "Crear cuenta", "Con frase semilla", apuntar las 12 palabras, "Ya las guardé en un lugar seguro" y "Continuar". Después, "Soy pagador" | Se abre Inicio, con los tres pasos para activar la cuenta |
 | 3 | "Fondear con friendbot", "Activar trustline" y "USDC demo (Blend) · relayer" | El saldo llega a 20 USDC |
-| 4 | Mapa, La Candelaria, un cuadro verde, "Pagar aquí". Escribir 5, con "Aportar al territorio" encendido, y "Confirmar pago" | Antes de confirmar, "Total a pagar" es 5,1 USDC. El recibo dice Precio 5, Aporte 0,1 e Interruptor "Encendido" |
+| 4 | Mapa. Si Android pide la ubicación, vale "No permitir". La Candelaria, un cuadro verde, "Pagar aquí". Escribir 5, con "Aportar al territorio" encendido, y "Confirmar pago" | Antes de confirmar, "Total a pagar" es 5,1 USDC. El recibo dice Precio 5, Aporte 0,1 e Interruptor "Encendido" |
 | 5 | Lo mismo con "Aportar al territorio" apagado | "Total a pagar" es 5 USDC. El recibo no lleva aporte y dice "Apagado" |
 | 6 | Perfil, Configuración, "Tengo un código de invitación", escribir el código y "Canjear código" | "¡Ya eres residente!" y "La credencial ya figura en la red." |
 | 7 | "Ver propuestas" y el botón "+". Una descripción, monto 0,05, de beneficiario un comercio de muestra (abajo está su dirección) y **3 días**, porque el formulario propone 7. "Publicar propuesta" | Bajo el monto, "La propuesta pedirá 0,05 USDC". Al publicar, "¡Propuesta publicada!", con su número |
