@@ -1,0 +1,106 @@
+{
+  "schema": "raiz-seed-evidence/1",
+  "startedAt": "2026-12-17T07:30:42.033Z",
+  "finishedAt": "2026-12-17T07:31:30.286Z",
+  "complete": true,
+  "stoppedBy": null,
+  "fixture": {
+    "file": "la-candelaria.testnet.json",
+    "sha256": "7298cfb8cf7bc8933ba40311bc3e318fb293ac99f80209c4565181f7942febea",
+    "slug": "la-candelaria"
+  },
+  "deployment": {
+    "network": "testnet",
+    "release": "v0.5.0-alpha.1",
+    "pool": "CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N",
+    "operator": "GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX"
+  },
+  "relayer": {
+    "origin": "https://raiz-relayer-v2.fly.dev",
+    "version": "0.5.0",
+    "release": "v0.5.0-alpha.1",
+    "audience": "testnet:GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX"
+  },
+  "registryKeyId": "op-registro-2026-12",
+  "consent": "d5557e806d4d67321451e89df8906b18ed92b007e3bd41726b51dca1d2ec69e8",
+  "territory": {
+    "id": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8",
+    "status": "registrado",
+    "txHash": "dd9399089c6e08c73ef8ace577f5f43d08fb2ecb0bdcb82f5c79fbb7f491626b",
+    "ledger": 6293798
+  },
+  "merchants": [
+    {
+      "index": 1,
+      "address": "GB4GD6OUXEO753CZBLVZWL3T36YES5ZITGNUCN4J5Z5IAN54WKE4VUTM",
+      "idempotencyKey": "raiz-seed-5fbff8e88d72b2377a10398217630d476090c9faf91a2478",
+      "status": "registrado",
+      "txHash": "63f3e79fc6cf2e0ec4ba1f890a5b49df8d3c2214e122a187141922e352af7a89",
+      "ledger": 6293799
+    },
+    {
+      "index": 2,
+      "address": "GAERQFHEZ2LXZHP547457OWTFNHI7E7U6MZIDQ3424WSTNN6PMTMYEMF",
+      "idempotencyKey": "raiz-seed-96202caaffc0c9fabb84637d64a15fe8f81bb87d570e8c78",
+      "status": "registrado",
+      "txHash": "92c0115b457a655ce97c466ab5632a3b7bc841fe08ca1800396a7beda777f1f4",
+      "ledger": 6293800
+    },
+    {
+      "index": 3,
+      "address": "GB3RUQ2O7QY6WZGCHJ6QM3IXENMD3M6UABIQE44QANJLKOOIFCX636V6",
+      "idempotencyKey": "raiz-seed-238c025c258d3c195c4d08389db290e3eb02c6d974a55ba1",
+      "status": "registrado",
+      "txHash": "681ed5771902c8a3e2ace4b2986114811ce36ce68a6ce7ed51d79500b19e2ba5",
+      "ledger": 6293801
+    },
+    {
+      "index": 4,
+      "address": "GC4LPBCEDDFPBQ6B5RJTWZDXASNGQNML7FGL4ULINQK5FKXMZ762T34P",
+      "idempotencyKey": "raiz-seed-0b238d6601f0dae1980f821264e9dc9af938f16c0061c3b0",
+      "status": "registrado",
+      "txHash": "47ef8ddb58ae55da608fb74b9fd73715268c98a6700e7d769c8567a2c4e8725a",
+      "ledger": 6293802
+    },
+    {
+      "index": 5,
+      "address": "GDVXOT7ZVRGLCV76THYX5QGLREHQFJ7JTZDPHY77D7PC5ZC6VCFF23JM",
+      "idempotencyKey": "raiz-seed-dcc845ee61b4d5d150983d667ff1b6fc1e76ec1a9cf77d5f",
+      "status": "registrado",
+      "txHash": "5377c510efd79a98a50d0680e157167a48bd7ed86b4fdeabe21da2ac1d9284d5",
+      "ledger": 6293803
+    },
+    {
+      "index": 6,
+      "address": "GCCXQ5FAEGEFVWES5MBS7WP4JC55FWUWM7E6WQTMSKBNSOEQHMCKP3J7",
+      "idempotencyKey": "raiz-seed-d51cef712f02e6ae1a88c0e48cfcd2e146e102c5b8fb1d1c",
+      "status": "registrado",
+      "txHash": "8dad96fa77b209f519c963dd9a3a2130f0ac3d59ef7a3844676c623f43b83718",
+      "ledger": 6293804
+    },
+    {
+      "index": 7,
+      "address": "GA22DX3NE64XX4CFYL6MDGQZJHZOYNSLFZRHDQEF33R7XGCKB7KYVJMY",
+      "idempotencyKey": "raiz-seed-6d999d09e9e5c2c20d9c2357256cdd421a3038cff3cb29a6",
+      "status": "registrado",
+      "txHash": "e6d7a33bc4d1d409aa2d39d087718ceb838a064478616513dc8a2da9c7c5e9e2",
+      "ledger": 6293805
+    },
+    {
+      "index": 8,
+      "address": "GDKVUUD3WAQ4VRELUTRUT2GG5KBBXUVXXN7XHNES5J7CTSIWIBQK5BMH",
+      "idempotencyKey": "raiz-seed-c9b0ce3c454491082d4c358da76db410b4eee6f7a15c2982",
+      "status": "registrado",
+      "txHash": "863ce372a1c84252eb2e2d1f3fee33ea399c81077ddad8812121f42feafa1613",
+      "ledger": 6293806
+    },
+    {
+      "index": 9,
+      "address": "GCRK5UXOPCW5Y3KD4N4UK3UXZXOERTMIYV3PEFUMIKJ4FVJ5HPFYBWK3",
+      "idempotencyKey": "raiz-seed-a58ce448cf604e5b60a7a5f0d29d8f19596560a02396bfdb",
+      "status": "registrado",
+      "txHash": "588f43d22d75265a145bd187e7cfa7e6ce2186b609355cb534bbd26029a87475",
+      "ledger": 6293807
+    }
+  ]
+}
