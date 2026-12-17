@@ -16,6 +16,7 @@ import com.raiz.app.data.model.Deployments
 import com.raiz.app.data.model.RaizConstants
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
+import com.raiz.app.data.model.abbreviated
 import com.raiz.app.data.relayer.RelayerClient
 import com.raiz.app.data.stellar.ClassicAccountSnapshot
 import com.raiz.app.data.stellar.DepositAccountManager
@@ -182,6 +183,19 @@ data class DepositUiState(
     val settling: Boolean = false,
     /** Contingencia "USDC demo (relayer)" de [DepositPhase.ANCHOR_UNAVAILABLE]. */
     val demoFaucet: DemoFaucetState = DemoFaucetState.Idle,
+    /**
+     * En [DepositPhase.ANCHOR_UNAVAILABLE]: el anchor respondió, pero no pasó una comprobación de
+     * seguridad. La card lo dice, en lugar de "no responde".
+     */
+    val anchorUntrusted: Boolean = false,
+)
+
+/** El anchor no se puede usar: no responde, o responde y no pasó una comprobación de seguridad. */
+private fun DepositUiState.anchorUnavailable(code: RaizErrorCode): DepositUiState = copy(
+    phase = DepositPhase.ANCHOR_UNAVAILABLE,
+    stepLabel = null,
+    error = code.toUiText(),
+    anchorUntrusted = code == RaizErrorCode.ANCHOR_UNTRUSTED,
 )
 
 /**
@@ -316,7 +330,7 @@ class DepositViewModel @Inject constructor(
                 }
                 is RaizResult.Error -> {
                     Log.w(TAG, "Depósito: el anchor de prueba no responde: ${r.code} (${r.message})")
-                    _state.update { it.copy(phase = DepositPhase.ANCHOR_UNAVAILABLE, error = r.code.toUiText()) }
+                    _state.update { it.anchorUnavailable(r.code) }
                     // Lo que ya esté en camino no depende del anchor: se termina (u ofrece) igual.
                     settle(DepositPlan.Trigger.ON_OPEN)
                 }
@@ -369,7 +383,7 @@ class DepositViewModel @Inject constructor(
             when (val r = horizonStream.fundWithFriendbot(accountId)) {
                 is RaizResult.Success -> checkAccount()
                 is RaizResult.Error -> {
-                    Log.w(TAG, "Depósito: friendbot no fondeó $accountId: ${r.code} (${r.message})")
+                    Log.w(TAG, "Depósito: friendbot no fondeó ${accountId.abbreviated()}: ${r.code} (${r.message})")
                     _state.update { it.copy(phase = DepositPhase.NEEDS_XLM, error = r.code.toUiText()) }
                 }
             }
@@ -462,12 +476,13 @@ class DepositViewModel @Inject constructor(
                 )
             }
 
-            val info = anchorClient.loadInfo().getOrNull()
-            if (info == null) {
-                _state.update {
-                    it.copy(phase = DepositPhase.ANCHOR_UNAVAILABLE, stepLabel = null, error = MSG_ANCHOR_UNREACHABLE)
+            val info = when (val r = anchorClient.loadInfo()) {
+                is RaizResult.Success -> r.data
+                is RaizResult.Error -> {
+                    Log.w(TAG, "Depósito: el anchor de prueba no responde: ${r.code} (${r.message})")
+                    _state.update { it.anchorUnavailable(r.code) }
+                    return@launch
                 }
-                return@launch
             }
             knownAnchorIssuer = info.usdcIssuer
 
@@ -486,7 +501,7 @@ class DepositViewModel @Inject constructor(
                 return@launch
             }
             _state.update { it.copy(account = route.account, destination = route.destination) }
-            Log.i(TAG, "Depósito: cuenta operativa ${route.account} → destino final ${route.destination}")
+            Log.i(TAG, "Depósito: cuenta operativa ${route.account.abbreviated()} → destino final ${route.destination.abbreviated()}")
 
             val prepared = if (route.needsForward) {
                 prepareDepositAccount(route, info.usdcIssuer)
@@ -585,14 +600,14 @@ class DepositViewModel @Inject constructor(
             if (snapshot != null && !DepositPlan.hasEnoughXlm(snapshot.xlmStroops)) {
                 Log.w(
                     TAG,
-                    "Depósito: la cuenta de depósito ${route.account} se quedó sin XLM (${snapshot.xlmStroops} stroops)",
+                    "Depósito: la cuenta de depósito ${route.account.abbreviated()} se quedó sin XLM (${snapshot.xlmStroops} stroops)",
                 )
                 failDeposit(MSG_DEPOSIT_ACCOUNT_NO_XLM)
                 return false
             }
             val steps = DepositPlan.setupSteps(snapshot)
             if (steps.isEmpty()) return true
-            Log.i(TAG, "Depósito: preparando la cuenta de depósito ${route.account}: $steps")
+            Log.i(TAG, "Depósito: preparando la cuenta de depósito ${route.account.abbreviated()}: $steps")
             val failure = runSetupSteps(route, steps, anchorUsdcIssuer)
             if (failure == null) return true
             lastError = failure
@@ -832,7 +847,7 @@ class DepositViewModel @Inject constructor(
                             Log.i(
                                 TAG,
                                 "Depósito: el anchor pagó ${status.amountOutUsdc ?: "?"} USDC a " +
-                                    "${state.value.account}, hash=${hash ?: "desconocido"}",
+                                    "${state.value.account.abbreviated()}, hash=${hash ?: "desconocido"}",
                             )
                             // Passkey: desde ahora hay dinero en la cuenta de depósito (constancia local).
                             depositAccounts.onAnchorPaid()
@@ -1412,7 +1427,7 @@ class DepositViewModel @Inject constructor(
             is RaizResult.Success -> {
                 Log.i(
                     TAG,
-                    "Depósito: conversión ${if (auto) "automática" else "manual"} OK en ${route.account}, hash=${result.data}",
+                    "Depósito: conversión ${if (auto) "automática" else "manual"} OK en ${route.account.abbreviated()}, hash=${result.data}",
                 )
                 val received = horizonStream.strictSendReceivedStroops(result.data)
                 _state.update {
@@ -1486,7 +1501,7 @@ class DepositViewModel @Inject constructor(
                 is RaizResult.Success -> {
                     Log.i(
                         TAG,
-                        "Depósito: envío a la wallet OK ${route.account} → ${route.destination}, " +
+                        "Depósito: envío a la wallet OK ${route.account.abbreviated()} → ${route.destination.abbreviated()}, " +
                             "$amountStroops stroops, hash=${result.data}",
                     )
                     _state.update { it.copy(forward = ForwardState.Done(amountStroops, result.data)) }
@@ -1706,7 +1721,6 @@ class DepositViewModel @Inject constructor(
         val MSG_SESSION_REJECTED_TWICE: UiText = UiText.Resource(R.string.deposit_error_session_rejected_twice)
         val MSG_UNSAFE_URL: UiText = UiText.Resource(R.string.deposit_error_unsafe_url)
         val MSG_BALANCE_UNREADABLE: UiText = UiText.Resource(R.string.deposit_error_balance_unreadable)
-        val MSG_ANCHOR_UNREACHABLE: UiText = UiText.Resource(R.string.deposit_error_anchor_unreachable)
         val MSG_FRIENDBOT_FAILED: UiText = UiText.Resource(R.string.deposit_error_friendbot_failed)
         val MSG_DEPOSIT_ACCOUNT_UNREADABLE: UiText = UiText.Resource(R.string.deposit_error_deposit_account_unreadable)
         val MSG_DEPOSIT_ACCOUNT_SETUP_FAILED: UiText =

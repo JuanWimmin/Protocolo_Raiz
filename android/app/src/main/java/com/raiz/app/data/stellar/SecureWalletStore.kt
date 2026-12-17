@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.raiz.app.data.model.abbreviated
 import com.raiz.app.data.receipts.ReceiptJournalStorage
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -78,7 +79,7 @@ class SecureWalletStore @Inject constructor(
             .putString(KEY_SEED, seedPhrase.trim())
             .putString(KEY_ACCOUNT_ID, accountId)
             .apply()
-        Log.i(TAG, "Wallet seed guardada: $accountId")
+        Log.i(TAG, "Wallet seed guardada: ${accountId.abbreviated()}")
     }
 
     // ── Wallet Passkey / Smart Account ────────────────────────────────────
@@ -115,7 +116,7 @@ class SecureWalletStore @Inject constructor(
             .putString(KEY_PASSKEY_CREDENTIAL_ID, credentialId)
             .putString(KEY_PASSKEY_CONTRACT_ID, contractId)
             .apply()
-        Log.i(TAG, "Smart wallet guardada: $contractId")
+        Log.i(TAG, "Smart wallet guardada: ${contractId.abbreviated()}")
     }
 
     /** Borra solo la referencia passkey (no toca la seed wallet si existe). */
@@ -210,7 +211,7 @@ class SecureWalletStore @Inject constructor(
             else -> DepositAccountRecord.Unreadable
         }
     } catch (e: Exception) {
-        Log.w(TAG, "No se pudo leer la cuenta de depósito de $owner (${e.javaClass.simpleName})")
+        Log.w(TAG, "No se pudo leer la cuenta de depósito de ${owner.abbreviated()} (${e.javaClass.simpleName})")
         DepositAccountRecord.Unreadable
     }
 
@@ -243,20 +244,20 @@ class SecureWalletStore @Inject constructor(
                 val ok = written && readBack is DepositAccountRecord.Found &&
                     readBack.seedPhrase == phrase && readBack.accountId == accountId
                 if (ok) {
-                    Log.i(TAG, "Cuenta de depósito guardada: $accountId (wallet $owner)")
+                    Log.i(TAG, "Cuenta de depósito guardada: ${accountId.abbreviated()} (wallet ${owner.abbreviated()})")
                 } else {
                     // Un `commit()` fallido (disco lleno, error de E/S) deja las claves en el mapa
                     // EN MEMORIA de SharedPreferences, y la relectura lee memoria, no disco. Se
                     // descartan: esta cuenta no se le entregó a nadie ni recibió nada, y un
                     // reintento no debe encontrarla "guardada" cuando en disco no existe.
                     depositPrefs.edit().remove(seedKey).remove(accountKey).commit()
-                    Log.e(TAG, "No se pudo guardar la cuenta de depósito de $owner")
+                    Log.e(TAG, "No se pudo guardar la cuenta de depósito de ${owner.abbreviated()}")
                 }
                 ok
             }
         }
     } catch (e: Exception) {
-        Log.e(TAG, "No se pudo guardar la cuenta de depósito de $owner (${e.javaClass.simpleName})")
+        Log.e(TAG, "No se pudo guardar la cuenta de depósito de ${owner.abbreviated()} (${e.javaClass.simpleName})")
         false
     }
 
@@ -280,7 +281,7 @@ class SecureWalletStore @Inject constructor(
     fun pendingDepositTx(account: String): String? = try {
         depositPrefs.getString(KEY_DEPOSIT_PENDING_TX + account, null)
     } catch (e: Exception) {
-        Log.w(TAG, "No se pudo leer la tx en vuelo de $account (${e.javaClass.simpleName})")
+        Log.w(TAG, "No se pudo leer la tx en vuelo de ${account.abbreviated()} (${e.javaClass.simpleName})")
         null
     }
 
@@ -293,7 +294,7 @@ class SecureWalletStore @Inject constructor(
         if (!written) depositPrefs.edit().remove(key).commit()
         written
     } catch (e: Exception) {
-        Log.w(TAG, "No se pudo guardar la tx en vuelo de $account (${e.javaClass.simpleName})")
+        Log.w(TAG, "No se pudo guardar la tx en vuelo de ${account.abbreviated()} (${e.javaClass.simpleName})")
         false
     }
 
@@ -302,7 +303,7 @@ class SecureWalletStore @Inject constructor(
         try {
             depositPrefs.edit().remove(KEY_DEPOSIT_PENDING_TX + account).commit()
         } catch (e: Exception) {
-            Log.w(TAG, "No se pudo borrar la tx en vuelo de $account (${e.javaClass.simpleName})")
+            Log.w(TAG, "No se pudo borrar la tx en vuelo de ${account.abbreviated()} (${e.javaClass.simpleName})")
         }
     }
 

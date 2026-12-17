@@ -22,6 +22,7 @@ import com.soneso.stellar.sdk.sep.sep24.exceptions.Sep24ServerErrorException
 import com.soneso.stellar.sdk.sep.sep24.exceptions.Sep24TransactionNotFoundException
 import io.ktor.client.HttpClient
 import java.io.IOException
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
@@ -109,7 +110,7 @@ class AnchorClient(
                     "AnchorClient.loadInfo: stellar.toml de $homeDomain con endpoints sin TLS " +
                         "(webAuth=$webAuthEndpoint sep24=$sep24Url); se rechaza",
                 )
-                return@withContext RaizResult.Error(RaizErrorCode.PARSE_ERROR, MSG_ANCHOR_NO_TLS)
+                return@withContext RaizResult.Error(RaizErrorCode.ANCHOR_UNTRUSTED, MSG_ANCHOR_NO_TLS)
             }
 
             val tomlUsdcIssuer = toml.currencies
@@ -231,7 +232,7 @@ class AnchorClient(
                         assetIssuer = info.usdcIssuer,
                         amount = amountUsdc,
                         account = session.account,
-                        lang = "es",
+                        lang = anchorLanguage(),
                         walletName = "RAÍZ",
                     ),
                 )
@@ -393,7 +394,7 @@ class AnchorClient(
         -> RaizResult.Error(RaizErrorCode.UNAUTHORIZED, MSG_ANCHOR_REJECTED_AUTH)
 
         is ChallengeValidationException ->
-            RaizResult.Error(RaizErrorCode.UNAUTHORIZED, MSG_INVALID_CHALLENGE)
+            RaizResult.Error(RaizErrorCode.ANCHOR_UNTRUSTED, MSG_INVALID_CHALLENGE)
 
         is Sep24InvalidRequestException ->
             RaizResult.Error(RaizErrorCode.PARSE_ERROR, e.message ?: MSG_ANCHOR_INVALID_REQUEST)
@@ -421,6 +422,9 @@ class AnchorClient(
     }
 
     private fun isHttps(url: String): Boolean = url.startsWith("https://", ignoreCase = true)
+
+    /** El idioma de la app para la web del anchor: español o, para cualquier otro, inglés (como `values/`). */
+    private fun anchorLanguage(): String = if (Locale.getDefault().language == "es") "es" else "en"
 
     companion object {
         private const val TAG = "RAIZ"

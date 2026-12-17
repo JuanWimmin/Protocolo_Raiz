@@ -17,14 +17,6 @@ enum class UserRole {
     TOURIST,
     RESIDENT,
     MERCHANT,
-    ;
-
-    val label: String
-        get() = when (this) {
-            TOURIST -> "Pagador"
-            RESIDENT -> "Residente del territorio"
-            MERCHANT -> "Comerciante"
-        }
 }
 
 /**

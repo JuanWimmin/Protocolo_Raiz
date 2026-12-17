@@ -30,6 +30,9 @@ sealed interface ChainFailure {
     /** La red rechazó el envío, o la transacción entró y falló sin un error de contrato reconocible. */
     data class Rejected(override val diagnostic: String) : ChainFailure
 
+    /** La persona canceló la firma (cerró el diálogo de la passkey): no se envió nada. */
+    data class Cancelled(override val diagnostic: String) : ChainFailure
+
     /** La transacción venció sin entrar en un ledger: no se aplicó ni puede aplicarse ya. */
     data class Expired(val txHash: String, override val diagnostic: String) : ChainFailure
 

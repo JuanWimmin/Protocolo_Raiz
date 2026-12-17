@@ -53,7 +53,7 @@ internal object KitOutcomes {
     }
 
     fun thrown(e: Exception): SmartAccountSubmission = when (e) {
-        is WebAuthnException.Cancelled -> SmartAccountSubmission.Failed(ChainFailure.Rejected("la persona canceló la passkey"))
+        is WebAuthnException.Cancelled -> SmartAccountSubmission.Failed(ChainFailure.Cancelled("la persona canceló la passkey"))
         is WebAuthnException -> SmartAccountSubmission.Failed(ChainFailure.Host("Auth", "passkey: ${describe(e)}"))
         is TransactionException.SimulationFailed -> SmartAccountSubmission.Failed(
             HostErrors.fromText(e.message) ?: ChainFailure.Host("Simulation", "simulación del kit: ${describe(e)}"),

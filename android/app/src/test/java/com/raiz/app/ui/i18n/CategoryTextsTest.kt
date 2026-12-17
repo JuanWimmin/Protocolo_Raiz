@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Cada categoría de comercio tiene su texto, y en español es el `label` que la app ya mostraba. */
+/** Cada categoría de comercio tiene su texto, y en español es el que la app ya mostraba. */
 class CategoryTextsTest {
 
     @Test
@@ -17,10 +17,11 @@ class CategoryTextsTest {
         val spanish = StringResourceCheck.strings(files, "values-es/strings_common.xml")
         val keys = MerchantCategory.entries.map { names.getValue(it.textRes()) }
         assertEquals("una clave por categoría: $keys", MerchantCategory.entries.size, keys.toSet().size)
+        val shown = listOf("Café", "Restaurante", "Artesanía", "Tienda", "Cultura", "Hospedaje", "Otro")
         for ((category, key) in MerchantCategory.entries.zip(keys)) {
             assertTrue("$category → $key", key.startsWith("common_category_"))
             assertTrue("$key no tiene texto en inglés", english[key]?.isNotBlank() == true)
-            assertEquals("$key en español", category.label, spanish[key])
+            assertEquals("$key en español", shown[category.ordinal], spanish[key])
         }
     }
 }

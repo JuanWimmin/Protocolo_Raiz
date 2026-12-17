@@ -19,6 +19,7 @@ import com.raiz.app.data.model.RaizErrorCode.NOT_FOUND
 import com.raiz.app.data.model.RaizErrorCode.NO_TRUSTLINE
 import com.raiz.app.data.model.RaizErrorCode.OUT_OF_STOCK
 import com.raiz.app.data.model.RaizErrorCode.PARSE_ERROR
+import com.raiz.app.data.model.RaizErrorCode.PASSKEY_CANCELLED
 import com.raiz.app.data.model.RaizErrorCode.PROPOSAL_CLOSED
 import com.raiz.app.data.model.RaizErrorCode.PROPOSAL_NOT_FOUND
 import com.raiz.app.data.model.RaizErrorCode.PROPOSAL_NOT_PASSED
@@ -161,6 +162,7 @@ class ContractErrorsTest {
         assertEquals(NETWORK_ERROR, code(ChainFailure.Network("d")))
         assertEquals(NETWORK_ERROR, code(ChainFailure.Expired("aa", "d")))
         assertEquals(UNKNOWN, code(ChainFailure.Rejected("d")))
+        assertEquals(PASSKEY_CANCELLED, code(ChainFailure.Cancelled("d")))
         assertEquals(PARSE_ERROR, code(ChainFailure.Malformed("d")))
         assertEquals(NOT_FOUND, code(ChainFailure.Config(NOT_FOUND, "d")))
     }

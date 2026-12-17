@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Cada nivel del passport tiene su texto, y en español es el `label` que la app ya mostraba. */
+/** Cada nivel del passport tiene su texto, y en español es el que la app ya mostraba. */
 class PassportLevelTextsTest {
 
     @Test
@@ -18,10 +18,11 @@ class PassportLevelTextsTest {
         val spanish = StringResourceCheck.strings(files, "values-es/strings_components.xml")
         val keys = PassportLevel.entries.map { names.getValue(it.textRes()) }
         assertEquals("una clave por nivel: $keys", PassportLevel.entries.size, keys.toSet().size)
+        val shown = listOf("Brote", "Semilla", "Raíz", "Bosque")
         for ((level, key) in PassportLevel.entries.zip(keys)) {
             assertTrue("$level → $key", key.startsWith("components_passport_level_"))
             assertTrue("$key no tiene texto en inglés", english[key]?.isNotBlank() == true)
-            assertEquals("$key en español", level.label, spanish[key])
+            assertEquals("$key en español", shown[level.ordinal], spanish[key])
         }
     }
 }

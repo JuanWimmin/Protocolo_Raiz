@@ -68,7 +68,7 @@ class KitOutcomesTest {
             return (outcome as? SmartAccountSubmission.Failed)?.failure ?: throw AssertionError("$e: $outcome")
         }
         // La persona canceló la passkey: no se envió nada.
-        assertTrue(failureOf(WebAuthnException.Cancelled()) is ChainFailure.Rejected)
+        assertTrue(failureOf(WebAuthnException.Cancelled()) is ChainFailure.Cancelled)
         assertAuth(failureOf(WebAuthnException.AuthenticationFailed("biometría", null)))
         assertAuth(failureOf(TransactionException.SigningFailed("firma", null)))
         assertAuth(failureOf(WalletException.NotConnected()))

@@ -34,11 +34,11 @@ data class PassportTerritory(val id: String, val name: String?)
  *   RAIZ    ≥ 500 pts → ~5 USDC en tips
  *   BOSQUE  ≥ 2000 pts → ~20 USDC en tips (turista frecuente)
  */
-enum class PassportLevel(val label: String, val thresholdPoints: Long) {
-    BROTE("Brote", 0L),
-    SEMILLA("Semilla", 100L),
-    RAIZ("Raíz", 500L),
-    BOSQUE("Bosque", 2_000L);
+enum class PassportLevel(val thresholdPoints: Long) {
+    BROTE(0L),
+    SEMILLA(100L),
+    RAIZ(500L),
+    BOSQUE(2_000L);
 
     /** Pts que faltan para subir al siguiente nivel. 0 si ya estás en el top. */
     fun ptsToNext(currentPoints: Long): Long {

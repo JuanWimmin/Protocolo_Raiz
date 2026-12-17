@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Cada rol tiene su texto en el perfil, y en español es el `label` que la app ya mostraba. */
+/** Cada rol tiene su texto en el perfil, y en español es el que la app ya mostraba. */
 class RoleTextsTest {
 
     @Test
@@ -18,10 +18,11 @@ class RoleTextsTest {
         val spanish = StringResourceCheck.strings(files, "values-es/strings_profile.xml")
         val keys = UserRole.entries.map { names.getValue(it.textRes()) }
         assertEquals("una clave por rol: $keys", UserRole.entries.size, keys.toSet().size)
+        val shown = listOf("Pagador", "Residente del territorio", "Comerciante")
         for ((role, key) in UserRole.entries.zip(keys)) {
             assertTrue("$role → $key", key.startsWith("profile_role_"))
             assertTrue("$key no tiene texto en inglés", english[key]?.isNotBlank() == true)
-            assertEquals("$key en español", role.label, spanish[key])
+            assertEquals("$key en español", shown[role.ordinal], spanish[key])
         }
     }
 }

@@ -105,8 +105,10 @@ class SmartAccountPaymentTest {
     fun whatTheKitRefusesOrCannotTellIsACodeAndNothingIsRead() = runTest {
         kit.answer = { SmartAccountSubmission.Failed(ChainFailure.Host("Auth", "la passkey no firmó")) }
         assertEquals(RaizResult.Error(RaizErrorCode.UNAUTHORIZED, "pool.pay_merchant"), pay())
-        kit.answer = { SmartAccountSubmission.Failed(ChainFailure.Rejected("la persona canceló la passkey")) }
+        kit.answer = { SmartAccountSubmission.Failed(ChainFailure.Rejected("la red no la aceptó")) }
         assertEquals(RaizResult.Error(RaizErrorCode.UNKNOWN, "pool.pay_merchant"), pay())
+        kit.answer = { SmartAccountSubmission.Failed(ChainFailure.Cancelled("la persona canceló la passkey")) }
+        assertEquals(RaizResult.Error(RaizErrorCode.PASSKEY_CANCELLED, "pool.pay_merchant"), pay())
         // Sin hash no hay con qué comprobarla: NETWORK_ERROR, cuyo texto pide comprobar antes de repetir.
         kit.answer = { SmartAccountSubmission.Unknown("el kit falló sin hash") }
         assertEquals(RaizResult.Error(RaizErrorCode.NETWORK_ERROR, "pool.pay_merchant"), pay())

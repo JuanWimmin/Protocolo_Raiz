@@ -9,6 +9,7 @@ import com.raiz.app.data.model.PassportLevel
 import com.raiz.app.data.model.RaizConstants
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.WalletState
+import com.raiz.app.data.model.abbreviated
 import com.raiz.app.data.receipts.PayerOverview
 import com.raiz.app.data.relayer.RelayerClient
 import com.raiz.app.data.stellar.DeploymentsLoader
@@ -139,7 +140,7 @@ class WalletViewModel @Inject constructor(
                 Log.i(TAG, "Wallet passkey (smart account): verificando saldo USDC via SAC…")
                 val step = when (val r = sorobanClient.usdcBalanceOfContract(accountId)) {
                     is RaizResult.Success -> {
-                        Log.i(TAG, "Balance SAC del smart account $accountId: ${r.data} stroops")
+                        Log.i(TAG, "Balance SAC del smart account ${accountId.abbreviated()}: ${r.data} stroops")
                         if (r.data > 0L) AccountSetupStep.DONE else AccountSetupStep.REQUEST_USDC
                     }
                     is RaizResult.Error -> {
@@ -164,7 +165,7 @@ class WalletViewModel @Inject constructor(
                 horizonStream.getUsdcBalance(accountId) == 0L -> AccountSetupStep.REQUEST_USDC
                 else -> AccountSetupStep.DONE
             }
-            Log.i(TAG, "Setup step para $accountId: $step")
+            Log.i(TAG, "Setup step para ${accountId.abbreviated()}: $step")
             _state.update { current ->
                 if (current is WalletUiState.Ready) current.copy(setupStep = step, setupError = if (step == current.setupStep) current.setupError else null)
                 else current
@@ -221,7 +222,7 @@ class WalletViewModel @Inject constructor(
             }
             beginSetupAction()
 
-            Log.i(TAG, "Faucet vía relayer → $accountId attempt=${attemptKey.take(8)}")
+            Log.i(TAG, "Faucet vía relayer → ${accountId.abbreviated()} attempt=${attemptKey.take(8)}")
             val result = relayerClient.faucet(accountId, idempotencyKey = attemptKey)
             if (result is RaizResult.Success) {
                 Log.i(
@@ -346,7 +347,7 @@ class WalletViewModel @Inject constructor(
             if (walletManager.isPasskeyWallet()) {
                 // Los smart accounts C... no aparecen en la Horizon accounts API;
                 // consultamos SAC.balance(id=C...) una sola vez al iniciar.
-                Log.i(TAG, "Balance SAC para smart account $accountId")
+                Log.i(TAG, "Balance SAC para smart account ${accountId.abbreviated()}")
                 when (val r = sorobanClient.usdcBalanceOfContract(accountId)) {
                     is RaizResult.Success -> {
                         Log.i(TAG, "Balance SAC: ${r.data} stroops")
@@ -363,7 +364,7 @@ class WalletViewModel @Inject constructor(
             }
 
             // Rama clásica: SSE de Horizon para actualizaciones en tiempo real.
-            Log.i(TAG, "Suscribiéndome al balance USDC de $accountId")
+            Log.i(TAG, "Suscribiéndome al balance USDC de ${accountId.abbreviated()}")
             horizonStream.usdcBalanceFlow(accountId).collect { stroops ->
                 Log.i(TAG, "Balance USDC actualizado: $stroops stroops")
                 _state.update { current ->

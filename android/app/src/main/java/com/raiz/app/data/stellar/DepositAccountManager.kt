@@ -3,6 +3,7 @@ package com.raiz.app.data.stellar
 import android.util.Log
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
+import com.raiz.app.data.model.abbreviated
 import com.soneso.stellar.sdk.KeyPair
 import com.soneso.stellar.sdk.sep.sep05.Mnemonic
 import javax.inject.Inject
@@ -101,22 +102,22 @@ class DepositAccountManager @Inject constructor(
         return createMutex.withLock {
             when (val record = store.depositAccountRecord(owner)) {
                 SecureWalletStore.DepositAccountRecord.Unreadable ->
-                    RaizResult.Error(RaizErrorCode.UNKNOWN, MSG_UNREADABLE)
+                    RaizResult.Error(RaizErrorCode.DEPOSIT_ACCOUNT_UNREADABLE, MSG_UNREADABLE)
 
                 is SecureWalletStore.DepositAccountRecord.Found -> {
                     val keyPair = deriveKeyPair(record.seedPhrase)
                     when {
-                        keyPair == null -> RaizResult.Error(RaizErrorCode.UNKNOWN, MSG_UNREADABLE)
+                        keyPair == null -> RaizResult.Error(RaizErrorCode.DEPOSIT_ACCOUNT_UNREADABLE, MSG_UNREADABLE)
                         keyPair.getAccountId() != record.accountId -> {
-                            Log.e(TAG, "La cuenta de depósito guardada para $owner no coincide con su clave")
-                            RaizResult.Error(RaizErrorCode.UNKNOWN, MSG_UNREADABLE)
+                            Log.e(TAG, "La cuenta de depósito guardada para ${owner.abbreviated()} no coincide con su clave")
+                            RaizResult.Error(RaizErrorCode.DEPOSIT_ACCOUNT_UNREADABLE, MSG_UNREADABLE)
                         }
                         // Antes de RECIBIR dinero nuevo la frase tiene que estar en disco, no solo
                         // en la memoria del proceso. Para terminar algo que ya está en camino no se
                         // exige: ese dinero ya está en la cuenta y lo urgente es sacarlo de ahí.
                         createIfMissing && !store.isDepositStoreDurable() -> {
-                            Log.e(TAG, "La cuenta de depósito de $owner no está confirmada en disco; no se inicia otro depósito")
-                            RaizResult.Error(RaizErrorCode.UNKNOWN, MSG_CREATE_FAILED)
+                            Log.e(TAG, "La cuenta de depósito de ${owner.abbreviated()} no está confirmada en disco; no se inicia otro depósito")
+                            RaizResult.Error(RaizErrorCode.DEPOSIT_ACCOUNT_NOT_SAVED, MSG_CREATE_FAILED)
                         }
                         else -> RaizResult.Success(
                             DepositRoute(signer = keyPair, account = record.accountId, destination = owner),
@@ -137,16 +138,16 @@ class DepositAccountManager @Inject constructor(
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "No se pudo generar la cuenta de depósito (${e.javaClass.simpleName})")
-            return RaizResult.Error(RaizErrorCode.UNKNOWN, MSG_CREATE_FAILED)
+            return RaizResult.Error(RaizErrorCode.DEPOSIT_ACCOUNT_NOT_SAVED, MSG_CREATE_FAILED)
         }
         val keyPair = deriveKeyPair(phrase)
-            ?: return RaizResult.Error(RaizErrorCode.UNKNOWN, MSG_CREATE_FAILED)
+            ?: return RaizResult.Error(RaizErrorCode.DEPOSIT_ACCOUNT_NOT_SAVED, MSG_CREATE_FAILED)
         val accountId = keyPair.getAccountId()
         // Guardar (síncrono y releído) ANTES de que la cuenta pueda recibir nada.
         if (!store.saveDepositAccount(owner, phrase, accountId)) {
-            return RaizResult.Error(RaizErrorCode.UNKNOWN, MSG_CREATE_FAILED)
+            return RaizResult.Error(RaizErrorCode.DEPOSIT_ACCOUNT_NOT_SAVED, MSG_CREATE_FAILED)
         }
-        Log.i(TAG, "Cuenta de depósito creada: $accountId → wallet passkey $owner")
+        Log.i(TAG, "Cuenta de depósito creada: ${accountId.abbreviated()} → wallet passkey ${owner.abbreviated()}")
         return RaizResult.Success(DepositRoute(signer = keyPair, account = accountId, destination = owner))
     }
 

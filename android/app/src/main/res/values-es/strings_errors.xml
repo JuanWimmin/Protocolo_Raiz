@@ -39,4 +39,15 @@
     <!-- C4 -->
     <string name="error_consent_not_allowed">El servidor no acepta esta versión del consentimiento. Inténtalo más tarde o actualiza la app.</string>
     <string name="error_merchant_registration_off">El registro de comercios está apagado en este momento.</string>
+
+    <!-- Bz -->
+    <string name="error_seed_phrase_invalid">Esa frase no es válida. Revisa que cada palabra esté bien escrita y en su orden.</string>
+    <string name="error_passkey_cancelled">Cancelaste la passkey. Puedes volver a intentarlo cuando quieras.</string>
+    <string name="error_passkey_unsupported">Este teléfono no admite passkeys. Usa una frase semilla.</string>
+    <string name="error_anchor_untrusted">El anchor no pasó una comprobación de seguridad: no confíes en este servidor.</string>
+    <string name="error_no_liquidity">No hay liquidez en testnet para convertir este USDC ahora.</string>
+    <string name="error_quote_expired">El precio cambió. Vuelve a cotizar.</string>
+    <string name="error_device_clock_wrong">La red rechazó la operación por la hora. Revisa la fecha y la hora del teléfono y vuelve a intentarlo.</string>
+    <string name="error_deposit_account_unreadable">No se pudo leer tu cuenta de depósito en este teléfono. Vuelve a intentarlo más tarde.</string>
+    <string name="error_deposit_account_not_saved">No se pudo guardar tu cuenta de depósito en este teléfono. Puede que no quede espacio: libera un poco y vuelve a intentarlo.</string>
 </resources>
