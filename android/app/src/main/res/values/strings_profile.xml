@@ -24,7 +24,7 @@
 
     <!-- Historial de pagos. %1$s: el texto del error (strings_errors.xml). -->
     <string name="profile_history_error">Couldn\'t load your history.\n%1$s</string>
-    <string name="profile_history_empty">No payments yet. Scan a QR to get started.</string>
+    <string name="profile_history_empty">There are no payments on this list. Scan a QR to pay.</string>
     <!-- Sentido de cada pago: título de la fila y descripción de su icono. -->
     <string name="profile_history_sent">Sent</string>
     <string name="profile_history_received">Received</string>
@@ -37,7 +37,7 @@
     <!-- %1$s: el aporte al territorio, ya formateado (usdcText). -->
     <string name="profile_history_contribution">Contribution to the territory: %1$s</string>
     <!-- El historial de pagos a comercios sale del diario del teléfono: la red no deja buscarlos por pagador. -->
-    <string name="profile_history_device_only">Payments to merchants only appear here if they were made from this phone.</string>
+    <string name="profile_history_device_only">Payments to merchants only appear here if they were made from this phone. Signing out clears them from this list.</string>
 
     <!-- Pestaña del QR propio. -->
     <string name="profile_qr_hint">Share this QR to receive payments in USDC</string>

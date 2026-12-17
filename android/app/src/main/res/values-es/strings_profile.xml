@@ -17,14 +17,14 @@
     <string name="profile_balance_usdc">Saldo</string>
 
     <string name="profile_history_error">No pudimos cargar el historial.\n%1$s</string>
-    <string name="profile_history_empty">Aún no tienes pagos. Escanea un QR para empezar.</string>
+    <string name="profile_history_empty">No hay pagos en esta lista. Escanea un QR para pagar.</string>
     <string name="profile_history_sent">Enviado</string>
     <string name="profile_history_received">Recibido</string>
     <string name="profile_history_view_tx">Ver transacción en Stellar Expert</string>
     <string name="profile_history_paid_to">Pagado a %1$s</string>
     <string name="profile_history_territory">Territorio: %1$s</string>
     <string name="profile_history_contribution">Aporte al territorio: %1$s</string>
-    <string name="profile_history_device_only">Los pagos a comercios solo aparecen aquí si se hicieron desde este teléfono.</string>
+    <string name="profile_history_device_only">Los pagos a comercios solo aparecen aquí si se hicieron desde este teléfono. Al cerrar la sesión se borran de esta lista.</string>
 
     <string name="profile_qr_hint">Comparte este QR para recibir pagos en USDC</string>
 

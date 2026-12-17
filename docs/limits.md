@@ -46,7 +46,7 @@ Después de un reinicio hay que desplegar los contratos otra vez y volver a dar 
 
 ## El historial de pagos vive en el teléfono
 
-El evento de un pago no lleva la dirección de quien paga, así que los pagos a comercios que enseña la app son los que ella misma guardó. Se pierden al desinstalarla. Si Android cierra la app mientras se envía un pago, ese pago puede entrar y no quedar en el historial. El saldo sí lo refleja.
+El evento de un pago no lleva la dirección de quien paga, así que los pagos a comercios que enseña la app son los que ella misma guardó. Se pierden al cerrar la sesión y al desinstalar la app. Con ellos vuelven a cero los comercios, los territorios y los aportes del RAÍZ Passport; el saldo y los puntos no cambian. Si Android cierra la app mientras se envía un pago, ese pago puede entrar y no quedar en el historial. El saldo sí lo refleja.
 
 ## Otras listas
 

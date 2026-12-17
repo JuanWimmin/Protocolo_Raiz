@@ -48,7 +48,7 @@ After a reset, the contracts have to be deployed again and the territory registe
 
 ## The payment history lives on the phone
 
-A payment event does not carry the address of whoever paid, so the payments to merchants shown in the app are the ones it saved itself. They are lost when the app is uninstalled. If Android closes the app while a payment is being sent, that payment may go through and never appear in the history. The balance does reflect it.
+A payment event does not carry the address of whoever paid, so the payments to merchants shown in the app are the ones it saved itself. They are lost when you sign out and when the app is uninstalled. The merchants, territories and contributions on the RAÍZ Passport go back to zero with them; the balance and the points do not change. If Android closes the app while a payment is being sent, that payment may go through and never appear in the history. The balance does reflect it.
 
 ## Other lists
 
