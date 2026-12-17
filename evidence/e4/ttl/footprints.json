@@ -1,0 +1,2308 @@
+{
+  "findings": [],
+  "functions": [
+    {
+      "contract": "pool",
+      "function": "__constructor",
+      "reason": "solo corre al crear el contrato: después el host no deja llamarlo (lo ejercita el despliegue)",
+      "status": "declared"
+    },
+    {
+      "args": [],
+      "contract": "pool",
+      "function": "config",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "pool instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB5/7zOHdYEe6/GQA7AW1r9PYgGl8EqMbFg4BS0mhzmBo",
+          "kind": "enumerated",
+          "label": "pool wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "caller=GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX",
+        "territory_id=acada1e77fe236a686887b36bd14d022a342767cded2d678840ba9225b445006",
+        "amount=246913"
+      ],
+      "contract": "pool",
+      "function": "deposit_idle_to_vault",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAAAAAAAAhEnJSRrZM5/W8Wilh1wHeoqbZRihv/6eRkEWE1Pi3Ng==",
+          "kind": "account",
+          "label": "cuenta GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAAAAAAAAmBczTsh0/BoMIss3DjocC7QnLcDP0Ykp6xaeyTnvMXg==",
+          "kind": "account",
+          "label": "cuenta GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEgItVuCrpkUW9uYmBNKWIyvoZP/fuE1YYT50I8rOArKAAAABQAAAAB",
+          "kind": "foreign",
+          "label": "asset instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "pool instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAABgAAAAGIGo8M3rDcCq2N4KGUr0SSkVe9+IeSIiEhONFXijvhzgAAABAAAAABAAAAAgAAAA8AAAAHQXVjdGlvbgAAAAARAAAAAQAAAAIAAAAPAAAACWF1Y3RfdHlwZQAAAAAAAAMAAAAAAAAADwAAAAR1c2VyAAAAEgAAAAEEaispuZakmocCKofrjBK2A/fG7GN7tO/1lUg2vOd4bgAAAAA=",
+          "kind": "foreign",
+          "label": "contrato CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF Auction(map)"
+        },
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAABgAAAAGIGo8M3rDcCq2N4KGUr0SSkVe9+IeSIiEhONFXijvhzgAAABAAAAABAAAAAgAAAA8AAAAIRW1pc0RhdGEAAAADAAAABwAAAAE=",
+          "kind": "foreign",
+          "label": "contrato CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF EmisData(7)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAGIGo8M3rDcCq2N4KGUr0SSkVe9+IeSIiEhONFXijvhzgAAABAAAAABAAAAAgAAAA8AAAAJUmVzQ29uZmlnAAAAAAAAEgAAAAEgItVuCrpkUW9uYmBNKWIyvoZP/fuE1YYT50I8rOArKAAAAAE=",
+          "kind": "foreign",
+          "label": "contrato CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF ResConfig(CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAGIGo8M3rDcCq2N4KGUr0SSkVe9+IeSIiEhONFXijvhzgAAABQAAAAB",
+          "kind": "foreign",
+          "label": "contrato CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB27iewDJjwBxk2IDR78zCtPHbaXa/zAsS6zG0gTXC6Rw",
+          "kind": "enumerated",
+          "label": "yield_adapter wasm"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB5/7zOHdYEe6/GQA7AW1r9PYgGl8EqMbFg4BS0mhzmBo",
+          "kind": "enumerated",
+          "label": "pool wasm"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB6QfxT1nU7bATrFbAhxVBSNmpMjg4hvHJwD0YSZOwTUO",
+          "kind": "foreign",
+          "label": "código a41fc53d6753b6c04eb15b021c55052366a4c8e0e21bc72700f461264ec1350e"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAAAAAAAIRJyUka2TOf1vFopYdcB3qKm2UYob/+nkZBFhNT4tzYAAAAVc4tf32GOEHwAAAAA",
+          "kind": "auth",
+          "label": "nonce de GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAEEaispuZakmocCKofrjBK2A/fG7GN7tO/1lUg2vOd4bgAAABAAAAABAAAAAgAAAA8AAAAGU2hhcmVzAAAAAAANAAAAIKytoed/4jamhoh7Nr0U0CKjQnZ83tLWeIQLqSJbRFAGAAAAAQ==",
+          "kind": "enumerated",
+          "label": "yield_adapter Shares(acada1e77fe236a686887b36bd14d022a342767cded2d678840ba9225b445006)"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAEEaispuZakmocCKofrjBK2A/fG7GN7tO/1lUg2vOd4bgAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "yield_adapter instance"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAEgItVuCrpkUW9uYmBNKWIyvoZP/fuE1YYT50I8rOArKAAAABAAAAABAAAAAgAAAA8AAAAHQmFsYW5jZQAAAAASAAAAAQRqKym5lqSahwIqh+uMErYD98bsY3u07/WVSDa853huAAAAAQ==",
+          "kind": "enumerated",
+          "label": "asset Balance(CACGUKZJXGLKJGUHAIVIP24MCK3AH56G5RRXXNHP6WKUQNV4454G5QRX)"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAEgItVuCrpkUW9uYmBNKWIyvoZP/fuE1YYT50I8rOArKAAAABAAAAABAAAAAgAAAA8AAAAHQmFsYW5jZQAAAAASAAAAAXtd2AGDbMN8PN84dtCnPt0RQxld9AVxsJVcTVw6YUl/AAAAAQ==",
+          "kind": "enumerated",
+          "label": "asset Balance(CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N)"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAEgItVuCrpkUW9uYmBNKWIyvoZP/fuE1YYT50I8rOArKAAAABAAAAABAAAAAgAAAA8AAAAHQmFsYW5jZQAAAAASAAAAAYgajwzesNwKrY3goZSvRJKRV734h5IiISE40VeKO+HOAAAAAQ==",
+          "kind": "foreign",
+          "label": "asset Balance(CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF)"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAJVGVycml0b3J5AAAAAAAADQAAACCsraHnf+I2poaIeza9FNAio0J2fN7S1niEC6kiW0RQBgAAAAE=",
+          "kind": "enumerated",
+          "label": "pool Territory(acada1e77fe236a686887b36bd14d022a342767cded2d678840ba9225b445006)"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAGIGo8M3rDcCq2N4KGUr0SSkVe9+IeSIiEhONFXijvhzgAAABAAAAABAAAAAgAAAA8AAAAJUG9zaXRpb25zAAAAAAAAEgAAAAEEaispuZakmocCKofrjBK2A/fG7GN7tO/1lUg2vOd4bgAAAAE=",
+          "kind": "foreign",
+          "label": "contrato CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF Positions(CACGUKZJXGLKJGUHAIVIP24MCK3AH56G5RRXXNHP6WKUQNV4454G5QRX)"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAGIGo8M3rDcCq2N4KGUr0SSkVe9+IeSIiEhONFXijvhzgAAABAAAAABAAAAAgAAAA8AAAAHUmVzRGF0YQAAAAASAAAAASAi1W4KumRRb25iYE0pYjK+hk/9+4TVhhPnQjys4CsoAAAAAQ==",
+          "kind": "foreign",
+          "label": "contrato CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF ResData(CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU)"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "caller=GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX",
+        "merchant=GB4GD6OUXEO753CZBLVZWL3T36YES5ZITGNUCN4J5Z5IAN54WKE4VUTM"
+      ],
+      "contract": "pool",
+      "function": "deregister_merchant",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAAAAAAAAhEnJSRrZM5/W8Wilh1wHeoqbZRihv/6eRkEWE1Pi3Ng==",
+          "kind": "account",
+          "label": "cuenta GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "pool instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB5/7zOHdYEe6/GQA7AW1r9PYgGl8EqMbFg4BS0mhzmBo",
+          "kind": "enumerated",
+          "label": "pool wasm"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAAAAAAAIRJyUka2TOf1vFopYdcB3qKm2UYob/+nkZBFhNT4tzYAAAAVf6IGIwoCQEIAAAAA",
+          "kind": "auth",
+          "label": "nonce de GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAAB4YfnUuR3+7FkK65svc9+wSXcomZtBN4nueoA3vLKJygAAAAE=",
+          "kind": "enumerated",
+          "label": "pool Merchant(GB4GD6OUXEO753CZBLVZWL3T36YES5ZITGNUCN4J5Z5IAN54WKE4VUTM)"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAASVGVycml0b3J5TWVyY2hhbnRzAAAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ==",
+          "kind": "enumerated",
+          "label": "pool TerritoryMerchants(32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8)"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "merchant=GB4GD6OUXEO753CZBLVZWL3T36YES5ZITGNUCN4J5Z5IAN54WKE4VUTM"
+      ],
+      "contract": "pool",
+      "function": "get_merchant",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAAB4YfnUuR3+7FkK65svc9+wSXcomZtBN4nueoA3vLKJygAAAAE=",
+          "kind": "enumerated",
+          "label": "pool Merchant(GB4GD6OUXEO753CZBLVZWL3T36YES5ZITGNUCN4J5Z5IAN54WKE4VUTM)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "pool instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB5/7zOHdYEe6/GQA7AW1r9PYgGl8EqMbFg4BS0mhzmBo",
+          "kind": "enumerated",
+          "label": "pool wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "territory_id=32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "contract": "pool",
+      "function": "get_pool_balance",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAJVGVycml0b3J5AAAAAAAADQAAACAyNxuEXB3812MUr0krOsNpC4bwaXjzVHCIkZgvvBVxyAAAAAE=",
+          "kind": "enumerated",
+          "label": "pool Territory(32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "pool instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB5/7zOHdYEe6/GQA7AW1r9PYgGl8EqMbFg4BS0mhzmBo",
+          "kind": "enumerated",
+          "label": "pool wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "id=32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "contract": "pool",
+      "function": "get_territory",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAJVGVycml0b3J5AAAAAAAADQAAACAyNxuEXB3812MUr0krOsNpC4bwaXjzVHCIkZgvvBVxyAAAAAE=",
+          "kind": "enumerated",
+          "label": "pool Territory(32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "pool instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB5/7zOHdYEe6/GQA7AW1r9PYgGl8EqMbFg4BS0mhzmBo",
+          "kind": "enumerated",
+          "label": "pool wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "territory_id=32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "contract": "pool",
+      "function": "get_vault_shares",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAABgAAAAEEaispuZakmocCKofrjBK2A/fG7GN7tO/1lUg2vOd4bgAAABAAAAABAAAAAgAAAA8AAAAGU2hhcmVzAAAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ==",
+          "kind": "enumerated",
+          "label": "yield_adapter Shares(32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEEaispuZakmocCKofrjBK2A/fG7GN7tO/1lUg2vOd4bgAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "yield_adapter instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "pool instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB27iewDJjwBxk2IDR78zCtPHbaXa/zAsS6zG0gTXC6Rw",
+          "kind": "enumerated",
+          "label": "yield_adapter wasm"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB5/7zOHdYEe6/GQA7AW1r9PYgGl8EqMbFg4BS0mhzmBo",
+          "kind": "enumerated",
+          "label": "pool wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "territory_id=32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "contract": "pool",
+      "function": "get_vault_value",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAABgAAAAEEaispuZakmocCKofrjBK2A/fG7GN7tO/1lUg2vOd4bgAAABAAAAABAAAAAgAAAA8AAAAGU2hhcmVzAAAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ==",
+          "kind": "enumerated",
+          "label": "yield_adapter Shares(32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEEaispuZakmocCKofrjBK2A/fG7GN7tO/1lUg2vOd4bgAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "yield_adapter instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "pool instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB27iewDJjwBxk2IDR78zCtPHbaXa/zAsS6zG0gTXC6Rw",
+          "kind": "enumerated",
+          "label": "yield_adapter wasm"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB5/7zOHdYEe6/GQA7AW1r9PYgGl8EqMbFg4BS0mhzmBo",
+          "kind": "enumerated",
+          "label": "pool wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "territory_id=32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8",
+        "start=0",
+        "limit=50"
+      ],
+      "contract": "pool",
+      "function": "list_merchants",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAAAJGBTkzpd8nf3n+d+60ytOj5P08zKBw3zXLSm1vnsmzAAAAAE=",
+          "kind": "enumerated",
+          "label": "pool Merchant(GAERQFHEZ2LXZHP547457OWTFNHI7E7U6MZIDQ3424WSTNN6PMTMYEMF)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAAA1od9tJ7l78EXC/MGaGUny7DZLLmJxwIXe4/uYSg/VigAAAAE=",
+          "kind": "enumerated",
+          "label": "pool Merchant(GA22DX3NE64XX4CFYL6MDGQZJHZOYNSLFZRHDQEF33R7XGCKB7KYVJMY)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAAB3GkNO/DHrZMI6fQZtFyNYPbPUAFECc5ADUrU5yCiv7QAAAAE=",
+          "kind": "enumerated",
+          "label": "pool Merchant(GB3RUQ2O7QY6WZGCHJ6QM3IXENMD3M6UABIQE44QANJLKOOIFCX636V6)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAAB4YfnUuR3+7FkK65svc9+wSXcomZtBN4nueoA3vLKJygAAAAE=",
+          "kind": "enumerated",
+          "label": "pool Merchant(GB4GD6OUXEO753CZBLVZWL3T36YES5ZITGNUCN4J5Z5IAN54WKE4VUTM)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAACFeHSgIYha2JLrAy/Z/Ei70tqWZ8nrQmySgtk4kDsEpwAAAAE=",
+          "kind": "enumerated",
+          "label": "pool Merchant(GCCXQ5FAEGEFVWES5MBS7WP4JC55FWUWM7E6WQTMSKBNSOEQHMCKP3J7)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAACirtLueK3cbUPjeUVul83cSM2IxXbyFoxCk8LVPTvLgAAAAAE=",
+          "kind": "enumerated",
+          "label": "pool Merchant(GCRK5UXOPCW5Y3KD4N4UK3UXZXOERTMIYV3PEFUMIKJ4FVJ5HPFYBWK3)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAAC4t4REGMrww8HsUztkdwSaaDWL+Uy+UWhsFdKq7M/9qQAAAAE=",
+          "kind": "enumerated",
+          "label": "pool Merchant(GC4LPBCEDDFPBQ6B5RJTWZDXASNGQNML7FGL4ULINQK5FKXMZ762T34P)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAADVWlB7sCHKxIuk40noxuqCG9K3u39ztJLqfinJFkBgrgAAAAE=",
+          "kind": "enumerated",
+          "label": "pool Merchant(GDKVUUD3WAQ4VRELUTRUT2GG5KBBXUVXXN7XHNES5J7CTSIWIBQK5BMH)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAADrd0/5rEyxV/6Z8X7Ay4kPAqfpnkbz4/8f3i7kXqiKXQAAAAE=",
+          "kind": "enumerated",
+          "label": "pool Merchant(GDVXOT7ZVRGLCV76THYX5QGLREHQFJ7JTZDPHY77D7PC5ZC6VCFF23JM)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAASVGVycml0b3J5TWVyY2hhbnRzAAAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ==",
+          "kind": "enumerated",
+          "label": "pool TerritoryMerchants(32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "pool instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB5/7zOHdYEe6/GQA7AW1r9PYgGl8EqMbFg4BS0mhzmBo",
+          "kind": "enumerated",
+          "label": "pool wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [],
+      "contract": "pool",
+      "function": "list_territories",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAQAAAA8AAAAOQWxsVGVycml0b3JpZXMAAAAAAAE=",
+          "kind": "enumerated",
+          "label": "pool AllTerritories"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "pool instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB5/7zOHdYEe6/GQA7AW1r9PYgGl8EqMbFg4BS0mhzmBo",
+          "kind": "enumerated",
+          "label": "pool wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "payer=GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56",
+        "merchant=GB4GD6OUXEO753CZBLVZWL3T36YES5ZITGNUCN4J5Z5IAN54WKE4VUTM",
+        "price=10000000",
+        "contribute=true"
+      ],
+      "contract": "pool",
+      "function": "pay_merchant",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAAAAAAAAmBczTsh0/BoMIss3DjocC7QnLcDP0Ykp6xaeyTnvMXg==",
+          "kind": "account",
+          "label": "cuenta GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEgItVuCrpkUW9uYmBNKWIyvoZP/fuE1YYT50I8rOArKAAAABQAAAAB",
+          "kind": "foreign",
+          "label": "asset instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAErLex/WHvi3gE7KraqTlMyF0ztKLULmvZqbvJp0lJuegAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "rewards instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAAB4YfnUuR3+7FkK65svc9+wSXcomZtBN4nueoA3vLKJygAAAAE=",
+          "kind": "enumerated",
+          "label": "pool Merchant(GB4GD6OUXEO753CZBLVZWL3T36YES5ZITGNUCN4J5Z5IAN54WKE4VUTM)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "pool instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABwGVFYY6UxAAwLLxi4IuULVW4xI2h3sVqeDzNsBBux7H",
+          "kind": "enumerated",
+          "label": "rewards wasm"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB5/7zOHdYEe6/GQA7AW1r9PYgGl8EqMbFg4BS0mhzmBo",
+          "kind": "enumerated",
+          "label": "pool wasm"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAAAQAAAAB4YfnUuR3+7FkK65svc9+wSXcomZtBN4nueoA3vLKJygAAAAFVU0RDAAAAACYFzNOyHT8GgwiyzcOOhwLtCctwM/RiSnrFp7JOe8xe",
+          "kind": "account",
+          "label": "trustline de GB4GD6OUXEO753CZBLVZWL3T36YES5ZITGNUCN4J5Z5IAN54WKE4VUTM (USDC:GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56)"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAAAAAAAJgXM07IdPwaDCLLNw46HAu0Jy3Az9GJKesWnsk57zF4AAAAVMB040UdQPS4AAAAA",
+          "kind": "auth",
+          "label": "nonce de GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAEgItVuCrpkUW9uYmBNKWIyvoZP/fuE1YYT50I8rOArKAAAABAAAAABAAAAAgAAAA8AAAAHQmFsYW5jZQAAAAASAAAAAXtd2AGDbMN8PN84dtCnPt0RQxld9AVxsJVcTVw6YUl/AAAAAQ==",
+          "kind": "enumerated",
+          "label": "asset Balance(CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N)"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAErLex/WHvi3gE7KraqTlMyF0ztKLULmvZqbvJp0lJuegAAABAAAAABAAAAAgAAAA8AAAAGUG9pbnRzAAAAAAASAAAAAAAAAAAmBczTsh0/BoMIss3DjocC7QnLcDP0Ykp6xaeyTnvMXgAAAAE=",
+          "kind": "may-archive",
+          "label": "rewards Points(GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56)"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAJVGVycml0b3J5AAAAAAAADQAAACAyNxuEXB3812MUr0krOsNpC4bwaXjzVHCIkZgvvBVxyAAAAAE=",
+          "kind": "enumerated",
+          "label": "pool Territory(32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8)"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "caller=GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX",
+        "territory_id=32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8",
+        "shares=1"
+      ],
+      "contract": "pool",
+      "error": "HostError: Error(Contract, #502)",
+      "function": "redeem_from_vault",
+      "reason": "falta estado: ningún territorio tiene porciones en el adaptador; con valores de relleno, la simulación falló: HostError: Error(Contract, #502)",
+      "status": "unchecked"
+    },
+    {
+      "args": [
+        "merchant=GBOH42VOS3E45VBAW7RDPFQKZ4PI47B7OFTNMXRGM7AO3KRYT2IABYZC",
+        "territory_id=32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8",
+        "name=Huellas",
+        "category=artesania",
+        "lat_e3=4600",
+        "lng_e3=-74080",
+        "consent=3f50c5b28745c21e24d22096f0f5f7bd6619383a18b525bf9d6d37f8378c63b7"
+      ],
+      "contract": "pool",
+      "function": "register_merchant",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAAAAAAAAhEnJSRrZM5/W8Wilh1wHeoqbZRihv/6eRkEWE1Pi3Ng==",
+          "kind": "account",
+          "label": "cuenta GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAJVGVycml0b3J5AAAAAAAADQAAACAyNxuEXB3812MUr0krOsNpC4bwaXjzVHCIkZgvvBVxyAAAAAE=",
+          "kind": "enumerated",
+          "label": "pool Territory(32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "pool instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB5/7zOHdYEe6/GQA7AW1r9PYgGl8EqMbFg4BS0mhzmBo",
+          "kind": "enumerated",
+          "label": "pool wasm"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAAAAAAAIRJyUka2TOf1vFopYdcB3qKm2UYob/+nkZBFhNT4tzYAAAAVKg+Lzyzjtk8AAAAA",
+          "kind": "auth",
+          "label": "nonce de GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAABcfmqulsnO1CC34jeWCs8ejnw/cWbWXiZnwO2qOJ6QAAAAAAE=",
+          "kind": "new",
+          "label": "pool Merchant(GBOH42VOS3E45VBAW7RDPFQKZ4PI47B7OFTNMXRGM7AO3KRYT2IABYZC)"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAASVGVycml0b3J5TWVyY2hhbnRzAAAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ==",
+          "kind": "enumerated",
+          "label": "pool TerritoryMerchants(32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8)"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "id=28c8d59b99e212293ce45a12ad59a135e8bc0ede63a6a7f76a76087f5c04455d",
+        "name=Huellas"
+      ],
+      "contract": "pool",
+      "function": "register_territory",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAAAAAAAAhEnJSRrZM5/W8Wilh1wHeoqbZRihv/6eRkEWE1Pi3Ng==",
+          "kind": "account",
+          "label": "cuenta GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "pool instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB5/7zOHdYEe6/GQA7AW1r9PYgGl8EqMbFg4BS0mhzmBo",
+          "kind": "enumerated",
+          "label": "pool wasm"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAAAAAAAIRJyUka2TOf1vFopYdcB3qKm2UYob/+nkZBFhNT4tzYAAAAVMZ1ja1gjFwsAAAAA",
+          "kind": "auth",
+          "label": "nonce de GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAQAAAA8AAAAOQWxsVGVycml0b3JpZXMAAAAAAAE=",
+          "kind": "enumerated",
+          "label": "pool AllTerritories"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAJVGVycml0b3J5AAAAAAAADQAAACAoyNWbmeISKTzkWhKtWaE16LwO3mOmp/dqdgh/XARFXQAAAAE=",
+          "kind": "new",
+          "label": "pool Territory(28c8d59b99e212293ce45a12ad59a135e8bc0ede63a6a7f76a76087f5c04455d)"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAASVGVycml0b3J5TWVyY2hhbnRzAAAAAAANAAAAICjI1ZuZ4hIpPORaEq1ZoTXovA7eY6an92p2CH9cBEVdAAAAAQ==",
+          "kind": "new",
+          "label": "pool TerritoryMerchants(28c8d59b99e212293ce45a12ad59a135e8bc0ede63a6a7f76a76087f5c04455d)"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "bps=2000"
+      ],
+      "contract": "pool",
+      "function": "set_cushion_bps",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAAAAAAAAA+xK/eDRFf4KIBTiRdmbimxEz8GHN3Oc5MWKkMhyKPfw==",
+          "kind": "account",
+          "label": "cuenta GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB5/7zOHdYEe6/GQA7AW1r9PYgGl8EqMbFg4BS0mhzmBo",
+          "kind": "enumerated",
+          "label": "pool wasm"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAAAAAAAPsSv3g0RX+CiAU4kXZm4psRM/BhzdznOTFipDIcij38AAAAVSYN/dsvTXhcAAAAA",
+          "kind": "auth",
+          "label": "nonce de GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "pool instance"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "new_operator=GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX"
+      ],
+      "contract": "pool",
+      "function": "set_operator",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAAAAAAAAA+xK/eDRFf4KIBTiRdmbimxEz8GHN3Oc5MWKkMhyKPfw==",
+          "kind": "account",
+          "label": "cuenta GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB5/7zOHdYEe6/GQA7AW1r9PYgGl8EqMbFg4BS0mhzmBo",
+          "kind": "enumerated",
+          "label": "pool wasm"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAAAAAAAPsSv3g0RX+CiAU4kXZm4psRM/BhzdznOTFipDIcij38AAAAVDH4cRnEl2icAAAAA",
+          "kind": "auth",
+          "label": "nonce de GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "pool instance"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "new_wasm_hash=9ffbcce1dd6047bafc6400ec05b5afd3d880697c12a31b160e014b49a1ce6068"
+      ],
+      "contract": "pool",
+      "function": "upgrade",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAAAAAAAAA+xK/eDRFf4KIBTiRdmbimxEz8GHN3Oc5MWKkMhyKPfw==",
+          "kind": "account",
+          "label": "cuenta GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB5/7zOHdYEe6/GQA7AW1r9PYgGl8EqMbFg4BS0mhzmBo",
+          "kind": "enumerated",
+          "label": "pool wasm"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAAAAAAAPsSv3g0RX+CiAU4kXZm4psRM/BhzdznOTFipDIcij38AAAAVB1cCoCQYmCYAAAAA",
+          "kind": "auth",
+          "label": "nonce de GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "pool instance"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [],
+      "contract": "pool",
+      "function": "version",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "pool instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB5/7zOHdYEe6/GQA7AW1r9PYgGl8EqMbFg4BS0mhzmBo",
+          "kind": "enumerated",
+          "label": "pool wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "territory_id=acada1e77fe236a686887b36bd14d022a342767cded2d678840ba9225b445006",
+        "recipient=CC5KGCOMIRC4CM5V4BBOAEJ2D2W4A3WQNI7KUZPMTTYKC436XJZVRAUA",
+        "amount=1"
+      ],
+      "contract": "pool",
+      "function": "withdraw_to",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAAAAAAAAmBczTsh0/BoMIss3DjocC7QnLcDP0Ykp6xaeyTnvMXg==",
+          "kind": "account",
+          "label": "cuenta GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEgItVuCrpkUW9uYmBNKWIyvoZP/fuE1YYT50I8rOArKAAAABQAAAAB",
+          "kind": "foreign",
+          "label": "asset instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "pool instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAG6ownMREXBM7XgQuAROh6twG7Qaj6qZeyc8KFzfrpzWAAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "treasury instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB1jP1WlzM7AixQYXT5ZTh0pZQmUVmfQ69NKv9j8jEKzw",
+          "kind": "enumerated",
+          "label": "treasury wasm"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB5/7zOHdYEe6/GQA7AW1r9PYgGl8EqMbFg4BS0mhzmBo",
+          "kind": "enumerated",
+          "label": "pool wasm"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAEgItVuCrpkUW9uYmBNKWIyvoZP/fuE1YYT50I8rOArKAAAABAAAAABAAAAAgAAAA8AAAAHQmFsYW5jZQAAAAASAAAAAXtd2AGDbMN8PN84dtCnPt0RQxld9AVxsJVcTVw6YUl/AAAAAQ==",
+          "kind": "enumerated",
+          "label": "asset Balance(CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N)"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAEgItVuCrpkUW9uYmBNKWIyvoZP/fuE1YYT50I8rOArKAAAABAAAAABAAAAAgAAAA8AAAAHQmFsYW5jZQAAAAASAAAAAbqjCcxERcEzteBC4BE6Hq3AbtBqPqpl7JzwoXN+unNYAAAAAQ==",
+          "kind": "foreign",
+          "label": "asset Balance(CC5KGCOMIRC4CM5V4BBOAEJ2D2W4A3WQNI7KUZPMTTYKC436XJZVRAUA)"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAJVGVycml0b3J5AAAAAAAADQAAACCsraHnf+I2poaIeza9FNAio0J2fN7S1niEC6kiW0RQBgAAAAE=",
+          "kind": "enumerated",
+          "label": "pool Territory(acada1e77fe236a686887b36bd14d022a342767cded2d678840ba9225b445006)"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAG6ownMREXBM7XgQuAROh6twG7Qaj6qZeyc8KFzfrpzWAAAABUCfeVm5MXUNAAAAAA=",
+          "kind": "auth",
+          "label": "nonce de CC5KGCOMIRC4CM5V4BBOAEJ2D2W4A3WQNI7KUZPMTTYKC436XJZVRAUA"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "contract": "governance",
+      "function": "__constructor",
+      "reason": "solo corre al crear el contrato: después el host no deja llamarlo (lo ejercita el despliegue)",
+      "status": "declared"
+    },
+    {
+      "args": [],
+      "contract": "governance",
+      "function": "config",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "governance instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB38GlNHcgCRfd+ETFOCHF99zEuoO/DKtbrm5yNp4il/5",
+          "kind": "enumerated",
+          "label": "governance wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "proposer=GDDQMMTGULYZKR6AJZ3SK3FTS2WD5NZ4VXCNWSHSFB2PGNJ5TFRXESKI",
+        "territory_id=32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8",
+        "description=Huellas",
+        "amount=1",
+        "recipient=GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX",
+        "duration_days=7"
+      ],
+      "contract": "governance",
+      "error": "HostError: Error(Contract, #203)",
+      "function": "create_proposal",
+      "reason": "falta estado: la lista de credenciales está vacía: no hay ningún residente con el que llamarla; con valores de relleno, la simulación falló: HostError: Error(Contract, #203)",
+      "status": "unchecked"
+    },
+    {
+      "args": [
+        "territory_id=32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "contract": "governance",
+      "function": "get_census",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAAGQ2Vuc3VzAAAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ==",
+          "kind": "enumerated",
+          "label": "governance Census(32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "governance instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB38GlNHcgCRfd+ETFOCHF99zEuoO/DKtbrm5yNp4il/5",
+          "kind": "enumerated",
+          "label": "governance wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "resident=GDDQMMTGULYZKR6AJZ3SK3FTS2WD5NZ4VXCNWSHSFB2PGNJ5TFRXESKI"
+      ],
+      "contract": "governance",
+      "error": "HostError: Error(Contract, #203)",
+      "function": "get_credential",
+      "reason": "falta estado: la lista de credenciales está vacía: no hay ningún residente con el que llamarla; con valores de relleno, la simulación falló: HostError: Error(Contract, #203)",
+      "status": "unchecked"
+    },
+    {
+      "args": [
+        "proposal_id=0"
+      ],
+      "contract": "governance",
+      "function": "get_proposal",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAAIUHJvcG9zYWwAAAAFAAAAAAAAAAAAAAAB",
+          "kind": "enumerated",
+          "label": "governance Proposal(0)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "governance instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB38GlNHcgCRfd+ETFOCHF99zEuoO/DKtbrm5yNp4il/5",
+          "kind": "enumerated",
+          "label": "governance wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "issuer=GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX",
+        "resident=GBONTA3C6A54RZRSM6VN3GC6P7KZKPHO7KAPYP5FPLPHLZEGL3ZVU7PM",
+        "territory_id=32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "contract": "governance",
+      "function": "issue_credential",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAAAAAAAAhEnJSRrZM5/W8Wilh1wHeoqbZRihv/6eRkEWE1Pi3Ng==",
+          "kind": "account",
+          "label": "cuenta GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX"
+        },
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAAOVGVycml0b3J5QWRtaW4AAAAAAA0AAAAgMjcbhFwd/NdjFK9JKzrDaQuG8Gl481RwiJGYL7wVccgAAAAB",
+          "kind": "enumerated",
+          "label": "governance TerritoryAdmin(32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "governance instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB38GlNHcgCRfd+ETFOCHF99zEuoO/DKtbrm5yNp4il/5",
+          "kind": "enumerated",
+          "label": "governance wasm"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAAAAAAAIRJyUka2TOf1vFopYdcB3qKm2UYob/+nkZBFhNT4tzYAAAAVTaX/gC7P0IwAAAAA",
+          "kind": "auth",
+          "label": "nonce de GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAAGQ2Vuc3VzAAAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ==",
+          "kind": "enumerated",
+          "label": "governance Census(32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8)"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAAKQ3JlZGVudGlhbAAAAAAAEgAAAAAAAAAAXNmDYvA7yOYyZ6rdmF5/1ZU87vqA/D+let515IZe81oAAAAB",
+          "kind": "new",
+          "label": "governance Credential(GBONTA3C6A54RZRSM6VN3GC6P7KZKPHO7KAPYP5FPLPHLZEGL3ZVU7PM)"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "territory_id=acada1e77fe236a686887b36bd14d022a342767cded2d678840ba9225b445006"
+      ],
+      "contract": "governance",
+      "function": "list_active_proposals",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAAIUHJvcG9zYWwAAAAFAAAAAAAAAAAAAAAB",
+          "kind": "enumerated",
+          "label": "governance Proposal(0)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAASVGVycml0b3J5UHJvcG9zYWxzAAAAAAANAAAAIKytoed/4jamhoh7Nr0U0CKjQnZ83tLWeIQLqSJbRFAGAAAAAQ==",
+          "kind": "enumerated",
+          "label": "governance TerritoryProposals(acada1e77fe236a686887b36bd14d022a342767cded2d678840ba9225b445006)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "governance instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB38GlNHcgCRfd+ETFOCHF99zEuoO/DKtbrm5yNp4il/5",
+          "kind": "enumerated",
+          "label": "governance wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "proposal_id=0"
+      ],
+      "contract": "governance",
+      "error": "HostError: Error(Contract, #210)",
+      "function": "mark_executed",
+      "reason": "la simulación falló: HostError: Error(Contract, #210)",
+      "status": "unchecked"
+    },
+    {
+      "args": [
+        "issuer=GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX",
+        "resident=GDDQMMTGULYZKR6AJZ3SK3FTS2WD5NZ4VXCNWSHSFB2PGNJ5TFRXESKI"
+      ],
+      "contract": "governance",
+      "error": "HostError: Error(Contract, #203)",
+      "function": "revoke_credential",
+      "reason": "falta estado: la lista de credenciales está vacía: no hay ningún residente con el que llamarla; con valores de relleno, la simulación falló: HostError: Error(Contract, #203)",
+      "status": "unchecked"
+    },
+    {
+      "args": [
+        "new_operator=GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX"
+      ],
+      "contract": "governance",
+      "function": "set_operator",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAAAAAAAAA+xK/eDRFf4KIBTiRdmbimxEz8GHN3Oc5MWKkMhyKPfw==",
+          "kind": "account",
+          "label": "cuenta GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB38GlNHcgCRfd+ETFOCHF99zEuoO/DKtbrm5yNp4il/5",
+          "kind": "enumerated",
+          "label": "governance wasm"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAAAAAAAPsSv3g0RX+CiAU4kXZm4psRM/BhzdznOTFipDIcij38AAAAVOWgAdozGHOUAAAAA",
+          "kind": "auth",
+          "label": "nonce de GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "governance instance"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "territory_id=32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8",
+        "territory_admin=GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX"
+      ],
+      "contract": "governance",
+      "function": "set_territory_admin",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAAAAAAAAA+xK/eDRFf4KIBTiRdmbimxEz8GHN3Oc5MWKkMhyKPfw==",
+          "kind": "account",
+          "label": "cuenta GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAAGQ2Vuc3VzAAAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ==",
+          "kind": "enumerated",
+          "label": "governance Census(32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "governance instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB38GlNHcgCRfd+ETFOCHF99zEuoO/DKtbrm5yNp4il/5",
+          "kind": "enumerated",
+          "label": "governance wasm"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAAAAAAAPsSv3g0RX+CiAU4kXZm4psRM/BhzdznOTFipDIcij38AAAAVTD2Ss92VvfEAAAAA",
+          "kind": "auth",
+          "label": "nonce de GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAAOVGVycml0b3J5QWRtaW4AAAAAAA0AAAAgMjcbhFwd/NdjFK9JKzrDaQuG8Gl481RwiJGYL7wVccgAAAAB",
+          "kind": "enumerated",
+          "label": "governance TerritoryAdmin(32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8)"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "proposal_id=0"
+      ],
+      "contract": "governance",
+      "function": "tally",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAAIUHJvcG9zYWwAAAAFAAAAAAAAAAAAAAAB",
+          "kind": "enumerated",
+          "label": "governance Proposal(0)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "governance instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB38GlNHcgCRfd+ETFOCHF99zEuoO/DKtbrm5yNp4il/5",
+          "kind": "enumerated",
+          "label": "governance wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "new_wasm_hash=7f0694d1dc80245f77e11314e08717df7312ea0efc32ad6eb9b9c8da788a5ff9"
+      ],
+      "contract": "governance",
+      "function": "upgrade",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAAAAAAAAA+xK/eDRFf4KIBTiRdmbimxEz8GHN3Oc5MWKkMhyKPfw==",
+          "kind": "account",
+          "label": "cuenta GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB38GlNHcgCRfd+ETFOCHF99zEuoO/DKtbrm5yNp4il/5",
+          "kind": "enumerated",
+          "label": "governance wasm"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAAAAAAAPsSv3g0RX+CiAU4kXZm4psRM/BhzdznOTFipDIcij38AAAAVCqrUXN4spy8AAAAA",
+          "kind": "auth",
+          "label": "nonce de GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "governance instance"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [],
+      "contract": "governance",
+      "function": "version",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "governance instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB38GlNHcgCRfd+ETFOCHF99zEuoO/DKtbrm5yNp4il/5",
+          "kind": "enumerated",
+          "label": "governance wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "resident=GDDQMMTGULYZKR6AJZ3SK3FTS2WD5NZ4VXCNWSHSFB2PGNJ5TFRXESKI",
+        "proposal_id=0",
+        "support=true"
+      ],
+      "contract": "governance",
+      "error": "HostError: Error(Contract, #203)",
+      "function": "vote",
+      "reason": "falta estado: la lista de credenciales está vacía: no hay ningún residente con el que llamarla; con valores de relleno, la simulación falló: HostError: Error(Contract, #203)",
+      "status": "unchecked"
+    },
+    {
+      "contract": "treasury",
+      "function": "__constructor",
+      "reason": "solo corre al crear el contrato: después el host no deja llamarlo (lo ejercita el despliegue)",
+      "status": "declared"
+    },
+    {
+      "args": [],
+      "contract": "treasury",
+      "function": "config",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAG6ownMREXBM7XgQuAROh6twG7Qaj6qZeyc8KFzfrpzWAAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "treasury instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB1jP1WlzM7AixQYXT5ZTh0pZQmUVmfQ69NKv9j8jEKzw",
+          "kind": "enumerated",
+          "label": "treasury wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "proposal_id=0"
+      ],
+      "contract": "treasury",
+      "error": "HostError: Error(Contract, #301)",
+      "function": "execute_proposal",
+      "reason": "la simulación falló: HostError: Error(Contract, #301)",
+      "status": "unchecked"
+    },
+    {
+      "args": [
+        "execution_id=0"
+      ],
+      "contract": "treasury",
+      "function": "get_execution",
+      "reason": "falta estado: no hay ninguna ejecución; con valores de relleno, la simulación no falla, pero no cuenta",
+      "status": "unchecked"
+    },
+    {
+      "args": [
+        "territory_id=32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "contract": "treasury",
+      "function": "get_execution_count",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAABgAAAAG6ownMREXBM7XgQuAROh6twG7Qaj6qZeyc8KFzfrpzWAAAABAAAAABAAAAAgAAAA8AAAAORXhlY3V0aW9uQ291bnQAAAAAAA0AAAAgMjcbhFwd/NdjFK9JKzrDaQuG8Gl481RwiJGYL7wVccgAAAAB",
+          "kind": "enumerated",
+          "label": "treasury ExecutionCount(32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAG6ownMREXBM7XgQuAROh6twG7Qaj6qZeyc8KFzfrpzWAAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "treasury instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB1jP1WlzM7AixQYXT5ZTh0pZQmUVmfQ69NKv9j8jEKzw",
+          "kind": "enumerated",
+          "label": "treasury wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "territory_id=32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "contract": "treasury",
+      "function": "get_execution_log",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAABgAAAAG6ownMREXBM7XgQuAROh6twG7Qaj6qZeyc8KFzfrpzWAAAABAAAAABAAAAAgAAAA8AAAATVGVycml0b3J5RXhlY3V0aW9ucwAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ==",
+          "kind": "enumerated",
+          "label": "treasury TerritoryExecutions(32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAG6ownMREXBM7XgQuAROh6twG7Qaj6qZeyc8KFzfrpzWAAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "treasury instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB1jP1WlzM7AixQYXT5ZTh0pZQmUVmfQ69NKv9j8jEKzw",
+          "kind": "enumerated",
+          "label": "treasury wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "new_wasm_hash=58cfd5697333b022c506174f9653874a5942651599f43af4d2aff63f2310acf0"
+      ],
+      "contract": "treasury",
+      "function": "upgrade",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAAAAAAAAA+xK/eDRFf4KIBTiRdmbimxEz8GHN3Oc5MWKkMhyKPfw==",
+          "kind": "account",
+          "label": "cuenta GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB1jP1WlzM7AixQYXT5ZTh0pZQmUVmfQ69NKv9j8jEKzw",
+          "kind": "enumerated",
+          "label": "treasury wasm"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAAAAAAAPsSv3g0RX+CiAU4kXZm4psRM/BhzdznOTFipDIcij38AAAAVTB++TSQemo0AAAAA",
+          "kind": "auth",
+          "label": "nonce de GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAG6ownMREXBM7XgQuAROh6twG7Qaj6qZeyc8KFzfrpzWAAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "treasury instance"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [],
+      "contract": "treasury",
+      "function": "version",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAG6ownMREXBM7XgQuAROh6twG7Qaj6qZeyc8KFzfrpzWAAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "treasury instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB1jP1WlzM7AixQYXT5ZTh0pZQmUVmfQ69NKv9j8jEKzw",
+          "kind": "enumerated",
+          "label": "treasury wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "contract": "rewards",
+      "function": "__constructor",
+      "reason": "solo corre al crear el contrato: después el host no deja llamarlo (lo ejercita el despliegue)",
+      "status": "declared"
+    },
+    {
+      "args": [
+        "payer=GCHGIXEACO4JVIDZ67VE46N2VHAYCURQXLP75RVUWBPIJNUMJU7MUF27",
+        "contribution=100000"
+      ],
+      "contract": "rewards",
+      "function": "accrue_points",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAErLex/WHvi3gE7KraqTlMyF0ztKLULmvZqbvJp0lJuegAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "rewards instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "pool instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABwGVFYY6UxAAwLLxi4IuULVW4xI2h3sVqeDzNsBBux7H",
+          "kind": "enumerated",
+          "label": "rewards wasm"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB5/7zOHdYEe6/GQA7AW1r9PYgGl8EqMbFg4BS0mhzmBo",
+          "kind": "enumerated",
+          "label": "pool wasm"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAErLex/WHvi3gE7KraqTlMyF0ztKLULmvZqbvJp0lJuegAAABAAAAABAAAAAgAAAA8AAAAGUG9pbnRzAAAAAAASAAAAAAAAAACOZFyAE7iaoHn36k55uqnBgVIwut/+xrSwXoS2jE0+ygAAAAE=",
+          "kind": "may-archive",
+          "label": "rewards Points(GCHGIXEACO4JVIDZ67VE46N2VHAYCURQXLP75RVUWBPIJNUMJU7MUF27)"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABVSKCD/aoB/pQAAAAA=",
+          "kind": "auth",
+          "label": "nonce de CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "artisan=GDIVDNYNITE6A5UXE7LGDDF2GWMUEPRJZMLAGEOSIORAY2E2XB4YGPPP",
+        "redemption_id=0"
+      ],
+      "contract": "rewards",
+      "error": "HostError: Error(Contract, #405)",
+      "function": "claim_redemption",
+      "reason": "falta estado: no hay ningún canje; no se sabe el artesano del premio del canje 0; con valores de relleno, la simulación falló: HostError: Error(Contract, #405)",
+      "status": "unchecked"
+    },
+    {
+      "args": [],
+      "contract": "rewards",
+      "function": "config",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAErLex/WHvi3gE7KraqTlMyF0ztKLULmvZqbvJp0lJuegAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "rewards instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABwGVFYY6UxAAwLLxi4IuULVW4xI2h3sVqeDzNsBBux7H",
+          "kind": "enumerated",
+          "label": "rewards wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "payer=GCHGIXEACO4JVIDZ67VE46N2VHAYCURQXLP75RVUWBPIJNUMJU7MUF27"
+      ],
+      "contract": "rewards",
+      "function": "get_points",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAABgAAAAErLex/WHvi3gE7KraqTlMyF0ztKLULmvZqbvJp0lJuegAAABAAAAABAAAAAgAAAA8AAAAGUG9pbnRzAAAAAAASAAAAAAAAAACOZFyAE7iaoHn36k55uqnBgVIwut/+xrSwXoS2jE0+ygAAAAE=",
+          "kind": "may-archive",
+          "label": "rewards Points(GCHGIXEACO4JVIDZ67VE46N2VHAYCURQXLP75RVUWBPIJNUMJU7MUF27)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAErLex/WHvi3gE7KraqTlMyF0ztKLULmvZqbvJp0lJuegAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "rewards instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABwGVFYY6UxAAwLLxi4IuULVW4xI2h3sVqeDzNsBBux7H",
+          "kind": "enumerated",
+          "label": "rewards wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "redemption_id=0"
+      ],
+      "contract": "rewards",
+      "error": "HostError: Error(Contract, #405)",
+      "function": "get_redemption",
+      "reason": "falta estado: no hay ningún canje; con valores de relleno, la simulación falló: HostError: Error(Contract, #405)",
+      "status": "unchecked"
+    },
+    {
+      "args": [
+        "reward_id=0"
+      ],
+      "contract": "rewards",
+      "error": "HostError: Error(Contract, #402)",
+      "function": "get_reward",
+      "reason": "falta estado: no hay ningún premio; con valores de relleno, la simulación falló: HostError: Error(Contract, #402)",
+      "status": "unchecked"
+    },
+    {
+      "args": [
+        "territory_id=32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "contract": "rewards",
+      "function": "list_rewards",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAABgAAAAErLex/WHvi3gE7KraqTlMyF0ztKLULmvZqbvJp0lJuegAAABAAAAABAAAAAgAAAA8AAAAQVGVycml0b3J5UmV3YXJkcwAAAA0AAAAgMjcbhFwd/NdjFK9JKzrDaQuG8Gl481RwiJGYL7wVccgAAAAB",
+          "kind": "enumerated",
+          "label": "rewards TerritoryRewards(32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAErLex/WHvi3gE7KraqTlMyF0ztKLULmvZqbvJp0lJuegAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "rewards instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABwGVFYY6UxAAwLLxi4IuULVW4xI2h3sVqeDzNsBBux7H",
+          "kind": "enumerated",
+          "label": "rewards wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "payer=GCHGIXEACO4JVIDZ67VE46N2VHAYCURQXLP75RVUWBPIJNUMJU7MUF27",
+        "reward_id=0"
+      ],
+      "contract": "rewards",
+      "error": "HostError: Error(Contract, #402)",
+      "function": "redeem",
+      "reason": "falta estado: no hay ningún premio; no se sabe de ningún pagador con puntos (los puntos no se enumeran y no hay canjes); con valores de relleno, la simulación falló: HostError: Error(Contract, #402)",
+      "status": "unchecked"
+    },
+    {
+      "args": [
+        "territory_id=32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8",
+        "name=Huellas",
+        "artisan=GABSIGYCEMSNYCIAFPC2KPKWULACNG6MDCO2ESQUYXAV4CNX26WJ2ZD3",
+        "points_cost=10",
+        "stock=5",
+        "image_ref=https://raizapp.xyz/huellas.png"
+      ],
+      "contract": "rewards",
+      "function": "register_reward",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAAAAAAAAhEnJSRrZM5/W8Wilh1wHeoqbZRihv/6eRkEWE1Pi3Ng==",
+          "kind": "account",
+          "label": "cuenta GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAErLex/WHvi3gE7KraqTlMyF0ztKLULmvZqbvJp0lJuegAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "rewards instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABwGVFYY6UxAAwLLxi4IuULVW4xI2h3sVqeDzNsBBux7H",
+          "kind": "enumerated",
+          "label": "rewards wasm"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAAAAAAAIRJyUka2TOf1vFopYdcB3qKm2UYob/+nkZBFhNT4tzYAAAAVd6lJEG0s74kAAAAA",
+          "kind": "auth",
+          "label": "nonce de GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAErLex/WHvi3gE7KraqTlMyF0ztKLULmvZqbvJp0lJuegAAABAAAAABAAAAAgAAAA8AAAAGUmV3YXJkAAAAAAAFAAAAAAAAAAAAAAAB",
+          "kind": "new",
+          "label": "rewards Reward(0)"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAErLex/WHvi3gE7KraqTlMyF0ztKLULmvZqbvJp0lJuegAAABAAAAABAAAAAQAAAA8AAAALUmV3YXJkQ291bnQAAAAAAQ==",
+          "kind": "enumerated",
+          "label": "rewards RewardCount"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAErLex/WHvi3gE7KraqTlMyF0ztKLULmvZqbvJp0lJuegAAABAAAAABAAAAAgAAAA8AAAAQVGVycml0b3J5UmV3YXJkcwAAAA0AAAAgMjcbhFwd/NdjFK9JKzrDaQuG8Gl481RwiJGYL7wVccgAAAAB",
+          "kind": "enumerated",
+          "label": "rewards TerritoryRewards(32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8)"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "new_operator=GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX"
+      ],
+      "contract": "rewards",
+      "function": "set_operator",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAAAAAAAAA+xK/eDRFf4KIBTiRdmbimxEz8GHN3Oc5MWKkMhyKPfw==",
+          "kind": "account",
+          "label": "cuenta GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABwGVFYY6UxAAwLLxi4IuULVW4xI2h3sVqeDzNsBBux7H",
+          "kind": "enumerated",
+          "label": "rewards wasm"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAAAAAAAPsSv3g0RX+CiAU4kXZm4psRM/BhzdznOTFipDIcij38AAAAVWd63hxeDzbIAAAAA",
+          "kind": "auth",
+          "label": "nonce de GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAErLex/WHvi3gE7KraqTlMyF0ztKLULmvZqbvJp0lJuegAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "rewards instance"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "new_wasm_hash=019515863a531000c0b2f18b822e50b556e31236877b15a9e0f336c041bb1ec7"
+      ],
+      "contract": "rewards",
+      "function": "upgrade",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAAAAAAAAA+xK/eDRFf4KIBTiRdmbimxEz8GHN3Oc5MWKkMhyKPfw==",
+          "kind": "account",
+          "label": "cuenta GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABwGVFYY6UxAAwLLxi4IuULVW4xI2h3sVqeDzNsBBux7H",
+          "kind": "enumerated",
+          "label": "rewards wasm"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAAAAAAAPsSv3g0RX+CiAU4kXZm4psRM/BhzdznOTFipDIcij38AAAAVUoRT4cg63loAAAAA",
+          "kind": "auth",
+          "label": "nonce de GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAErLex/WHvi3gE7KraqTlMyF0ztKLULmvZqbvJp0lJuegAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "rewards instance"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [],
+      "contract": "rewards",
+      "function": "version",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAErLex/WHvi3gE7KraqTlMyF0ztKLULmvZqbvJp0lJuegAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "rewards instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABwGVFYY6UxAAwLLxi4IuULVW4xI2h3sVqeDzNsBBux7H",
+          "kind": "enumerated",
+          "label": "rewards wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "contract": "yield_adapter",
+      "function": "__constructor",
+      "reason": "solo corre al crear el contrato: después el host no deja llamarlo (lo ejercita el despliegue)",
+      "status": "declared"
+    },
+    {
+      "args": [],
+      "contract": "yield_adapter",
+      "function": "apy_hint",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEEaispuZakmocCKofrjBK2A/fG7GN7tO/1lUg2vOd4bgAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "yield_adapter instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAGIGo8M3rDcCq2N4KGUr0SSkVe9+IeSIiEhONFXijvhzgAAABAAAAABAAAAAgAAAA8AAAAJUmVzQ29uZmlnAAAAAAAAEgAAAAEgItVuCrpkUW9uYmBNKWIyvoZP/fuE1YYT50I8rOArKAAAAAE=",
+          "kind": "foreign",
+          "label": "contrato CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF ResConfig(CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAGIGo8M3rDcCq2N4KGUr0SSkVe9+IeSIiEhONFXijvhzgAAABAAAAABAAAAAgAAAA8AAAAHUmVzRGF0YQAAAAASAAAAASAi1W4KumRRb25iYE0pYjK+hk/9+4TVhhPnQjys4CsoAAAAAQ==",
+          "kind": "foreign",
+          "label": "contrato CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF ResData(CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAGIGo8M3rDcCq2N4KGUr0SSkVe9+IeSIiEhONFXijvhzgAAABQAAAAB",
+          "kind": "foreign",
+          "label": "contrato CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB27iewDJjwBxk2IDR78zCtPHbaXa/zAsS6zG0gTXC6Rw",
+          "kind": "enumerated",
+          "label": "yield_adapter wasm"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB6QfxT1nU7bATrFbAhxVBSNmpMjg4hvHJwD0YSZOwTUO",
+          "kind": "foreign",
+          "label": "código a41fc53d6753b6c04eb15b021c55052366a4c8e0e21bc72700f461264ec1350e"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "to=GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+      ],
+      "contract": "yield_adapter",
+      "function": "claim_blnd",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAAAAAAAAA+xK/eDRFf4KIBTiRdmbimxEz8GHN3Oc5MWKkMhyKPfw==",
+          "kind": "account",
+          "label": "cuenta GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEEaispuZakmocCKofrjBK2A/fG7GN7tO/1lUg2vOd4bgAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "yield_adapter instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAGIGo8M3rDcCq2N4KGUr0SSkVe9+IeSIiEhONFXijvhzgAAAA8AAAAHUmVzTGlzdAAAAAAB",
+          "kind": "foreign",
+          "label": "contrato CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF ResList"
+        },
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAABgAAAAGIGo8M3rDcCq2N4KGUr0SSkVe9+IeSIiEhONFXijvhzgAAABAAAAABAAAAAgAAAA8AAAAIRW1pc0RhdGEAAAADAAAABwAAAAE=",
+          "kind": "foreign",
+          "label": "contrato CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF EmisData(7)"
+        },
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAABgAAAAGIGo8M3rDcCq2N4KGUr0SSkVe9+IeSIiEhONFXijvhzgAAABAAAAABAAAAAgAAAA8AAAAJUG9zaXRpb25zAAAAAAAAEgAAAAEEaispuZakmocCKofrjBK2A/fG7GN7tO/1lUg2vOd4bgAAAAE=",
+          "kind": "foreign",
+          "label": "contrato CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF Positions(CACGUKZJXGLKJGUHAIVIP24MCK3AH56G5RRXXNHP6WKUQNV4454G5QRX)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAGIGo8M3rDcCq2N4KGUr0SSkVe9+IeSIiEhONFXijvhzgAAABAAAAABAAAAAgAAAA8AAAAJUmVzQ29uZmlnAAAAAAAAEgAAAAEgItVuCrpkUW9uYmBNKWIyvoZP/fuE1YYT50I8rOArKAAAAAE=",
+          "kind": "foreign",
+          "label": "contrato CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF ResConfig(CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAGIGo8M3rDcCq2N4KGUr0SSkVe9+IeSIiEhONFXijvhzgAAABAAAAABAAAAAgAAAA8AAAAHUmVzRGF0YQAAAAASAAAAASAi1W4KumRRb25iYE0pYjK+hk/9+4TVhhPnQjys4CsoAAAAAQ==",
+          "kind": "foreign",
+          "label": "contrato CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF ResData(CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAGIGo8M3rDcCq2N4KGUr0SSkVe9+IeSIiEhONFXijvhzgAAABQAAAAB",
+          "kind": "foreign",
+          "label": "contrato CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB27iewDJjwBxk2IDR78zCtPHbaXa/zAsS6zG0gTXC6Rw",
+          "kind": "enumerated",
+          "label": "yield_adapter wasm"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB6QfxT1nU7bATrFbAhxVBSNmpMjg4hvHJwD0YSZOwTUO",
+          "kind": "foreign",
+          "label": "código a41fc53d6753b6c04eb15b021c55052366a4c8e0e21bc72700f461264ec1350e"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAAAAAAAPsSv3g0RX+CiAU4kXZm4psRM/BhzdznOTFipDIcij38AAAAVSnCuMOSKhBAAAAAA",
+          "kind": "auth",
+          "label": "nonce de GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [],
+      "contract": "yield_adapter",
+      "function": "config",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEEaispuZakmocCKofrjBK2A/fG7GN7tO/1lUg2vOd4bgAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "yield_adapter instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB27iewDJjwBxk2IDR78zCtPHbaXa/zAsS6zG0gTXC6Rw",
+          "kind": "enumerated",
+          "label": "yield_adapter wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "contract": "yield_adapter",
+      "function": "deposit",
+      "reason": "solo corre dentro de pool.deposit_idle_to_vault, que en la misma transacción le transfiere antes el activo que lleva a Blend: sola, el adaptador no tiene ese saldo y la simulación falla siempre; su huella va dentro de la de pool.deposit_idle_to_vault",
+      "status": "declared"
+    },
+    {
+      "args": [
+        "territory_id=32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "contract": "yield_adapter",
+      "function": "shares_of",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAABgAAAAEEaispuZakmocCKofrjBK2A/fG7GN7tO/1lUg2vOd4bgAAABAAAAABAAAAAgAAAA8AAAAGU2hhcmVzAAAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ==",
+          "kind": "enumerated",
+          "label": "yield_adapter Shares(32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEEaispuZakmocCKofrjBK2A/fG7GN7tO/1lUg2vOd4bgAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "yield_adapter instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB27iewDJjwBxk2IDR78zCtPHbaXa/zAsS6zG0gTXC6Rw",
+          "kind": "enumerated",
+          "label": "yield_adapter wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [],
+      "contract": "yield_adapter",
+      "function": "total_shares",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEEaispuZakmocCKofrjBK2A/fG7GN7tO/1lUg2vOd4bgAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "yield_adapter instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB27iewDJjwBxk2IDR78zCtPHbaXa/zAsS6zG0gTXC6Rw",
+          "kind": "enumerated",
+          "label": "yield_adapter wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "new_wasm_hash=6ee27b00c98f007193620347bf330ad3c76da5daff302c4bacc6d204d70ba470"
+      ],
+      "contract": "yield_adapter",
+      "function": "upgrade",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAAAAAAAAA+xK/eDRFf4KIBTiRdmbimxEz8GHN3Oc5MWKkMhyKPfw==",
+          "kind": "account",
+          "label": "cuenta GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB27iewDJjwBxk2IDR78zCtPHbaXa/zAsS6zG0gTXC6Rw",
+          "kind": "enumerated",
+          "label": "yield_adapter wasm"
+        },
+        {
+          "access": "readWrite",
+          "exists": false,
+          "key": "AAAABgAAAAAAAAAAPsSv3g0RX+CiAU4kXZm4psRM/BhzdznOTFipDIcij38AAAAVfRVgJKRQUYMAAAAA",
+          "kind": "auth",
+          "label": "nonce de GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "access": "readWrite",
+          "exists": true,
+          "key": "AAAABgAAAAEEaispuZakmocCKofrjBK2A/fG7GN7tO/1lUg2vOd4bgAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "yield_adapter instance"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "territory_id=32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "contract": "yield_adapter",
+      "function": "value_of",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": false,
+          "key": "AAAABgAAAAEEaispuZakmocCKofrjBK2A/fG7GN7tO/1lUg2vOd4bgAAABAAAAABAAAAAgAAAA8AAAAGU2hhcmVzAAAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ==",
+          "kind": "enumerated",
+          "label": "yield_adapter Shares(32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8)"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEEaispuZakmocCKofrjBK2A/fG7GN7tO/1lUg2vOd4bgAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "yield_adapter instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB27iewDJjwBxk2IDR78zCtPHbaXa/zAsS6zG0gTXC6Rw",
+          "kind": "enumerated",
+          "label": "yield_adapter wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [],
+      "contract": "yield_adapter",
+      "function": "version",
+      "keys": [
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAABgAAAAEEaispuZakmocCKofrjBK2A/fG7GN7tO/1lUg2vOd4bgAAABQAAAAB",
+          "kind": "enumerated",
+          "label": "yield_adapter instance"
+        },
+        {
+          "access": "readOnly",
+          "exists": true,
+          "key": "AAAAB27iewDJjwBxk2IDR78zCtPHbaXa/zAsS6zG0gTXC6Rw",
+          "kind": "enumerated",
+          "label": "yield_adapter wasm"
+        }
+      ],
+      "status": "checked"
+    },
+    {
+      "args": [
+        "territory_id=32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8",
+        "shares=1",
+        "to=CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N"
+      ],
+      "contract": "yield_adapter",
+      "error": "HostError: Error(Contract, #502)",
+      "function": "withdraw",
+      "reason": "falta estado: ningún territorio tiene porciones en el adaptador; con valores de relleno, la simulación falló: HostError: Error(Contract, #502)",
+      "status": "unchecked"
+    }
+  ],
+  "inputs": {
+    "deployments": "776e3a2eea2bcdaee9d78a9dd04f47db51617a09aca69836afcc52b95dff5538",
+    "lists": {
+      "credentials": {
+        "sha256": "6ea72e4717b85b69f0c3d50818ab8dfbc888089cb915ff47c58003de04d0d002"
+      }
+    },
+    "manifest": "98cf885f964fd756708c83bbca21ffaf539d5ad449180a4499cc670bbdfe1a62"
+  },
+  "ledger": 6294732,
+  "network": {
+    "name": "testnet",
+    "passphrase": "Test SDF Network ; September 2015"
+  },
+  "outcome": "incomplete",
+  "schema": "raiz-ttl-footprints/1",
+  "source": "GCWXYQPQWI7CPGUEEY6EMZ5YWCE5NLHRBQ6MFHZFY2TFINPGNIOU3Q4B",
+  "totals": {
+    "byKind": {
+      "absent": 0,
+      "account": 4,
+      "auth": 20,
+      "enumerated": 35,
+      "foreign": 11,
+      "may-archive": 2,
+      "new": 5,
+      "new-without-index": 0,
+      "not-enumerated": 0,
+      "unknown": 0
+    },
+    "checked": 49,
+    "declared": 6,
+    "findings": 0,
+    "functions": 68,
+    "keys": 77,
+    "noCase": 0,
+    "unchecked": 13
+  }
+}

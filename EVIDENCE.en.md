@@ -186,7 +186,7 @@ Repository [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_R
 |---|---|---|---|
 | E4.1 | The documentation is in `main` | [Documentation index (Spanish)](docs/README.md)<br>[Documentation index](docs/README.en.md)<br>[Architecture, with a diagram (Spanish)](docs/architecture.md)<br>[Contract reference (Spanish)](docs/contracts/reference.md)<br>[Relayer API (Spanish)](docs/relayer-api.md)<br>[Threat model (Spanish)](docs/threat-model.md)<br>[Data inventory (Spanish)](docs/data-inventory.md)<br>[SEP-10 and SEP-24 limits (Spanish)](docs/sep10-sep24-limits.md)<br>[Deployment and reproducibility (Spanish)](docs/deployment.md)<br>[How to onboard a territory (Spanish)](docs/onboarding-territorio.md)<br>[Limits (Spanish)](docs/limits.md)<br>[Limits](docs/limits.en.md) | Automatic |
 | E4.2 | The TTL tool's CI is green, including the failure cases and the manifest completeness test |  | **Pending**: the run on the tagged commit will be linked |
-| E4.3 | Its testnet run has extension transactions |  | **Pending**: runs once v2 is deployed |
+| E4.3 | Its testnet run has extension transactions | [Report: plan, submission and footprints (Spanish)](evidence/e4/ttl/REPORT.md)<br>[The transaction: 24 entries up to 120 days](https://stellar.expert/explorer/testnet/tx/c84c3533a1810a7dc1cc6c04994a653c6c94e4e08e00eca78e32924f720664c3)<br>[Key manifest](tools/ttl/ttl-manifest.json)<br>[The command, step by step (Spanish)](tools/ttl/README.md)<br>[`ttl-testnet` run](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50013691625) | Automatic |
 | E4.4 | The release candidate, with its signed tag and notes, passes `verify-apk` |  | **Pending**: the release candidate is still to come |
 | E4.5 | The release candidate passes the end-to-end checklist on a phone: payment, invitation, proposal, vote and execution |  | **Pending**: the release candidate is still to come |
 | E4.6 | Video of the checklist, with Spanish and English subtitles *(complementary)* |  | **Pending**: recorded along with the checklist |
@@ -201,6 +201,22 @@ python3 scripts/check_docs.py
 ```
 
 Expected result: the links, commands and tests that the documents cite exist (`Documentación: OK`)
+
+**E4.3**, from `Protocolo_Raiz/tools/ttl`:
+
+```bash
+node src/cli.ts verify --dir ../../evidence/e4/ttl --deployments ../../deployments.json
+```
+
+Expected result: the plan, the submission and the report match each other and the deployment; offline (`el resultado de submit (complete) es de ese plan`)
+
+**E4.3**, from `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts tx c84c3533a1810a7dc1cc6c04994a653c6c94e4e08e00eca78e32924f720664c3
+```
+
+Expected result: the transaction is on testnet and succeeded
 
 </details>
 

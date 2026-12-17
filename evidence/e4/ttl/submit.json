@@ -1,0 +1,387 @@
+{
+  "account": "GCWXYQPQWI7CPGUEEY6EMZ5YWCE5NLHRBQ6MFHZFY2TFINPGNIOU3Q4B",
+  "entries": [
+    {
+      "args": [
+        "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "class": "Territory",
+      "contract": "pool",
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAJVGVycml0b3J5AAAAAAAADQAAACAyNxuEXB3812MUr0krOsNpC4bwaXjzVHCIkZgvvBVxyAAAAAE=",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 8089577,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 1794845
+    },
+    {
+      "args": [
+        "GAERQFHEZ2LXZHP547457OWTFNHI7E7U6MZIDQ3424WSTNN6PMTMYEMF"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAAAJGBTkzpd8nf3n+d+60ytOj5P08zKBw3zXLSm1vnsmzAAAAAE=",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 6534389,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 239657
+    },
+    {
+      "args": [
+        "GA22DX3NE64XX4CFYL6MDGQZJHZOYNSLFZRHDQEF33R7XGCKB7KYVJMY"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAAA1od9tJ7l78EXC/MGaGUny7DZLLmJxwIXe4/uYSg/VigAAAAE=",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 6534394,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 239662
+    },
+    {
+      "args": [
+        "GB3RUQ2O7QY6WZGCHJ6QM3IXENMD3M6UABIQE44QANJLKOOIFCX636V6"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAAB3GkNO/DHrZMI6fQZtFyNYPbPUAFECc5ADUrU5yCiv7QAAAAE=",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 6534390,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 239658
+    },
+    {
+      "args": [
+        "GB4GD6OUXEO753CZBLVZWL3T36YES5ZITGNUCN4J5Z5IAN54WKE4VUTM"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAAB4YfnUuR3+7FkK65svc9+wSXcomZtBN4nueoA3vLKJygAAAAE=",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 7012908,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 718176
+    },
+    {
+      "args": [
+        "GCCXQ5FAEGEFVWES5MBS7WP4JC55FWUWM7E6WQTMSKBNSOEQHMCKP3J7"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAACFeHSgIYha2JLrAy/Z/Ei70tqWZ8nrQmySgtk4kDsEpwAAAAE=",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 6534393,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 239661
+    },
+    {
+      "args": [
+        "GCDHWMQ7GKW3T2BPULKHOP3VZB26T4P7FKH4G4NKS7RXCATN76VY7TRC"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAACGezIfMq256C+i1Hc/dch16fH/Ko/DcaqX43ECbf+rjwAAAAE=",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 8366669,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 2071937
+    },
+    {
+      "args": [
+        "GCRK5UXOPCW5Y3KD4N4UK3UXZXOERTMIYV3PEFUMIKJ4FVJ5HPFYBWK3"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAACirtLueK3cbUPjeUVul83cSM2IxXbyFoxCk8LVPTvLgAAAAAE=",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 6534396,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 239664
+    },
+    {
+      "args": [
+        "GC4LPBCEDDFPBQ6B5RJTWZDXASNGQNML7FGL4ULINQK5FKXMZ762T34P"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAAC4t4REGMrww8HsUztkdwSaaDWL+Uy+UWhsFdKq7M/9qQAAAAE=",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 6534391,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 239659
+    },
+    {
+      "args": [
+        "GDJ52HAUIR7T45C3R63EJ3Y2QQHKR6FBK6PTHK5TPEJV6OLSTNCDP6NR"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAADT3RwURH8+dFuPtkTvGoQOqPihV58zq7N5E185cptENwAAAAE=",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 6534985,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 240253
+    },
+    {
+      "args": [
+        "GDKVUUD3WAQ4VRELUTRUT2GG5KBBXUVXXN7XHNES5J7CTSIWIBQK5BMH"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAADVWlB7sCHKxIuk40noxuqCG9K3u39ztJLqfinJFkBgrgAAAAE=",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 6534395,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 239663
+    },
+    {
+      "args": [
+        "GDVXOT7ZVRGLCV76THYX5QGLREHQFJ7JTZDPHY77D7PC5ZC6VCFF23JM"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAADrd0/5rEyxV/6Z8X7Ay4kPAqfpnkbz4/8f3i7kXqiKXQAAAAE=",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 6534392,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 239660
+    },
+    {
+      "args": [
+        "GD7ZF65BJGOCGCDV7IUEQQGBTVP7MYJZC2XC25EBLB5OPTKHCCXRU5DM"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAAD/kvuhSZwjCHX6KEhAwZ1f9mE5Fq4tdIFYeufNRxCvGgAAAAE=",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 8366669,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 2071937
+    },
+    {
+      "args": [
+        "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "class": "TerritoryMerchants",
+      "contract": "pool",
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAASVGVycml0b3J5TWVyY2hhbnRzAAAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ==",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 7611057,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 1316325
+    },
+    {
+      "args": [
+        "0"
+      ],
+      "class": "Proposal",
+      "contract": "governance",
+      "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAAIUHJvcG9zYWwAAAAFAAAAAAAAAAAAAAAB",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 6654277,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 359545
+    },
+    {
+      "args": [
+        "1"
+      ],
+      "class": "Proposal",
+      "contract": "governance",
+      "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAAIUHJvcG9zYWwAAAAFAAAAAAAAAAEAAAAB",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 6654924,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 360192
+    },
+    {
+      "args": [
+        "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "class": "Census",
+      "contract": "governance",
+      "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAAGQ2Vuc3VzAAAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ==",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 6654908,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 360176
+    },
+    {
+      "args": [
+        "acada1e77fe236a686887b36bd14d022a342767cded2d678840ba9225b445006"
+      ],
+      "class": "Census",
+      "contract": "governance",
+      "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAAGQ2Vuc3VzAAAAAAANAAAAIKytoed/4jamhoh7Nr0U0CKjQnZ83tLWeIQLqSJbRFAGAAAAAQ==",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 6654259,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 359527
+    },
+    {
+      "args": [
+        "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "class": "TerritoryProposals",
+      "contract": "governance",
+      "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAASVGVycml0b3J5UHJvcG9zYWxzAAAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ==",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 6535294,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 240562
+    },
+    {
+      "args": [
+        "acada1e77fe236a686887b36bd14d022a342767cded2d678840ba9225b445006"
+      ],
+      "class": "TerritoryProposals",
+      "contract": "governance",
+      "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAASVGVycml0b3J5UHJvcG9zYWxzAAAAAAANAAAAIKytoed/4jamhoh7Nr0U0CKjQnZ83tLWeIQLqSJbRFAGAAAAAQ==",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 6534647,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 239915
+    },
+    {
+      "args": [],
+      "class": "TotalExecutions",
+      "contract": "treasury",
+      "key": "AAAABgAAAAG6ownMREXBM7XgQuAROh6twG7Qaj6qZeyc8KFzfrpzWAAAABAAAAABAAAAAQAAAA8AAAAPVG90YWxFeGVjdXRpb25zAAAAAAE=",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 8366669,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 2071937
+    },
+    {
+      "args": [],
+      "class": "RewardCount",
+      "contract": "rewards",
+      "key": "AAAABgAAAAErLex/WHvi3gE7KraqTlMyF0ztKLULmvZqbvJp0lJuegAAABAAAAABAAAAAQAAAA8AAAALUmV3YXJkQ291bnQAAAAAAQ==",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 8366669,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 2071937
+    },
+    {
+      "args": [],
+      "class": "RedemptionCount",
+      "contract": "rewards",
+      "key": "AAAABgAAAAErLex/WHvi3gE7KraqTlMyF0ztKLULmvZqbvJp0lJuegAAABAAAAABAAAAAQAAAA8AAAAPUmVkZW1wdGlvbkNvdW50AAAAAAE=",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 8366669,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 2071937
+    },
+    {
+      "args": [
+        "CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N"
+      ],
+      "class": "Balance",
+      "contract": "asset",
+      "key": "AAAABgAAAAEgItVuCrpkUW9uYmBNKWIyvoZP/fuE1YYT50I8rOArKAAAABAAAAABAAAAAgAAAA8AAAAHQmFsYW5jZQAAAAASAAAAAXtd2AGDbMN8PN84dtCnPt0RQxld9AVxsJVcTVw6YUl/AAAAAQ==",
+      "liveUntilAfter": 8368334,
+      "liveUntilBefore": 8366669,
+      "ok": true,
+      "required": 8368334,
+      "transaction": 1,
+      "ttlAfter": 2073600,
+      "ttlBefore": 2071937
+    }
+  ],
+  "ledgers": {
+    "maxLedger": 6295453,
+    "plan": 6294732,
+    "reread": 6294734
+  },
+  "network": {
+    "name": "testnet",
+    "passphrase": "Test SDF Network ; September 2015"
+  },
+  "outcome": "complete",
+  "planHash": "a1b94d075bc8c1ef012f38928413c0521d0a29b121a6bb25b1c6a1e30a2c2bd7",
+  "problems": [],
+  "schema": "raiz-ttl-submit/1",
+  "target": {
+    "ledgers": 2073600
+  },
+  "transactions": [
+    {
+      "feeCharged": "49964196",
+      "file": "tx-001.xdr",
+      "hash": "c84c3533a1810a7dc1cc6c04994a653c6c94e4e08e00eca78e32924f720664c3",
+      "ledger": 6294734,
+      "maxFee": "57492768",
+      "resultCode": "txSuccess",
+      "sequence": "27035659487150081",
+      "status": "applied"
+    }
+  ]
+}

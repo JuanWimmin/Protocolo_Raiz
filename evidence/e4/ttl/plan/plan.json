@@ -1,0 +1,762 @@
+{
+  "archived": [],
+  "entries": [
+    {
+      "action": "covered",
+      "args": [],
+      "class": "instance",
+      "contract": "pool",
+      "foreign": false,
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABQAAAAB",
+      "liveUntilLedgerSeq": 9402422,
+      "optional": false,
+      "size": 560,
+      "status": "live",
+      "ttl": 3107690
+    },
+    {
+      "action": "covered",
+      "args": [],
+      "class": "wasm",
+      "contract": "pool",
+      "foreign": false,
+      "key": "AAAAB5/7zOHdYEe6/GQA7AW1r9PYgGl8EqMbFg4BS0mhzmBo",
+      "liveUntilLedgerSeq": 9402422,
+      "optional": false,
+      "size": 19384,
+      "status": "live",
+      "ttl": 3107690
+    },
+    {
+      "action": "extend",
+      "args": [
+        "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "class": "Territory",
+      "contract": "pool",
+      "foreign": false,
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAJVGVycml0b3J5AAAAAAAADQAAACAyNxuEXB3812MUr0krOsNpC4bwaXjzVHCIkZgvvBVxyAAAAAE=",
+      "liveUntilLedgerSeq": 8089577,
+      "optional": false,
+      "size": 340,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 1794845
+    },
+    {
+      "action": "covered",
+      "args": [
+        "acada1e77fe236a686887b36bd14d022a342767cded2d678840ba9225b445006"
+      ],
+      "class": "Territory",
+      "contract": "pool",
+      "foreign": false,
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAJVGVycml0b3J5AAAAAAAADQAAACCsraHnf+I2poaIeza9FNAio0J2fN7S1niEC6kiW0RQBgAAAAE=",
+      "liveUntilLedgerSeq": 8486299,
+      "optional": false,
+      "size": 336,
+      "status": "live",
+      "ttl": 2191567
+    },
+    {
+      "action": "extend",
+      "args": [
+        "GAERQFHEZ2LXZHP547457OWTFNHI7E7U6MZIDQ3424WSTNN6PMTMYEMF"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "foreign": false,
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAAAJGBTkzpd8nf3n+d+60ytOj5P08zKBw3zXLSm1vnsmzAAAAAE=",
+      "liveUntilLedgerSeq": 6534389,
+      "optional": false,
+      "size": 476,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 239657
+    },
+    {
+      "action": "extend",
+      "args": [
+        "GA22DX3NE64XX4CFYL6MDGQZJHZOYNSLFZRHDQEF33R7XGCKB7KYVJMY"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "foreign": false,
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAAA1od9tJ7l78EXC/MGaGUny7DZLLmJxwIXe4/uYSg/VigAAAAE=",
+      "liveUntilLedgerSeq": 6534394,
+      "optional": false,
+      "size": 464,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 239662
+    },
+    {
+      "action": "extend",
+      "args": [
+        "GB3RUQ2O7QY6WZGCHJ6QM3IXENMD3M6UABIQE44QANJLKOOIFCX636V6"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "foreign": false,
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAAB3GkNO/DHrZMI6fQZtFyNYPbPUAFECc5ADUrU5yCiv7QAAAAE=",
+      "liveUntilLedgerSeq": 6534390,
+      "optional": false,
+      "size": 476,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 239658
+    },
+    {
+      "action": "extend",
+      "args": [
+        "GB4GD6OUXEO753CZBLVZWL3T36YES5ZITGNUCN4J5Z5IAN54WKE4VUTM"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "foreign": false,
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAAB4YfnUuR3+7FkK65svc9+wSXcomZtBN4nueoA3vLKJygAAAAE=",
+      "liveUntilLedgerSeq": 7012908,
+      "optional": false,
+      "size": 460,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 718176
+    },
+    {
+      "action": "extend",
+      "args": [
+        "GCCXQ5FAEGEFVWES5MBS7WP4JC55FWUWM7E6WQTMSKBNSOEQHMCKP3J7"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "foreign": false,
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAACFeHSgIYha2JLrAy/Z/Ei70tqWZ8nrQmySgtk4kDsEpwAAAAE=",
+      "liveUntilLedgerSeq": 6534393,
+      "optional": false,
+      "size": 472,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 239661
+    },
+    {
+      "action": "extend",
+      "args": [
+        "GCDHWMQ7GKW3T2BPULKHOP3VZB26T4P7FKH4G4NKS7RXCATN76VY7TRC"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "foreign": false,
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAACGezIfMq256C+i1Hc/dch16fH/Ko/DcaqX43ECbf+rjwAAAAE=",
+      "liveUntilLedgerSeq": 8366669,
+      "optional": false,
+      "size": 460,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 2071937
+    },
+    {
+      "action": "extend",
+      "args": [
+        "GCRK5UXOPCW5Y3KD4N4UK3UXZXOERTMIYV3PEFUMIKJ4FVJ5HPFYBWK3"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "foreign": false,
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAACirtLueK3cbUPjeUVul83cSM2IxXbyFoxCk8LVPTvLgAAAAAE=",
+      "liveUntilLedgerSeq": 6534396,
+      "optional": false,
+      "size": 472,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 239664
+    },
+    {
+      "action": "extend",
+      "args": [
+        "GC4LPBCEDDFPBQ6B5RJTWZDXASNGQNML7FGL4ULINQK5FKXMZ762T34P"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "foreign": false,
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAAC4t4REGMrww8HsUztkdwSaaDWL+Uy+UWhsFdKq7M/9qQAAAAE=",
+      "liveUntilLedgerSeq": 6534391,
+      "optional": false,
+      "size": 468,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 239659
+    },
+    {
+      "action": "extend",
+      "args": [
+        "GDJ52HAUIR7T45C3R63EJ3Y2QQHKR6FBK6PTHK5TPEJV6OLSTNCDP6NR"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "foreign": false,
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAADT3RwURH8+dFuPtkTvGoQOqPihV58zq7N5E185cptENwAAAAE=",
+      "liveUntilLedgerSeq": 6534985,
+      "optional": false,
+      "size": 460,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 240253
+    },
+    {
+      "action": "extend",
+      "args": [
+        "GDKVUUD3WAQ4VRELUTRUT2GG5KBBXUVXXN7XHNES5J7CTSIWIBQK5BMH"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "foreign": false,
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAADVWlB7sCHKxIuk40noxuqCG9K3u39ztJLqfinJFkBgrgAAAAE=",
+      "liveUntilLedgerSeq": 6534395,
+      "optional": false,
+      "size": 472,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 239663
+    },
+    {
+      "action": "extend",
+      "args": [
+        "GDVXOT7ZVRGLCV76THYX5QGLREHQFJ7JTZDPHY77D7PC5ZC6VCFF23JM"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "foreign": false,
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAADrd0/5rEyxV/6Z8X7Ay4kPAqfpnkbz4/8f3i7kXqiKXQAAAAE=",
+      "liveUntilLedgerSeq": 6534392,
+      "optional": false,
+      "size": 476,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 239660
+    },
+    {
+      "action": "extend",
+      "args": [
+        "GD7ZF65BJGOCGCDV7IUEQQGBTVP7MYJZC2XC25EBLB5OPTKHCCXRU5DM"
+      ],
+      "class": "Merchant",
+      "contract": "pool",
+      "foreign": false,
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAAD/kvuhSZwjCHX6KEhAwZ1f9mE5Fq4tdIFYeufNRxCvGgAAAAE=",
+      "liveUntilLedgerSeq": 8366669,
+      "optional": false,
+      "size": 460,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 2071937
+    },
+    {
+      "action": "extend",
+      "args": [
+        "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "class": "TerritoryMerchants",
+      "contract": "pool",
+      "foreign": false,
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAASVGVycml0b3J5TWVyY2hhbnRzAAAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ==",
+      "liveUntilLedgerSeq": 7611057,
+      "optional": false,
+      "size": 536,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 1316325
+    },
+    {
+      "action": "covered",
+      "args": [
+        "acada1e77fe236a686887b36bd14d022a342767cded2d678840ba9225b445006"
+      ],
+      "class": "TerritoryMerchants",
+      "contract": "pool",
+      "foreign": false,
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAgAAAA8AAAASVGVycml0b3J5TWVyY2hhbnRzAAAAAAANAAAAIKytoed/4jamhoh7Nr0U0CKjQnZ83tLWeIQLqSJbRFAGAAAAAQ==",
+      "liveUntilLedgerSeq": 8486299,
+      "optional": false,
+      "size": 272,
+      "status": "live",
+      "ttl": 2191567
+    },
+    {
+      "action": "covered",
+      "args": [],
+      "class": "AllTerritories",
+      "contract": "pool",
+      "foreign": false,
+      "key": "AAAABgAAAAF7XdgBg2zDfDzfOHbQpz7dEUMZXfQFcbCVXE1cOmFJfwAAABAAAAABAAAAAQAAAA8AAAAOQWxsVGVycml0b3JpZXMAAAAAAAE=",
+      "liveUntilLedgerSeq": 8486299,
+      "optional": true,
+      "size": 176,
+      "status": "live",
+      "ttl": 2191567
+    },
+    {
+      "action": "covered",
+      "args": [],
+      "class": "instance",
+      "contract": "governance",
+      "foreign": false,
+      "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABQAAAAB",
+      "liveUntilLedgerSeq": 9402423,
+      "optional": false,
+      "size": 312,
+      "status": "live",
+      "ttl": 3107691
+    },
+    {
+      "action": "covered",
+      "args": [],
+      "class": "wasm",
+      "contract": "governance",
+      "foreign": false,
+      "key": "AAAAB38GlNHcgCRfd+ETFOCHF99zEuoO/DKtbrm5yNp4il/5",
+      "liveUntilLedgerSeq": 9402423,
+      "optional": false,
+      "size": 15384,
+      "status": "live",
+      "ttl": 3107691
+    },
+    {
+      "action": "absent",
+      "args": [
+        "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "class": "TerritoryAdmin",
+      "contract": "governance",
+      "foreign": false,
+      "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAAOVGVycml0b3J5QWRtaW4AAAAAAA0AAAAgMjcbhFwd/NdjFK9JKzrDaQuG8Gl481RwiJGYL7wVccgAAAAB",
+      "optional": true,
+      "status": "absent"
+    },
+    {
+      "action": "absent",
+      "args": [
+        "acada1e77fe236a686887b36bd14d022a342767cded2d678840ba9225b445006"
+      ],
+      "class": "TerritoryAdmin",
+      "contract": "governance",
+      "foreign": false,
+      "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAAOVGVycml0b3J5QWRtaW4AAAAAAA0AAAAgrK2h53/iNqaGiHs2vRTQIqNCdnze0tZ4hAupIltEUAYAAAAB",
+      "optional": true,
+      "status": "absent"
+    },
+    {
+      "action": "extend",
+      "args": [
+        "0"
+      ],
+      "class": "Proposal",
+      "contract": "governance",
+      "foreign": false,
+      "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAAIUHJvcG9zYWwAAAAFAAAAAAAAAAAAAAAB",
+      "liveUntilLedgerSeq": 6654277,
+      "optional": false,
+      "size": 608,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 359545
+    },
+    {
+      "action": "extend",
+      "args": [
+        "1"
+      ],
+      "class": "Proposal",
+      "contract": "governance",
+      "foreign": false,
+      "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAAIUHJvcG9zYWwAAAAFAAAAAAAAAAEAAAAB",
+      "liveUntilLedgerSeq": 6654924,
+      "optional": false,
+      "size": 608,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 360192
+    },
+    {
+      "action": "covered",
+      "args": [],
+      "class": "ProposalCount",
+      "contract": "governance",
+      "foreign": false,
+      "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAQAAAA8AAAANUHJvcG9zYWxDb3VudAAAAAAAAAE=",
+      "liveUntilLedgerSeq": 8605929,
+      "optional": false,
+      "size": 96,
+      "status": "live",
+      "ttl": 2311197
+    },
+    {
+      "action": "extend",
+      "args": [
+        "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "class": "Census",
+      "contract": "governance",
+      "foreign": false,
+      "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAAGQ2Vuc3VzAAAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ==",
+      "liveUntilLedgerSeq": 6654908,
+      "optional": true,
+      "size": 124,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 360176
+    },
+    {
+      "action": "extend",
+      "args": [
+        "acada1e77fe236a686887b36bd14d022a342767cded2d678840ba9225b445006"
+      ],
+      "class": "Census",
+      "contract": "governance",
+      "foreign": false,
+      "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAAGQ2Vuc3VzAAAAAAANAAAAIKytoed/4jamhoh7Nr0U0CKjQnZ83tLWeIQLqSJbRFAGAAAAAQ==",
+      "liveUntilLedgerSeq": 6654259,
+      "optional": true,
+      "size": 124,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 359527
+    },
+    {
+      "action": "extend",
+      "args": [
+        "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "class": "TerritoryProposals",
+      "contract": "governance",
+      "foreign": false,
+      "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAASVGVycml0b3J5UHJvcG9zYWxzAAAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ==",
+      "liveUntilLedgerSeq": 6535294,
+      "optional": true,
+      "size": 152,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 240562
+    },
+    {
+      "action": "extend",
+      "args": [
+        "acada1e77fe236a686887b36bd14d022a342767cded2d678840ba9225b445006"
+      ],
+      "class": "TerritoryProposals",
+      "contract": "governance",
+      "foreign": false,
+      "key": "AAAABgAAAAEPw3n32ZCqJ7eG7uFDsq8qvlSlpC7xkkIaKdZAdpAJIgAAABAAAAABAAAAAgAAAA8AAAASVGVycml0b3J5UHJvcG9zYWxzAAAAAAANAAAAIKytoed/4jamhoh7Nr0U0CKjQnZ83tLWeIQLqSJbRFAGAAAAAQ==",
+      "liveUntilLedgerSeq": 6534647,
+      "optional": true,
+      "size": 152,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 239915
+    },
+    {
+      "action": "covered",
+      "args": [],
+      "class": "instance",
+      "contract": "treasury",
+      "foreign": false,
+      "key": "AAAABgAAAAG6ownMREXBM7XgQuAROh6twG7Qaj6qZeyc8KFzfrpzWAAAABQAAAAB",
+      "liveUntilLedgerSeq": 9402424,
+      "optional": false,
+      "size": 308,
+      "status": "live",
+      "ttl": 3107692
+    },
+    {
+      "action": "covered",
+      "args": [],
+      "class": "wasm",
+      "contract": "treasury",
+      "foreign": false,
+      "key": "AAAAB1jP1WlzM7AixQYXT5ZTh0pZQmUVmfQ69NKv9j8jEKzw",
+      "liveUntilLedgerSeq": 9402424,
+      "optional": false,
+      "size": 8776,
+      "status": "live",
+      "ttl": 3107692
+    },
+    {
+      "action": "absent",
+      "args": [
+        "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "class": "ExecutionCount",
+      "contract": "treasury",
+      "foreign": false,
+      "key": "AAAABgAAAAG6ownMREXBM7XgQuAROh6twG7Qaj6qZeyc8KFzfrpzWAAAABAAAAABAAAAAgAAAA8AAAAORXhlY3V0aW9uQ291bnQAAAAAAA0AAAAgMjcbhFwd/NdjFK9JKzrDaQuG8Gl481RwiJGYL7wVccgAAAAB",
+      "optional": true,
+      "status": "absent"
+    },
+    {
+      "action": "absent",
+      "args": [
+        "acada1e77fe236a686887b36bd14d022a342767cded2d678840ba9225b445006"
+      ],
+      "class": "ExecutionCount",
+      "contract": "treasury",
+      "foreign": false,
+      "key": "AAAABgAAAAG6ownMREXBM7XgQuAROh6twG7Qaj6qZeyc8KFzfrpzWAAAABAAAAABAAAAAgAAAA8AAAAORXhlY3V0aW9uQ291bnQAAAAAAA0AAAAgrK2h53/iNqaGiHs2vRTQIqNCdnze0tZ4hAupIltEUAYAAAAB",
+      "optional": true,
+      "status": "absent"
+    },
+    {
+      "action": "absent",
+      "args": [
+        "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "class": "TerritoryExecutions",
+      "contract": "treasury",
+      "foreign": false,
+      "key": "AAAABgAAAAG6ownMREXBM7XgQuAROh6twG7Qaj6qZeyc8KFzfrpzWAAAABAAAAABAAAAAgAAAA8AAAATVGVycml0b3J5RXhlY3V0aW9ucwAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ==",
+      "optional": true,
+      "status": "absent"
+    },
+    {
+      "action": "absent",
+      "args": [
+        "acada1e77fe236a686887b36bd14d022a342767cded2d678840ba9225b445006"
+      ],
+      "class": "TerritoryExecutions",
+      "contract": "treasury",
+      "foreign": false,
+      "key": "AAAABgAAAAG6ownMREXBM7XgQuAROh6twG7Qaj6qZeyc8KFzfrpzWAAAABAAAAABAAAAAgAAAA8AAAATVGVycml0b3J5RXhlY3V0aW9ucwAAAAANAAAAIKytoed/4jamhoh7Nr0U0CKjQnZ83tLWeIQLqSJbRFAGAAAAAQ==",
+      "optional": true,
+      "status": "absent"
+    },
+    {
+      "action": "extend",
+      "args": [],
+      "class": "TotalExecutions",
+      "contract": "treasury",
+      "foreign": false,
+      "key": "AAAABgAAAAG6ownMREXBM7XgQuAROh6twG7Qaj6qZeyc8KFzfrpzWAAAABAAAAABAAAAAQAAAA8AAAAPVG90YWxFeGVjdXRpb25zAAAAAAE=",
+      "liveUntilLedgerSeq": 8366669,
+      "optional": false,
+      "size": 96,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 2071937
+    },
+    {
+      "action": "covered",
+      "args": [],
+      "class": "instance",
+      "contract": "rewards",
+      "foreign": false,
+      "key": "AAAABgAAAAErLex/WHvi3gE7KraqTlMyF0ztKLULmvZqbvJp0lJuegAAABQAAAAB",
+      "liveUntilLedgerSeq": 9402425,
+      "optional": false,
+      "size": 308,
+      "status": "live",
+      "ttl": 3107693
+    },
+    {
+      "action": "covered",
+      "args": [],
+      "class": "wasm",
+      "contract": "rewards",
+      "foreign": false,
+      "key": "AAAABwGVFYY6UxAAwLLxi4IuULVW4xI2h3sVqeDzNsBBux7H",
+      "liveUntilLedgerSeq": 9402425,
+      "optional": false,
+      "size": 11176,
+      "status": "live",
+      "ttl": 3107693
+    },
+    {
+      "action": "extend",
+      "args": [],
+      "class": "RewardCount",
+      "contract": "rewards",
+      "foreign": false,
+      "key": "AAAABgAAAAErLex/WHvi3gE7KraqTlMyF0ztKLULmvZqbvJp0lJuegAAABAAAAABAAAAAQAAAA8AAAALUmV3YXJkQ291bnQAAAAAAQ==",
+      "liveUntilLedgerSeq": 8366669,
+      "optional": false,
+      "size": 92,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 2071937
+    },
+    {
+      "action": "extend",
+      "args": [],
+      "class": "RedemptionCount",
+      "contract": "rewards",
+      "foreign": false,
+      "key": "AAAABgAAAAErLex/WHvi3gE7KraqTlMyF0ztKLULmvZqbvJp0lJuegAAABAAAAABAAAAAQAAAA8AAAAPUmVkZW1wdGlvbkNvdW50AAAAAAE=",
+      "liveUntilLedgerSeq": 8366669,
+      "optional": false,
+      "size": 96,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 2071937
+    },
+    {
+      "action": "absent",
+      "args": [
+        "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "class": "TerritoryRewards",
+      "contract": "rewards",
+      "foreign": false,
+      "key": "AAAABgAAAAErLex/WHvi3gE7KraqTlMyF0ztKLULmvZqbvJp0lJuegAAABAAAAABAAAAAgAAAA8AAAAQVGVycml0b3J5UmV3YXJkcwAAAA0AAAAgMjcbhFwd/NdjFK9JKzrDaQuG8Gl481RwiJGYL7wVccgAAAAB",
+      "optional": true,
+      "status": "absent"
+    },
+    {
+      "action": "absent",
+      "args": [
+        "acada1e77fe236a686887b36bd14d022a342767cded2d678840ba9225b445006"
+      ],
+      "class": "TerritoryRewards",
+      "contract": "rewards",
+      "foreign": false,
+      "key": "AAAABgAAAAErLex/WHvi3gE7KraqTlMyF0ztKLULmvZqbvJp0lJuegAAABAAAAABAAAAAgAAAA8AAAAQVGVycml0b3J5UmV3YXJkcwAAAA0AAAAgrK2h53/iNqaGiHs2vRTQIqNCdnze0tZ4hAupIltEUAYAAAAB",
+      "optional": true,
+      "status": "absent"
+    },
+    {
+      "action": "covered",
+      "args": [],
+      "class": "instance",
+      "contract": "yield_adapter",
+      "foreign": false,
+      "key": "AAAABgAAAAEEaispuZakmocCKofrjBK2A/fG7GN7tO/1lUg2vOd4bgAAABQAAAAB",
+      "liveUntilLedgerSeq": 9402426,
+      "optional": false,
+      "size": 428,
+      "status": "live",
+      "ttl": 3107694
+    },
+    {
+      "action": "covered",
+      "args": [],
+      "class": "wasm",
+      "contract": "yield_adapter",
+      "foreign": false,
+      "key": "AAAAB27iewDJjwBxk2IDR78zCtPHbaXa/zAsS6zG0gTXC6Rw",
+      "liveUntilLedgerSeq": 9402426,
+      "optional": false,
+      "size": 15468,
+      "status": "live",
+      "ttl": 3107694
+    },
+    {
+      "action": "absent",
+      "args": [
+        "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+      ],
+      "class": "Shares",
+      "contract": "yield_adapter",
+      "foreign": false,
+      "key": "AAAABgAAAAEEaispuZakmocCKofrjBK2A/fG7GN7tO/1lUg2vOd4bgAAABAAAAABAAAAAgAAAA8AAAAGU2hhcmVzAAAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ==",
+      "optional": true,
+      "status": "absent"
+    },
+    {
+      "action": "absent",
+      "args": [
+        "acada1e77fe236a686887b36bd14d022a342767cded2d678840ba9225b445006"
+      ],
+      "class": "Shares",
+      "contract": "yield_adapter",
+      "foreign": false,
+      "key": "AAAABgAAAAEEaispuZakmocCKofrjBK2A/fG7GN7tO/1lUg2vOd4bgAAABAAAAABAAAAAgAAAA8AAAAGU2hhcmVzAAAAAAANAAAAIKytoed/4jamhoh7Nr0U0CKjQnZ83tLWeIQLqSJbRFAGAAAAAQ==",
+      "optional": true,
+      "status": "absent"
+    },
+    {
+      "action": "absent",
+      "args": [
+        "CACGUKZJXGLKJGUHAIVIP24MCK3AH56G5RRXXNHP6WKUQNV4454G5QRX"
+      ],
+      "class": "Balance",
+      "contract": "asset",
+      "foreign": true,
+      "key": "AAAABgAAAAEgItVuCrpkUW9uYmBNKWIyvoZP/fuE1YYT50I8rOArKAAAABAAAAABAAAAAgAAAA8AAAAHQmFsYW5jZQAAAAASAAAAAQRqKym5lqSahwIqh+uMErYD98bsY3u07/WVSDa853huAAAAAQ==",
+      "optional": true,
+      "status": "absent"
+    },
+    {
+      "action": "extend",
+      "args": [
+        "CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N"
+      ],
+      "class": "Balance",
+      "contract": "asset",
+      "foreign": true,
+      "key": "AAAABgAAAAEgItVuCrpkUW9uYmBNKWIyvoZP/fuE1YYT50I8rOArKAAAABAAAAABAAAAAgAAAA8AAAAHQmFsYW5jZQAAAAASAAAAAXtd2AGDbMN8PN84dtCnPt0RQxld9AVxsJVcTVw6YUl/AAAAAQ==",
+      "liveUntilLedgerSeq": 8366669,
+      "optional": true,
+      "size": 216,
+      "status": "live",
+      "transaction": 1,
+      "ttl": 2071937
+    }
+  ],
+  "inclusionFee": 100,
+  "inputs": {
+    "deployments": "776e3a2eea2bcdaee9d78a9dd04f47db51617a09aca69836afcc52b95dff5538",
+    "lists": {
+      "credentials": {
+        "sha256": "6ea72e4717b85b69f0c3d50818ab8dfbc888089cb915ff47c58003de04d0d002"
+      }
+    },
+    "manifest": "98cf885f964fd756708c83bbca21ffaf539d5ad449180a4499cc670bbdfe1a62"
+  },
+  "ledger": 6294732,
+  "limits": {
+    "ledgerTargetCloseTimeMilliseconds": 5000,
+    "maxEntryTtl": 3110400,
+    "minPersistentTtl": 120960,
+    "txMaxDiskReadBytes": 200000,
+    "txMaxDiskReadEntries": 200,
+    "txMaxFootprintEntries": 400,
+    "txMaxSizeBytes": 132096
+  },
+  "network": {
+    "name": "testnet",
+    "passphrase": "Test SDF Network ; September 2015"
+  },
+  "planHash": "a1b94d075bc8c1ef012f38928413c0521d0a29b121a6bb25b1c6a1e30a2c2bd7",
+  "schema": "raiz-ttl-plan/1",
+  "source": {
+    "account": "GCWXYQPQWI7CPGUEEY6EMZ5YWCE5NLHRBQ6MFHZFY2TFINPGNIOU3Q4B",
+    "sequence": "27035659487150080"
+  },
+  "target": {
+    "days": 120,
+    "ledgers": 2073600,
+    "simulatedExtendTo": 2074320
+  },
+  "totals": {
+    "absent": 11,
+    "archived": 0,
+    "covered": 14,
+    "entries": 49,
+    "extend": 24,
+    "fee": "57492768",
+    "outsideWhen": 0,
+    "readBytes": 8760,
+    "transactions": 1
+  },
+  "transactions": [
+    {
+      "entries": 24,
+      "fee": "57492768",
+      "file": "tx-001.xdr",
+      "hash": "c84c3533a1810a7dc1cc6c04994a653c6c94e4e08e00eca78e32924f720664c3",
+      "readBytes": 8760,
+      "resourceFee": "57492668",
+      "sequence": "27035659487150081",
+      "signedBytes": 2864
+    }
+  ],
+  "validity": {
+    "maxLedger": 6295453
+  }
+}
