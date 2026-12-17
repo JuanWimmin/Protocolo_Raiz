@@ -246,7 +246,7 @@ Repositorio [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_
 | | Qué se comprueba | Dónde está | Cómo se comprueba |
 |---|---|---|---|
 | E4.1 | La documentación está en `main` | [Índice de la documentación](docs/README.md)<br>[Índice en inglés](docs/README.en.md)<br>[Arquitectura, con diagrama](docs/architecture.md)<br>[Referencia de los contratos](docs/contracts/reference.md)<br>[API del relayer](docs/relayer-api.md)<br>[Modelo de amenazas](docs/threat-model.md)<br>[Inventario de datos](docs/data-inventory.md)<br>[Límites de SEP-10 y SEP-24](docs/sep10-sep24-limits.md)<br>[Despliegue y reproducibilidad](docs/deployment.md)<br>[Cómo se incorpora un territorio](docs/onboarding-territorio.md)<br>[Límites](docs/limits.md)<br>[Límites, en inglés](docs/limits.en.md) | Automática |
-| E4.2 | El CI de la herramienta de TTL está en verde, incluidos los casos de fallo y la completitud del manifiesto |  | **Pendiente**: se enlaza el run del commit del tag |
+| E4.2 | El CI de la herramienta de TTL está en verde, incluidos los casos de fallo y la completitud del manifiesto | [Run de `ttl`, en el commit de la beta](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50037830034)<br>[La herramienta y sus pruebas](tools/ttl/README.md) | Automática |
 | E4.3 | Su ejecución en testnet tiene transacciones de extensión | [Informe: plan, envío y huellas](evidence/e4/ttl/REPORT.md)<br>[La transacción: 24 entradas hasta 120 días](https://stellar.expert/explorer/testnet/tx/c84c3533a1810a7dc1cc6c04994a653c6c94e4e08e00eca78e32924f720664c3)<br>[Manifiesto de claves](tools/ttl/ttl-manifest.json)<br>[La orden, paso a paso](tools/ttl/README.md)<br>[Run de `ttl-testnet`](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50013691625) | Automática |
 | E4.4 | La versión candidata, con su tag firmado y sus notas, pasa `verify-apk` |  | **Pendiente**: falta la versión candidata |
 | E4.5 | La versión candidata pasa la lista de punta a punta en un teléfono: pago, invitación, propuesta, voto y ejecución |  | **Pendiente**: falta la versión candidata |
@@ -262,6 +262,14 @@ python3 scripts/check_docs.py
 ```
 
 Resultado esperado: los enlaces, los comandos y los tests que citan los documentos existen (`Documentación: OK`)
+
+**E4.2**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts run --repo JuanWimmin/Protocolo_Raiz --id 50037830034 --workflow ttl.yml --commit 57d41a824d27ee029e9e4aececcc35aafb2a140a --job ttl
+```
+
+Resultado esperado: el run está en verde y es de ese commit
 
 **E4.3**, desde `Protocolo_Raiz/tools/ttl`:
 

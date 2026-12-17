@@ -15,6 +15,14 @@ La 0.5.0 es la primera versión de la app para los contratos v2 de RAÍZ, desple
 - **En español y en inglés**, según el idioma del teléfono.
 - **Ya no hay modo demo.**
 
+## Cambios desde la 0.5.0-beta.1
+
+La app avisa de que cerrar la sesión borra el historial de pagos. Lo demás es igual. Se instala encima de la beta y conserva la wallet.
+
+## Lista de punta a punta
+
+[La lista](https://github.com/JuanWimmin/Protocolo_Raiz/blob/main/docs/checklist-rc.md) recorre la app entera en un teléfono, desde instalarla hasta que el fondo del territorio paga una propuesta. Los resultados se anotan ahí, con la transacción de cada paso.
+
 ## Cómo se instala
 
 Hace falta Android 8.0 o posterior. Para crear una wallet con passkey, Android 9 o posterior.
@@ -61,6 +69,14 @@ Todo es dinero de prueba.
 - **Signing in again with your passkey**, also on a new phone or after reinstalling the app. It failed in 0.4.0.
 - **In Spanish and English**, following the language of the phone.
 - **The demo mode is gone.**
+
+### Changes since 0.5.0-beta.1
+
+The app now says that signing out deletes the payment history. Everything else is the same. It installs on top of the beta and keeps the wallet.
+
+### End-to-end checklist
+
+[The checklist](https://github.com/JuanWimmin/Protocolo_Raiz/blob/main/docs/checklist-rc.md) (in Spanish) walks through the whole app on a phone, from installing it to the territory's fund paying for a proposal. The results are recorded there, with the transaction of each step.
 
 ### How to install it
 
