@@ -6,7 +6,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -47,12 +46,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.raiz.app.ui.components.quietButton
 import com.raiz.app.ui.util.StellarExpert
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
@@ -283,9 +282,7 @@ internal fun WalletReady(
                 text = stringResource(R.string.wallet_pool_line, poolBalanceLabel.resolve()),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizGreen,
-                modifier = Modifier.pointerInput(Unit) {
-                    detectTapGestures(onTap = { onTransparencyTap() })
-                },
+                modifier = Modifier.quietButton(onTransparencyTap),
             )
 
             // Banner de onboarding on-chain. Muestra el paso pendiente

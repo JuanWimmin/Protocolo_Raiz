@@ -16,7 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Fingerprint
@@ -35,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +47,7 @@ import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.abbreviated
 import com.raiz.app.data.stellar.PasskeyWalletManager
+import com.raiz.app.ui.components.quietButton
 import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.resolve
 import com.raiz.app.ui.i18n.toUiText
@@ -332,7 +331,7 @@ private fun SignInCard(
             .background(RaizWhite.copy(alpha = bgAlpha))
             .then(
                 if (enabled && !loading) {
-                    Modifier.pointerInput(Unit) { detectTapGestures(onTap = { onClick() }) }
+                    Modifier.quietButton(onClick)
                 } else {
                     Modifier
                 },
@@ -395,7 +394,7 @@ private fun ErrorBanner(message: UiText, onDismiss: () -> Unit) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(RaizError.copy(alpha = 0.1f))
-            .pointerInput(Unit) { detectTapGestures(onTap = { onDismiss() }) }
+            .quietButton(onDismiss)
             .padding(12.dp),
     ) {
         Text(
@@ -447,7 +446,7 @@ private fun NoAccountBanner(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
                 .background(RaizYellow)
-                .pointerInput(Unit) { detectTapGestures(onTap = { onCreateAccount() }) }
+                .quietButton(onCreateAccount)
                 .padding(vertical = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -462,7 +461,7 @@ private fun NoAccountBanner(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .pointerInput(Unit) { detectTapGestures(onTap = { onDismiss() }) }
+                .quietButton(onDismiss)
                 .padding(vertical = 4.dp),
             contentAlignment = Alignment.Center,
         ) {
