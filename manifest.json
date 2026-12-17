@@ -1,0 +1,549 @@
+{
+  "schema": "raiz-manifest/1",
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "release": "v0.5.0-alpha.1",
+  "commit": "a22ea099f012b031b03a79e3d44cf14308c3a671",
+  "build": {
+    "image": "docker.io/stellar/stellar-cli@sha256:64719baf40d73d2eaada518b3e8e71612324716fb199966a4d82ee602af05fe3",
+    "cliVersion": "30.0.1",
+    "command": "cd contracts && stellar contract build --locked --image docker.io/stellar/stellar-cli@sha256:64719baf40d73d2eaada518b3e8e71612324716fb199966a4d82ee602af05fe3 --out-dir wasm-out"
+  },
+  "deployer": "GCNYHF7YUCNKK5HCNPWFOM4OC2FUNIEDETSW4BA2ZA4KL54WARHRZH6P",
+  "admin": "GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC",
+  "operator": "GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX",
+  "asset": {
+    "contract": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+    "code": "USDC",
+    "issuer": "GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56",
+    "networkPassphrase": "Test SDF Network ; September 2015",
+    "provenance": {
+      "repository": "https://github.com/blend-capital/blend-utils",
+      "file": "testnet.contracts.json",
+      "commit": "3e719416a3c8c3ada8cc1e82ac088953c087205d",
+      "url": "https://github.com/blend-capital/blend-utils/blob/3e719416a3c8c3ada8cc1e82ac088953c087205d/testnet.contracts.json"
+    }
+  },
+  "blendPool": "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+  "contracts": {
+    "pool": {
+      "salt": "f3dce085ca6bbddd3328de62228d14b4d2db00db754582a385c205df930d66cd",
+      "wasmSha256": "9ffbcce1dd6047bafc6400ec05b5afd3d880697c12a31b160e014b49a1ce6068",
+      "wasmSize": 19290,
+      "id": "CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N",
+      "uploadTx": "725dcec702b4bb10a94d5936c9d3fa2ac3fd198736ef57959a38ae6046a899b3",
+      "deployTx": "0f396d23ebcc56e762e0bbc6d393232d37efd762c524f62828868ae2f310bfee",
+      "constructorArgs": [
+        {
+          "name": "admin",
+          "value": "GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "name": "operator",
+          "value": "GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX"
+        },
+        {
+          "name": "asset",
+          "value": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+        },
+        {
+          "name": "treasury",
+          "value": "CC5KGCOMIRC4CM5V4BBOAEJ2D2W4A3WQNI7KUZPMTTYKC436XJZVRAUA"
+        },
+        {
+          "name": "rewards",
+          "value": "CAVS33D7LB56FXQBHMVLNKSOKMZBOTHNFC2QXGXWNJXPE2OSKJXHULWQ"
+        },
+        {
+          "name": "yield_adapter",
+          "value": "CACGUKZJXGLKJGUHAIVIP24MCK3AH56G5RRXXNHP6WKUQNV4454G5QRX"
+        }
+      ]
+    },
+    "governance": {
+      "salt": "bc71277e917aaeb16067e7d5a02ad9024382b783ffc1ce7603ec00e603de7565",
+      "wasmSha256": "7f0694d1dc80245f77e11314e08717df7312ea0efc32ad6eb9b9c8da788a5ff9",
+      "wasmSize": 15292,
+      "id": "CAH4G6PX3GIKUJ5XQ3XOCQ5SV4VL4VFFUQXPDESCDIU5MQDWSAESFYVS",
+      "uploadTx": "d54ab95572d5d87fc38380ad6702128878d0d7711e6b5769eb8308f8364130db",
+      "deployTx": "23b83b7cfcbafc7e9dbfeb8841951e53dc590992fa28fc50ccc30395a3f7ca75",
+      "constructorArgs": [
+        {
+          "name": "admin",
+          "value": "GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "name": "operator",
+          "value": "GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX"
+        },
+        {
+          "name": "treasury",
+          "value": "CC5KGCOMIRC4CM5V4BBOAEJ2D2W4A3WQNI7KUZPMTTYKC436XJZVRAUA"
+        }
+      ]
+    },
+    "treasury": {
+      "salt": "36bdc91eca6186b787ca473dcd78ccb87204ebc2c203b39d97bcf2897a6bf3b3",
+      "wasmSha256": "58cfd5697333b022c506174f9653874a5942651599f43af4d2aff63f2310acf0",
+      "wasmSize": 8682,
+      "id": "CC5KGCOMIRC4CM5V4BBOAEJ2D2W4A3WQNI7KUZPMTTYKC436XJZVRAUA",
+      "uploadTx": "270edc0550921e6540e02265d7af3815f0af482436b26bbce0692c8472f4b11d",
+      "deployTx": "8c1c9b7432f137992e442eecb32f2e35ae7652003d3848692c8be8fd982c886a",
+      "constructorArgs": [
+        {
+          "name": "admin",
+          "value": "GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "name": "pool",
+          "value": "CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N"
+        },
+        {
+          "name": "governance",
+          "value": "CAH4G6PX3GIKUJ5XQ3XOCQ5SV4VL4VFFUQXPDESCDIU5MQDWSAESFYVS"
+        }
+      ]
+    },
+    "rewards": {
+      "salt": "8d92fe063ec160cd3ece5670bd82df8a45919376c5cbb288579542f948fbcbcd",
+      "wasmSha256": "019515863a531000c0b2f18b822e50b556e31236877b15a9e0f336c041bb1ec7",
+      "wasmSize": 11084,
+      "id": "CAVS33D7LB56FXQBHMVLNKSOKMZBOTHNFC2QXGXWNJXPE2OSKJXHULWQ",
+      "uploadTx": "9d47aa8a8093f6675f0d4825fb8d3be6e2f02449739b3941886b15395a361ab2",
+      "deployTx": "4fc5c9b0076e60002db16b84bf6e158e4db222e1edc82b07bf4c08e666752c08",
+      "constructorArgs": [
+        {
+          "name": "admin",
+          "value": "GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "name": "operator",
+          "value": "GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX"
+        },
+        {
+          "name": "pool",
+          "value": "CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N"
+        }
+      ]
+    },
+    "yield_adapter": {
+      "salt": "5f11f2b7463f7e977648bbf2ffa952170d332adee682139efc6c06b5e8781399",
+      "wasmSha256": "6ee27b00c98f007193620347bf330ad3c76da5daff302c4bacc6d204d70ba470",
+      "wasmSize": 15375,
+      "id": "CACGUKZJXGLKJGUHAIVIP24MCK3AH56G5RRXXNHP6WKUQNV4454G5QRX",
+      "uploadTx": "8794b48a03611b4b2493491973a9a8bfae52b5f2d0cb8e60002334fd3b804636",
+      "deployTx": "2016d87acedd78665843b7466daf398f71dc9dacdcc46d1e816dae196312541c",
+      "constructorArgs": [
+        {
+          "name": "admin",
+          "value": "GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC"
+        },
+        {
+          "name": "pool",
+          "value": "CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N"
+        },
+        {
+          "name": "blend_pool",
+          "value": "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF"
+        },
+        {
+          "name": "asset",
+          "value": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+        }
+      ]
+    }
+  },
+  "seed": {
+    "territory": {
+      "slug": "e2-evidencia",
+      "id": "acada1e77fe236a686887b36bd14d022a342767cded2d678840ba9225b445006",
+      "name": "Evidencia E2",
+      "tx": "eaeca1577fa08851b740549074b6feef2181f5c5c33a684d7f6d71a235216dda"
+    },
+    "merchants": [
+      {
+        "label": "A",
+        "address": "GCDHWMQ7GKW3T2BPULKHOP3VZB26T4P7FKH4G4NKS7RXCATN76VY7TRC",
+        "name": "Comercio de prueba A",
+        "category": "test",
+        "latE3": 4597,
+        "lngE3": -74075,
+        "consent": "f05792c1136808a951eac19c6005b6cb9fc9a7fd435223109f434626dda4bcc4",
+        "trustlineTx": "f2d2e6f92b1ebe66ce47e60a614aebd0048a2d1ea021744ec11ecc9d505af4f5",
+        "registerTx": "305d68399234ad64b53729cd4db359554f928334f2e38ecd70483a96c61e1a80"
+      },
+      {
+        "label": "B",
+        "address": "GD7ZF65BJGOCGCDV7IUEQQGBTVP7MYJZC2XC25EBLB5OPTKHCCXRU5DM",
+        "name": "Comercio de prueba B",
+        "category": "test",
+        "latE3": 4597,
+        "lngE3": -74075,
+        "consent": "f05792c1136808a951eac19c6005b6cb9fc9a7fd435223109f434626dda4bcc4",
+        "trustlineTx": "f5a219392c77c9e304e0598276f41f4061b126265768f1d9a661cf6f84ebfbd4",
+        "registerTx": "e0c0e4bce028d5d7bfd69f6ee7771d32e1d6b513dffe4ec01a6e621664f3d45b"
+      }
+    ]
+  },
+  "payer": {
+    "address": "GBU2NJOM6NOIKVRQA7Q5LWQ5JSYDGYB3PSPEBZGVATZKFUZCEY6VNJJU",
+    "faucetTx": "9248181277b89642da6821df0ccac2e7bfa58bccfaacd6f758160f6e8ecd79cb"
+  },
+  "payments": [
+    {
+      "tx": "9f02fee8dd2be3db099c86ffb316f45f1cdc2e14a99dfcb7e1c584f86df6da6c",
+      "merchant": "GCDHWMQ7GKW3T2BPULKHOP3VZB26T4P7FKH4G4NKS7RXCATN76VY7TRC",
+      "price": "123456789",
+      "contribute": true,
+      "contribution": "2469135"
+    },
+    {
+      "tx": "8f200af1757cc0d5e66b09ab650c5dd169b97777ab18459ae4dfb662b553b60d",
+      "merchant": "GD7ZF65BJGOCGCDV7IUEQQGBTVP7MYJZC2XC25EBLB5OPTKHCCXRU5DM",
+      "price": "123456789",
+      "contribute": false,
+      "contribution": "0"
+    }
+  ],
+  "transactions": [
+    {
+      "file": "01-upload-pool.json",
+      "name": "upload-pool",
+      "hash": "725dcec702b4bb10a94d5936c9d3fa2ac3fd198736ef57959a38ae6046a899b3"
+    },
+    {
+      "file": "02-upload-governance.json",
+      "name": "upload-governance",
+      "hash": "d54ab95572d5d87fc38380ad6702128878d0d7711e6b5769eb8308f8364130db"
+    },
+    {
+      "file": "03-upload-treasury.json",
+      "name": "upload-treasury",
+      "hash": "270edc0550921e6540e02265d7af3815f0af482436b26bbce0692c8472f4b11d"
+    },
+    {
+      "file": "04-upload-rewards.json",
+      "name": "upload-rewards",
+      "hash": "9d47aa8a8093f6675f0d4825fb8d3be6e2f02449739b3941886b15395a361ab2"
+    },
+    {
+      "file": "05-upload-yield_adapter.json",
+      "name": "upload-yield_adapter",
+      "hash": "8794b48a03611b4b2493491973a9a8bfae52b5f2d0cb8e60002334fd3b804636"
+    },
+    {
+      "file": "06-deploy-pool.json",
+      "name": "deploy-pool",
+      "hash": "0f396d23ebcc56e762e0bbc6d393232d37efd762c524f62828868ae2f310bfee"
+    },
+    {
+      "file": "07-deploy-governance.json",
+      "name": "deploy-governance",
+      "hash": "23b83b7cfcbafc7e9dbfeb8841951e53dc590992fa28fc50ccc30395a3f7ca75"
+    },
+    {
+      "file": "08-deploy-treasury.json",
+      "name": "deploy-treasury",
+      "hash": "8c1c9b7432f137992e442eecb32f2e35ae7652003d3848692c8be8fd982c886a"
+    },
+    {
+      "file": "09-deploy-rewards.json",
+      "name": "deploy-rewards",
+      "hash": "4fc5c9b0076e60002db16b84bf6e158e4db222e1edc82b07bf4c08e666752c08"
+    },
+    {
+      "file": "10-deploy-yield_adapter.json",
+      "name": "deploy-yield_adapter",
+      "hash": "2016d87acedd78665843b7466daf398f71dc9dacdcc46d1e816dae196312541c"
+    },
+    {
+      "file": "11-register-territory.json",
+      "name": "register-territory",
+      "hash": "eaeca1577fa08851b740549074b6feef2181f5c5c33a684d7f6d71a235216dda"
+    },
+    {
+      "file": "12-trustline-merchant-a.json",
+      "name": "trustline-merchant-a",
+      "hash": "f2d2e6f92b1ebe66ce47e60a614aebd0048a2d1ea021744ec11ecc9d505af4f5"
+    },
+    {
+      "file": "13-register-merchant-a.json",
+      "name": "register-merchant-a",
+      "hash": "305d68399234ad64b53729cd4db359554f928334f2e38ecd70483a96c61e1a80"
+    },
+    {
+      "file": "14-trustline-merchant-b.json",
+      "name": "trustline-merchant-b",
+      "hash": "f5a219392c77c9e304e0598276f41f4061b126265768f1d9a661cf6f84ebfbd4"
+    },
+    {
+      "file": "15-register-merchant-b.json",
+      "name": "register-merchant-b",
+      "hash": "e0c0e4bce028d5d7bfd69f6ee7771d32e1d6b513dffe4ec01a6e621664f3d45b"
+    },
+    {
+      "file": "16-faucet-payer.json",
+      "name": "faucet-payer",
+      "hash": "9248181277b89642da6821df0ccac2e7bfa58bccfaacd6f758160f6e8ecd79cb"
+    },
+    {
+      "file": "17-payment-a-contribute-on.json",
+      "name": "payment-a-contribute-on",
+      "hash": "9f02fee8dd2be3db099c86ffb316f45f1cdc2e14a99dfcb7e1c584f86df6da6c"
+    },
+    {
+      "file": "18-payment-b-contribute-off.json",
+      "name": "payment-b-contribute-off",
+      "hash": "8f200af1757cc0d5e66b09ab650c5dd169b97777ab18459ae4dfb662b553b60d"
+    }
+  ],
+  "fees": {
+    "ttlExtension": {
+      "description": "Coste de extender el TTL del código de cada contrato, simulado entre la subida y el despliegue: 1 día (17 280 ledgers) y 7 días por encima de su vencimiento de ese momento. minResourceFee en stroops; null y el error si la simulación falló.",
+      "simulations": [
+        {
+          "contract": "pool",
+          "wasmSha256": "9ffbcce1dd6047bafc6400ec05b5afd3d880697c12a31b160e014b49a1ce6068",
+          "step": "1d",
+          "ledgersAboveCurrent": 17280,
+          "extendTo": 138235,
+          "liveUntilLedgerSeq": 6412976,
+          "latestLedger": 6292021,
+          "minResourceFee": "11229063",
+          "error": null,
+          "text": "Extender el TTL del código de pool 1 día (17 280 ledgers) por encima de su vencimiento (ledger 6412976, leído en el ledger 6292021) costaría 11 229 063 stroops de recursos, según la simulación."
+        },
+        {
+          "contract": "pool",
+          "wasmSha256": "9ffbcce1dd6047bafc6400ec05b5afd3d880697c12a31b160e014b49a1ce6068",
+          "step": "7d",
+          "ledgersAboveCurrent": 120960,
+          "extendTo": 241915,
+          "liveUntilLedgerSeq": 6412976,
+          "latestLedger": 6292021,
+          "minResourceFee": "78559079",
+          "error": null,
+          "text": "Extender el TTL del código de pool 7 días (120 960 ledgers) por encima de su vencimiento (ledger 6412976, leído en el ledger 6292021) costaría 78 559 079 stroops de recursos, según la simulación."
+        },
+        {
+          "contract": "governance",
+          "wasmSha256": "7f0694d1dc80245f77e11314e08717df7312ea0efc32ad6eb9b9c8da788a5ff9",
+          "step": "1d",
+          "ledgersAboveCurrent": 17280,
+          "extendTo": 138236,
+          "liveUntilLedgerSeq": 6412977,
+          "latestLedger": 6292021,
+          "minResourceFee": "8831455",
+          "error": null,
+          "text": "Extender el TTL del código de governance 1 día (17 280 ledgers) por encima de su vencimiento (ledger 6412977, leído en el ledger 6292021) costaría 8 831 455 stroops de recursos, según la simulación."
+        },
+        {
+          "contract": "governance",
+          "wasmSha256": "7f0694d1dc80245f77e11314e08717df7312ea0efc32ad6eb9b9c8da788a5ff9",
+          "step": "7d",
+          "ledgersAboveCurrent": 120960,
+          "extendTo": 241916,
+          "liveUntilLedgerSeq": 6412977,
+          "latestLedger": 6292021,
+          "minResourceFee": "61775824",
+          "error": null,
+          "text": "Extender el TTL del código de governance 7 días (120 960 ledgers) por encima de su vencimiento (ledger 6412977, leído en el ledger 6292021) costaría 61 775 824 stroops de recursos, según la simulación."
+        },
+        {
+          "contract": "treasury",
+          "wasmSha256": "58cfd5697333b022c506174f9653874a5942651599f43af4d2aff63f2310acf0",
+          "step": "1d",
+          "ledgersAboveCurrent": 17280,
+          "extendTo": 138237,
+          "liveUntilLedgerSeq": 6412978,
+          "latestLedger": 6292021,
+          "minResourceFee": "5943753",
+          "error": null,
+          "text": "Extender el TTL del código de treasury 1 día (17 280 ledgers) por encima de su vencimiento (ledger 6412978, leído en el ledger 6292021) costaría 5 943 753 stroops de recursos, según la simulación."
+        },
+        {
+          "contract": "treasury",
+          "wasmSha256": "58cfd5697333b022c506174f9653874a5942651599f43af4d2aff63f2310acf0",
+          "step": "7d",
+          "ledgersAboveCurrent": 120960,
+          "extendTo": 241917,
+          "liveUntilLedgerSeq": 6412978,
+          "latestLedger": 6292021,
+          "minResourceFee": "41561908",
+          "error": null,
+          "text": "Extender el TTL del código de treasury 7 días (120 960 ledgers) por encima de su vencimiento (ledger 6412978, leído en el ledger 6292021) costaría 41 561 908 stroops de recursos, según la simulación."
+        },
+        {
+          "contract": "rewards",
+          "wasmSha256": "019515863a531000c0b2f18b822e50b556e31236877b15a9e0f336c041bb1ec7",
+          "step": "1d",
+          "ledgersAboveCurrent": 17280,
+          "extendTo": 138238,
+          "liveUntilLedgerSeq": 6412979,
+          "latestLedger": 6292021,
+          "minResourceFee": "6956871",
+          "error": null,
+          "text": "Extender el TTL del código de rewards 1 día (17 280 ledgers) por encima de su vencimiento (ledger 6412979, leído en el ledger 6292021) costaría 6 956 871 stroops de recursos, según la simulación."
+        },
+        {
+          "contract": "rewards",
+          "wasmSha256": "019515863a531000c0b2f18b822e50b556e31236877b15a9e0f336c041bb1ec7",
+          "step": "7d",
+          "ledgersAboveCurrent": 120960,
+          "extendTo": 241918,
+          "liveUntilLedgerSeq": 6412979,
+          "latestLedger": 6292021,
+          "minResourceFee": "48653736",
+          "error": null,
+          "text": "Extender el TTL del código de rewards 7 días (120 960 ledgers) por encima de su vencimiento (ledger 6412979, leído en el ledger 6292021) costaría 48 653 736 stroops de recursos, según la simulación."
+        },
+        {
+          "contract": "yield_adapter",
+          "wasmSha256": "6ee27b00c98f007193620347bf330ad3c76da5daff302c4bacc6d204d70ba470",
+          "step": "1d",
+          "ledgersAboveCurrent": 17280,
+          "extendTo": 138239,
+          "liveUntilLedgerSeq": 6412980,
+          "latestLedger": 6292021,
+          "minResourceFee": "9022576",
+          "error": null,
+          "text": "Extender el TTL del código de yield_adapter 1 día (17 280 ledgers) por encima de su vencimiento (ledger 6412980, leído en el ledger 6292021) costaría 9 022 576 stroops de recursos, según la simulación."
+        },
+        {
+          "contract": "yield_adapter",
+          "wasmSha256": "6ee27b00c98f007193620347bf330ad3c76da5daff302c4bacc6d204d70ba470",
+          "step": "7d",
+          "ledgersAboveCurrent": 120960,
+          "extendTo": 241919,
+          "liveUntilLedgerSeq": 6412980,
+          "latestLedger": 6292021,
+          "minResourceFee": "63113670",
+          "error": null,
+          "text": "Extender el TTL del código de yield_adapter 7 días (120 960 ledgers) por encima de su vencimiento (ledger 6412980, leído en el ledger 6292021) costaría 63 113 670 stroops de recursos, según la simulación."
+        }
+      ]
+    },
+    "charged": {
+      "description": "Comisión cobrada (feeCharged del resultado) y parte de alquiler (rentFeeCharged de los metadatos, si viene) de las transacciones de subida y despliegue, en stroops.",
+      "transactions": [
+        {
+          "name": "upload-pool",
+          "hash": "725dcec702b4bb10a94d5936c9d3fa2ac3fd198736ef57959a38ae6046a899b3",
+          "feeCharged": "68365193",
+          "rentFeeCharged": "68307085",
+          "text": "La transacción upload-pool cobró 68 365 193 stroops en total, de los que 68 307 085 fueron alquiler (rent) del almacenamiento."
+        },
+        {
+          "name": "upload-governance",
+          "hash": "d54ab95572d5d87fc38380ad6702128878d0d7711e6b5769eb8308f8364130db",
+          "feeCharged": "53759624",
+          "rentFeeCharged": "53712950",
+          "text": "La transacción upload-governance cobró 53 759 624 stroops en total, de los que 53 712 950 fueron alquiler (rent) del almacenamiento."
+        },
+        {
+          "name": "upload-treasury",
+          "hash": "270edc0550921e6540e02265d7af3815f0af482436b26bbce0692c8472f4b11d",
+          "feeCharged": "36163415",
+          "rentFeeCharged": "36135632",
+          "text": "La transacción upload-treasury cobró 36 163 415 stroops en total, de los que 36 135 632 fueron alquiler (rent) del almacenamiento."
+        },
+        {
+          "name": "upload-rewards",
+          "hash": "9d47aa8a8093f6675f0d4825fb8d3be6e2f02449739b3941886b15395a361ab2",
+          "feeCharged": "42337084",
+          "rentFeeCharged": "42302439",
+          "text": "La transacción upload-rewards cobró 42 337 084 stroops en total, de los que 42 302 439 fueron alquiler (rent) del almacenamiento."
+        },
+        {
+          "name": "upload-yield_adapter",
+          "hash": "8794b48a03611b4b2493491973a9a8bfae52b5f2d0cb8e60002334fd3b804636",
+          "feeCharged": "54923208",
+          "rentFeeCharged": "54876294",
+          "text": "La transacción upload-yield_adapter cobró 54 923 208 stroops en total, de los que 54 876 294 fueron alquiler (rent) del almacenamiento."
+        },
+        {
+          "name": "deploy-pool",
+          "hash": "0f396d23ebcc56e762e0bbc6d393232d37efd762c524f62828868ae2f310bfee",
+          "feeCharged": "1695228881",
+          "rentFeeCharged": "1695223956",
+          "text": "La transacción deploy-pool cobró 1 695 228 881 stroops en total, de los que 1 695 223 956 fueron alquiler (rent) del almacenamiento."
+        },
+        {
+          "name": "deploy-governance",
+          "hash": "23b83b7cfcbafc7e9dbfeb8841951e53dc590992fa28fc50ccc30395a3f7ca75",
+          "feeCharged": "1331551954",
+          "rentFeeCharged": "1331546234",
+          "text": "La transacción deploy-governance cobró 1 331 551 954 stroops en total, de los que 1 331 546 234 fueron alquiler (rent) del almacenamiento."
+        },
+        {
+          "name": "deploy-treasury",
+          "hash": "8c1c9b7432f137992e442eecb32f2e35ae7652003d3848692c8be8fd982c886a",
+          "feeCharged": "897090305",
+          "rentFeeCharged": "897084599",
+          "text": "La transacción deploy-treasury cobró 897 090 305 stroops en total, de los que 897 084 599 fueron alquiler (rent) del almacenamiento."
+        },
+        {
+          "name": "deploy-rewards",
+          "hash": "4fc5c9b0076e60002db16b84bf6e158e4db222e1edc82b07bf4c08e666752c08",
+          "feeCharged": "1049598117",
+          "rentFeeCharged": "1049590942",
+          "text": "La transacción deploy-rewards cobró 1 049 598 117 stroops en total, de los que 1 049 590 942 fueron alquiler (rent) del almacenamiento."
+        },
+        {
+          "name": "deploy-yield_adapter",
+          "hash": "2016d87acedd78665843b7466daf398f71dc9dacdcc46d1e816dae196312541c",
+          "feeCharged": "1361647954",
+          "rentFeeCharged": "1361643521",
+          "text": "La transacción deploy-yield_adapter cobró 1 361 647 954 stroops en total, de los que 1 361 643 521 fueron alquiler (rent) del almacenamiento."
+        }
+      ]
+    },
+    "ttlAfterDeploy": {
+      "description": "Ledger hasta el que viven la instancia y el código de cada contrato justo después del despliegue.",
+      "readAtLedger": 6292027,
+      "contracts": [
+        {
+          "contract": "pool",
+          "id": "CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N",
+          "wasmSha256": "9ffbcce1dd6047bafc6400ec05b5afd3d880697c12a31b160e014b49a1ce6068",
+          "instanceLiveUntilLedgerSeq": 9402422,
+          "codeLiveUntilLedgerSeq": 9402422,
+          "text": "Tras el despliegue, la instancia de pool vive hasta el ledger 9402422 (3 110 395 ledgers por delante) y su código hasta el ledger 9402422 (3 110 395 por delante), leídos en el ledger 6292027."
+        },
+        {
+          "contract": "governance",
+          "id": "CAH4G6PX3GIKUJ5XQ3XOCQ5SV4VL4VFFUQXPDESCDIU5MQDWSAESFYVS",
+          "wasmSha256": "7f0694d1dc80245f77e11314e08717df7312ea0efc32ad6eb9b9c8da788a5ff9",
+          "instanceLiveUntilLedgerSeq": 9402423,
+          "codeLiveUntilLedgerSeq": 9402423,
+          "text": "Tras el despliegue, la instancia de governance vive hasta el ledger 9402423 (3 110 396 ledgers por delante) y su código hasta el ledger 9402423 (3 110 396 por delante), leídos en el ledger 6292027."
+        },
+        {
+          "contract": "treasury",
+          "id": "CC5KGCOMIRC4CM5V4BBOAEJ2D2W4A3WQNI7KUZPMTTYKC436XJZVRAUA",
+          "wasmSha256": "58cfd5697333b022c506174f9653874a5942651599f43af4d2aff63f2310acf0",
+          "instanceLiveUntilLedgerSeq": 9402424,
+          "codeLiveUntilLedgerSeq": 9402424,
+          "text": "Tras el despliegue, la instancia de treasury vive hasta el ledger 9402424 (3 110 397 ledgers por delante) y su código hasta el ledger 9402424 (3 110 397 por delante), leídos en el ledger 6292027."
+        },
+        {
+          "contract": "rewards",
+          "id": "CAVS33D7LB56FXQBHMVLNKSOKMZBOTHNFC2QXGXWNJXPE2OSKJXHULWQ",
+          "wasmSha256": "019515863a531000c0b2f18b822e50b556e31236877b15a9e0f336c041bb1ec7",
+          "instanceLiveUntilLedgerSeq": 9402425,
+          "codeLiveUntilLedgerSeq": 9402425,
+          "text": "Tras el despliegue, la instancia de rewards vive hasta el ledger 9402425 (3 110 398 ledgers por delante) y su código hasta el ledger 9402425 (3 110 398 por delante), leídos en el ledger 6292027."
+        },
+        {
+          "contract": "yield_adapter",
+          "id": "CACGUKZJXGLKJGUHAIVIP24MCK3AH56G5RRXXNHP6WKUQNV4454G5QRX",
+          "wasmSha256": "6ee27b00c98f007193620347bf330ad3c76da5daff302c4bacc6d204d70ba470",
+          "instanceLiveUntilLedgerSeq": 9402426,
+          "codeLiveUntilLedgerSeq": 9402426,
+          "text": "Tras el despliegue, la instancia de yield_adapter vive hasta el ledger 9402426 (3 110 399 ledgers por delante) y su código hasta el ledger 9402426 (3 110 399 por delante), leídos en el ledger 6292027."
+        }
+      ]
+    }
+  },
+  "keyClassesSha256": "df85ee26fa27a96f6c2dc9d846d62a111ecbc9e56dc75caf3bc6119a7a85137b"
+}
