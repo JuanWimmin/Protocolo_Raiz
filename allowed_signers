@@ -11,3 +11,4 @@
 # Solo claves PÚBLICAS. Mientras no haya ninguna, ningún tag pasa la comprobación
 # y no se publica ninguna versión. Cómo se crea la llave, cómo se retira (se borra
 # su línea: `valid-before` no la retira) y cómo se comprueba un tag: docs/release.md.
+JuanWimmin namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDXK5mpyBNAyIcJpt6apdPH6yv9TGZGZ8wD/64R+7/zT
