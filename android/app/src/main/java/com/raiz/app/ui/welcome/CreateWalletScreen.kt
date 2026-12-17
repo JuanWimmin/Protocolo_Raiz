@@ -64,6 +64,7 @@ fun CreateWalletScreen(
     onWalletReady: () -> Unit,
     viewModel: WelcomeViewModel = hiltViewModel(),
 ) {
+    SecureWindow()
     val state by viewModel.state.collectAsState()
     var confirmed by remember { mutableStateOf(false) }
 

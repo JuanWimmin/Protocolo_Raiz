@@ -1,0 +1,42 @@
+# Tests de scripts/device-evidence.ps1 (plan del SOW 2, 9.2), con un adb y un apksigner de mentira.
+# Corren en las dos ediciones de PowerShell: la 5.1, que trae Windows y es la que usa una persona, y
+# la 7. El teléfono de verdad se prueba a mano; su evidencia va en evidence/e3/device/.
+name: device-evidence
+
+on:
+  pull_request:
+    paths:
+      - "scripts/device-evidence*"
+      - ".github/workflows/device-evidence.yml"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/device-evidence*"
+      - ".github/workflows/device-evidence.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: device-evidence-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: tests del script de evidencia
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Windows PowerShell 5.1
+        shell: powershell
+        run: ./scripts/device-evidence.test.ps1
+
+      - name: PowerShell 7
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: ./scripts/device-evidence.test.ps1
