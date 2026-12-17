@@ -21,8 +21,8 @@ enum class UserRole {
 
     val label: String
         get() = when (this) {
-            TOURIST -> "Turista"
-            RESIDENT -> "Residente del barrio"
+            TOURIST -> "Pagador"
+            RESIDENT -> "Residente del territorio"
             MERCHANT -> "Comerciante"
         }
 }

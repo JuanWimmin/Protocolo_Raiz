@@ -24,7 +24,7 @@
 
     <!-- B3 -->
     <string name="common_relayer_missing">Relayer no configurado (raiz.relayer.url en local.properties)</string>
-    <string name="common_verifying_territory">Verificando con el barrio… puede tardar hasta 1 minuto</string>
+    <string name="common_verifying_territory">Verificando con el territorio… puede tardar hasta 1 minuto</string>
 
     <!-- B4 -->
     <string name="common_tagline">Tu paga, el barrio crece</string>
@@ -32,5 +32,5 @@
 
     <!-- B2 -->
     <string name="common_points">Puntos</string>
-    <string name="common_territory_contribution">Aporte al barrio</string>
+    <string name="common_territory_contribution">Aporte al territorio</string>
 </resources>

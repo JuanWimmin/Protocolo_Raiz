@@ -1,6 +1,7 @@
 package com.raiz.app.ui.cobros
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.CircularProgressIndicator
@@ -41,17 +44,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.raiz.app.R
-import com.raiz.app.data.model.PaymentRecord
 import com.raiz.app.data.model.UserRole
+import com.raiz.app.data.receipts.Cobro
 import com.raiz.app.ui.components.QrCard
 import com.raiz.app.ui.components.RaizBottomNav
 import com.raiz.app.ui.components.RaizDestination
@@ -62,17 +65,19 @@ import com.raiz.app.ui.i18n.usdcText
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizWhite
+import com.raiz.app.ui.util.StellarExpert
 
 /**
  * Pantalla de cobros — exclusiva para el rol MERCHANT.
  *
  * Contenido:
- *   1. QR grande del address del comerciante (para que el turista escanee).
- *   2. Resumen: total recibido + número de cobros.
- *   3. Lista de últimos 50 cobros entrantes.
+ *   1. QR grande del address del comerciante (para que el pagador escanee).
+ *   2. Resumen: total cobrado (la suma de los precios, sin el aporte) + número de cobros.
+ *   3. Lista de cobros v2 (eventos `payment_v2` del comercio), con su territorio, el aporte aparte
+ *      y el enlace a la transacción.
  *
- * El botón de actualizar en el TopAppBar y el pull-to-refresh recargan
- * el historial vía Horizon.
+ * El monto y el QR se ven siempre; si los cobros no se pueden leer, el error sale en su lugar.
+ * El botón de actualizar en el TopAppBar recarga los cobros.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -132,11 +137,7 @@ fun CobrosScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            when {
-                state.loading -> LoadingBox()
-                state.error != null -> ErrorBox(text = state.error!!)
-                else -> CobrosContent(state = state, onMontoCambiado = viewModel::onMontoCambiado)
-            }
+            CobrosContent(state = state, onMontoCambiado = viewModel::onMontoCambiado)
         }
     }
 }
@@ -177,12 +178,25 @@ private fun CobrosContent(
             )
         }
 
+        // Ventas: cargando, error o resumen y lista.
+        if (state.loading) {
+            item { LoadingBox() }
+            return@LazyColumn
+        }
+        if (state.error != null) {
+            item { ErrorBox(text = state.error) }
+            return@LazyColumn
+        }
+
         // Resumen de ventas
         item {
             SalesSummaryCard(
                 totalStroops = state.totalReceivedStroops,
                 count = state.cobroCount,
             )
+        }
+        if (state.incomplete) {
+            item { IncompleteNotice() }
         }
 
         // Últimos cobros
@@ -194,7 +208,7 @@ private fun CobrosContent(
                     color = RaizBlack,
                 )
             }
-            items(state.ultimosCobros, key = { it.txHash + it.amountStroops }) { cobro ->
+            items(state.ultimosCobros, key = { it.id }) { cobro ->
                 CobroRow(cobro)
             }
         } else {
@@ -252,13 +266,41 @@ private fun SalesSummaryCard(totalStroops: Long, count: Int) {
     }
 }
 
+/** El aviso de que el barrido no llegó al principio de la ventana del RPC. */
 @Composable
-private fun CobroRow(cobro: PaymentRecord) {
+private fun IncompleteNotice() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(RaizBlack.copy(alpha = 0.05f))
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Info, contentDescription = null, tint = RaizBlack.copy(alpha = 0.6f))
+        Spacer(modifier = Modifier.size(10.dp))
+        Text(
+            text = stringResource(R.string.cobros_list_incomplete),
+            style = MaterialTheme.typography.bodyMedium,
+            color = RaizBlack.copy(alpha = 0.7f),
+        )
+    }
+}
+
+/**
+ * Un cobro: lo que recibió el comercio (el precio) y el territorio; el aporte del pagador, si lo
+ * hubo, va aparte y no se suma. Con hash, la fila abre la transacción en Stellar Expert.
+ */
+@Composable
+private fun CobroRow(cobro: Cobro) {
+    val context = LocalContext.current
+    val hasTx = cobro.txHash.isNotBlank()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(RaizWhite)
+            .clickable(enabled = hasTx) { StellarExpert.open(context, StellarExpert.txUrl(cobro.txHash)) }
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -278,24 +320,40 @@ private fun CobroRow(cobro: PaymentRecord) {
         Spacer(modifier = Modifier.size(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(R.string.cobros_row_received, cobro.assetCode),
+                text = stringResource(R.string.cobros_row_received, stringResource(R.string.common_usdc_suffix)),
                 style = MaterialTheme.typography.labelLarge,
                 color = RaizBlack,
             )
             Text(
-                text = stringResource(R.string.cobros_row_from, "${cobro.from.take(8)}…${cobro.from.takeLast(6)}"),
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace,
+                text = stringResource(
+                    R.string.cobros_row_territory,
+                    cobro.territoryName ?: "${cobro.territoryId.take(8)}…",
                 ),
-                color = RaizBlack.copy(alpha = 0.5f),
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
+                color = RaizBlack.copy(alpha = 0.6f),
             )
+            if (cobro.contribution > 0L) {
+                Text(
+                    text = stringResource(R.string.cobros_row_contribution, usdcText(cobro.contribution)),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
+                    color = RaizGreen,
+                )
+            }
         }
         Text(
-            text = "+${usdcText(cobro.amountStroops)}",
+            text = "+${usdcText(cobro.price)}",
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
             color = RaizGreen,
         )
+        if (hasTx) {
+            Spacer(modifier = Modifier.size(6.dp))
+            Icon(
+                imageVector = Icons.Outlined.OpenInNew,
+                contentDescription = stringResource(R.string.common_view_on_stellar_expert),
+                tint = RaizBlack.copy(alpha = 0.4f),
+                modifier = Modifier.size(16.dp),
+            )
+        }
     }
 }
 
@@ -368,7 +426,7 @@ private fun MontoCobroCard(
 private fun LoadingBox() {
     Box(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
             .padding(40.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -380,7 +438,7 @@ private fun LoadingBox() {
 private fun ErrorBox(text: UiText) {
     Box(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
             .padding(32.dp),
         contentAlignment = Alignment.Center,
     ) {

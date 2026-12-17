@@ -67,6 +67,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.raiz.app.R
 import com.raiz.app.data.model.PaymentRecord
+import com.raiz.app.data.receipts.Cobro
+import com.raiz.app.data.receipts.HistoryEntry
+import com.raiz.app.data.receipts.plusSaturated
 import com.raiz.app.ui.util.StellarExpert
 import com.raiz.app.data.model.UserRole
 import com.raiz.app.ui.components.QrCard
@@ -84,10 +87,11 @@ import com.raiz.app.ui.theme.RaizYellow
 /**
  * Tabs de perfil — post-refactor.
  *
- *   HISTORIAL    → pagos del usuario (salientes + entrantes)
+ *   HISTORIAL    → pagos a comercios hechos desde este teléfono (diario de recibos), los cobros
+ *                  si la cuenta es un comercio, y los pagos clásicos de Horizon (salientes +
+ *                  entrantes)
  *   QR           → QR de cobro (también útil para el comerciante)
- *   CONFIGURACION → seguridad (biométrico), logout,
- *                  DemoRoleSwitch (solo si isDemoMode)
+ *   CONFIGURACION → seguridad (biométrico), alta de comercio, logout
  */
 private enum class ProfileTab(@StringRes val labelRes: Int) {
     HISTORIAL(R.string.profile_tab_history),
@@ -102,8 +106,8 @@ private enum class ProfileTab(@StringRes val labelRes: Int) {
  * Las ventas del comerciante se movieron a [CobrosScreen].
  *
  * [currentRole] determina los tabs del bottom nav.
- * [onDemoRoleChange] se llama cuando el juez cambia el rol en el demo
- * para que [RaizApp] actualice la nav global sin persistir el cambio.
+ * [onDemoRoleChange] ya no se usa: el selector de rol del modo demo se quitó (C7). El parámetro
+ * se queda porque MainActivity lo pasa, y MainActivity lo toca otro bloque (A1).
  */
 @Composable
 fun ProfileScreen(
@@ -193,12 +197,6 @@ fun ProfileScreen(
                     onLogout = onLogout,
                     onFinishDeposit = onNavigateDeposit,
                     onBecomeMerchant = onBecomeMerchant,
-                    onDemoRoleChange = { role: UserRole? ->
-                        // Actualiza el chip del header en ProfileScreen
-                        viewModel.setRoleOverride(role)
-                        // Propaga al nivel de RaizApp para actualizar la nav inferior
-                        onDemoRoleChange(role ?: UserRole.TOURIST)
-                    },
                 )
             }
         }
@@ -385,21 +383,143 @@ private fun HistoryTab(state: ProfileUiState) {
         state.historyError != null -> CenteredText(
             stringResource(R.string.profile_history_error, state.historyError.resolve()),
         )
-        state.history.isEmpty() -> CenteredText(
-            stringResource(R.string.profile_history_empty),
-        )
+        state.history.isEmpty() -> Column {
+            DeviceOnlyNote()
+            CenteredText(stringResource(R.string.profile_history_empty))
+        }
         else -> LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(
-                state.history,
-                key = { it.txHash + it.from + it.to + it.amountStroops },
-            ) { p ->
-                PaymentRow(payment = p)
+            item { DeviceOnlyNote() }
+            items(state.history, key = ::historyKey) { entry ->
+                when (entry) {
+                    is HistoryEntry.MerchantPayment -> MerchantPaymentRow(entry)
+                    is HistoryEntry.Sale -> SaleRow(entry.cobro)
+                    is HistoryEntry.Classic -> PaymentRow(payment = entry.record)
+                }
             }
+        }
+    }
+}
+
+private fun historyKey(entry: HistoryEntry): String = when (entry) {
+    is HistoryEntry.MerchantPayment -> "m" + entry.payment.receipt.txHash
+    is HistoryEntry.Sale -> "s" + entry.cobro.id
+    is HistoryEntry.Classic -> with(entry.record) { "c$txHash$from$to$amountStroops" }
+}
+
+/** El historial de pagos a comercios sale del diario del teléfono: se dice en la pantalla. */
+@Composable
+private fun DeviceOnlyNote() {
+    Text(
+        text = stringResource(R.string.profile_history_device_only),
+        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
+        color = RaizBlack.copy(alpha = 0.55f),
+        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+    )
+}
+
+/** Un pago a un comercio del diario: lo que salió de la wallet (precio + aporte), con el aporte aparte. */
+@Composable
+private fun MerchantPaymentRow(entry: HistoryEntry.MerchantPayment) {
+    val receipt = entry.payment.receipt
+    ContractPaymentRow(
+        outgoing = true,
+        title = stringResource(
+            R.string.profile_history_paid_to,
+            entry.merchantName ?: "${receipt.merchant.take(8)}…${receipt.merchant.takeLast(6)}",
+        ),
+        territory = entry.territoryName ?: "${receipt.territoryId.take(8)}…",
+        contribution = receipt.contribution,
+        amount = "−${usdcText(receipt.price.plusSaturated(receipt.contribution))}",
+        txHash = receipt.txHash,
+    )
+}
+
+/** Un cobro de la cuenta, si es un comercio: el precio, con el aporte aparte porque no lo recibe. */
+@Composable
+private fun SaleRow(cobro: Cobro) {
+    ContractPaymentRow(
+        outgoing = false,
+        title = "${stringResource(R.string.profile_history_received)} · ${stringResource(R.string.common_usdc_suffix)}",
+        territory = cobro.territoryName ?: "${cobro.territoryId.take(8)}…",
+        contribution = cobro.contribution,
+        amount = "+${usdcText(cobro.price)}",
+        txHash = cobro.txHash,
+    )
+}
+
+/** Una fila de un pago del Pool, con su territorio. Abre la transacción en Stellar Expert. */
+@Composable
+private fun ContractPaymentRow(
+    outgoing: Boolean,
+    title: String,
+    territory: String,
+    contribution: Long,
+    amount: String,
+    txHash: String,
+) {
+    val context = LocalContext.current
+    val accent = if (outgoing) RaizBlack else RaizGreen
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(RaizWhite)
+            .clickable(
+                enabled = txHash.isNotBlank(),
+                onClick = { StellarExpert.open(context, StellarExpert.txUrl(txHash)) },
+            )
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(accent.copy(alpha = 0.1f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (outgoing) Icons.Outlined.ArrowUpward else Icons.Outlined.ArrowDownward,
+                contentDescription = stringResource(
+                    if (outgoing) R.string.profile_history_sent else R.string.profile_history_received,
+                ),
+                tint = accent,
+            )
+        }
+        Spacer(modifier = Modifier.size(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.labelLarge, color = RaizBlack)
+            Text(
+                stringResource(R.string.profile_history_territory, territory),
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
+                color = RaizBlack.copy(alpha = 0.5f),
+            )
+            if (contribution > 0L) {
+                Text(
+                    stringResource(R.string.profile_history_contribution, usdcText(contribution)),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
+                    color = RaizGreen,
+                )
+            }
+        }
+        Text(
+            amount,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+            color = accent,
+        )
+        if (txHash.isNotBlank()) {
+            Spacer(modifier = Modifier.size(6.dp))
+            Icon(
+                imageVector = Icons.Outlined.OpenInNew,
+                contentDescription = stringResource(R.string.profile_history_view_tx),
+                tint = RaizPurple.copy(alpha = 0.55f),
+                modifier = Modifier.size(15.dp),
+            )
         }
     }
 }
@@ -512,8 +632,6 @@ private fun ConfigTab(
     /** Lleva a Depositar para terminar un depósito que quedó a medio camino. */
     onFinishDeposit: () -> Unit,
     onBecomeMerchant: () -> Unit,
-    /** null = restaurar rol real; UserRole = simular ese rol (solo demo). */
-    onDemoRoleChange: (UserRole?) -> Unit,
 ) {
     // Estado local para el diálogo de confirmación de "Eliminar cuenta".
     var mostrarDialogoEliminar by remember { mutableStateOf(false) }
@@ -535,14 +653,6 @@ private fun ConfigTab(
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-
-        // Demo role switch — solo visible cuando no hay wallet real guardada.
-        if (state.isDemoMode) {
-            DemoRoleSwitch(
-                current = state.effectiveRole,
-                onSelect = onDemoRoleChange,
-            )
-        }
 
         // Cambio a comerciante (turista que quiere registrar su negocio).
         if (state.effectiveRole == UserRole.TOURIST) {
@@ -677,59 +787,6 @@ private fun ConfigTab(
             },
         )
     }
-}
-
-@Composable
-private fun DemoRoleSwitch(current: UserRole, onSelect: (UserRole?) -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(RaizWhite)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.profile_demo_title),
-            style = MaterialTheme.typography.labelLarge,
-            color = RaizBlack,
-        )
-        Text(
-            text = stringResource(R.string.profile_demo_message),
-            style = MaterialTheme.typography.bodyMedium,
-            color = RaizBlack.copy(alpha = 0.6f),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DemoChip(
-                label = stringResource(R.string.profile_demo_tourist),
-                selected = current == UserRole.TOURIST,
-                onClick = { onSelect(null) },
-            )
-            DemoChip(
-                label = stringResource(R.string.profile_demo_resident),
-                selected = current == UserRole.RESIDENT,
-                onClick = { onSelect(UserRole.RESIDENT) },
-            )
-            DemoChip(
-                label = stringResource(R.string.profile_demo_merchant),
-                selected = current == UserRole.MERCHANT,
-                onClick = { onSelect(UserRole.MERCHANT) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun DemoChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    AssistChip(
-        onClick = onClick,
-        label = { Text(label, style = MaterialTheme.typography.labelLarge) },
-        colors = AssistChipDefaults.assistChipColors(
-            containerColor = if (selected) RaizYellow else RaizBlack.copy(alpha = 0.05f),
-            labelColor = RaizBlack,
-        ),
-        border = null,
-    )
 }
 
 @Composable

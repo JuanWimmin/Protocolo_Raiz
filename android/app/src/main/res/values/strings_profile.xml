@@ -30,6 +30,14 @@
     <string name="profile_history_received">Received</string>
     <!-- Descripción del icono de enlace de la fila, que abre la transacción. -->
     <string name="profile_history_view_tx">View transaction on Stellar Expert</string>
+    <!-- Pago a un comercio, del diario de recibos del teléfono. %1$s: el nombre del comercio (o su dirección recortada). -->
+    <string name="profile_history_paid_to">Paid to %1$s</string>
+    <!-- %1$s: el nombre del territorio del pago (o su id recortado). -->
+    <string name="profile_history_territory">Territory: %1$s</string>
+    <!-- %1$s: el aporte al territorio, ya formateado (usdcText). -->
+    <string name="profile_history_contribution">Contribution to the territory: %1$s</string>
+    <!-- El historial de pagos a comercios sale del diario del teléfono: la red no deja buscarlos por pagador. -->
+    <string name="profile_history_device_only">Payments to merchants only appear here if they were made from this phone.</string>
 
     <!-- Pestaña del QR propio. -->
     <string name="profile_qr_hint">Share this QR to receive payments in USDC</string>
@@ -51,12 +59,6 @@
     <string name="profile_deposit_finish">Finish deposit</string>
     <string name="profile_deposit_logout">Sign out anyway</string>
 
-    <!-- Modo demo: ver la app con otro rol, sin guardarlo. -->
-    <string name="profile_demo_title">Demo mode · view as…</string>
-    <string name="profile_demo_message">Switch roles to show the judges each view — the bottom bar adapts in real time.</string>
-    <string name="profile_demo_tourist">Payer</string>
-    <string name="profile_demo_resident">Resident</string>
-    <string name="profile_demo_merchant">Merchant</string>
 
     <!-- Bloqueo biométrico de la app. -->
     <string name="profile_security_title">Biometric lock</string>

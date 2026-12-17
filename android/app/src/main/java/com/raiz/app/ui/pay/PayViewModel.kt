@@ -14,6 +14,7 @@ import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.v2.PaymentQuote
 import com.raiz.app.data.model.v2.PaymentReceipt
 import com.raiz.app.data.model.v2.PaymentResult
+import com.raiz.app.data.receipts.ReceiptJournal
 import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -104,6 +105,8 @@ class PayViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val pool: PoolClient,
     private val wallet: PayerWallet,
+    // C7: cada pago con recibo queda en el diario del teléfono, por dirección del pagador.
+    private val receipts: ReceiptJournal = ReceiptJournal.NONE,
 ) : ViewModel() {
 
     // Dirección del comercio, vía nav arg `merchant_address`.
@@ -247,6 +250,7 @@ class PayViewModel @Inject constructor(
                     _state.value = PayUiState.PaidWithoutReceipt(outcome.txHash)
                 } else {
                     _state.value = PayUiState.Paid(receipt, total, merchantName, territoryName = null)
+                    payer?.let { receipts.record(it.address, receipt) }
                     nameTerritory(receipt)
                 }
             }

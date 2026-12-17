@@ -32,12 +32,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.raiz.app.R
 import com.raiz.app.data.model.PassportData
 import com.raiz.app.data.model.PassportLevel
+import com.raiz.app.data.model.PassportTerritory
 import com.raiz.app.ui.i18n.toQuantity
 import com.raiz.app.ui.i18n.usdcText
 import com.raiz.app.ui.theme.RaizBlack
@@ -48,26 +50,25 @@ import com.raiz.app.ui.theme.RaizWhite
 import com.raiz.app.ui.theme.RaizYellow
 
 /**
- * RAÍZ Passport — card grande con la "identidad turística" del usuario.
+ * RAÍZ Passport — card grande con la identidad de viajer@ del pagador.
  *
  * Estructura (de arriba a abajo):
- *   1. Header verde: "RAÍZ Passport" + nombre + rol/ubicación + chip
+ *   1. Header verde: "RAÍZ Passport" + nombre + el último territorio pagado + chip
  *      "Nivel X" + saldo en pts + "X pts para [siguiente nivel]".
  *   2. Banda de stats con fondo verde y 3 tiles amarillo-claro
- *      (aportado / tx locales / barrios visitados).
- *   3. "Sellos coleccionados": fila de círculos. Cada barrio del catálogo
- *      conocido aparece verde (con su icono) si lo visitaste; gris con
- *      candado si no.
+ *      (aportado al territorio / comercios pagados / territorios visitados).
+ *   3. "Sellos coleccionados": un sello por territorio pagado (los más recientes) y uno con
+ *      candado que invita a los que vendrán.
  *
- * [PassportData.nombre] trae solo la seña de la cuenta: el card le antepone "Viajer@" en el
- * idioma de la app (`components_passport_name`).
+ * Los stats y los sellos salen del diario de recibos (C7): solo los pagos hechos desde este
+ * teléfono. [PassportData.accountTag] trae solo la seña de la cuenta: el card le antepone
+ * "Viajer@" en el idioma de la app (`components_passport_name`).
  *
  * No incluye scroll propio — debe ir dentro de un Column o LazyColumn padre.
  */
 @Composable
 fun PassportCard(
     data: PassportData,
-    sellos: List<SelloBarrio>,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -81,7 +82,7 @@ fun PassportCard(
         // Stats con fondo amarillo claro casi transparente sobre el verde
         StatsRow(data = data)
         // Sellos
-        SellosBlock(sellos = sellos, barriosVisitados = data.barriosVisitados)
+        StampsBlock(territories = data.territories)
     }
 }
 
@@ -101,7 +102,7 @@ private fun PassportHeader(data: PassportData) {
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = stringResource(R.string.components_passport_name, data.nombre),
+                text = stringResource(R.string.components_passport_name, data.accountTag),
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize = 22.sp,
@@ -109,15 +110,20 @@ private fun PassportHeader(data: PassportData) {
                 color = RaizWhite,
                 maxLines = 1,
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.components_passport_subtitle, data.ubicacion),
-                style = MaterialTheme.typography.bodyMedium,
-                color = RaizWhite.copy(alpha = 0.85f),
-            )
+            // El último territorio pagado, si hay pagos en el diario y se pudo leer su nombre.
+            data.territories.firstOrNull()?.name?.let { territory ->
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.components_passport_subtitle, territory),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = RaizWhite.copy(alpha = 0.85f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Column(horizontalAlignment = Alignment.End) {
-            NivelChip(level = data.nivel)
+            NivelChip(level = data.level)
             Spacer(modifier = Modifier.height(6.dp))
             // Puntos del contrato Rewards — única fuente de "puntos" en la app.
             // El saldo USDC se ve en el BalanceCard negro arriba; aquí no se
@@ -134,13 +140,13 @@ private fun PassportHeader(data: PassportData) {
                 ),
                 color = RaizWhite,
             )
-            val next = data.nivel.next()
+            val next = data.level.next()
             if (next != null) {
                 Text(
                     text = pluralStringResource(
                         R.plurals.components_passport_points_to_next,
-                        data.ptsParaSiguienteNivel.toQuantity(),
-                        data.ptsParaSiguienteNivel,
+                        data.pointsToNextLevel.toQuantity(),
+                        data.pointsToNextLevel,
                         stringResource(next.textRes()),
                     ),
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp),
@@ -169,7 +175,7 @@ private fun NivelChip(level: PassportLevel) {
 
 @Composable
 private fun StatsRow(data: PassportData) {
-    val territories = data.barriosVisitados.size
+    val territories = data.territories.size
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -177,14 +183,14 @@ private fun StatsRow(data: PassportData) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         StatTile(
-            // Siempre con dos decimales, como antes: el aporte sale de los puntos (1 pt = 0,01 USDC).
-            valueText = usdcText(data.aportadoAlBarrioStroops, minDecimals = 2),
+            // Siempre con dos decimales, como antes: la suma de los aportes de los recibos del diario.
+            valueText = usdcText(data.contributionStroops, minDecimals = 2),
             label = stringResource(R.string.components_passport_stat_contributed),
             modifier = Modifier.weight(1f),
         )
         StatTile(
-            valueText = data.transaccionesLocales.toString(),
-            label = pluralStringResource(R.plurals.components_passport_stat_local_tx, data.transaccionesLocales),
+            valueText = data.merchantsPaid.toString(),
+            label = pluralStringResource(R.plurals.components_passport_stat_merchants, data.merchantsPaid),
             modifier = Modifier.weight(1f),
         )
         StatTile(
@@ -226,11 +232,19 @@ private fun StatTile(
     }
 }
 
+/** Iconos de los sellos, por orden: se repiten si hay más territorios que iconos. */
+private val STAMP_ICONS: List<ImageVector> = listOf(
+    Icons.Outlined.Apartment,
+    Icons.Outlined.Park,
+    Icons.Outlined.BeachAccess,
+    Icons.Outlined.Star,
+)
+
+/** Cuántos territorios caben en la fila de sellos, además del sello con candado. */
+private const val MAX_STAMPS = 4
+
 @Composable
-private fun SellosBlock(
-    sellos: List<SelloBarrio>,
-    barriosVisitados: Set<String>,
-) {
+private fun StampsBlock(territories: List<PassportTerritory>) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -243,23 +257,18 @@ private fun SellosBlock(
             color = RaizWhite.copy(alpha = 0.85f),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            sellos.forEach { sello ->
-                Sello(
-                    sello = sello,
-                    // Solo visitado si: tiene barrioId asignado Y ese id está
-                    // en el set de barrios donde el usuario sí pagó.
-                    visitado = sello.barrioId != null && sello.barrioId in barriosVisitados,
-                )
+            territories.take(MAX_STAMPS).forEachIndexed { i, territory ->
+                // El nombre es un dato del Pool, igual en los dos idiomas; sin nombre, el id recortado.
+                Stamp(label = territory.name ?: "${territory.id.take(6)}…", icon = STAMP_ICONS[i % STAMP_ICONS.size], visited = true)
             }
+            Stamp(label = stringResource(R.string.components_passport_stamp_more), icon = Icons.Outlined.Lock, visited = false)
         }
     }
 }
 
 @Composable
-private fun Sello(sello: SelloBarrio, visitado: Boolean) {
-    val outline = if (visitado) RaizWhite else RaizGrayLight.copy(alpha = 0.4f)
-    val fill = if (visitado) RaizGreen.copy(alpha = 0.0f) else Color.Transparent
-    val label = sello.label ?: stringResource(R.string.components_passport_stamp_more)
+private fun Stamp(label: String, icon: ImageVector, visited: Boolean) {
+    val outline = if (visited) RaizWhite else RaizGrayLight.copy(alpha = 0.4f)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -269,83 +278,33 @@ private fun Sello(sello: SelloBarrio, visitado: Boolean) {
             modifier = Modifier
                 .size(44.dp)
                 .clip(CircleShape)
-                .background(fill)
+                .background(Color.Transparent)
                 .border(2.dp, outline, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = if (visitado) sello.icon else Icons.Outlined.Lock,
+                imageVector = icon,
                 contentDescription = label,
-                tint = if (visitado) RaizWhite else RaizGrayLight.copy(alpha = 0.6f),
+                tint = if (visited) RaizWhite else RaizGrayLight.copy(alpha = 0.6f),
                 modifier = Modifier.size(20.dp),
             )
         }
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.sp),
-            color = if (visitado) RaizWhite else RaizWhite.copy(alpha = 0.5f),
+            color = if (visited) RaizWhite else RaizWhite.copy(alpha = 0.5f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
 /**
- * Catálogo visual de barrios. `barrioId == null` → slot placeholder bloqueado.
- * [label]: el nombre del barrio, un dato que se muestra tal cual en los dos idiomas
- * ([PassportTerritoryNames]); null en el último sello, que se rotula con
- * `components_passport_stamp_more` ("+más").
- */
-data class SelloBarrio(
-    val label: String?,
-    val icon: ImageVector,
-    val barrioId: String?,
-)
-
-/**
- * Nombres cortos de los barrios de los sellos: los tres sembrados en testnet
- * (`scripts/seed_testnet.sh`) y uno que aún no adopta RAÍZ. Son datos de demostración, no textos
- * de la interfaz: se muestran tal cual en los dos idiomas (excepciones `const` en
- * `android/i18n-exceptions.txt`).
- */
-private object PassportTerritoryNames {
-    const val CENTRO = "Centro"
-    const val NORTE = "Norte"
-    const val COSTA = "Costa"
-    const val GETSEMANI = "Getsemaní"
-}
-
-object SellosCatalog {
-    /**
-     * Los 3 barrios reales del seed + 2 placeholders para mostrar el sistema
-     * en aspiracional (otros barrios que adoptarán RAÍZ).
-     */
-    val DEFAULT: List<SelloBarrio> = listOf(
-        SelloBarrio(
-            PassportTerritoryNames.CENTRO,
-            Icons.Outlined.Apartment,
-            "ce47120000000000000000000000000000000000000000000000000000000001",
-        ),
-        SelloBarrio(
-            PassportTerritoryNames.NORTE,
-            Icons.Outlined.Park,
-            "bba17e0000000000000000000000000000000000000000000000000000000002",
-        ),
-        SelloBarrio(
-            PassportTerritoryNames.COSTA,
-            Icons.Outlined.BeachAccess,
-            "c057a9000000000000000000000000000000000000000000000000000000000a",
-        ),
-        SelloBarrio(PassportTerritoryNames.GETSEMANI, Icons.Outlined.Star, barrioId = null),
-        SelloBarrio(label = null, Icons.Outlined.Lock, barrioId = null),
-    )
-}
-
-/**
- * Datos de muestra del preview de Android Studio: no llegan a la app (excepciones `const` en
+ * Datos de muestra del preview de Android Studio: no llegan a la app (excepción `const` en
  * `android/i18n-exceptions.txt`).
  */
 private object PassportPreviewData {
     const val ACCOUNT_TAG = "XYZ4"
-    const val LOCATION = "Colombia 2026"
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFFFAFAF7)
@@ -354,19 +313,17 @@ private fun PassportPreview() {
     RaizTheme {
         PassportCard(
             data = PassportData(
-                nombre = PassportPreviewData.ACCOUNT_TAG,
-                ubicacion = PassportPreviewData.LOCATION,
-                nivel = PassportLevel.SEMILLA,
+                accountTag = PassportPreviewData.ACCOUNT_TAG,
+                level = PassportLevel.SEMILLA,
                 points = 240L,                          // Semilla (≥100)
-                ptsParaSiguienteNivel = 260L,           // 500 - 240 = 260 para Raíz
-                aportadoAlBarrioStroops = 4_800_000L,   // $0.48
-                transaccionesLocales = 12,
-                barriosVisitados = setOf(
-                    "ce47120000000000000000000000000000000000000000000000000000000001",
-                    "bba17e0000000000000000000000000000000000000000000000000000000002",
+                pointsToNextLevel = 260L,               // 500 - 240 = 260 para Raíz
+                contributionStroops = 4_800_000L,       // $0.48
+                merchantsPaid = 3,
+                territories = listOf(
+                    PassportTerritory("1".repeat(64), name = null),
+                    PassportTerritory("2".repeat(64), name = null),
                 ),
             ),
-            sellos = SellosCatalog.DEFAULT,
             modifier = Modifier.padding(16.dp),
         )
     }

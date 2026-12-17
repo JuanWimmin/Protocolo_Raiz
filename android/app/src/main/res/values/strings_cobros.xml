@@ -30,8 +30,12 @@
     <string name="cobros_row_icon">Payment received</string>
     <!-- %1$s: el código del activo recibido (USDC). -->
     <string name="cobros_row_received">Received · %1$s</string>
-    <!-- %1$s: la dirección del pagador, recortada. -->
-    <string name="cobros_row_from">From %1$s</string>
+    <!-- %1$s: el nombre del territorio del pago (o su id recortado si no se pudo leer). -->
+    <string name="cobros_row_territory">Territory: %1$s</string>
+    <!-- El aporte del pagador va al pool del territorio: no se suma a lo cobrado. %1$s: el aporte (usdcText). -->
+    <string name="cobros_row_contribution">The payer contributed %1$s to the territory</string>
+    <!-- El barrido de eventos no llegó al principio de la ventana del RPC (unos 7 días). -->
+    <string name="cobros_list_incomplete">This list may be incomplete: the network did not return every charge from the last week.</string>
 
     <!-- No se pudo leer el historial. %1$s: el texto del error (strings_errors.xml). -->
     <string name="cobros_error_message">Couldn\'t load your charges.\n%1$s</string>
