@@ -10,20 +10,28 @@ Una fila por cada verificación de la tabla de aceptación del SOW 2 (sección 6
 
 ## E1 · Estado durable del relayer y residencia por código de invitación
 
-Repositorio [JuanWimmin/raiz-relayer](https://github.com/JuanWimmin/raiz-relayer) · versión `v0.4.0` (todavía sin publicar)
+Repositorio [JuanWimmin/raiz-relayer](https://github.com/JuanWimmin/raiz-relayer) · versión [`v0.4.0`](https://github.com/JuanWimmin/raiz-relayer/releases/tag/v0.4.0) · commit [`aed197e02c4694351f30f71f8d2cb6e7bf2ac507`](https://github.com/JuanWimmin/raiz-relayer/commit/aed197e02c4694351f30f71f8d2cb6e7bf2ac507)
 
 | | Qué se comprueba | Dónde está | Cómo se comprueba |
 |---|---|---|---|
-| E1.1 | El tag firmado resuelve al SHA del commit |  | **Pendiente**: falta firmar el tag; el código es el commit `aed197e` |
+| E1.1 | El tag firmado resuelve al SHA del commit | [Release `v0.4.0`](https://github.com/JuanWimmin/raiz-relayer/releases/tag/v0.4.0)<br>[Run de `release`](https://github.com/JuanWimmin/raiz-relayer/actions/runs/49982503356) | Automática |
 | E1.2 | El CI del commit está en verde: tipos, tests y construcción de la imagen | [Run de `ci`](https://github.com/JuanWimmin/raiz-relayer/actions/runs/48396322478) | Automática |
-| E1.3 | Cada afirmación del modelo de amenazas tiene un test nombrado que pasa, incluidos los cuatro de durabilidad |  | **Pendiente**: el informe se adjunta al Release, que sale con el tag |
+| E1.3 | Cada afirmación del modelo de amenazas tiene un test nombrado que pasa, incluidos los cuatro de durabilidad | [Modelo de amenazas, con sus afirmaciones](https://github.com/JuanWimmin/raiz-relayer/blob/aed197e02c4694351f30f71f8d2cb6e7bf2ac507/docs/threat-model.md)<br>[Informe de afirmaciones, con el test de cada una](https://github.com/JuanWimmin/raiz-relayer/releases/download/v0.4.0/claims-report.json)<br>[Resultados de los tests, en JUnit](https://github.com/JuanWimmin/raiz-relayer/releases/download/v0.4.0/junit.xml) | Automática |
 | E1.4 | El arranque con Compose contra testnet está en verde | [Run de `compose-boot`](https://github.com/JuanWimmin/raiz-relayer/actions/runs/48396322452)<br>[Archivo de Compose](https://github.com/JuanWimmin/raiz-relayer/blob/aed197e02c4694351f30f71f8d2cb6e7bf2ac507/compose.yaml)<br>[Interfaz de despliegue](https://github.com/JuanWimmin/raiz-relayer/blob/aed197e02c4694351f30f71f8d2cb6e7bf2ac507/docs/deployment.md) | Automática |
-| E1.5 | La imagen de contenedor está publicada con su digest y su procedencia |  | **Pendiente**: la imagen la publica el workflow del tag |
-| E1.6 | Una credencial emitida en testnet con un código canjeado *(complementaria)* |  | **Pendiente**: la hace el workflow del tag, con la imagen publicada |
+| E1.5 | La imagen de contenedor está publicada con su digest y su procedencia | [Imagen `ghcr.io/juanwimmin/raiz-relayer`](https://github.com/JuanWimmin/raiz-relayer/pkgs/container/raiz-relayer)<br>[Digest y SBOM en el Release](https://github.com/JuanWimmin/raiz-relayer/releases/tag/v0.4.0) | Automática |
+| E1.6 | Una credencial emitida en testnet con un código canjeado *(complementaria)* | [Transacción que emite la credencial](https://stellar.expert/explorer/testnet/tx/8f8b8458cf6c058949c9c67e4f712eb84fdc23196d87b023e5de6206fd9e165d)<br>[Run que canjeó el código, con la imagen publicada](https://github.com/JuanWimmin/raiz-relayer/actions/runs/49982503356) | Automática |
 | E1.7 | Licencia, avisos, política de seguridad y build reproducible en `main` de los dos repositorios | [Relayer: LICENSE](https://github.com/JuanWimmin/raiz-relayer/blob/main/LICENSE)<br>[NOTICE](https://github.com/JuanWimmin/raiz-relayer/blob/main/NOTICE)<br>[SECURITY.md](https://github.com/JuanWimmin/raiz-relayer/blob/main/SECURITY.md)<br>[Build reproducible](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/build.md)<br>[App y contratos: LICENSE](LICENSE)<br>[NOTICE](NOTICE)<br>[SECURITY.md](SECURITY.md) | Automática: los enlaces abren |
 
 <details>
 <summary>Órdenes para repetirlo</summary>
+
+**E1.1**, desde `raiz-relayer`:
+
+```bash
+bash scripts/verify-tag.sh v0.4.0
+```
+
+Resultado esperado: lo firma una llave de `allowed_signers` y apunta a ese commit de `main` (`aed197e02c4694351f30f71f8d2cb6e7bf2ac507`)
 
 **E1.2**, desde `Protocolo_Raiz/tools/acceptance`:
 
@@ -33,6 +41,14 @@ node src/cli.ts run --repo JuanWimmin/raiz-relayer --id 48396322478 --workflow c
 
 Resultado esperado: el run está en verde y es de ese commit
 
+**E1.3**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts claims --repo JuanWimmin/raiz-relayer --tag v0.4.0 --commit aed197e02c4694351f30f71f8d2cb6e7bf2ac507
+```
+
+Resultado esperado: cada afirmación del modelo de ese commit tiene un test que pasó
+
 **E1.4**, desde `Protocolo_Raiz/tools/acceptance`:
 
 ```bash
@@ -41,17 +57,41 @@ node src/cli.ts run --repo JuanWimmin/raiz-relayer --id 48396322452 --workflow c
 
 Resultado esperado: el run está en verde y es de ese commit
 
+**E1.5**, desde `raiz-relayer`:
+
+```bash
+gh attestation verify oci://ghcr.io/juanwimmin/raiz-relayer@sha256:d66c25bdd2db4df85574d5dfdb8234d6af23ab8edf42480800dde2703f960427 --repo JuanWimmin/raiz-relayer --signer-workflow JuanWimmin/raiz-relayer/.github/workflows/release.yml --source-ref refs/tags/v0.4.0
+```
+
+Resultado esperado: ese digest lo construyó el workflow `release` desde el tag
+
+**E1.5**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts release --repo JuanWimmin/raiz-relayer --tag v0.4.0
+```
+
+Resultado esperado: el Release está publicado, es inmutable y sus adjuntos tienen los SHA-256 que publica
+
+**E1.6**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts tx 8f8b8458cf6c058949c9c67e4f712eb84fdc23196d87b023e5de6206fd9e165d
+```
+
+Resultado esperado: está en testnet y salió bien
+
 </details>
 
 ## E2 · Contratos v2
 
-Repositorio [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_Raiz) · versión `v0.5.0-alpha.1` (todavía sin publicar)
+Repositorio [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_Raiz) · versión [`v0.5.0-alpha.1`](https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.5.0-alpha.1) · commit [`a8cf664bb601bb912b1e3e5ac2107562a210f844`](https://github.com/JuanWimmin/Protocolo_Raiz/commit/a8cf664bb601bb912b1e3e5ac2107562a210f844)
 
 | | Qué se comprueba | Dónde está | Cómo se comprueba |
 |---|---|---|---|
-| E2.1 | El tag firmado resuelve al SHA del commit |  | **Pendiente**: el tag se firma sobre el commit que trae el despliegue |
+| E2.1 | El tag firmado resuelve al SHA del commit | [Release `v0.5.0-alpha.1`](https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.5.0-alpha.1)<br>[Run de `release`](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/49982595949) | Automática |
 | E2.2 | El manifiesto y `deployments.json` están en su ruta, con los IDs de los contratos v2 | [Manifiesto](manifest.json)<br>[`deployments.json`](deployments.json)<br>[Informe del despliegue](evidence/e2/REPORT.md) | Automática |
-| E2.3 | El CI está en verde: vectores del pago, atadura del aporte, revocación, actualización y TTL |  | **Pendiente**: se enlaza el run del commit del tag |
+| E2.3 | El CI está en verde: vectores del pago, atadura del aporte, revocación, actualización y TTL | [Run de `contracts`](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/49982026750)<br>[Run de `evidence`, que recompila los Wasm](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/49982026713)<br>[Los vectores](contracts/vectors) | Automática |
 | E2.4 | Dos pagos en testnet, sin aporte y con el 2 %: el comercio recibe P y el fondo recibe c, en los eventos y en los saldos | [Los dos pagos, con sus eventos y sus saldos](evidence/e2/REPORT.md)<br>[Pago con el 2 %](https://stellar.expert/explorer/testnet/tx/9f02fee8dd2be3db099c86ffb316f45f1cdc2e14a99dfcb7e1c584f86df6da6c)<br>[Pago sin aporte](https://stellar.expert/explorer/testnet/tx/8f200af1757cc0d5e66b09ab650c5dd169b97777ab18459ae4dfb662b553b60d) | Automática |
 | E2.5 | Cada clave de almacenamiento está enumerada con su durabilidad y su ciclo de vida | [Claves y TTL](docs/contracts/keys.md)<br>[Clases que declara el código](contracts/key-classes.json) | Automática: los enlaces abren |
 
@@ -66,6 +106,22 @@ Repositorio [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_
 <details>
 <summary>Órdenes para repetirlo</summary>
 
+**E2.1**, desde `Protocolo_Raiz`:
+
+```bash
+bash scripts/verify-tag.sh v0.5.0-alpha.1
+```
+
+Resultado esperado: lo firma una llave de `allowed_signers`, apunta a ese commit de `main` y es la versión de los dos JSON (`a8cf664bb601bb912b1e3e5ac2107562a210f844`)
+
+**E2.1**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts release --repo JuanWimmin/Protocolo_Raiz --tag v0.5.0-alpha.1
+```
+
+Resultado esperado: el Release está publicado, es inmutable y sus adjuntos tienen los SHA-256 que publica
+
 **E2.2**, desde `Protocolo_Raiz/tools/evidence`:
 
 ```bash
@@ -73,6 +129,22 @@ node src/cli.ts verify --check
 ```
 
 Resultado esperado: los IDs salen del desplegador y su salt, y los hashes, de los bytes de cada Wasm; sin red (`todo cuadra`)
+
+**E2.3**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts run --repo JuanWimmin/Protocolo_Raiz --id 49982026750 --workflow contracts.yml --commit a8cf664bb601bb912b1e3e5ac2107562a210f844 --job test --job 'wasm (tamaño y SHA-256)'
+```
+
+Resultado esperado: el run está en verde y es de ese commit
+
+**E2.3**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts run --repo JuanWimmin/Protocolo_Raiz --id 49982026713 --workflow evidence.yml --commit a8cf664bb601bb912b1e3e5ac2107562a210f844 --job evidence --job verify-build
+```
+
+Resultado esperado: los Wasm desplegados salen del código de ese commit
 
 **E2.4**, desde `Protocolo_Raiz/tools/evidence`:
 
@@ -112,12 +184,25 @@ Repositorio [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_
 
 | | Qué se comprueba | Dónde está | Cómo se comprueba |
 |---|---|---|---|
-| E4.1 | La documentación está en `main` |  | **Pendiente**: falta el índice de `docs/` |
+| E4.1 | La documentación está en `main` | [Índice de la documentación](docs/README.md)<br>[Índice en inglés](docs/README.en.md)<br>[Arquitectura, con diagrama](docs/architecture.md)<br>[Referencia de los contratos](docs/contracts/reference.md)<br>[API del relayer](docs/relayer-api.md)<br>[Modelo de amenazas](docs/threat-model.md)<br>[Inventario de datos](docs/data-inventory.md)<br>[Límites de SEP-10 y SEP-24](docs/sep10-sep24-limits.md)<br>[Despliegue y reproducibilidad](docs/deployment.md)<br>[Cómo se incorpora un territorio](docs/onboarding-territorio.md)<br>[Límites](docs/limits.md)<br>[Límites, en inglés](docs/limits.en.md) | Automática |
 | E4.2 | El CI de la herramienta de TTL está en verde, incluidos los casos de fallo y la completitud del manifiesto |  | **Pendiente**: se enlaza el run del commit del tag |
 | E4.3 | Su ejecución en testnet tiene transacciones de extensión |  | **Pendiente**: se ejecuta con v2 desplegado |
 | E4.4 | La versión candidata, con su tag firmado y sus notas, pasa `verify-apk` |  | **Pendiente**: falta la versión candidata |
 | E4.5 | La versión candidata pasa la lista de punta a punta en un teléfono: pago, invitación, propuesta, voto y ejecución |  | **Pendiente**: falta la versión candidata |
 | E4.6 | Video de la lista, con subtítulos en español e inglés *(complementaria)* |  | **Pendiente**: se graba con la lista |
+
+<details>
+<summary>Órdenes para repetirlo</summary>
+
+**E4.1**, desde `Protocolo_Raiz`:
+
+```bash
+python3 scripts/check_docs.py
+```
+
+Resultado esperado: los enlaces, los comandos y los tests que citan los documentos existen (`Documentación: OK`)
+
+</details>
 
 ## Cómo repetirlo todo
 

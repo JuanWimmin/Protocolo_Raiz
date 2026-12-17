@@ -6,14 +6,23 @@
       "title": { "es": "Estado durable del relayer y residencia por código de invitación", "en": "Durable relayer state and residency by invitation code" },
       "repo": "JuanWimmin/raiz-relayer",
       "tag": "v0.4.0",
-      "commit": null,
+      "commit": "aed197e02c4694351f30f71f8d2cb6e7bf2ac507",
       "rows": [
         {
           "id": "E1.1",
           "claim": { "es": "El tag firmado resuelve al SHA del commit", "en": "The signed tag resolves to the commit's SHA" },
-          "links": [],
-          "checks": [],
-          "pending": { "es": "falta firmar el tag; el código es el commit `aed197e`", "en": "the tag is still to be signed; the code is commit `aed197e`" }
+          "links": [
+            { "text": { "es": "Release `v0.4.0`", "en": "Release `v0.4.0`" }, "to": "https://github.com/JuanWimmin/raiz-relayer/releases/tag/v0.4.0" },
+            { "text": { "es": "Run de `release`", "en": "`release` run" }, "to": "https://github.com/JuanWimmin/raiz-relayer/actions/runs/49982503356" }
+          ],
+          "checks": [
+            {
+              "in": "raiz-relayer",
+              "run": ["bash", "scripts/verify-tag.sh", "v0.4.0"],
+              "output": "aed197e02c4694351f30f71f8d2cb6e7bf2ac507",
+              "expect": { "es": "lo firma una llave de `allowed_signers` y apunta a ese commit de `main`", "en": "a key in `allowed_signers` signs it, and it points to that commit on `main`" }
+            }
+          ]
         },
         {
           "id": "E1.2",
@@ -32,9 +41,18 @@
         {
           "id": "E1.3",
           "claim": { "es": "Cada afirmación del modelo de amenazas tiene un test nombrado que pasa, incluidos los cuatro de durabilidad", "en": "Every threat-model claim has a named test that passes, including the four durability tests" },
-          "links": [],
-          "checks": [],
-          "pending": { "es": "el informe se adjunta al Release, que sale con el tag", "en": "the report is attached to the Release, which comes with the tag" }
+          "links": [
+            { "text": { "es": "Modelo de amenazas, con sus afirmaciones", "en": "Threat model, with its claims (in Spanish)" }, "to": "https://github.com/JuanWimmin/raiz-relayer/blob/aed197e02c4694351f30f71f8d2cb6e7bf2ac507/docs/threat-model.md" },
+            { "text": { "es": "Informe de afirmaciones, con el test de cada una", "en": "Claims report, with the test for each one (claims in Spanish)" }, "to": "https://github.com/JuanWimmin/raiz-relayer/releases/download/v0.4.0/claims-report.json" },
+            { "text": { "es": "Resultados de los tests, en JUnit", "en": "Test results, in JUnit format" }, "to": "https://github.com/JuanWimmin/raiz-relayer/releases/download/v0.4.0/junit.xml" }
+          ],
+          "checks": [
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "claims", "--repo", "JuanWimmin/raiz-relayer", "--tag", "v0.4.0", "--commit", "aed197e02c4694351f30f71f8d2cb6e7bf2ac507"],
+              "expect": { "es": "cada afirmación del modelo de ese commit tiene un test que pasó", "en": "every claim in that commit's model has a test that passed" }
+            }
+          ]
         },
         {
           "id": "E1.4",
@@ -55,16 +73,37 @@
         {
           "id": "E1.5",
           "claim": { "es": "La imagen de contenedor está publicada con su digest y su procedencia", "en": "The container image is published with its digest and provenance" },
-          "links": [],
-          "checks": [],
-          "pending": { "es": "la imagen la publica el workflow del tag", "en": "the tag's workflow publishes the image" }
+          "links": [
+            { "text": { "es": "Imagen `ghcr.io/juanwimmin/raiz-relayer`", "en": "`ghcr.io/juanwimmin/raiz-relayer` image" }, "to": "https://github.com/JuanWimmin/raiz-relayer/pkgs/container/raiz-relayer" },
+            { "text": { "es": "Digest y SBOM en el Release", "en": "Digest and SBOM in the Release" }, "to": "https://github.com/JuanWimmin/raiz-relayer/releases/tag/v0.4.0" }
+          ],
+          "checks": [
+            {
+              "in": "raiz-relayer",
+              "run": ["gh", "attestation", "verify", "oci://ghcr.io/juanwimmin/raiz-relayer@sha256:d66c25bdd2db4df85574d5dfdb8234d6af23ab8edf42480800dde2703f960427", "--repo", "JuanWimmin/raiz-relayer", "--signer-workflow", "JuanWimmin/raiz-relayer/.github/workflows/release.yml", "--source-ref", "refs/tags/v0.4.0"],
+              "expect": { "es": "ese digest lo construyó el workflow `release` desde el tag", "en": "the `release` workflow built that digest from the tag" }
+            },
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "release", "--repo", "JuanWimmin/raiz-relayer", "--tag", "v0.4.0"],
+              "expect": { "es": "el Release está publicado, es inmutable y sus adjuntos tienen los SHA-256 que publica", "en": "the Release is published and immutable, and its files match the SHA-256 sums it publishes" }
+            }
+          ]
         },
         {
           "id": "E1.6",
           "claim": { "es": "Una credencial emitida en testnet con un código canjeado", "en": "A credential issued on testnet with a redeemed code" },
-          "links": [],
-          "checks": [],
-          "pending": { "es": "la hace el workflow del tag, con la imagen publicada", "en": "the tag's workflow does it, using the published image" },
+          "links": [
+            { "text": { "es": "Transacción que emite la credencial", "en": "Transaction that issues the credential" }, "to": "https://stellar.expert/explorer/testnet/tx/8f8b8458cf6c058949c9c67e4f712eb84fdc23196d87b023e5de6206fd9e165d" },
+            { "text": { "es": "Run que canjeó el código, con la imagen publicada", "en": "Run that redeemed the code, with the published image" }, "to": "https://github.com/JuanWimmin/raiz-relayer/actions/runs/49982503356" }
+          ],
+          "checks": [
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "tx", "8f8b8458cf6c058949c9c67e4f712eb84fdc23196d87b023e5de6206fd9e165d"],
+              "expect": { "es": "está en testnet y salió bien", "en": "it is on testnet and succeeded" }
+            }
+          ],
           "complementary": true
         },
         {
@@ -88,14 +127,28 @@
       "title": { "es": "Contratos v2", "en": "v2 contracts" },
       "repo": "JuanWimmin/Protocolo_Raiz",
       "tag": "v0.5.0-alpha.1",
-      "commit": null,
+      "commit": "a8cf664bb601bb912b1e3e5ac2107562a210f844",
       "rows": [
         {
           "id": "E2.1",
           "claim": { "es": "El tag firmado resuelve al SHA del commit", "en": "The signed tag resolves to the commit's SHA" },
-          "links": [],
-          "checks": [],
-          "pending": { "es": "el tag se firma sobre el commit que trae el despliegue", "en": "the tag is signed on the commit that brings the deployment" }
+          "links": [
+            { "text": { "es": "Release `v0.5.0-alpha.1`", "en": "Release `v0.5.0-alpha.1`" }, "to": "https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.5.0-alpha.1" },
+            { "text": { "es": "Run de `release`", "en": "`release` run" }, "to": "https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/49982595949" }
+          ],
+          "checks": [
+            {
+              "in": "Protocolo_Raiz",
+              "run": ["bash", "scripts/verify-tag.sh", "v0.5.0-alpha.1"],
+              "output": "a8cf664bb601bb912b1e3e5ac2107562a210f844",
+              "expect": { "es": "lo firma una llave de `allowed_signers`, apunta a ese commit de `main` y es la versión de los dos JSON", "en": "a key in `allowed_signers` signs it, it points to that commit on `main`, and it is the version in both JSON files" }
+            },
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "release", "--repo", "JuanWimmin/Protocolo_Raiz", "--tag", "v0.5.0-alpha.1"],
+              "expect": { "es": "el Release está publicado, es inmutable y sus adjuntos tienen los SHA-256 que publica", "en": "the Release is published and immutable, and its files match the SHA-256 sums it publishes" }
+            }
+          ]
         },
         {
           "id": "E2.2",
@@ -117,9 +170,23 @@
         {
           "id": "E2.3",
           "claim": { "es": "El CI está en verde: vectores del pago, atadura del aporte, revocación, actualización y TTL", "en": "CI is green: payment vectors, contribution binding, revocation, upgrade and TTL" },
-          "links": [],
-          "checks": [],
-          "pending": { "es": "se enlaza el run del commit del tag", "en": "the run on the tagged commit will be linked" }
+          "links": [
+            { "text": { "es": "Run de `contracts`", "en": "`contracts` run" }, "to": "https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/49982026750" },
+            { "text": { "es": "Run de `evidence`, que recompila los Wasm", "en": "`evidence` run, which rebuilds the Wasm files" }, "to": "https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/49982026713" },
+            { "text": { "es": "Los vectores", "en": "The vectors" }, "to": "contracts/vectors" }
+          ],
+          "checks": [
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "run", "--repo", "JuanWimmin/Protocolo_Raiz", "--id", "49982026750", "--workflow", "contracts.yml", "--commit", "a8cf664bb601bb912b1e3e5ac2107562a210f844", "--job", "test", "--job", "wasm (tamaño y SHA-256)"],
+              "expect": { "es": "el run está en verde y es de ese commit", "en": "the run is green and belongs to that commit" }
+            },
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "run", "--repo", "JuanWimmin/Protocolo_Raiz", "--id", "49982026713", "--workflow", "evidence.yml", "--commit", "a8cf664bb601bb912b1e3e5ac2107562a210f844", "--job", "evidence", "--job", "verify-build"],
+              "expect": { "es": "los Wasm desplegados salen del código de ese commit", "en": "the deployed Wasm files come from the code of that commit" }
+            }
+          ]
         },
         {
           "id": "E2.4",
@@ -224,9 +291,28 @@
         {
           "id": "E4.1",
           "claim": { "es": "La documentación está en `main`", "en": "The documentation is in `main`" },
-          "links": [],
-          "checks": [],
-          "pending": { "es": "falta el índice de `docs/`", "en": "the `docs/` index is still to come" }
+          "links": [
+            { "text": { "es": "Índice de la documentación", "en": "Documentation index (Spanish)" }, "to": "docs/README.md" },
+            { "text": { "es": "Índice en inglés", "en": "Documentation index" }, "to": "docs/README.en.md" },
+            { "text": { "es": "Arquitectura, con diagrama", "en": "Architecture, with a diagram (Spanish)" }, "to": "docs/architecture.md" },
+            { "text": { "es": "Referencia de los contratos", "en": "Contract reference (Spanish)" }, "to": "docs/contracts/reference.md" },
+            { "text": { "es": "API del relayer", "en": "Relayer API (Spanish)" }, "to": "docs/relayer-api.md" },
+            { "text": { "es": "Modelo de amenazas", "en": "Threat model (Spanish)" }, "to": "docs/threat-model.md" },
+            { "text": { "es": "Inventario de datos", "en": "Data inventory (Spanish)" }, "to": "docs/data-inventory.md" },
+            { "text": { "es": "Límites de SEP-10 y SEP-24", "en": "SEP-10 and SEP-24 limits (Spanish)" }, "to": "docs/sep10-sep24-limits.md" },
+            { "text": { "es": "Despliegue y reproducibilidad", "en": "Deployment and reproducibility (Spanish)" }, "to": "docs/deployment.md" },
+            { "text": { "es": "Cómo se incorpora un territorio", "en": "How to onboard a territory (Spanish)" }, "to": "docs/onboarding-territorio.md" },
+            { "text": { "es": "Límites", "en": "Limits (Spanish)" }, "to": "docs/limits.md" },
+            { "text": { "es": "Límites, en inglés", "en": "Limits" }, "to": "docs/limits.en.md" }
+          ],
+          "checks": [
+            {
+              "in": "Protocolo_Raiz",
+              "run": ["python3", "scripts/check_docs.py"],
+              "output": "Documentación: OK",
+              "expect": { "es": "los enlaces, los comandos y los tests que citan los documentos existen", "en": "the links, commands and tests that the documents cite exist" }
+            }
+          ]
         },
         {
           "id": "E4.2",
