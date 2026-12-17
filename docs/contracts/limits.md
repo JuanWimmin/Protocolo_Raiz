@@ -1,12 +1,10 @@
 # Límites de los contratos v2
 
-Primero, las líneas de la sección 13 del plan que tocan a los contratos, tal cual. Después, los límites que salen del código, cada uno con su sitio.
+Primero, los límites generales de RAÍZ que tocan a los contratos. Después, los que salen del código, cada uno con su sitio y, si lo hay, su test.
 
-La lista entera de la sección 13 no va aquí: es de `docs/limits.md`, que escribe el E4.
+## Los generales
 
-## De la sección 13, tal cual
-
-Líneas 1226 a 1235 de `SOW2_plan_claude_code.md`; solo las que tocan a los contratos.
+Son ocho de los quince de [limits.md](../limits.md), con las mismas palabras.
 
 - Solo testnet, sin auditoría de seguridad, no apto para dinero real.
 - Quien tenga la clave del admin puede cambiar el código de los cinco contratos. No hay retardo ni segunda firma.
@@ -20,7 +18,7 @@ Líneas 1226 a 1235 de `SOW2_plan_claude_code.md`; solo las que tocan a los cont
 Lo que hay detrás de cada una:
 
 - la clave del admin y el operador, en [roles.md](roles.md);
-- el alquiler y el archivado, en [keys.md](keys.md);
+- el alquiler y el archivado, en [ttl.md](../ttl.md) y en [keys.md](keys.md);
 - los eventos, en [reference.md](reference.md).
 
 ## Del código
@@ -62,7 +60,7 @@ Los montos van en stroops del activo; con USDC, 10 000 000 stroops son 1 USDC.
 | Credenciales | Una por dirección, en un solo territorio | `issue_credential` (`AlreadyResident`) | `test_issue_credential_no_reissue` |
 | Una credencial y los demás territorios | `AlreadyResident` vale para todos los territorios, e `issue_credential` no pide la firma del residente: la autoridad de un territorio puede emitir a una dirección y dejarla sin poder ser residente en otro. Solo la revoca la autoridad del territorio de la credencial | `issue_credential`, `revoke_credential` | `adv_role_a_territory_admin_takes_an_address_away_from_another_territory` |
 | Quién vota | Solo una credencial que no sea posterior a la propuesta | `vote` (`NotEligible`) | `ct_cred_06_*`, `ct_cred_07_*` |
-| El ledger de creación | La hora se compara en segundos, y todas las transacciones de un ledger llevan la misma. En el ledger en que se crea una propuesta, y solo en ese, la autoridad emisora puede emitir credenciales que votan en ella sin contar en su censo: tres bastan para aprobar sola una de censo 10. También puede revocar a quien votó y emitirle otra credencial, en otra dirección, que vota de nuevo. CT-CRED-06 y 07 se cumplen desde el ledger siguiente. Cerrarlo del todo, la parte B, no cabe en el presupuesto de Wasm de Governance, y el PR #16 lo plantea al dueño | Comentario en `vote` | `limit_creation_ledger_a_credential_issued_after_the_proposal_votes_in_it`, `limit_creation_ledger_new_credentials_pass_a_proposal_alone`, `limit_creation_ledger_reissuing_to_another_address_votes_again` |
+| El ledger de creación | La hora se compara en segundos, y todas las transacciones de un ledger llevan la misma. En el ledger en que se crea una propuesta, y solo en ese, la autoridad emisora puede emitir credenciales que votan en ella sin contar en su censo: tres bastan para aprobar sola una de censo 10. También puede revocar a quien votó y emitirle otra credencial, en otra dirección, que vota de nuevo. CT-CRED-06 y 07 se cumplen desde el ledger siguiente. Cerrarlo del todo no cabe en el presupuesto de Wasm de Governance | Comentario en `vote` | `limit_creation_ledger_a_credential_issued_after_the_proposal_votes_in_it`, `limit_creation_ledger_new_credentials_pass_a_proposal_alone`, `limit_creation_ledger_reissuing_to_another_address_votes_again` |
 | Monto | Mayor que 0. Al crear no se compara con el fondo; si al ejecutar no alcanza, la ejecución falla y nada cambia | `create_proposal`; `TreasuryContract::execute_proposal` | `ct_err_02_an_error_from_the_pool_arrives_with_the_number_of_the_pool` |
 | `description` | El código no le pone tope, aunque la regla del proyecto pide textos acotados | `create_proposal` | — |
 | Anular | No hay función para anular una propuesta ni para borrar un voto | Interfaz exportada | — |
@@ -111,7 +109,7 @@ Estas lecturas devuelven todo de una vez, y algunas leen una entrada por element
 - `get_execution_log` (Treasury);
 - `list_rewards` (Rewards).
 
-Los índices que las sostienen son una sola entrada que crece con cada alta: `AllTerritories`, `TerritoryProposals(id)`, `TerritoryExecutions(id)` y `TerritoryRewards(id)`. A partir de cuántos elementos chocan con los límites de la red no se ha medido. El Anexo C da los de una transacción en testnet: 132 096 B de escritura, 200 000 B de lectura de disco y 200 entradas de escritura.
+Los índices que las sostienen son una sola entrada que crece con cada alta: `AllTerritories`, `TerritoryProposals(id)`, `TerritoryExecutions(id)` y `TerritoryRewards(id)`. Los topes de `list_active_proposals` y de `TerritoryProposals(id)` están medidos, en [Governance](#governance). Para las demás no se ha medido a partir de cuántos elementos chocan con los límites de la red. Los de una transacción en testnet, medidos el 8-dic-2026, son 132 096 B de escritura, 200 000 B de lectura de disco y 200 entradas de escritura.
 
 ### Privacidad, más allá del evento de pago
 
@@ -125,4 +123,4 @@ Lo dice el código; los eventos y las entradas son públicos.
 
 | Límite | Valor | Dónde |
 |---|---|---|
-| Tamaño | Ningún Wasm de v2 puede pesar más que su equivalente de v1 más un 15 % (D-46). En b828ee0, Governance mide 15 288 B de un límite de 15 410 B: le quedan 122 B | `contracts/wasm-budget.txt`; `scripts/wasm-size.sh` en el job `wasm` de CI |
+| Tamaño | Ningún Wasm de v2 puede pesar más que su equivalente de v1 más un 15 % (D-46). El más justo es Governance: en d5edb8e, el que se despliega mide 15 292 B de un límite de 15 410 B, y le quedan 118 B | `contracts/wasm-budget.txt`; `contracts/scripts/wasm-size.sh`, en el job `wasm` de CI y en `deploy-testnet` |

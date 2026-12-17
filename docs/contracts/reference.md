@@ -1,14 +1,15 @@
 # Referencia de los contratos v2
 
-Las funciones, los eventos y los errores de los cinco contratos, tal como están en el código de `main`; los contratos no cambian desde b828ee0. Donde el código y la sección 4 del plan no coinciden, manda el código, y la diferencia queda en [Diferencias con la sección 4 y el plan](#diferencias-con-la-sección-4-y-el-plan).
+Las funciones, los eventos y los errores de los cinco contratos, según el código de `main`. Donde el código y el plan del SOW 2 no coinciden, manda el código, y la diferencia queda en [Diferencias con el plan](#diferencias-con-el-plan).
 
-Las firmas, los tipos, los eventos y los números de error de esta página se pueden comprobar contra la interfaz que exporta cada Wasm. Desde `contracts/`, con el Wasm compilado como en [roles.md](roles.md#b-actualizar-un-contrato):
+Las firmas, los tipos, los eventos y los números de error de esta página se pueden comprobar contra la interfaz que exporta cada Wasm. Con el Wasm compilado como en [roles.md](roles.md#b-actualizar-un-contrato):
 
 ```bash
+cd contracts
 stellar contract info interface --wasm target/wasm/pool.wasm --output json-formatted
 ```
 
-Los nombres y números de error están también en `contracts/vectors/errors.json`, y un ejemplo de cada evento de la sección 4 en `contracts/vectors/events.json`.
+Los nombres y números de error están también en `contracts/vectors/errors.json`, y en `contracts/vectors/events.json`, un ejemplo de cada evento salvo los cuatro propios de Rewards y del adaptador.
 
 ## Convenciones
 
@@ -379,19 +380,19 @@ Errores (`contracts/yield_adapter/src/lib.rs`, `enum Error`):
 | `InsufficientShares` | 502 | `withdraw` de 0 o menos shares, o de más de las que tiene el territorio |
 | `NotAContract` | 503 | `pool`, `blend_pool` o `asset` no es una dirección de contrato |
 
-## Diferencias con la sección 4 y el plan
+## Diferencias con el plan
 
-Las líneas son las de `SOW2_plan_claude_code.md`. En todos los casos manda el código.
+El plan del SOW 2 fijó la interfaz en su sección 4 antes de escribir los contratos. No está en el repositorio. Esta tabla dice en qué se aparta el código; en todos los casos manda el código.
 
 | Dónde | Qué dice el plan | Qué hace el código |
 |---|---|---|
-| 4.2, líneas 185–186; 4.3, línea 256; 4.4, líneas 305, 311 y 317 | Los constructores no devuelven nada | Devuelven `Result<(), Error>`. Es una de las tres diferencias de C2 que el dueño del proyecto tiene planteadas |
-| 4.2, línea 239; 4.3, línea 291 | Las listas de errores del Pool y de Governance | Además, `InvalidOperator` y `NotAContract`: 113 y 114 en el Pool, 211 y 212 en Governance. Rewards tiene los suyos, 408 y 409 |
-| 4.3, líneas 293–299 | La tabla de eventos de Governance | Governance publica además `operator_set` y `upgraded` |
-| 4.4, líneas 301–323 | No da errores del Treasury, de Rewards ni del adaptador. De eventos, solo `execution_v2` | Los errores son los de esta página. Se publican además `upgraded` (los cinco), `operator_set` (Rewards), `redeem` y `claim` (Rewards) y `supply` y `withdrw` (adaptador), los cuatro últimos con la forma de v1 |
-| 4.1, línea 171 | El admin tiene "`upgrade` y `set_operator` en cada contrato" | `set_operator` solo existe en el Pool, Governance y Rewards. El Treasury y el adaptador no tienen operador. 7.2.3 (línea 796) dice lo mismo que el código |
-| 4.1, línea 176 | Pagador, comercio y residente: "Pagar; darse de baja; proponer y votar" | Además, el pagador canjea premios (`redeem`) y el artesano de un premio reclama el canje (`claim_redemption`) |
-| D-26, línea 124 | El operador: "territorios, comercios y credenciales" | El operador también registra premios y mueve fondos entre el Pool y el adaptador, como dice 4.1, línea 172. Ver [roles.md](roles.md#un-relayer-comprometido) |
-| 4.3, línea 289 | `vote` rechaza una credencial con `issued_at` posterior a `created_at` | Se compara en segundos de la hora del ledger: una credencial emitida en el mismo ledger que la propuesta, aunque sea después, vota. Ver [limits.md](limits.md#governance) |
+| 4.2, 4.3 y 4.4 | Los constructores no devuelven nada | Devuelven `Result<(), Error>` |
+| 4.2 y 4.3 | Las listas de errores del Pool y de Governance | Además, `InvalidOperator` y `NotAContract`: 113 y 114 en el Pool, 211 y 212 en Governance. Rewards tiene los suyos, 408 y 409 |
+| 4.3 | La tabla de eventos de Governance | Governance publica además `operator_set` y `upgraded` |
+| 4.4 | No da errores del Treasury, de Rewards ni del adaptador. De eventos, solo `execution_v2` | Los errores son los de esta página. Se publican además `upgraded` (los cinco), `operator_set` (Rewards), `redeem` y `claim` (Rewards) y `supply` y `withdrw` (adaptador), los cuatro últimos con la forma de v1 |
+| 4.1 | El admin tiene "`upgrade` y `set_operator` en cada contrato" | `set_operator` solo existe en el Pool, Governance y Rewards. El Treasury y el adaptador no tienen operador |
+| 4.1 | Pagador, comercio y residente: "Pagar; darse de baja; proponer y votar" | Además, el pagador canjea premios (`redeem`) y el artesano de un premio reclama el canje (`claim_redemption`) |
+| D-26 | El operador: "territorios, comercios y credenciales" | El operador también registra premios y mueve fondos entre el Pool y el adaptador. Ver [roles.md](roles.md#un-relayer-comprometido) |
+| 4.3 | `vote` rechaza una credencial con `issued_at` posterior a `created_at` | Se compara en segundos de la hora del ledger: una credencial emitida en el mismo ledger que la propuesta, aunque sea después, vota. Ver [limits.md](limits.md#governance) |
 
-Las diferencias de TTL y de claves (7.2.7 y Anexo D) están en [keys.md](keys.md).
+Las de TTL y de claves están en [keys.md](keys.md#dos-decisiones-sobre-qué-debe-vivir).

@@ -2,7 +2,7 @@
 
 > **Solo testnet, sin auditoría de seguridad, no apto para dinero real.**
 >
-> Lo demás de la sección 13 del plan del SOW 2 que toca a este protocolo, tal cual:
+> Los demás [límites](limits.md) que tocan a este protocolo, tal cual:
 >
 > - La cuenta del operador registra comercios y emite y revoca credenciales. Quien emite las credenciales decide quién vota en las propuestas futuras.
 > - El consentimiento del comercio lo afirma el operador; no lo prueba una firma del comercio. El comercio puede darse de baja por sí mismo; lo ya publicado en cadena no se borra.
@@ -42,7 +42,7 @@ Todo lo que se registra en el Pool es público. Cualquiera lo lee de la cadena: 
 | Nombre del comercio | En el Pool y en la transacción, si se da: es opcional. El evento no lo lleva | El comercio, en la app, con el aviso de que será público |
 | Categoría | En el Pool y en el evento `merchant_registered` | El comercio, de la lista de la app |
 | Celda (`lat_e3`, `lng_e3`) | En el Pool y en el evento `merchant_registered` | El comercio. Elige un punto en el mapa, el teléfono lo redondea a la milésima de grado y la pantalla muestra la celda, no el punto |
-| Consentimiento | El hash del manifiesto que aceptó, en el Pool y en el evento | El manifiesto lo publica quien escribe la app (C4); el comercio lo acepta en la app |
+| Consentimiento | El hash del manifiesto que aceptó, en el Pool y en el evento | El comercio lo acepta en la app. Qué dice y cómo se publica una versión nueva: [consent/README.md](consent/README.md) |
 
 El relayer guarda el nombre y las coordenadas de un comercio solo en el sobre de su transacción, hasta que la tarea se borra (24 h después de terminar), y no los escribe en sus logs ni en su auditoría ([inventario de datos del relayer](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/data-inventory.md)).
 
@@ -76,7 +76,7 @@ Un archivo `fixtures/<slug>.<red>.json` con el esquema `raiz-territory-fixture/1
 - `territory.slug`: el nombre corto, en minúsculas y guiones. `territory.id` es `SHA-256("raiz/territory/<slug>")` en hex (plan, 4.6); el de `la-candelaria` es `32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8`.
 - `territory.name`: el nombre que se verá, de 2 a 40 caracteres.
 - `territory.polygon`: pocos vértices, en milésimas de grado enteras, y `polygonNote` dice de dónde sale. El de la demo es aproximado, trazado a mano; no es el límite oficial de la localidad.
-- `merchants`: cada uno con su dirección `G…`, un nombre de 2 a 40 caracteres, una categoría `Symbol` (`^[A-Za-z0-9_]{1,32}$`; la app de hoy rotula `cafe`, `restaurante`, `artesania`, `tienda`, `cultura`, `hospedaje` y `otro`, en [`MerchantCategory`](../android/app/src/main/java/com/raiz/app/data/model/Merchant.kt)) y su celda (`latE3`, `lngE3`). La celda tiene que caer dentro del polígono con cualquier regla de redondeo: se comprueba el cuadrado de ±1 milésima alrededor del punto, porque el plan aún no fija si se redondea al más cercano o se trunca. No puede haber dos direcciones iguales ni dos comercios en la misma celda.
+- `merchants`: cada uno con su dirección `G…`, un nombre de 2 a 40 caracteres, una categoría `Symbol` (`^[A-Za-z0-9_]{1,32}$`; la app de hoy rotula `cafe`, `restaurante`, `artesania`, `tienda`, `cultura`, `hospedaje` y `otro`, en [`MerchantCategory`](../android/app/src/main/java/com/raiz/app/data/model/Merchant.kt)) y su celda (`latE3`, `lngE3`). La celda tiene que caer dentro del polígono con cualquier regla de redondeo: se comprueba el cuadrado de ±1 milésima alrededor del punto. Es más estricto de lo que hace falta: la app redondea a la milésima más cercana ([la regla](consent/README.md#la-celda-de-la-ubicación)), así que la posición real está, como mucho, a media milésima del punto en cada eje. No puede haber dos direcciones iguales ni dos comercios en la misma celda.
 - `notice`: qué son esos datos y qué no se puede hacer con ellos.
 
 Los comercios del fixture de la demo son **de muestra**: sus direcciones salen de pares de llaves generados en memoria y descartados, y nadie tiene su clave secreta. Se ven en el mapa y en la cadena, pero ninguno puede crear la trustline ni cobrar. Un pago de prueba se le hace a un comercio que su dueño registró desde la app. Una dirección así se genera, sin guardar la clave secreta, con:
@@ -136,19 +136,19 @@ Lo que la siembra no comprueba: si un territorio que ya estaba tiene el nombre d
 
 Los residentes entran con un código de invitación que emite el operador con su llave `invites`, y que la app canjea por la credencial. Cómo se pone en marcha la llave, cómo se emiten, se consultan y se revocan los códigos, y qué hacer si la llave se compromete: [invitaciones](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/operations.md#invitaciones) en la documentación del relayer, y el [formato del código](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/invite-code.md).
 
-Recordatorio de la sección 13: el código es al portador y no prueba control de la dirección. Quien lo tenga, lo canjea.
+El código es al portador y no prueba control de la dirección. Quien lo tenga, lo canjea.
 
 ## 5. Qué acepta cada comercio
 
-El comercio acepta el **manifiesto de consentimiento vigente**, que la app le muestra antes de registrarlo y que no se puede saltar. El texto y sus versiones los publica quien escribe la app (C4); este documento no lo repite. En cadena queda el SHA-256 del manifiesto que aceptó, y el relayer solo acepta los hashes de `CONSENT_HASHES`.
+El comercio acepta el **manifiesto de consentimiento vigente**, que la app le muestra antes de registrarlo y que no se puede saltar. El texto, sus versiones y cómo se calcula su hash están en [consent/README.md](consent/README.md). En cadena queda el SHA-256 del manifiesto que aceptó, y el relayer solo acepta los hashes de `CONSENT_HASHES`.
 
-Con cualquier versión, lo que el comercio acepta incluye lo que dice la sección 13: que su nombre, si lo da, es público; que su posición se publica como una celda de unos 111 m; que lo publicado en cadena no se borra aunque se dé de baja; y que el consentimiento lo afirma el operador, no lo prueba una firma suya.
+Con cualquier versión, lo que el comercio acepta incluye cuatro cosas: que su nombre, si lo da, es público; que su posición se publica como una celda de unos 111 m; que lo publicado en cadena no se borra aunque se dé de baja; y que el consentimiento lo afirma el operador, no lo prueba una firma suya.
 
-Los comercios del fixture se registran con el hash que recibe `--consent`. Detrás de ellos no hay nadie que consienta: en cadena, ese hash solo dice qué texto habría aceptado un comercio real. Si se quiere distinguir, quien publica el manifiesto (C4) puede publicar uno propio para datos de muestra, con su hash en `CONSENT_HASHES`, y la siembra lo usa igual.
+Los comercios del fixture se registran con el hash que recibe `--consent`. Detrás de ellos no hay nadie que consienta: en cadena, ese hash solo dice qué texto habría aceptado un comercio real. Si se quiere distinguir, se puede publicar un manifiesto propio para datos de muestra, con su hash en `CONSENT_HASHES`, y la siembra lo usa igual.
 
 ## 6. Cómo se da de baja un comercio
 
-- **El propio comercio**, desde la app: su wallet firma `deregister_merchant`. No pasa por el relayer.
+- **El propio comercio**, firmando `deregister_merchant` con su wallet. No pasa por el relayer. La app todavía no ofrece esta opción: hoy hay que llamar al contrato con otra herramienta, o pedírselo al operador.
 - **El operador**, con una petición firmada por una llave `registry`: [dar de baja un comercio](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/operations.md#dar-de-baja-un-comercio-v2) en la documentación del relayer.
 
 Después de la baja no se le puede pagar y no aparece en la lista, pero lo ya publicado en cadena sigue ahí. Un comercio dado de baja se puede registrar otra vez, y es también la forma de cambiar sus datos: el Pool no sobrescribe un comercio que existe.

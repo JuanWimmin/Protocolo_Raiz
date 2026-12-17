@@ -1,3 +1,5 @@
+> **Este documento describe la versión 1.** La versión 2 está en [architecture.md](architecture.md).
+
 # RAÍZ — Documento técnico completo
 
 > Fuente de verdad del **estado real implementado** (no de la visión). Todo lo
