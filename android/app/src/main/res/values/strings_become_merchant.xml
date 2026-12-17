@@ -69,7 +69,7 @@
     <!-- Registro hecho. -->
     <string name="become_merchant_success_title">Business registered!</string>
     <!-- "Profile → My QR": la pestaña del perfil (ui/profile). -->
-    <string name="become_merchant_success_message">Your address is now a RAÍZ merchant. Any payer can scan your QR (Profile → My QR) and pay you in USDC.</string>
+    <string name="become_merchant_success_message">Your address is now a RAÍZ merchant. Before you can be paid, complete steps 1 and 2 on Home if you still see them. After that, any payer can scan your QR (Profile → My QR) and pay you in USDC.</string>
     <!-- El relayer respondió 409 MERCHANT_EXISTS: éxito sin transacción nueva que enlazar. -->
     <string name="become_merchant_success_already_registered">This merchant was already registered</string>
     <string name="become_merchant_success_view_tx">View transaction on Stellar Expert →</string>

@@ -35,7 +35,7 @@
 
     <string name="profile_delete_title">Borrar acceso en este dispositivo</string>
     <!-- Tal como lo mostraba la app, también "configuracion" y "contrasenas" sin tilde. -->
-    <string name="profile_delete_message">Tu cuenta vive en la blockchain y NO se borra; esto solo borra el acceso desde este dispositivo.\n\nPara recuperarla necesitarás tu passkey (sincronizada en Google Password Manager) o tu frase semilla BIP-39.\n\nSi usas passkey, elimínala también desde la configuracion de contrasenas de Google si no quieres que aparezca en otros dispositivos.</string>
+    <string name="profile_delete_message">Tu cuenta vive en la blockchain y NO se borra; esto solo borra el acceso desde este dispositivo.\n\nPara recuperarla necesitarás tu passkey (sincronizada en Google Password Manager) o tu frase semilla BIP-39.\n\nSi usas passkey, elimínala también desde la configuración de contraseñas de Google si no quieres que aparezca en otros dispositivos.</string>
     <string name="profile_delete_confirm">Eliminar acceso</string>
     <string name="profile_delete_cancel">Cancelar</string>
 
