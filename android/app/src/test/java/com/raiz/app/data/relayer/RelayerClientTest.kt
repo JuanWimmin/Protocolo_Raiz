@@ -758,17 +758,37 @@ class RelayerClientTest {
 
     // ── GET /v1/health ───────────────────────────────────────────────────
 
+    /**
+     * El cuerpo es el que devolvió el relayer 0.5.0 de testnet el 17-dic-2026. El ejemplo que había aquí
+     * era inventado, y por eso nadie vio que la app exigía un campo que el relayer ya no manda.
+     */
     @Test
-    fun health200ParseaVaultEndpointsYFaucetEnabled() = runTest {
+    fun health200ParseaLaRespuestaRealDelRelayer050() = runTest {
         val engine = MockEngine {
             respond(
                 content = """
-                    {"ok":true,"network":"testnet","protocolVersion":28,
-                     "admin":"GBLS7PL5Y65DHQIPMJO6HVQLX4FXEEHQDWHGSBUTGT4V6ZV2IOACYC2P",
-                     "contracts":{"pool":"CD775D33SPEO3BTAZIEQTQGN6HERTR5YNEQOZWWKXLDKLJ2B34LCKBE2"},
-                     "faucet":{"enabled":true,"amountStroops":"200000000","adminUsdcStroops":"9990000000","remainingToday":50},
-                     "limits":{"faucetPerDay":50},"vaultEndpoints":true,"queue":{"pending":0},
-                     "version":"0.1.0","uptimeSeconds":123,"campoNuevoQueLaAppNoConoce":1}
+                    {"ok":true,"network":"testnet","deploymentsSchema":2,"release":"v0.5.0-alpha.1",
+                     "protocolVersion":30,"protocolVerified":true,
+                     "admin":"GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC",
+                     "signerAccount":"GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX",
+                     "signer":"GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX","signerAuthorized":true,
+                     "contracts":{"pool":"CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N",
+                     "governance":"CAH4G6PX3GIKUJ5XQ3XOCQ5SV4VL4VFFUQXPDESCDIU5MQDWSAESFYVS",
+                     "treasury":"CC5KGCOMIRC4CM5V4BBOAEJ2D2W4A3WQNI7KUZPMTTYKC436XJZVRAUA",
+                     "rewards":"CAVS33D7LB56FXQBHMVLNKSOKMZBOTHNFC2QXGXWNJXPE2OSKJXHULWQ",
+                     "yield_adapter":"CACGUKZJXGLKJGUHAIVIP24MCK3AH56G5RRXXNHP6WKUQNV4454G5QRX"},"asset":{
+                     "contract":"CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU","code":"USDC",
+                     "issuer":"GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56"},
+                     "blendPool":"CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF","faucet":{"enabled":true,
+                     "amountStroops":"200000000","signerAssetStroops":"10000000000","remainingToday":50},"limits":{
+                     "faucetPerAddressMinutes":10,"faucetDaily":50,"registerDaily":20,"mintDaily":20,"vaultDaily":20,
+                     "faucetPerIpDaily":10,"registerPerIpDaily":10,"vaultPerIpDaily":20,
+                     "redeemFailuresPerIpPerHour":10},"vaultEndpoints":false,"queue":{"pending":0},
+                     "jobs":{"inFlight":0,"needsReview":0},"invites":{"enabled":true,
+                     "audience":"testnet:GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX",
+                     "rejected":{"malformed":0,"unknown":0}},"audit":{"count":3,
+                     "head":"41e77bba8072a1bfc75174456d27a49a5b283f8f07b6f97a25deb6aa200a12fb"},
+                     "events":{"enabled":true,"throughLedger":6292588,"gaps":0},"version":"0.5.0","uptimeSeconds":1121}
                 """.trimIndent(),
                 status = HttpStatusCode.OK,
                 headers = jsonHeaders(),
@@ -781,7 +801,7 @@ class RelayerClientTest {
         assertTrue("debe ser Success, fue $result", result is RaizResult.Success)
         val health = (result as RaizResult.Success).data
         assertTrue(health.ok)
-        assertTrue(health.vaultEndpoints)
+        assertFalse(health.vaultEndpoints)
         assertTrue(health.faucet.enabled)
         assertEquals("200000000", health.faucet.amountStroops)
         assertEquals(50, health.faucet.remainingToday)

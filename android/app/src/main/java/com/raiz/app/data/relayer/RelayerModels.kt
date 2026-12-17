@@ -103,11 +103,15 @@ enum class NotIssuingReason(val wire: String) {
     }
 }
 
+/**
+ * El faucet en `GET /v1/health`. El relayer manda además el saldo de la cuenta que firma
+ * (`signerAssetStroops`; `adminUsdcStroops` hasta la 0.4.0). La app no lo usa y no lo lee: un campo
+ * que no hace falta no puede tirar la respuesta entera cuando cambia de nombre.
+ */
 @Serializable
 data class RelayerFaucetInfo(
     val enabled: Boolean,
     val amountStroops: String,
-    val adminUsdcStroops: String,
     val remainingToday: Int,
 )
 
