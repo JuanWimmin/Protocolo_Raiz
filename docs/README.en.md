@@ -12,8 +12,8 @@ The documents are in Spanish, except where this page says otherwise.
 
 ## Where to start
 
-- **If you review the delivery:** read [architecture.md](architecture.md) to learn what there is, and [limits.en.md](limits.en.md) (English) to learn what is not claimed. Then [EVIDENCE.en.md](../EVIDENCE.en.md) (English) says what is checked, where it is and with which command.
-- **If you want to set up a territory:** read [limits.en.md](limits.en.md) (English) before you decide, and follow [onboarding-territorio.md](onboarding-territorio.md). To deploy your own contracts and your own relayer, see [deployment.md](deployment.md).
+- **If you review the delivery:** read [architecture.md](architecture.md) to learn what there is, and [limits.en.md](limits.en.md) (English) to learn what is not claimed. Then [EVIDENCE.en.md](../EVIDENCE.en.md) (English) says what is checked, where it is and with which command, and [threat-model.md](threat-model.md), what is promised and which test proves it.
+- **If you want to set up a territory:** before you decide, read [limits.en.md](limits.en.md) (English) and [data-inventory.md](data-inventory.md), which says what becomes public. Then follow [onboarding-territorio.md](onboarding-territorio.md). To deploy your own contracts and your own relayer, see [deployment.md](deployment.md).
 - **If you operate a deployment:** [contracts/roles.md](contracts/roles.md) has the admin procedures; [ttl.md](ttl.md), how to keep the contracts alive; and the [relayer manual](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/operations.md), the rest.
 - **If you are going to change the code:** start with [CONTRIBUTING.md](../CONTRIBUTING.md) and [architecture.md](architecture.md). For the contracts, [contracts/README.md](contracts/README.md). To build the app, [the README](../README.md#3-app-android).
 
@@ -25,11 +25,14 @@ These documents describe version 2.
 |---|---|
 | [architecture.md](architecture.md) | The parts, who signs what, where each piece of data is kept and the main flows |
 | [limits.en.md](limits.en.md) (English) and [limits.md](limits.md) | What RAÍZ does not do, does not guarantee or does not protect |
+| [threat-model.md](threat-model.md) | Who can attack and how far they get, each promise with the test that proves it, and the ones without a test |
+| [data-inventory.md](data-inventory.md) | What data is on the chain, in the relayer, on the phone and in other services, how long it lasts and how it is deleted |
 | [contracts/README.md](contracts/README.md) | The five contracts: what each one does, how they call each other and how to build them |
 | [contracts/reference.md](contracts/reference.md) | Every function, event and error of the contracts |
 | [contracts/keys.md](contracts/keys.md) | What each contract stores and for how long |
 | [contracts/roles.md](contracts/roles.md) | What the admin and the operator can do, how to change the operator and how to upgrade a contract |
 | [contracts/limits.md](contracts/limits.md) | The limits of the contracts, each with its value and its test |
+| [relayer-api.md](relayer-api.md) | The routes of the relayer, with their errors and quotas. It is a copy, pinned to a commit of its repository |
 | [onboarding-territorio.md](onboarding-territorio.md) | The steps to set up a territory, with its merchants and residents |
 | [consent/README.md](consent/README.md) | The consent a merchant accepts and how a new version is published |
 | [metric.md](metric.md) | What share of the payments carries a contribution, how it is measured and how to compute it again |
@@ -51,7 +54,7 @@ Each tool has its document next to the code or in this folder:
 | `tools/seed` | Registers a territory with its merchants | [onboarding-territorio.md](onboarding-territorio.md) |
 | `tools/metric` | Computes the contribution metric from the chain | [metric.md](metric.md) |
 
-The links and commands in these documents are checked on every pull request that touches them, with [`scripts/check_docs.py`](../scripts/check_docs.py).
+The links, the commands and the tests that these documents cite are checked on every pull request, with [`scripts/check_docs.py`](../scripts/check_docs.py).
 
 ## Historical
 

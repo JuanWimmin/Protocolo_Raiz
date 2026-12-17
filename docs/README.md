@@ -10,8 +10,8 @@ El proyecto son dos repositorios. En este están los contratos, la app y las her
 
 ## Por dónde empezar
 
-- **Si revisas la entrega:** lee [architecture.md](architecture.md) para saber qué hay y [limits.md](limits.md) para saber qué no se afirma. Después, [EVIDENCE.md](../EVIDENCE.md) dice qué se comprueba, dónde está y con qué orden.
-- **Si quieres montar un territorio:** lee [limits.md](limits.md) antes de decidir y sigue [onboarding-territorio.md](onboarding-territorio.md). Para desplegar tus propios contratos y tu relayer, [deployment.md](deployment.md).
+- **Si revisas la entrega:** lee [architecture.md](architecture.md) para saber qué hay y [limits.md](limits.md) para saber qué no se afirma. Después, [EVIDENCE.md](../EVIDENCE.md) dice qué se comprueba, dónde está y con qué orden, y [threat-model.md](threat-model.md), qué se promete y qué test lo prueba.
+- **Si quieres montar un territorio:** lee [limits.md](limits.md) y [data-inventory.md](data-inventory.md), que dice qué queda público, antes de decidir. Después sigue [onboarding-territorio.md](onboarding-territorio.md). Para desplegar tus propios contratos y tu relayer, [deployment.md](deployment.md).
 - **Si operas un despliegue:** [contracts/roles.md](contracts/roles.md) tiene los procedimientos del admin; [ttl.md](ttl.md), cómo mantener vivos los contratos; y el [manual del relayer](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/operations.md), lo demás.
 - **Si vas a cambiar el código:** empieza por [CONTRIBUTING.md](../CONTRIBUTING.md) y [architecture.md](architecture.md). Para los contratos, [contracts/README.md](contracts/README.md). Para compilar la app, [el README](../README.md#3-app-android).
 
@@ -23,11 +23,14 @@ Estos documentos describen la versión 2.
 |---|---|
 | [architecture.md](architecture.md) | Las piezas, quién firma qué, dónde queda cada dato y los flujos principales |
 | [limits.md](limits.md) y [limits.en.md](limits.en.md) | Lo que RAÍZ no hace, no garantiza o no protege, en español y en inglés |
+| [threat-model.md](threat-model.md) | Quién puede atacar y hasta dónde llega, cada promesa con el test que la prueba, y las que no tienen test |
+| [data-inventory.md](data-inventory.md) | Qué datos hay en la cadena, en el relayer, en el teléfono y en otros servicios, cuánto duran y cómo se borran |
 | [contracts/README.md](contracts/README.md) | Los cinco contratos: qué hace cada uno, cómo se llaman entre sí y cómo se compilan |
 | [contracts/reference.md](contracts/reference.md) | Cada función, evento y error de los contratos |
 | [contracts/keys.md](contracts/keys.md) | Qué guarda cada contrato y cuánto vive |
 | [contracts/roles.md](contracts/roles.md) | Qué pueden el admin y el operador, cómo se cambia al operador y cómo se actualiza un contrato |
 | [contracts/limits.md](contracts/limits.md) | Los límites de los contratos, con su valor y su test |
+| [relayer-api.md](relayer-api.md) | Las rutas del relayer, con sus errores y sus cupos. Es una copia, fijada a un commit de su repositorio |
 | [onboarding-territorio.md](onboarding-territorio.md) | Los pasos para poner un territorio, con sus comercios y sus residentes |
 | [consent/README.md](consent/README.md) | El consentimiento que acepta un comercio y cómo se publica una versión nueva |
 | [metric.md](metric.md) | Qué proporción de los pagos lleva aporte, cómo se mide y cómo se vuelve a calcular |
@@ -49,7 +52,7 @@ Cada herramienta tiene su documento junto al código o en esta carpeta:
 | `tools/seed` | Da de alta un territorio con sus comercios | [onboarding-territorio.md](onboarding-territorio.md) |
 | `tools/metric` | Calcula la métrica del aporte desde la cadena | [metric.md](metric.md) |
 
-Los enlaces y los comandos de estos documentos se comprueban en cada pull request que los toca, con [`scripts/check_docs.py`](../scripts/check_docs.py).
+Los enlaces, los comandos y los tests que citan estos documentos se comprueban en cada pull request, con [`scripts/check_docs.py`](../scripts/check_docs.py).
 
 ## Lo histórico
 

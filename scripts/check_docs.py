@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Comprueba los enlaces y los comandos de la documentación vigente.
+"""Comprueba los enlaces, los comandos y los tests que cita la documentación vigente.
 
-Un documento que enlaza un archivo que ya no está, o que manda correr un comando que ya no existe,
-engaña a quien lo sigue. Este script lee los Markdown de `docs/` y los README de `tools/`, menos los
-históricos (HISTORICAL), y falla si algo no cuadra con el repo. No usa la red.
+Un documento que enlaza un archivo que ya no está, que manda correr un comando que ya no existe o que
+da por probado algo con un test que ya no está, engaña a quien lo lee. Este script lee los Markdown de
+`docs/` y los README de `tools/`, menos los históricos (HISTORICAL), y falla si algo no cuadra con el
+repo. No usa la red.
 
 Enlaces internos, es decir, los que no llevan a otra web:
   - el archivo o la carpeta existe, con las mismas mayúsculas (también si se corre en Windows);
@@ -27,8 +28,19 @@ comandos: lo que no se ejecuta se marca como `text`.
 Fuera de los bloques, también las rutas entre acentos graves que empiezan por una carpeta de la raíz,
 como `contracts/pool/src/lib.rs`. Para citar una del relayer, se enlaza a su repositorio.
 
+Tests:
+  - un enlace cuyo texto es el nombre de un test, como [`ct_pay_09_there_is_no_fee`](…/test.rs), lleva a
+    un archivo que tiene ese test, y el test no está desactivado. Vale para los de los contratos (Rust) y
+    los de la app (Kotlin). Un `*` en el nombre son todos los que casan, y basta con que haya uno;
+  - sin enlace, un nombre que empieza como los de los contratos (`ct_…`, `adv_…`, `limit_…`, `test_…`) es
+    el de un test de `contracts/`. Ahí sí puede estar desactivado: el documento dice que se corre a mano;
+  - la tabla del relayer de docs/threat-model.md dice lo mismo que la copia fijada de sus afirmaciones,
+    docs/relayer-threat-model.claims.json.
+Que un test pruebe lo que el documento dice de él no lo puede saber un script.
+
 Los comandos del repositorio del relayer van en un bloque marcado como `bash relayer`. GitHub lo
-enseña igual que los demás; aquí solo se cuenta.
+enseña igual que los demás; aquí solo se cuenta. docs/relayer-api.md es una copia de ese repositorio
+(scripts/pin_relayer_docs.py): de ella solo se miran los enlaces.
 
 En un comando, `<texto>` es un valor que pone quien lee y vale por cualquier cosa; en una ruta, como
 `docs/consent/merchant-v<n>.json`, tiene que casar con algún archivo. `[--opción valor]` es
@@ -76,6 +88,11 @@ HISTORICAL = (
     "docs/presentacion/",                   # presentaciones
 )
 
+# Lo que escribe scripts/pin_relayer_docs.py desde el repositorio del relayer: los documentos copiados, la
+# tabla de sus afirmaciones y la copia con la que se compara.
+PINNED = ("docs/relayer-api.md",)
+MODEL, CLAIMS = "docs/threat-model.md", "docs/relayer-threat-model.claims.json"
+
 # Rutas que un comando o un texto puede nombrar aunque no estén en el repo. Un enlace, no: llevaría
 # a quien lee a una página que no existe.
 ABSENT = (
@@ -113,6 +130,14 @@ TARGETS = (
 SCHEME = re.compile(r"[a-z][a-z0-9+.-]*:|//", re.I)
 EXTERNAL_LINK = re.compile(r"\[((?:[^\[\]]|\[[^\[\]]*\])*)\]\(\s*<?(?:[a-z][a-z0-9+.-]*:|//)", re.I)
 
+# Tests
+LINK_END = re.compile(r"\]\(\s*<?([^()\s<>]+)")
+TEST_FILE = re.compile(r"(?:^|/)tests?(?:/.*\.(?:rs|kt)|\.rs)$")
+CONTRACT_TEST = re.compile(r"(?:ct|adv|limit|test)_[\w*…]+")
+TEST = re.compile(r"^((?:[ \t]*(?:#\[|@|//)[^\n]*\n)+)[ \t]*(?:fn (\w+)|fun (?:(\w+)|`([^`\n]+)`))\(", re.M)
+CLAIM = re.compile(r"\| (TM-[\w-]+) \| (.+) \| (.+) \|")
+CLAIM_TEST = re.compile(r"\[`([^`]+)`\]\(([^()\s]+)\)")
+
 # Bash, lo justo para leer los comandos de un documento
 SUBSTITUTION = re.compile(r"\$\(((?:[^()]|\([^()]*\))*)\)")
 PART = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"|\$\((?:[^()]|\([^()]*\))*\)|\\[^\n]|[^\s'\"\\;|&()<>]", re.S)
@@ -137,7 +162,7 @@ class Tree:
             self.folders.update(prefix + name for name in folders)
             self.files.update(prefix + name for name in files)
         self.top = {path for path in self.folders if path and "/" not in path}
-        self._anchors = {}
+        self._anchors, self._tests = {}, {}
 
     def exists(self, path):
         if "*" in path or ANY in path:
@@ -153,6 +178,11 @@ class Tree:
         if path not in self._anchors:
             self._anchors[path] = anchors_of(self.read(path))
         return self._anchors[path]
+
+    def tests(self, path):
+        if path not in self._tests:
+            self._tests[path] = tests_of(self.read(path))
+        return self._tests[path]
 
 
 def covered(path, entries):
@@ -201,12 +231,17 @@ def anchors_of(markdown):
     return found
 
 
-def link_problem(tree, document, target):
-    """Qué falla en un enlace interno de `document`, o None."""
-    file, _, anchor = target.partition("#")
+def linked_path(document, target):
+    """La ruta, desde la raíz del repo, a la que lleva un enlace interno de `document`."""
+    file = target.partition("#")[0]
     base = "" if file.startswith("/") else posixpath.dirname(document)
     path = posixpath.normpath(posixpath.join(base, file.lstrip("/"))) if file else document
-    path = "" if path == "." else path
+    return "" if path == "." else path
+
+
+def link_problem(tree, document, target):
+    """Qué falla en un enlace interno de `document`, o None."""
+    path, anchor = linked_path(document, target), target.partition("#")[2]
     if path not in tree.files and path not in tree.folders:
         return f"el enlace a `{target}` no lleva a nada del repo"
     if not anchor:
@@ -218,6 +253,57 @@ def link_problem(tree, document, target):
     if path not in tree.files or anchor not in tree.anchors(path):
         return f"`{path}` no tiene ningún título con el ancla `#{anchor}`"
     return None
+
+
+# --- Tests -------------------------------------------------------------------------------------
+
+
+def tests_of(source):
+    """{nombre: si corre} de los tests de un archivo de Rust o de Kotlin."""
+    class_off = re.search(r"^@Ignore\b", source, re.M)
+    tests = {}
+    for marks, *names in TEST.findall(source):
+        if re.search(r"^[ \t]*(?:#\[test\]|@Test\b)", marks, re.M):
+            tests["".join(names)] = not class_off and not re.search(r"^[ \t]*(?:#\[ignore|@Ignore)\b", marks, re.M)
+    return tests
+
+
+def cited_test(document, prose, span):
+    """(nombre, archivo) del test que cita un código en línea, o None. Sin enlace, el archivo es ""."""
+    name = " ".join(span.group(2).split())
+    link = LINK_END.match(prose, span.end()) if span.start() and prose[span.start() - 1] == "[" else None
+    path = linked_path(document, urllib.parse.unquote(link.group(1))) if link else ""
+    if TEST_FILE.search(path) and not name.endswith((".rs", ".kt")):
+        return name, path
+    return (name, "") if CONTRACT_TEST.fullmatch(name) else None
+
+
+def test_problem(tree, name, path):
+    """Qué falla al citar el test `name` del archivo `path` o, sin él, de los contratos. O None."""
+    if path and path not in tree.files:
+        return None                          # ya falla el enlace
+    files = [path] if path else [file for file in tree.files if re.fullmatch(r"contracts/.*\.rs", file)]
+    shape = re.compile(".*".join(re.escape(part) for part in re.split("[*…]", name)))
+    cited = [runs for file in files for test, runs in tree.tests(file).items() if shape.fullmatch(test)]
+    if not cited:
+        return f"ningún test de `{path or 'contracts/'}` se llama `{name}`"
+    if path and not all(cited):
+        return f"el test `{name}` de `{path}` está desactivado"
+    return None
+
+
+def claim_problems(tree):
+    """(línea, mensaje) de cada afirmación del relayer que MODEL no dice igual que la copia fijada."""
+    copy = json.loads(tree.read(CLAIMS))
+    source = "{repository}/blob/{commit}/".format(**copy["source"])
+    pending = {claim["id"]: (claim["claim"], [(test, source + test) for test in claim["tests"]])
+               for claim in copy["claims"]}
+    for number, line in enumerate(tree.read(MODEL).splitlines(), 1):
+        row = CLAIM.fullmatch(line)
+        if row and pending.pop(row.group(1), None) != (row.group(2), CLAIM_TEST.findall(row.group(3))):
+            yield number, f"la fila de `{row.group(1)}` no dice lo mismo que `{CLAIMS}`"
+    for name in pending:
+        yield 1, f"falta la fila de `{name}`, que está en `{CLAIMS}`"
 
 
 # --- Comandos ----------------------------------------------------------------------------------
@@ -515,10 +601,18 @@ class Result:
     def __init__(self):
         self.problems = []
         self.documents = self.links = self.anchors = self.paths = self.commands = self.relayer = 0
+        self.tests = self.claims = 0
 
     @property
     def ok(self):
         return not self.problems
+
+    @property
+    def counts(self):
+        return (f"{self.documents} documentos, {self.links} enlaces internos ({self.anchors} con ancla), "
+                f"{self.paths} rutas citadas, {self.commands} comandos, {self.tests} tests citados y "
+                f"{self.claims} afirmaciones del relayer. Sin comprobar, por ser de su repositorio: "
+                f"{self.relayer} bloque{'' if self.relayer == 1 else 's'}.")
 
 
 def check(root, historical=HISTORICAL):
@@ -532,6 +626,8 @@ def check(root, historical=HISTORICAL):
             check_document(tree, path, result)
     if not result.documents:
         raise RuntimeError(f"no hay documentos en {root}: ¿es la raíz del repo?")
+    result.claims = len(json.loads(tree.read(CLAIMS))["claims"])
+    result.problems += [Problem(MODEL, line, message) for line, message in claim_problems(tree)]
     return result
 
 
@@ -549,18 +645,25 @@ def check_document(tree, document, result):
                 result.anchors += "#" in target
                 found.append((masked.count("\n", 0, link.start()) + 1, link_problem(tree, document, target)))
 
+    if document in PINNED:                   # sus rutas, sus tests y sus comandos son de otro repositorio
+        result.relayer += sum((block.info or "?").split()[0] in CONSOLE for block in blocks)
+        prose, blocks = "", []
+
     external = [link.span(1) for link in EXTERNAL_LINK.finditer(masked)]
     for span in CODE_SPAN.finditer(prose):
         if any(start <= span.start() < end for start, end in external):
             continue                         # el texto de un enlace a otro repositorio
+        line, cited = prose.count("\n", 0, span.start()) + 1, cited_test(document, prose, span)
+        if cited:
+            result.tests += 1
+            found.append((line, test_problem(tree, *cited)))
         for word in PLACEHOLDER.sub(ANY, span.group(2)).split():
             word = word.strip(",;()\"'")
             if "/" in word and word.split("/")[0] in tree.top and not re.search(r"[$…{}]", word):
                 result.paths += 1
                 path = posixpath.normpath(word)
                 if not tree.exists(path) and not covered(path, ABSENT):
-                    found.append((prose.count("\n", 0, span.start()) + 1,
-                                  f"la ruta `{word.replace(ANY, '<…>')}` no está en el repo"))
+                    found.append((line, f"la ruta `{word.replace(ANY, '<…>')}` no está en el repo"))
 
     folder, created = "", set()
     for block in blocks:
@@ -598,14 +701,11 @@ def report(result, summary=""):
         for problem in result.problems[:MAX_ANNOTATIONS]:
             message = problem.message.replace("%", "%25")
             print(f"::error file={problem.path},line={problem.line}::{message}")
-    counts = (f"{result.documents} documentos, {result.links} enlaces internos ({result.anchors} con ancla), "
-              f"{result.paths} rutas citadas y {result.commands} comandos. Sin comprobar, por ser del relayer: "
-              f"{result.relayer} bloque{'' if result.relayer == 1 else 's'}.")
     verdict = "OK" if result.ok else f"FALLO, {len(result.problems)} por corregir"
-    print(f"Documentación: {verdict}. {counts}")
+    print(f"Documentación: {verdict}. {result.counts}")
     if summary:
         with open(summary, "a", encoding="utf-8") as file:
-            file.write(f"### Documentación: {verdict}\n\n{counts}\n")
+            file.write(f"### Documentación: {verdict}\n\n{result.counts}\n")
             file.writelines(f"\n- `{p.path}:{p.line}`: {p.message}" for p in result.problems)
             file.write("\n")
 
@@ -617,7 +717,19 @@ SAMPLE = {
                      "```bash\n# esto no es un título\ncd tools\n```\n",
     "docs/old/plan.md": "[roto](nada.md)\n",
     "docs/consent/text-v1.json": "{}\n",
+    "docs/relayer-api.md": "[a](#api) `docs/nada.md` `ct_nada`\n\n# API\n\n```\nsin lenguaje\n```\n\n```bash\nnpm run nada\n```\n",
+    MODEL: "| TM-A-01 | Uno `x` | [`test/a.ts`](https://r/blob/abc/test/a.ts), [`test/b.ts`](https://r/blob/abc/test/b.ts) |\n"
+           "| TM-A-02 | Dos | [`test/a.ts`](https://r/blob/abc/test/a.ts) |\n",
+    CLAIMS: "{\"source\": {\"repository\": \"https://r\", \"commit\": \"abc\"}, \"claims\": [\n"
+            "{\"id\": \"TM-A-01\", \"claim\": \"Uno `x`\", \"tests\": [\"test/a.ts\", \"test/b.ts\"]},\n"
+            "{\"id\": \"TM-A-02\", \"claim\": \"Dos\", \"tests\": [\"test/a.ts\"]}]}\n",
     "contracts/pool/src/lib.rs": "\n",
+    "contracts/pool/src/test.rs": "#[test]\nfn ct_a_01_uno() {}\n\n#[test]\n#[should_panic(expected = \"x\")] // nota\n"
+                                  "fn ct_a_02_dos() {}\n\n#[test]\n#[ignore = \"tarda\"]\nfn adv_apagado() {}\n\n"
+                                  "#[allow(unused)]\nfn test_ayuda() {}\n",
+    "android/app/src/test/UnoTest.kt": "class UnoTest {\n    @Test\n    fun `suma, resta y (a veces) falla`() {}\n\n"
+                                       "    @Test\n    fun uno() = x()\n\n    @Ignore\n    @Test\n    fun apagado() {}\n}\n",
+    "android/app/src/test/DosTest.kt": "@Ignore(\"sin red\")\nclass DosTest {\n    @Test\n    fun dos() {}\n}\n",
     "android/app/src/build/Version.kt": "\n",
     "android/app/build/Version.class": "\n",
     "scripts/build.sh": "case \"$1\" in --print-image) echo imagen ;; esac\n",
@@ -670,6 +782,21 @@ CASES = (
     ("ruta con un hueco que no casa con nada", "`docs/consent/otro-v<n>.json`\n", ["otro-v<…>.json"]),
     ("ruta del relayer, enlazada", "[`docs/api.md`](https://github.com/x/y/blob/main/docs/api.md)\n", []),
     ("ruta del relayer, sin enlazar", "`docs/api.md`\n", ["`docs/api.md` no está"]),
+    # Tests
+    ("tests que valen", "[`ct_a_01_uno`](../contracts/pool/src/test.rs) [`ct_a_*`](<../contracts/pool/src/test.rs>)\n"
+                        "[`suma, resta y (a veces)\nfalla`](../android/app/src/test/UnoTest.kt) `ct_a_02_dos`, `ct_a_…_dos`\n", []),
+    ("test que no está en el archivo enlazado", "[`ct_a_01`](../contracts/pool/src/test.rs)\n"
+                                                "[`ct_a_01_uno`](../android/app/src/test/UnoTest.kt)\n",
+     ["`contracts/pool/src/test.rs` se llama `ct_a_01`", "UnoTest.kt` se llama `ct_a_01_uno`"]),
+    ("grupo de tests que no casa con ninguno", "[`ct_b_*`](../contracts/pool/src/test.rs) `ct_b_*`\n", ["`ct_b_*`"] * 2),
+    ("función que no es un test", "[`test_ayuda`](../contracts/pool/src/test.rs) `test_ayuda`\n", ["`test_ayuda`"] * 2),
+    ("test desactivado", "[`adv_apagado`](../contracts/pool/src/test.rs) [`apagado`](../android/app/src/test/UnoTest.kt)\n"
+                         "[`dos`](../android/app/src/test/DosTest.kt) [`*_a*`](../contracts/pool/src/test.rs)\n", ["desactivado"] * 4),
+    ("test desactivado, sin enlace: se corre a mano", "`adv_apagado`\n", []),
+    ("test de los contratos que no está, sin enlace", "`limit_nada` y `limits_nada`\n", ["`contracts/` se llama `limit_nada`"]),
+    ("archivo de tests, enlazado por otro nombre", "[`UnoTest.kt`](../android/app/src/test/UnoTest.kt) "
+                                                   "[los de `Uno`](../android/app/src/test/UnoTest.kt)\n", []),
+    ("test de un archivo que no está", "[`uno`](../android/app/src/test/Nada.kt)\n", ["no lleva a nada"]),
     # Bloques
     ("bloque sin lenguaje", "```\nls\n```\n", ["no dice su lenguaje"]),
     ("bloque de PowerShell", "```powershell\nGet-Item x\n```\n", ["`powershell`"]),
@@ -732,7 +859,7 @@ CASES = (
 def self_test():
     failures, total = [], 0
 
-    def expect(name, files, wanted, historical=("docs/old/",)):
+    def expect(name, files, wanted, historical=("docs/old/",), counts=""):
         nonlocal total
         total += 1
         with tempfile.TemporaryDirectory() as root:
@@ -742,11 +869,14 @@ def self_test():
                 with open(full, "w", encoding="utf-8", newline="\r\n" if "CRLF" in name else "\n") as file:
                     file.write(text)
             try:
-                got = [problem.message for problem in check(root, historical).problems]
+                result = check(root, historical)
+                got = [problem.message for problem in result.problems]
             except RuntimeError as error:
                 got = [str(error)]
         if len(got) != len(wanted) or any(part not in message for part, message in zip(wanted, got)):
             failures.append(f"{name}: esperaba {wanted} y salió {got}")
+        elif counts and result.counts != counts:
+            failures.append(f"{name}: esperaba {counts!r} y salió {result.counts!r}")
 
     for name, document, wanted in CASES:
         expect(name, {**SAMPLE, "docs/doc.md": document}, wanted)
@@ -757,6 +887,16 @@ def self_test():
     expect("los README de tools/ también cuentan", {**SAMPLE, "tools/foo/README.md": "[a](nada.md)\n"}, ["nada.md"])
     expect("un histórico fuera de la lista", SAMPLE, ["nada.md"], historical=())
     expect("un histórico que ya no está", SAMPLE, ["`docs/otro.md`, que ya no está"], historical=("docs/old/", "docs/otro.md"))
+    expect("la copia del relayer: solo sus enlaces", {**SAMPLE, PINNED[0]: "[a](nada.md) `docs/nada.md`\n"}, ["nada.md` no lleva"])
+    for name, old, new in (("otro texto", "| Dos |", "| Dos. |"), ("otro test", "b.ts`]", "c.ts`]"),
+                           ("otro commit", "abc/test/b", "abd/test/b"), ("otro identificador", "TM-A-02", "TM-A-03")):
+        expect(f"afirmación del relayer con {name}", {**SAMPLE, MODEL: SAMPLE[MODEL].replace(old, new)},
+               ["la fila de"] + ["falta la fila de `TM-A-02`"] * (old == "TM-A-02"))
+    expect("afirmación del relayer repetida", {**SAMPLE, MODEL: SAMPLE[MODEL] * 2}, ["la fila de"] * 2)
+    expect("lo que se cuenta", {**SAMPLE, "docs/doc.md": "[a](guide.md#guía) `scripts/look.py` `ct_a_01_uno`\n"
+                                                         "[`uno`](../android/app/src/test/UnoTest.kt)\n"}, [],
+           counts="5 documentos, 3 enlaces internos (2 con ancla), 1 rutas citadas, 4 comandos, 2 tests citados y "
+                  "2 afirmaciones del relayer. Sin comprobar, por ser de su repositorio: 1 bloque.")
     expect("una carpeta que no es el repo", {"otro.txt": "\n"}, ["¿es la raíz del repo?"], historical=())
 
     for failure in failures:
@@ -769,7 +909,7 @@ def main():
     for stream in (sys.stdout, sys.stderr):  # en Windows, una tubería no va en UTF-8 si no se pide
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="backslashreplace")
-    ap = argparse.ArgumentParser(description="Comprueba los enlaces y los comandos de la documentación vigente.")
+    ap = argparse.ArgumentParser(description="Comprueba los enlaces, los comandos y los tests que cita la documentación.")
     ap.add_argument("--root", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))), help="raíz del repo")
     ap.add_argument("--summary", default="", help="archivo al que añadir el resultado en Markdown")
     ap.add_argument("--self-test", action="store_true", help="comprueba que detecta cada tipo de fallo")
