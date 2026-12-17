@@ -86,8 +86,7 @@ private const val TAG = "RAIZ"
 
 /**
  * La wallet de verdad: [WalletManager] y [PasskeyWalletManager]. Una wallet passkey nunca pasa por
- * [WalletManager.currentKeyPair], que en un build de depuración cae a la clave de demostración:
- * firma solo por el kit.
+ * [WalletManager.currentKeyPair], que es la clave de la frase semilla: firma solo por el kit.
  *
  * El constructor principal recibe cada pieza por separado para que el test compruebe, sin el almacén
  * cifrado de Android, que la rama passkey no pide la clave de la frase semilla.

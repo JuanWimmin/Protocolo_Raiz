@@ -122,12 +122,22 @@ class DeploymentsV2Test {
      *   comprueba `SorobanContractInvokerTest`.)
      *
      * Así, el día que llegue el archivo, este mismo test lo valida sin tocarlo.
+     *
+     * Y tiene que ser el despliegue publicado: cuando el `deployments.json` de la raíz es el de v2,
+     * el de la app es su copia exacta. Un despliegue nuevo que se olvide de la app no pasa.
      */
     @Test
     fun theTreeFileLoadsOrTheAppSaysThereIsNoV2Deployment() = runTest {
         val assets = listOf(File("src/main/assets"), File("app/src/main/assets")).firstOrNull { it.isDirectory }
             ?: throw AssertionError("no encuentro la carpeta src/main/assets del árbol")
         val file = File(assets, DeploymentsV2Loader.ASSET_FILE)
+        val published = listOf(File("../../deployments.json"), File("../deployments.json")).firstOrNull { it.isFile }
+            ?: throw AssertionError("no encuentro el deployments.json de la raíz del repositorio")
+        val publishedText = published.readText()
+        if (DeploymentsV2Parser.SCHEMA in publishedText) {
+            assertTrue("falta assets/${DeploymentsV2Loader.ASSET_FILE}, la copia del deployments.json publicado", file.isFile)
+            assertEquals(publishedText.replace("\r\n", "\n"), file.readText().replace("\r\n", "\n"))
+        }
         val loader = DeploymentsV2Loader { file.inputStream() }
         val loaded = loader.load()
         if (file.isFile) {

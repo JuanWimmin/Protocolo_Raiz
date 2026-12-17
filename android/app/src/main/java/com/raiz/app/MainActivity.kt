@@ -90,7 +90,7 @@ import javax.inject.Inject
  *   - Inicializar el estado de bloqueo biométrico (AppLock).
  *   - Resolver el rol preferido persistido en WalletManager para arrancar
  *     con la nav correcta en reaperturas.
- *   - Pasar lambdas de WalletManager a RaizApp (setPreferredRole, isDemoMode)
+ *   - Pasar lambdas de WalletManager a RaizApp (setPreferredRole, logout…)
  *     sin exponer el objeto completo al composable.
  */
 @AndroidEntryPoint
@@ -128,7 +128,6 @@ class MainActivity : FragmentActivity() {
                             } else {
                                 UserRole.TOURIST
                             },
-                            isDemoMode = walletManager.isDemoMode,
                             onSetPreferredRole = { role -> walletManager.setPreferredRole(role) },
                             // Address del wallet activo para resolver el rol on-chain tras login.
                             getAccountId = { walletManager.currentAccountId() },
@@ -196,18 +195,16 @@ class MainActivity : FragmentActivity() {
  * Composable raíz de la app.
  *
  * Mantiene el [currentRole] como MutableState para que todos los screens del
- * NavHost compartan la misma referencia — cambios (demo switch, registro como
- * comerciante) se propagan automáticamente a toda la nav inferior.
+ * NavHost compartan la misma referencia — cambios (registro como comerciante)
+ * se propagan automáticamente a toda la nav inferior.
  *
  * @param initialRole Rol persistido leído en MainActivity al arrancar.
- * @param isDemoMode  Modo demo (no hay wallet real; el juez explora 3 roles).
  * @param onSetPreferredRole Lambda que persiste el rol elegido en WalletManager.
  */
 @Composable
 private fun RaizApp(
     initiallyHasWallet: Boolean,
     initialRole: UserRole = UserRole.TOURIST,
-    isDemoMode: Boolean = false,
     onSetPreferredRole: (UserRole) -> Unit = {},
     /** Address del wallet activo (para resolver el rol on-chain tras login). */
     getAccountId: () -> String? = { null },
@@ -219,15 +216,14 @@ private fun RaizApp(
     val nav = rememberNavController()
     val scope = rememberCoroutineScope()
 
-    /** Si hay wallet guardada o demo activo, la app arranca en la home. */
+    /** Si hay wallet guardada, la app arranca en la home. */
     var hasWallet by remember { mutableStateOf(initiallyHasWallet) }
 
     /**
      * Rol "activo" que controla qué tabs muestra el bottom nav en TODAS las
-     * pantallas. Se actualiza en 3 casos:
+     * pantallas. Se actualiza en 2 casos:
      *   1. Login → resolución on-chain (navigateAfterLogin).
      *   2. Registro exitoso en BecomeMerchantScreen (onboarding).
-     *   3. DemoRoleSwitch en Perfil (solo isDemoMode, sin persistir).
      */
     var currentRole by remember { mutableStateOf(initialRole) }
 
@@ -298,17 +294,8 @@ private fun RaizApp(
 
         composable(Routes.WELCOME) {
             WelcomeScreen(
-                demoEnabled = BuildConfig.DEMO_TOURIST_SECRET.isNotBlank(),
                 onSignIn = { nav.navigate(Routes.LOGIN) },
                 onCreateAccount = { nav.navigate(Routes.REGISTER) },
-                onUseDemo = {
-                    // Modo demo: turista sin guardar wallet ni pasar por ChooseRole.
-                    currentRole = UserRole.TOURIST
-                    hasWallet = true
-                    nav.navigate(Routes.WALLET) {
-                        popUpTo(Routes.WELCOME) { inclusive = true }
-                    }
-                },
                 onSeeDashboard = { nav.navigate(Routes.DASHBOARD) },
             )
         }
@@ -494,11 +481,6 @@ private fun RaizApp(
                     }
                 },
                 currentRole = currentRole,
-                onDemoRoleChange = { role ->
-                    // En modo demo: cambia la nav global SIN persistir.
-                    // El juez puede mostrar los 3 flows en tiempo real.
-                    currentRole = role
-                },
             )
         }
 

@@ -7,7 +7,6 @@
     <string name="welcome_start_intro">USDC payments that build your territory, on-chain and transparent.</string>
     <string name="welcome_start_create_account">Create account</string>
     <string name="welcome_start_sign_in">Sign in</string>
-    <string name="welcome_start_demo">Try demo mode</string>
     <string name="welcome_start_transparency">View territory transparency →</string>
     <string name="welcome_start_seed_note">Your seed phrase never leaves the device.\nEncrypted with the Android Keystore.</string>
 

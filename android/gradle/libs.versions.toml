@@ -27,6 +27,10 @@ mapbox = "11.9.0"
 mapboxCompose = "11.9.0"
 # Custom Tabs para abrir la URL interactiva SEP-24 (D3, ver ui/deposit/CustomTabs.kt).
 androidxBrowser = "1.8.0"
+# SBOM CycloneDX del APK (D-36). Plugin de build: no entra en el APK. 3.6.1 (13-nov-2026) es la última
+# publicada en el Gradle Plugin Portal; la línea 3.x pide Gradle 8.4 o posterior (aquí 8.10.2) y admite la
+# caché de configuración, que este build tiene activada.
+cyclonedx = "3.6.1"
 
 [libraries]
 # Core / Compose
@@ -117,9 +121,9 @@ androidx-credentials = { module = "androidx.credentials:credentials", version.re
 androidx-credentials-play-services-auth = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "credentialsManager" }
 
 # Mapbox Maps SDK + extensión Compose.
-# Descarga del Maven privado de Mapbox; requiere MAPBOX_DOWNLOADS_TOKEN (sk.*)
-# en ~/.gradle/gradle.properties global (NO en el repo). El runtime usa el
-# token público pk.* desde local.properties → BuildConfig.MAPBOX_TOKEN.
+# Del Maven de Mapbox, que hoy no pide credenciales (ver settings.gradle.kts). El
+# runtime usa el token público pk.* desde local.properties o la variable
+# RAIZ_MAPBOX_TOKEN → BuildConfig.MAPBOX_TOKEN.
 mapbox-maps-android = { module = "com.mapbox.maps:android", version.ref = "mapbox" }
 mapbox-maps-compose = { module = "com.mapbox.extension:maps-compose", version.ref = "mapboxCompose" }
 
@@ -133,3 +137,4 @@ kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "ko
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
+cyclonedx = { id = "org.cyclonedx.bom", version.ref = "cyclonedx" }

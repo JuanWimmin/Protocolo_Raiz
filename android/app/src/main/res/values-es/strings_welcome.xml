@@ -4,7 +4,6 @@
     <string name="welcome_start_intro">Pagos turísticos en USDC que construyen tu barrio, on-chain y transparentes.</string>
     <string name="welcome_start_create_account">Crear cuenta</string>
     <string name="welcome_start_sign_in">Iniciar sesión</string>
-    <string name="welcome_start_demo">Probar modo demo</string>
     <string name="welcome_start_transparency">Ver transparencia del barrio →</string>
     <string name="welcome_start_seed_note">Tu seed phrase nunca sale del dispositivo.\nCifrada con el Android Keystore.</string>
 

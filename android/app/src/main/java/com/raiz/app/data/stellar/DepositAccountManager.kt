@@ -48,9 +48,8 @@ class DepositRoute(
  * - La frase de la cuenta de depósito se guarda cifrada en [SecureWalletStore] (archivo
  *   `raiz_deposit`), NUNCA se loguea ni sale del teléfono, sobrevive al cierre de sesión y
  *   no existe código que la borre o la sobrescriba.
- * - La rama passkey JAMÁS usa `WalletManager.currentKeyPair()`: sin semilla guardada esa
- *   función cae al `demoKeyPair()` (builds debug con `raiz.tourist.secret`), y el depósito se
- *   firmaría con la cuenta demo.
+ * - La rama passkey JAMÁS usa `WalletManager.currentKeyPair()`: es la clave de la frase semilla
+ *   de la wallet G…, otra cuenta. El depósito passkey firma con la clave de esta cuenta puente.
  * - El destino del envío final sale solo del `C…` guardado en el dispositivo
  *   (`SecureWalletStore.storedPasskeyContractId`).
  */

@@ -546,13 +546,12 @@ montos como `Long` stroops; `BytesN<32>` como `ByteArray` de 32 (helper
 - **Pendiente:** **SEP-38** (quotes), retiro (off-ramp), **SEP-12** (KYC),
   **SEP-45** (auth de smart accounts) y anchors de producción. El faucet demo
   (20 USDC de Blend) sigue disponible vía `raiz-relayer` como camino secundario.
-- **Claves demo:** solo `DEMO_TOURIST_SECRET` y `DEMO_RESIDENT_SECRET` (wallets
-  de prueba, sin autoridad) se inyectan vía `BuildConfig` desde
-  `local.properties` (no se versionan) y **solo en el build debug**: el
-  `buildType` `release` las fuerza a `""`, así que el APK release no lleva
-  ninguna clave privada `S…` ni modo demo. `DEMO_ADMIN_SECRET` ya no existe: la
-  clave del admin vive solo en el servidor del relayer; el APK no la lleva desde
-  0.2.0 (rotación de la clave: ver `docs/evidencia_sow/d1/`).
+- **Claves demo:** desde la 0.5.0 la app no tiene modo demo ni lleva claves
+  privadas `S…`, en ningún build. Hasta la 0.4.0, `DEMO_TOURIST_SECRET` y
+  `DEMO_RESIDENT_SECRET` (wallets de prueba, sin autoridad) iban solo en el
+  build debug. La clave del admin de v1 vive solo en el servidor del relayer; el
+  APK no la lleva desde 0.2.0 (rotación de la clave: ver
+  `docs/evidencia_sow/d1/`).
 
 ---
 

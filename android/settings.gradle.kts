@@ -17,10 +17,9 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        // Repo Maven privado de Mapbox — token va en gradle.properties (no en repo).
-        // Si no tienes MAPBOX_DOWNLOADS_TOKEN, comenta este bloque. Mapbox solo se
-        // usa en BarrioMapScreen; sin él la app igual compila si esa pantalla
-        // está stubbed.
+        // Repo Maven de Mapbox. Hoy sirve el SDK sin credenciales: así compilan el CI y el
+        // release. MAPBOX_DOWNLOADS_TOKEN (en ~/.gradle/gradle.properties, nunca en el repo) es
+        // opcional.
         maven {
             url = uri("https://api.mapbox.com/downloads/v2/releases/maven")
             authentication {

@@ -256,7 +256,7 @@ resolve(address):
 - **Biometría al confirmar pago** — la autorización del usuario se exige antes de firmar.
 - **Soulbound NO transferible** — Governance jamás implementa `transfer()`; el voto no se puede comprar ni ceder (es la tesis del proyecto).
 - **Montos siempre en stroops** (`i128`/`Long`) — sin floats, sin pérdida de precisión.
-- **Secrets fuera del repo** — las 2 claves de las wallets demo (turista y residente, **solo en el build debug**), el token de Mapbox y la config de passkey viven en `local.properties` (no versionado), inyectados como `BuildConfig`. **La autoridad admin del protocolo no está en la app**: vive en el servicio [`raiz-relayer`](https://github.com/JuanWimmin/raiz-relayer) (D1 del SOW). Desde **0.4.0** el APK release no lleva **ninguna credencial**: ni claves privadas `S…` ni API key del relayer.
+- **Secrets fuera del repo** — el token de Mapbox y la config de passkey viven en `local.properties` (no versionado; en el workflow de release, en el entorno `release` de GitHub), inyectados como `BuildConfig`. **La autoridad admin del protocolo no está en la app**: vive en el servicio [`raiz-relayer`](https://github.com/JuanWimmin/raiz-relayer) (D1 del SOW). Desde **0.4.0** el APK release no lleva **ninguna credencial**: ni claves privadas `S…` ni API key del relayer. Desde **0.5.0** la app tampoco tiene modo demo ni sus claves, ni siquiera en debug.
 - **Seed cifrada** en el dispositivo con `EncryptedSharedPreferences` + clave del Android Keystore.
 - **Validación de inputs** en cada escritura on-chain (`require_auth`, montos > 0, `tip_bps ≤ 10_000`, comercio `verified`, residencia del barrio correcto, sin doble voto, stock/puntos suficientes).
 
@@ -353,25 +353,53 @@ Crea `android/local.properties` con tus claves (no se versiona). Solo **nombres*
 ```properties
 # Relayer admin (raiz-relayer, D1 del SOW): firma el alta de comercio, verificar residente,
 # el faucet de contingencia y el vault de yield. Solo se configura la URL, y es opcional
-# (default https://raiz-relayer.fly.dev). Desde 0.4.0 la app NO lleva API key: el relayer
+# (default https://raiz-relayer-v2.fly.dev). Desde 0.4.0 la app NO lleva API key: el relayer
 # es público y se protege con cupos del lado del servidor.
 raiz.relayer.url=
 
-# Claves demo (secrets S...) de las wallets turista y residente, SOLO para el build debug
-# (el buildType release las fuerza a "": el APK release no lleva ninguna S... y no tiene
-# modo demo). La autoridad admin del protocolo NO se configura aquí: vive en
-# https://github.com/JuanWimmin/raiz-relayer (variable de entorno del servidor).
-raiz.tourist.secret=
-raiz.resident.secret=
-
-# Mapbox public token (pk.*) para descargar tiles del mapa
+# Mapbox public token (pk.*) para descargar tiles del mapa.
+# Si existe la variable de entorno RAIZ_MAPBOX_TOKEN, manda ella (así lo recibe el workflow de release).
 mapbox.access.token=
 
 # Passkey / smart account (WebAuthn). rpId debe coincidir con el dominio de
 # assetlinks.json en producción. Vacío → el botón de passkey se oculta.
+# Si existe la variable de entorno RAIZ_PASSKEY_RP_ID, manda ella.
 passkey.rp.id=
 passkey.rp.name=RAIZ
 ```
+
+### 4) Release de la app
+
+El APK de release solo sale de `.github/workflows/android-release.yml` (D-31), al empujar un tag `vX.Y.Z-beta.N`, `vX.Y.Z-rc.N` o `vX.Y.Z` (N de 1 a 19; un `-alpha.N` no compila APK). Corre los tests, firma el APK con la llave del entorno `release`, comprueba su huella y que no lleve claves privadas, y crea un **Release en borrador** con el APK, su `.sha256`, el SBOM CycloneDX y la atestación de procedencia. Publicarlo es a mano.
+
+- **Versión**: `versionName` es el tag sin la `v` (variable `RAIZ_VERSION_TAG`); `versionCode` = mayor × 1 000 000 + menor × 10 000 + parche × 100 + etapa (beta N: 20 + N; rc N: 60 + N; final: 99), así que beta < rc < final. Sin la variable el build es `0.5.0-dev`, por debajo de la primera beta.
+- **Firma**: un release solo se firma con `RAIZ_KEYSTORE_FILE` (ruta del keystore), `RAIZ_KEYSTORE_PASSWORD`, `RAIZ_KEY_ALIAS` y `RAIZ_KEY_PASSWORD`; sin ellas, `assembleRelease` falla, y nunca usa la clave debug. El debug y los tests no las necesitan.
+
+**La llave** la crea una vez el dueño del proyecto, en su equipo y fuera del repo, y la respalda fuera del equipo (D-30): sin ella ninguna versión nueva se instala encima de la anterior.
+
+```bash
+keytool -genkeypair -keystore raiz-release.jks -storetype PKCS12 -alias raiz-release \
+  -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=RAIZ, O=Protocolo RAIZ"
+keytool -list -v -keystore raiz-release.jks -alias raiz-release   # la línea "SHA256:" es la huella
+base64 -w0 raiz-release.jks                                       # el valor de RAIZ_KEYSTORE_BASE64
+```
+
+En PKCS12 la llave lleva la contraseña del keystore: `RAIZ_KEY_PASSWORD` es la misma que `RAIZ_KEYSTORE_PASSWORD`.
+
+**El entorno `release`** (Settings → Environments), limitado a los tags: en *Deployment branches and tags*, *Selected branches and tags* con una regla de tag `v*`.
+
+| Tipo | Nombre | Valor |
+|---|---|---|
+| Secreto | `RAIZ_KEYSTORE_BASE64` | el keystore en base64 |
+| Secreto | `RAIZ_KEYSTORE_PASSWORD` y `RAIZ_KEY_PASSWORD` | su contraseña |
+| Secreto | `RAIZ_KEY_ALIAS` | `raiz-release` |
+| Variable | `RAIZ_SIGNING_SHA256` | la huella SHA-256 de `keytool -list -v`, con o sin dos puntos: si el APK sale con otra, el workflow falla |
+| Variable | `RAIZ_MAPBOX_TOKEN` | el token público `pk.…` de Mapbox |
+| Variable | `RAIZ_PASSKEY_RP_ID` | el dominio de las passkeys |
+
+**`assetlinks.json`**: antes del primer release, la huella nueva (con dos puntos, como la da keytool) se añade a `sha256_cert_fingerprints` junto a la anterior, en el `assetlinks.json` del dominio de `RAIZ_PASSKEY_RP_ID`. Las passkeys dependen del dominio, no de la firma: siguen valiendo si el dominio autoriza la huella nueva (D-30).
+
+**De 0.4.0 a 0.5.0** (D-30): la 0.4.0 se firmó con una clave debug y la 0.5.0 con la llave de release, así que Android no instala la 0.5.0 encima: hay que desinstalar la 0.4.0. Desinstalar borra lo que la app guarda en el teléfono, la wallet incluida: antes, apunta la frase semilla.
 
 ---
 

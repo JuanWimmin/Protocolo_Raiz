@@ -45,22 +45,17 @@ import com.raiz.app.ui.theme.RaizYellow
  *   1. "Crear cuenta"   → [CrearCuentaScreen]: elige método de protección (passkey vs. seed).
  *   2. "Iniciar sesión" → [IniciarSesionScreen]: passkey existente o importar seed.
  *
- * Accesos secundarios:
- *   - "Probar modo demo": acceso rápido como turista (solo si DEMO_TOURIST_SECRET configurado).
+ * Acceso secundario:
  *   - "Ver transparencia del barrio": Dashboard público accesible sin login.
  *
- * @param demoEnabled       true si BuildConfig.DEMO_TOURIST_SECRET no está vacío.
  * @param onSignIn          Usuario ya tiene cuenta → IniciarSesionScreen.
  * @param onCreateAccount   Usuario nuevo         → CrearCuentaScreen.
- * @param onUseDemo         Modo demo como turista (sin guardar wallet).
  * @param onSeeDashboard    Navega al Dashboard de transparencia pública.
  */
 @Composable
 fun WelcomeScreen(
-    demoEnabled: Boolean,
     onSignIn: () -> Unit,
     onCreateAccount: () -> Unit,
-    onUseDemo: () -> Unit,
     onSeeDashboard: () -> Unit = {},
 ) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
@@ -116,20 +111,6 @@ fun WelcomeScreen(
                 Text(
                     text = stringResource(R.string.welcome_start_sign_in),
                     style = MaterialTheme.typography.labelLarge,
-                )
-            }
-
-            // Modo demo — enlace secundario (solo si está habilitado en BuildConfig)
-            if (demoEnabled) {
-                Spacer(modifier = Modifier.height(20.dp))
-                Text(
-                    text = stringResource(R.string.welcome_start_demo),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = RaizYellow,
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .pointerInput(Unit) { detectTapGestures(onTap = { onUseDemo() }) }
-                        .padding(vertical = 4.dp),
                 )
             }
 
