@@ -8,7 +8,7 @@ Los textos entre comillas son los de la app en español. En un teléfono en otro
 
 ## Antes de empezar
 
-- **Un teléfono Android con bloqueo de pantalla.** La app pide la huella, el rostro o el PIN antes de cada pago.
+- **Un teléfono con Android 8.0 o posterior.**
 - **El APK del Release**, comprobado como dicen sus notas. Si en el teléfono hay una 0.4.0, hay que desinstalarla, y con ella se va su wallet ([notas de la 0.5.0](notas-0.5.0.md#cómo-se-instala)).
 - **Un código de invitación** de quien opera La Candelaria ([cómo se emite](onboarding-territorio.md)).
 - **Una cuenta de frase semilla, no de passkey.** La hoja de passkeys del sistema enseña el correo de la cuenta de Google, y la grabación se publica.

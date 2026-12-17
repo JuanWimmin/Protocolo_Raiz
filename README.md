@@ -3,11 +3,11 @@
 
 > ⚠️ **Solo testnet, sin auditoría, no apta para dinero real.**
 
-🌐 [raizapp.xyz](https://raizapp.xyz) · 📦 [APK 0.4.0](https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.4.0) · ✅ [Evidencia del SOW Instaward](docs/evidencia_sow/README.md) · 🎤 [Entrevistas a comercios y residentes (Drive)](https://drive.google.com/drive/folders/1vd_3RpL_2eZphFwEavG5rx7ZF3PYScdp?usp=sharing) · 📽️ [Video demo (oct-2026, app 0.4.0)](https://www.youtube.com/watch?v=9nmfjS9q7GQ)
+🌐 [raizapp.xyz](https://raizapp.xyz) · 📦 [Versiones y APK](https://github.com/JuanWimmin/Protocolo_Raiz/releases) · ✅ [Evidencia del SOW 2](EVIDENCE.md) ([in English](EVIDENCE.en.md)) · 📚 [Documentación](docs/README.md) ([in English](docs/README.en.md)) · 🎤 [Entrevistas a comercios y residentes (Drive)](https://drive.google.com/drive/folders/1vd_3RpL_2eZphFwEavG5rx7ZF3PYScdp?usp=sharing) · 📽️ [Video demo (oct-2026, app 0.4.0)](https://www.youtube.com/watch?v=9nmfjS9q7GQ)
 
-**RAÍZ** es una red de pagos turísticos sobre **Stellar** que redirige un **"Tip Barrio"** (2% por defecto) de cada pago a un **fondo comunitario gobernado por los residentes del barrio** mediante tokens *soulbound* (no transferibles). El turista paga al comercio en USDC, un porcentaje se desvía automáticamente al pool del barrio, y los residentes votan en qué se reinvierte — todo el estado **on-chain** y sin que nadie tenga la llave del fondo. El único servicio propio es el relayer [`raiz-relayer`](https://github.com/JuanWimmin/raiz-relayer), que firma las operaciones de admin para que el APK no lleve ninguna clave privada.
+**RAÍZ** es una red de pagos turísticos sobre **Stellar**. Quien visita paga al comercio en USDC y puede añadir un **aporte del 2 %**, que va a un **fondo del territorio**. Los residentes con credencial proponen en qué se gasta ese fondo y votan, y un contrato paga lo que aprueban. Los pagos, los votos y las ejecuciones quedan en la cadena, a la vista de cualquiera.
 
-App Android nativa + 5 contratos Soroban (Rust) desplegados y poblados en **Stellar Testnet**.
+Son una app Android nativa, cinco contratos Soroban en Rust y un servicio propio, [`raiz-relayer`](https://github.com/JuanWimmin/raiz-relayer), que firma las altas de comercios y las credenciales para que la app no lleve ninguna clave del proyecto.
 
 ---
 
@@ -19,344 +19,144 @@ El turismo **extrae** valor de los barrios con encanto. Las plataformas, las cad
 
 ### La solución: RAÍZ
 
-Tres ideas, una sola app:
-
 | Pilar | Qué hace | Por qué importa |
 |---|---|---|
-| **Tip Barrio automático** | El 2% (configurable) de cada pago va al pool del barrio, vía contrato. | Valor que se queda donde se genera, sin intermediarios ni confianza ciega. |
-| **Gobernanza de residentes (soulbound)** | 1 residente = 1 voto intransferible. Proponen y votan en qué se invierte el fondo. | El voto **no se puede comprar** ni ceder. Democracia de barrio verificable. |
-| **Ejecución trustless + transparencia** | Si una propuesta pasa quórum y mayoría, el Treasury la ejecuta **sin que nadie tenga la llave**. Todo se ve en un dashboard público. | Cada pago, voto y ejecución es auditable en la cadena. |
+| **Aporte voluntario** | Encima del precio, el 2 % va al fondo del territorio del comercio. Viene encendido y quien paga lo puede apagar. | El comercio cobra el precio entero y RAÍZ no cobra comisión. |
+| **Gobernanza de residentes** | Una credencial, un voto. No se transfiere ni se vende. | Decide quien vive ahí, no quien más tiene. |
+| **Ejecución sin permiso de nadie** | Si una propuesta pasa quórum y mayoría, cualquiera puede pedir que se ejecute, y el contrato la paga. | El fondo solo sale por una propuesta aprobada. Cada pago, voto y ejecución se puede comprobar en la cadena. |
 
-El turista gana **puntos canjeables** por artesanías locales; el comercio cobra al instante en dólar digital; el barrio acumula, **rinde** (yield en Blend v2) y decide.
+Quien aporta gana **puntos** que se canjean por premios del territorio, y la parte del fondo que no se usa puede **rendir** en Blend v2 mientras tanto.
 
 ---
 
-## 2. Arquitectura 🏗️
+## 2. Cómo funciona 🔄
 
-**Todo el estado vive on-chain** en 5 contratos Soroban; el yield del fondo va directo al pool USDC de **Blend v2** a través del contrato propio `yield_adapter`. La app Android es un cliente delgado que **lee por simulación** (Soroban RPC, sin firmar) y **escribe** con transacciones firmadas por el usuario. El único servicio propio es [`raiz-relayer`](https://github.com/JuanWimmin/raiz-relayer) (https://raiz-relayer.fly.dev/v1/health): firma en el servidor las cuatro operaciones de admin (`register_merchant`, `mint_resident`, faucet de USDC y depósito/rescate del vault), de modo que la app no lleva la clave del admin.
+**Pagar.** La app lee el código QR del comercio y pregunta al contrato cuánto es el aporte y cuánto el total: lo que se ve en pantalla es lo que se firma. El Pool pasa el precio entero al comercio y el aporte al fondo, en la misma transacción, y la app guarda el recibo en el teléfono. El evento público no lleva la dirección de quien pagó, aunque la transacción sí la muestra.
 
-```mermaid
-graph TD
-    subgraph APP["📱 App Android (Kotlin · Jetpack Compose · Hilt)"]
-        UI["Capa UI — 7 pantallas Compose + Depositar + onboarding"]
-        subgraph DATA["Capa data/ (servicios singleton)"]
-            WM["WalletManager<br/>(seed BIP-39 + passkey)"]
-            SC["SorobanClient<br/>(fachada de contratos)"]
-            HS["HorizonStream<br/>(balances / friendbot / trustlines / path payments)"]
-            RC["RelayerClient<br/>(operaciones de admin por HTTP)"]
-            AC["AnchorClient<br/>(SEP-1 / SEP-10 / SEP-24)"]
-            BC["BlendClient<br/>(yield: reservas / APY)"]
-            RR["RoleResolver<br/>(rol on-chain)"]
-        end
-        UI --> DATA
-    end
+**Tener credencial.** Quien opera el territorio entrega un código de invitación a cada residente. El residente lo escribe en la app, el relayer lo comprueba y el contrato emite la credencial.
 
-    APP -->|"escribe (tx firmada)"| RPC["Soroban RPC"]
-    APP -->|"lee (simula)"| HOR["Horizon"]
-    RC -->|"HTTPS"| REL["raiz-relayer (Fly.io)<br/>firma como admin"]
-    REL -->|"tx firmada"| RPC
-    AC -->|"SEP-10 + SEP-24"| ANCH["testanchor.stellar.org<br/>(anchor de prueba del SDF)"]
-    RPC --> LEDGER
-    HOR --> LEDGER
+**Proponer, votar y ejecutar.**
 
-    subgraph LEDGER["⛓️ Stellar Testnet (Soroban)"]
-        POOL["Pool"]
-        GOV["Governance"]
-        TRE["Treasury"]
-        REW["Rewards"]
-        USDC["USDC SAC (Blend)"]
-        ADAPTER["yield_adapter (BlendAdapter)"]
-        BLEND["Blend v2 pool USDC"]
-
-        POOL -->|"accrue_points"| REW
-        POOL -->|"deposit / withdraw"| ADAPTER
-        ADAPTER -->|"supply / withdraw"| BLEND
-        TRE -->|"tally · get_proposal · mark_executed"| GOV
-        TRE -->|"withdraw_to · redeem_from_vault"| POOL
-        POOL -->|"transfer"| USDC
-    end
+```text
+residente ── crea una propuesta (monto, destinatario, 3 a 14 días) ──▶ queda abierta
+residentes ── votan, una vez por credencial ──▶ a favor / en contra
+                 … vence el plazo …
+cualquiera ── pide la ejecución ──▶ ¿votó al menos el 30 % del censo y ganó el "a favor"?
+                 sí ──▶ el fondo paga al destinatario, en la misma transacción
+                 no ──▶ no se paga nada
 ```
 
-### Los 5 contratos
+El censo se fija al crear la propuesta: una credencial emitida después no vota en ella.
 
-| Contrato | Crate | Rol en una línea |
+**Registrar un comercio.** La app enseña el [consentimiento](docs/consent/README.md), en español y en inglés, y no sigue sin aceptarlo. La posición se redondea a una celda de unos 111 m antes de salir del teléfono.
+
+Con más detalle, quién firma cada cosa y dónde queda cada dato: [docs/architecture.md](docs/architecture.md).
+
+---
+
+## 3. Las piezas 🏗️
+
+| Pieza | Qué hace | Dónde |
 |---|---|---|
-| **Pool** | `contracts/pool` | El corazón. Recibe el pago, separa el monto del comercio, el Tip Barrio (al pool) y el fee (al admin); custodia el fondo; gestiona el índice de comercios para el mapa y deposita/rescata el fondo ocioso en Blend v2 vía el YieldAdapter (con colchón líquido del 20%). |
-| **Governance** | `contracts/governance` | Democracia del barrio. Mintea tokens de residencia *soulbound*, gestiona propuestas, votación, quórum (30%) y *tally* idempotente. **Nunca implementa `transfer()`.** |
-| **Treasury** | `contracts/treasury` | Ejecución trustless. Cualquiera puede llamar `execute_proposal`: el contrato verifica en Governance que la propuesta pasó, rescata el yield de Blend y ordena al Pool transferir al beneficiario. No custodia fondos: orquesta. |
-| **Rewards** | `contracts/rewards` | Puntos no transferibles + catálogo de premios (artesanías). Solo el Pool puede acumular puntos; el turista canjea (`redeem`) y el artesano confirma la entrega (`claim`). |
-| **YieldAdapter** | `contracts/yield_adapter` | BlendAdapter: puente contable por barrio hacia el pool USDC de Blend v2 (`deposit / withdraw / shares_of / total_shares / value_of / apy_hint / claim_blnd`; shares = bTokens). Hace **intercambiable** la fuente de yield. |
+| **App Android** | Pagar, cobrar, votar, canjear premios, ver el fondo. En español y en inglés | [`android/`](android) |
+| **Pool** | Cobra los pagos, guarda el fondo de cada territorio y el registro de comercios | [`contracts/pool`](contracts/pool) |
+| **Governance** | Credenciales, propuestas, votos y recuento. Sin `transfer()`: la credencial no se puede ceder | [`contracts/governance`](contracts/governance) |
+| **Treasury** | Comprueba que la propuesta pasó y la paga. No custodia nada | [`contracts/treasury`](contracts/treasury) |
+| **Rewards** | Puntos por aportar (1 por cada 0,01 USDC), premios y canjes | [`contracts/rewards`](contracts/rewards) |
+| **`yield_adapter`** | Pone a rendir en Blend v2 la parte ociosa del fondo. Cambiar de fuente es desplegar otro adaptador | [`contracts/yield_adapter`](contracts/yield_adapter) |
+| **`raiz-relayer`** | Firma las altas de comercios y las credenciales, reparte USDC de prueba y publica un índice de eventos | [su repositorio](https://github.com/JuanWimmin/raiz-relayer) |
+| **Herramientas** | Desplegar con evidencia, mantener vivos los contratos, medir el aporte, sembrar un territorio | [`tools/`](tools) |
 
-### Relaciones cross-contract
-
-- `Pool → Rewards.accrue_points` — cliente declarado a mano con `#[contractclient]` (Rewards valida `caller == pool` para que nadie infle puntos).
-- `Pool → YieldAdapter` (`deposit` / `withdraw`) — cliente `#[contractclient]`; el depósito usa `authorize_as_current_contract` para la sub-transferencia hacia Blend. El Pool **nunca** habla con Blend directamente.
-- `Treasury → Governance` (`tally`, `get_proposal`, `mark_executed`) y `Treasury → Pool` (`withdraw_to`, `get_vault_shares`, `redeem_from_vault`) — clientes `#[contractclient]` mantenidos en sync con las firmas reales.
-
-### Capa Android (`data/`)
-
-| Servicio | Responsabilidad |
+| Capa | Tecnología |
 |---|---|
-| `WalletManager` | Custodia de claves. Prioridad: wallet guardada > demo (`BuildConfig`) > placeholder. Deriva BIP-39 / SEP-05. |
-| `PasskeyWalletManager` | Smart accounts secp256r1 (WebAuthn) vía `OZSmartAccountKit` de Soneso. |
-| `SorobanClient` | Fachada de los contratos RAÍZ. Lecturas con `signer=null` (simulación), escrituras firmadas. Cachea un `ContractClient` por contrato. |
-| `HorizonStream` | Balances por asset (polling + `distinctUntilChanged`), trustlines, friendbot, cotización y envío de path payments (D3). |
-| `RelayerClient` (`data/relayer`) | Cliente HTTP del relayer admin (D1): alta de comercio, soulbound de residente, faucet de USDC y vault. La app no firma nada como admin. |
-| `AnchorClient` (`data/anchor`) | SEP-1 (`stellar.toml`), SEP-10 (JWT solo en memoria) y depósito SEP-24 contra el anchor de prueba (D3). |
-| `DepositAccountManager` + `DepositPlan` (`data/stellar`) | Quién firma un depósito y a dónde va el dinero: en wallets passkey, una *cuenta de depósito* generada y guardada cifrada en el teléfono recibe del anchor, convierte y reenvía al smart account. Decisiones puras y testeadas (tramos, guarda de precio, transacción en vuelo). |
-| `ExecutionHashStore` (`data/local`) | Hash real de cada ejecución del Treasury (D2): el capturado al firmar, el del evento `execution` y el archivo `assets/execution_hashes.json`. |
-| `BlendClient` | Lecturas puras del yield: `get_reserve` del pool de Blend + `apy_hint` del adapter. Alimenta la pantalla Yield ("Pool Blend v2 · USDC", APY estimado · variable), sin API key. |
-| `RoleResolver` | Deriva el rol on-chain (residente → comerciante → turista). |
-| `SecureWalletStore` · `ScvalParse` · `DeploymentsLoader` | Persistencia cifrada de la seed · parseo SCVal→Kotlin · carga de `deployments.json`. |
+| Contratos | Rust 1.97.1, `soroban-sdk` 30 |
+| App | Kotlin, Jetpack Compose, Material 3 y Hilt. Android 8 o posterior; las wallets passkey piden Android 9 |
+| Stellar en la app | `kmp-stellar-sdk` 1.6.0 (Soneso): RPC de Soroban, Horizon y smart accounts |
+| Wallet | Passkey (WebAuthn) o frase semilla de 12 palabras |
+| Depósito | SEP-10 y SEP-24 contra el anchor de prueba del SDF: [qué hace y qué no](docs/sep10-sep24-limits.md) |
+| Mapa | Mapbox Maps SDK 11 |
+| Relayer y herramientas | TypeScript sobre Node 24 |
+
+Los montos van siempre en enteros: 1 USDC son 10 000 000 stroops (`i128` en Rust, `Long` en Kotlin). Nunca en decimales.
 
 ---
 
-## 3. Flujos principales 🔄
+## 4. Versiones y direcciones 📜
 
-### (a) Pago con Tip Barrio — el flujo central
+Hay dos despliegues en testnet, y no se mezclan:
 
-`PayScreen` → `SorobanClient.payMerchant(...)` → `Pool.pay_merchant`:
-
-```
-tourist.require_auth()
-validar amount > 0  y  tip_bps ≤ 10_000
-cargar comercio (debe existir y estar verified)  → cargar su barrio
-
-  tip      = amount * tip_bps / 10_000        (200 bps = 2%)
-  fee      = amount * fee_bps  / 10_000        (50 bps  = 0.5%)
-  to_merch = amount - fee
-
-  USDC.transfer(turista → comercio, to_merch)     # 1
-  USDC.transfer(turista → pool,     tip)          # 2  (si tip > 0)
-  USDC.transfer(turista → admin,    fee)          # 3  (si fee > 0)
-
-  barrio.pool_balance += tip ; total_collected += tip ; tx_count++
-  si turista nuevo en el barrio → unique_tourists++
-
-  Rewards.accrue_points(pool_self, turista, tip)  # cross-contract: +puntos
-  emitir evento  payment(tourist, merchant, amount, tip)
-```
-
-> El comercio recibe `amount − fee`; el tip es **adicional** (sale aparte del turista hacia el pool). 1 punto = 0,01 USDC de tip.
-
-### (b) Gobernanza → ejecución trustless
-
-```
-(admin barrio) mint_resident ──────────▶ residentes con token soulbound (1 = 1 voto)
-       │
-(residente) create_proposal(amount, recipient, 3–14 días) ──▶ Proposal Active
-       │
-(residentes) vote(support) ─────────────▶ votes_for / votes_against   (sin doble voto)
-       │   ... pasa closes_at ...
-(cualquiera) tally ──▶ quórum (for+against)·100 ≥ 30·residentes  +  mayoría for>against
-       │                                                   └─▶ Passed | Rejected
-(cualquiera) Treasury.execute_proposal ──▶ ¿tally == Passed?
-       │            ├─ rescata yield de Blend (si hay shares)
-       │            ├─ Pool.withdraw_to(recipient, amount)
-       │            ├─ registra Execution (auditable)
-       │            └─ Governance.mark_executed
-       ▼
-   evento execution ──▶ Dashboard de transparencia
-```
-
-### (c) Yield: Blend directo tras el YieldAdapter
-
-El fondo ocioso del barrio **rinde** depositándose en el pool USDC de **Blend v2**, siempre a través del contrato propio `yield_adapter` (**BlendAdapter**) — el Pool nunca habla con Blend directamente. Un solo camino, on-chain de punta a punta:
-
-- `Pool.deposit_idle_to_vault(caller, barrio, amount)` → mueve USDC del fondo a Blend vía el adapter y registra las *shares* (bTokens) del barrio. Respeta un **colchón líquido** (`CushionBps`, 20% por defecto, ajustable por el admin con `set_cushion_bps`): si el depósito lo violara, falla con `InsufficientLiquidity`.
-- `Treasury.execute_proposal` → llama `Pool.redeem_from_vault` para realizar el yield **antes** de pagar al beneficiario.
-- En la app, la pantalla **Yield** (`BlendClient`) muestra "Pool Blend v2 · USDC" con APY **estimado · variable**, todo con lecturas puras (`get_reserve` del pool de Blend + `apy_hint` del adapter), sin API key.
-
-```
-Pool (fondo ocioso) ──deposit_idle_to_vault──▶ yield_adapter (BlendAdapter) ──supply──▶ Blend v2 pool USDC
-       ▲                                                                                      │ (yield)
-       └────────── redeem_from_vault ◀────────── withdraw ◀───────────────────────────────────┘
-```
-
-> La interfaz `YieldAdapter` (`deposit / withdraw / shares_of / total_shares / value_of / apy_hint / claim_blnd`) desacopla al protocolo de su fuente de yield: cambiar Blend por otra fuente es desplegar otro adapter y aprobarlo por gobernanza. Esa intercambiabilidad **es la tesis del protocolo**: el barrio decide dónde rinde su fondo.
-
-### (d) Onboarding de wallet nueva
-
-Dos formas de crear cuenta, más selección de rol:
-
-```
-┌─ Passkey (WebAuthn) ──▶ smart account secp256r1 (C...) vía OZSmartAccountKit (Soneso)
-│                          relayer público patrocina el deploy en testnet · Android 9+
-└─ Frase semilla ──────▶ KeyPair BIP-39 / SEP-05 (G...) · seed cifrada en el dispositivo
-
-luego: elegir rol → 🧳 Turista · 🏪 Comerciante · 🏡 Residente
-```
-
-Para wallets nuevas, un banner guía el alta on-chain en 3 pasos (re-chequea tras 1,5 s):
-
-```
-¿cuenta existe?      ── no ─▶ FUND_XLM        → friendbot fondea XLM (testnet)
-¿tiene trustline USDC? ─ no ─▶ ACTIVATE_TRUST  → ChangeTrust firmado por el usuario
-¿balance USDC == 0?  ── sí ─▶ REQUEST_USDC    → "Consigue USDC": depósito SEP-24 con el anchor de prueba
-                                                 (SEP-10 + SEP-24, D3) para wallets semilla y passkey; el
-                                                 faucet "USDC demo" del relayer queda como contingencia
-   └─ todo ok ─▶ DONE (banner oculto)
-```
-
-### (e) RBAC dinámico — `RoleResolver`
-
-El rol no se hardcodea: se detecta on-chain consultando los contratos.
-
-```
-resolve(address):
-   1. getResident(address)           → ¿ResidentToken? → RESIDENT  (prioritario)
-   2. listBarrios() → por cada barrio: listMerchants() → ¿está? → MERCHANT
-   3. si nada → TOURIST
-   (cachea por address; fallback a los barrios del seed si list_barrios viene vacío)
-```
-
----
-
-## 4. Stack tecnológico 🧰
-
-| Capa | Tecnología | Notas |
+| | v1 | v2 |
 |---|---|---|
-| Contratos | **Rust + `soroban-sdk` 26.1.1** | `#![no_std]`, workspace Cargo con 5 crates · Rust 1.97.1 pineado · CI en GitHub Actions |
-| Red | **Stellar Testnet** + Soroban RPC | Horizon (lecturas/balances) + Soroban RPC (contratos) |
-| Token | **USDC** vía Stellar Asset Contract (SAC) | USDC de Blend (el que acepta su pool de préstamos) |
-| App | **Kotlin + Jetpack Compose + Material 3** | `minSdk 26`, `targetSdk 35`, JDK 17 |
-| DI | **Hilt (Dagger) + KSP** | módulo `DataModule` |
-| SDK Stellar | **kmp-stellar-sdk 1.6.0 (Soneso)** | Horizon, Soroban RPC, `ContractClient`, SEP-05, smart accounts |
-| Mapas | **Mapbox Maps SDK 11.x** + maps-compose | comercios geolocalizados (`lat/lng × 1e6`) |
-| Wallet | **Passkey (WebAuthn secp256r1)** + fallback **seed BIP-39** | smart account OZ (Soneso) o KeyPair clásico |
-| Yield | **Blend v2 directo** (`yield_adapter` propio) | prestamista puro, sin intermediarios ni API keys; colchón líquido 20% |
-| Concurrencia | Coroutines + StateFlow | MVVM por pantalla |
-| QR | ZXing (core + embedded) | generar/escanear códigos de pago |
-| TLS | **Conscrypt** | provider de Google instalado en `RaizApplication` para testnet |
-| Seguridad | **EncryptedSharedPreferences + Android Keystore + BiometricPrompt** | seed cifrada, bloqueo biométrico/PIN |
+| App | 0.4.0 | desde la 0.5.0 |
+| Contratos | [`deployments.v1.json`](deployments.v1.json) | [`deployments.json`](deployments.json) |
+| Relayer | <https://raiz-relayer.fly.dev/v1/health> | <https://raiz-relayer-v2.fly.dev/v1/health> |
+| Evidencia | [SOW Instaward](docs/evidencia_sow/README.md), cerrado en octubre de 2026 | [EVIDENCE.md](EVIDENCE.md) |
+| Cómo funciona | [docs/ARQUITECTURA_TECNICA.md](docs/ARQUITECTURA_TECNICA.md) | [docs/architecture.md](docs/architecture.md) |
 
-### Convenciones críticas
+La v1 sigue en la red para quien use la 0.4.0. En la v1 el aporte se llamaba "Tip Barrio" y había una comisión del 0,5 %, que la v2 no tiene.
 
-- **Montos USDC:** siempre `i128` (Rust) / `Long` (Kotlin) en **stroops**. `1 USDC = 10_000_000 stroops` (7 decimales). Nunca floats.
-- **Basis points:** `tip_bps = 200` (2%), `protocol_fee_bps = 50` (0,5%). Cálculo en orden `amount * bps / 10_000`.
-- **`barrio_id`:** `BytesN<32>` (Rust) ↔ hex de 64 chars (Kotlin). Direcciones: `G…` cuentas, `C…` contratos.
-- **Quórum 30%** de residentes + **mayoría simple**. Duración de propuesta: 3–14 días.
-- **Puntos:** `u64`, no transferibles, `1 punto = 0,01 USDC de tip = 100_000 stroops`.
+El fondo usa el USDC de prueba de Blend, el que acepta su pool. No es dinero y no es el USDC del anchor de prueba; la app convierte uno en otro al depositar.
 
 ---
 
-## 5. Integraciones 🔌
+## 5. Comprobarlo ✅
 
-| Integración | Estado | Detalle |
-|---|---|---|
-| **Stellar / Soroban** | ✅ En testnet | Horizon (balances, friendbot, trustlines) + Soroban RPC (5 contratos: read por simulación, write firmado). |
-| **Blend v2** | ✅ Directo vía `YieldAdapter` | El fondo rinde como prestamista puro en el pool USDC de Blend v2 (TestnetV2), sin vault intermediario ni API key. Cuentas fondeadas con el faucet de Blend. (Pre-F1 se usaba el vault DeFindex — eliminado el 2026-07-31.) |
-| **Mapbox** | ✅ | Mapa de comercios del barrio sobre Maps SDK 11.x + maps-compose. |
-| **Passkey / WebAuthn (smart accounts)** | ✅ Implementado y demostrado | `OZSmartAccountKit` de Soneso (contrato OpenZeppelin). Infra pública testnet: **relayer** (patrocina fees de deploy), **indexer** y **verifier** WebAuthn. Requiere Android 9 (API 28). |
-| **Anchors SEP (on/off ramp)** | 🟢 **SEP-10 + SEP-24 implementados** (en `main` desde el 27-sep; **probado en Motorola G04 el 3-oct y, para todas las wallets, el 4-oct**; evidencia en `docs/evidencia_sow/d3/`) | Depósito interactivo contra el **anchor de prueba del SDF** (`testanchor.stellar.org`, D3 del SOW): SEP-1 (`stellar.toml`) → SEP-10 (challenge firmado con la wallet semilla o, en una wallet passkey, con su *cuenta de depósito*; JWT solo en memoria) → SEP-24 (`deposit/interactive` en Custom Tab + polling hasta `completed`), con la trustline creada por la app. El USDC que llega es **el del anchor** (rotulado "USDC · anchor de prueba", no se mezcla con el USDC de Blend del fondo). **+ Conversión al USDC del fondo vía pool de liquidez de testnet** (en `main` desde el 3-oct; **automática desde 0.4.0**, con guarda de precio del 97 %): "Convertir a USDC del fondo" cotiza en Horizon (`/paths/strict-send`) y envía una `PathPaymentStrictSend` firmada por el usuario, con destino su propia cuenta y tolerancia del 1 %, para que lo depositado sirva para pagar en comercios; en mainnet ese paso no existe (el USDC de Circle es uno solo). Pantalla "Depositar" desde Inicio; `data/anchor/AnchorClient.kt`, `ui/deposit/`, `data/stellar/SwapMath.kt`. **Wallets passkey (C…), desde 0.4.0:** depositan a través de una cuenta de depósito del propio teléfono, que recibe del anchor, convierte y envía el USDC del fondo al smart account con un `transfer` del SAC (sin huella); la conexión directa con SEP-45 está planificada (WP7). **Roadmap:** SEP-38 (quotes), retiro, y anchors de producción como **MoneyGram Access** (efectivo) o **Vibrant/Anclap** (LatAm). El faucet del relayer queda como contingencia ("USDC demo") si el anchor no responde o el pool no tiene precio. |
+[EVIDENCE.md](EVIDENCE.md) tiene una fila por cada cosa que pide el SOW 2, con su prueba y la orden que la vuelve a comprobar. Estas tres órdenes no necesitan ninguna clave:
 
----
+```bash
+# La evidencia del despliegue: hashes, direcciones y saldos, sin red
+(cd tools/evidence && npm ci --ignore-scripts && npm run verify -- --check)
 
-## 6. Seguridad 🔐
+# Todo el índice: firmas, atestaciones, workflows y transacciones
+(cd tools/acceptance && npm ci --ignore-scripts && node src/cli.ts verify --relayer ../../../raiz-relayer)
 
-- **Bloqueo de la app** con `BiometricPrompt` (huella/rostro **o** PIN/patrón del dispositivo, vía `BIOMETRIC_STRONG or DEVICE_CREDENTIAL`). Se re-bloquea al volver de background. Opt-in desde Perfil.
-- **Biometría al confirmar pago** — la autorización del usuario se exige antes de firmar.
-- **Soulbound NO transferible** — Governance jamás implementa `transfer()`; el voto no se puede comprar ni ceder (es la tesis del proyecto).
-- **Montos siempre en stroops** (`i128`/`Long`) — sin floats, sin pérdida de precisión.
-- **Secrets fuera del repo** — el token de Mapbox y la config de passkey viven en `local.properties` (no versionado; en el workflow de release, en el entorno `release` de GitHub), inyectados como `BuildConfig`. **La autoridad admin del protocolo no está en la app**: vive en el servicio [`raiz-relayer`](https://github.com/JuanWimmin/raiz-relayer) (D1 del SOW). Desde **0.4.0** el APK release no lleva **ninguna credencial**: ni claves privadas `S…` ni API key del relayer. Desde **0.5.0** la app tampoco tiene modo demo ni sus claves, ni siquiera en debug.
-- **Seed cifrada** en el dispositivo con `EncryptedSharedPreferences` + clave del Android Keystore.
-- **Validación de inputs** en cada escritura on-chain (`require_auth`, montos > 0, `tip_bps ≤ 10_000`, comercio `verified`, residencia del barrio correcto, sin doble voto, stock/puntos suficientes).
+# La firma de una versión, contra las llaves de allowed_signers
+bash scripts/verify-tag.sh v0.5.0-alpha.1
+```
 
-### ✅ Resuelto en 0.2.0 (D1 del SOW): la clave del admin ya no va en el APK
+La segunda necesita una copia de [`raiz-relayer`](https://github.com/JuanWimmin/raiz-relayer), con sus tags, al lado de la de este repositorio.
 
-Hasta 0.1.0 la clave del admin iba embebida en el APK (`BuildConfig.DEMO_ADMIN_SECRET`) para demostrar el alta de comercios y el mint de residentes sin coordinación offline. Desde **0.2.0** esa autoridad vive en [`raiz-relayer`](https://github.com/JuanWimmin/raiz-relayer) (TypeScript + Fastify, open source): la app hace HTTP al relayer y este firma server-side el **registro de comercios**, el **soulbound de residente**, el **faucet** de USDC y el **vault** de yield. La app sigue firmando con la wallet del usuario todo lo demás (pagos, votos, propuestas, canjes). Verificación por descompilación (0 claves `S…` en el APK release): `docs/evidencia_sow/d1/verificacion_apk.md`. La clave que iba embebida hasta 0.1.0 se revocó on-chain el 2026-10-04 (rotación documentada en `docs/evidencia_sow/d1/README.md`).
-
-### ✅ 0.4.0: el APK tampoco lleva la API key del relayer ("zero secrets")
-
-De 0.2.0 a 0.3.0 la app se identificaba ante el relayer con una API key de aplicación que viajaba en el APK (no firmaba nada, pero era una credencial extraíble). Desde **0.4.0** no existe: el relayer (0.3.0) es **público** y se protege con cupos del lado del servidor (por IP y minuto, por IP y día, por dirección destino y un tope global diario), y cada operación está acotada: el faucet entrega un monto fijo de prueba (20 USDC, como mucho una vez cada 10 minutos por dirección) y el alta de comercio, el soulbound de residente y el vault solo se firman si las reglas de los contratos lo permiten. El siguiente paso, ya planificado en detalle, es que cada petición vaya autenticada por la wallet del usuario (SEP-10 para cuentas clásicas y SEP-45 para wallets passkey): `docs/PLAN_CLAUDE_CODE_SOW.md` § WP7.
+Cómo llega el código a la red, al servidor y al teléfono, y cómo comprobar cada paso: [docs/deployment.md](docs/deployment.md).
 
 ---
 
-## 7. Contratos desplegados (Stellar Testnet) 📜
+## 6. Compilar y correr 🚀
 
-| Contrato | Dirección | Explorer |
-|---|---|---|
-| **Pool** | `CD775D33SPEO3BTAZIEQTQGN6HERTR5YNEQOZWWKXLDKLJ2B34LCKBE2` | [↗ ver](https://stellar.expert/explorer/testnet/contract/CD775D33SPEO3BTAZIEQTQGN6HERTR5YNEQOZWWKXLDKLJ2B34LCKBE2) |
-| **Governance** | `CBBYI45J3VWQ53QATRWTARCFWNIG7EEZTFCS5OXJWS7KRCPOHQXHAL32` | [↗ ver](https://stellar.expert/explorer/testnet/contract/CBBYI45J3VWQ53QATRWTARCFWNIG7EEZTFCS5OXJWS7KRCPOHQXHAL32) |
-| **Treasury** | `CACZWU3BXMCHI23CFN2GTPWCGSQKABMYF7EOMA2J63RMGAEZVXDFPATB` | [↗ ver](https://stellar.expert/explorer/testnet/contract/CACZWU3BXMCHI23CFN2GTPWCGSQKABMYF7EOMA2J63RMGAEZVXDFPATB) |
-| **Rewards** | `CDTTEZX2QO3L2A4EC34VGVAWYAI4CQD42SGYMFQNNTEQWYU5SHFU5DZJ` | [↗ ver](https://stellar.expert/explorer/testnet/contract/CDTTEZX2QO3L2A4EC34VGVAWYAI4CQD42SGYMFQNNTEQWYU5SHFU5DZJ) |
-| **YieldAdapter** | `CA5J6YVHZQQKB64ODHCUI65AIK24BQGLL42UZTBV7NPT5GI4ASBJPJUC` | [↗ ver](https://stellar.expert/explorer/testnet/contract/CA5J6YVHZQQKB64ODHCUI65AIK24BQGLL42UZTBV7NPT5GI4ASBJPJUC) |
-| USDC SAC (Blend) | `CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU` | [↗ ver](https://stellar.expert/explorer/testnet/contract/CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU) |
-| Blend v2 pool USDC | `CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF` | [↗ ver](https://stellar.expert/explorer/testnet/contract/CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF) |
+### 1) Contratos
 
-> Red: **testnet** · `protocol_fee_bps = 50` (0,5%) · desplegados el **2026-07-31** con la identidad `raiz-admin` (`GBLS7PL5Y65DHQIPMJO6HVQLX4FXEEHQDWHGSBUTGT4V6ZV2IOACYC2P`). El Pool expone **`list_barrios`** (RBAC dinámico). USDC = el de **Blend** (el que acepta su pool v2), no un USDC propio. La fuente canónica de IDs es **`deployments.json`** — cambian con cada re-deploy.
-
-### Eventos on-chain (alimentan el dashboard de transparencia)
-
-| Contrato | Evento | Topics → Data |
-|---|---|---|
-| Pool | `payment` | `(symbol_short!("payment"), barrio_id)` → `(tourist, merchant, amount, tip)` |
-| Pool | `vault_dep` / `vault_red` | `(…, barrio_id)` → `(amount, shares)` / `(shares, got)` |
-| Governance | `resident` · `proposal` · `vote` · `tally` | altas de residencia, propuestas, votos y resultados |
-| Treasury | `execution` | `(symbol_short!("execution"), barrio_id)` → `(proposal_id, amount, recipient)` |
-| Rewards | `redeem` · `claim` | canjes y entregas de premios |
-
----
-
-## 8. Pipeline / Cómo correr 🚀
-
-### Requisitos
-
-- Rust 1.97.1 (pineado en `contracts/rust-toolchain.toml`; instala el target `wasm32v1-none`) + **Stellar CLI 30 o posterior**: con soroban-sdk 30 el Wasm solo compila con `stellar contract build` de una CLI de esa versión mayor o superior. CI usa la 30.0.1.
-- Android Studio (JDK **17/21** — no 25; usa el JBR de Android Studio).
-- Node (para parsear `deployments.json` en los scripts de seed).
-
-### 1) Contratos — build y test
+Rust 1.97.1 (lo fija `contracts/rust-toolchain.toml`) y Stellar CLI 30 o posterior.
 
 ```bash
 cd contracts
-
-# Build a wasm. IMPORTANTE: usar `stellar contract build` (target wasm32v1-none).
-# `cargo build --target wasm32-unknown-unknown` NO sirve para deploy: emite
-# instrucciones reference-types que el host de Soroban rechaza.
-stellar contract build
-
-# Tamaño y SHA-256 de cada Wasm contra su presupuesto (el Wasm de v1 más un 15 %).
-# Es lo mismo que corre el job "wasm" de CI.
-stellar contract build --locked --out-dir target/wasm
-bash scripts/wasm-size.sh target/wasm
-
-# Tests del workspace (85 pasando)
-cargo test
+bash scripts/test.sh                                   # compila los Wasm y corre todos los tests
+stellar contract build --locked --out-dir target/wasm  # los cinco Wasm optimizados
+bash scripts/wasm-size.sh target/wasm                  # su tamaño contra el presupuesto
 ```
 
-> Slash commands equivalentes: `/build-contracts`, `/test-contracts`.
+No uses `cargo build --target wasm32-unknown-unknown`: emite instrucciones que Soroban rechaza.
 
-### 2) Deploy + seed a testnet
+### 2) Desplegar
 
-```bash
-# Asegura la identidad raiz-admin, compila y despliega los 5 contratos
-# (incluido yield_adapter, apuntando al pool USDC de Blend v2), inicializa en
-# orden, escribe deployments.json Y lo copia a los assets de la app Android.
-scripts/deploy_testnet.sh
+El despliegue de v2 lo hace un workflow, `deploy-testnet`, que deja las direcciones, el manifiesto y la evidencia en un pull request: [docs/deployment.md](docs/deployment.md#los-contratos). Para montar un territorio con sus comercios: [docs/onboarding-territorio.md](docs/onboarding-territorio.md). Para que los contratos no se archiven: [docs/ttl.md](docs/ttl.md).
 
-# Pobla: 3 barrios, 9 comercios (lat/lng reales), 9 residentes soulbound,
-# 6 pagos con tip, depósito de prueba en Blend vía yield_adapter, 3 propuestas
-# con votos y 6 rewards. Fondea cuentas con el faucet de USDC de Blend.
-scripts/seed_testnet.sh
-```
-
-> Slash commands: `/deploy-testnet`, `/seed-testnet`. Los deploys a testnet son *flaky* en ráfaga (propagación RPC + rate-limit): ambos scripts **reintentan** cada operación.
+`scripts/deploy_testnet.sh` y `scripts/seed_testnet.sh` son de la v1.
 
 ### 3) App Android
+
+JDK 17 y el SDK de Android.
 
 ```bash
 cd android
 ./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest
 ```
 
 Crea `android/local.properties` con tus claves (no se versiona). Solo **nombres**, sin valores:
 
 ```properties
-# Relayer admin (raiz-relayer, D1 del SOW): firma el alta de comercio, verificar residente,
-# el faucet de contingencia y el vault de yield. Solo se configura la URL, y es opcional
-# (default https://raiz-relayer-v2.fly.dev). Desde 0.4.0 la app NO lleva API key: el relayer
-# es público y se protege con cupos del lado del servidor.
+# Relayer (raiz-relayer): firma el alta de comercios y las credenciales y reparte USDC de prueba.
+# Opcional: por defecto, https://raiz-relayer-v2.fly.dev. No lleva clave: el relayer es público
+# y se protege con cupos del lado del servidor.
 raiz.relayer.url=
 
 # Mapbox public token (pk.*) para descargar tiles del mapa.
@@ -411,89 +211,56 @@ En PKCS12 la llave lleva la contraseña del keystore: `RAIZ_KEY_PASSWORD` es la 
 
 ---
 
-## 9. Estado actual y roadmap 📍
+## 7. Seguridad 🔐
 
-### ✅ Hecho (código corriendo, no promesas)
+- **La app no lleva ninguna credencial del proyecto.** Las altas y las credenciales las firma el relayer; la app solo firma con claves creadas en el teléfono de la persona. Cada APK publicado se revisa: `python3 scripts/verify_apk_no_secrets.py <apk>`.
+- **La frase semilla** se guarda cifrada con una clave del Android Keystore, fuera de las copias de seguridad, y sus pantallas no se pueden capturar ni grabar.
+- **Bloqueo opcional** con huella, rostro o PIN: al abrir la app y antes de confirmar un pago.
+- **La clave del admin** de los contratos está fuera de línea: nunca en CI ni en el relayer. Quien la tenga puede cambiar el código de los contratos.
+- **Quién puede hacer qué**, función por función, y qué pasa si alguien toma el relayer: [docs/contracts/roles.md](docs/contracts/roles.md).
 
-- **5 contratos** desplegados en testnet + **85 tests** pasando (CI en GitHub Actions).
-- **App Android 0.4.0** con **7 pantallas**: Wallet (+ RAÍZ Passport), Pagar, Premios, Mapa (Mapbox), Propuestas y Dashboard de transparencia, Tesorería/Yield y Perfil — más **Depositar** (SEP-24), onboarding (Welcome / crear / importar / passkey / elegir rol) y alta de comercio.
-- **Flujos verificados end-to-end on-chain:** pago con Tip Barrio + puntos, votación, ejecución trustless de propuesta, alta de comercio, onboarding de wallet nueva con rampa de USDC.
-- **F1 — Independencia de DeFindex (2026-07-31):** el fondo rinde **directo en Blend v2** vía el contrato propio `yield_adapter` (verificado on-chain: 0.2 USDC del Centro Histórico en bTokens, APY calculado on-chain, colchón líquido 20%). La fuente de yield es intercambiable — primer paso del roadmap **F1–F6** hacia el protocolo de ahorro comunitario (`docs/NuevaPropuesta/` + `docs/ESTADO_PROYECTO_2026-07-31.md`).
-- **Sprint SOW Instaward (sep–oct 2026)**, evidencia en [`docs/evidencia_sow/`](docs/evidencia_sow/README.md):
-  - **D1 — Admin relayer:** la clave del admin salió del APK; la firma el servicio open source [`raiz-relayer`](https://github.com/JuanWimmin/raiz-relayer). El APK release tiene 0 claves privadas, verificable por descompilación (`scripts/verify_apk_no_secrets.py`), y desde 0.4.0 tampoco lleva API key del relayer.
-  - **D2 — Transacción real por ejecución:** el Dashboard (app) y la landing enlazan cada `Execution` a su transacción en Stellar Expert (hash capturado al firmar + eventos `execution` vía `getEvents` + `assets/execution_hashes.json`); 8 ejecuciones verificadas. El campo on-chain `tx_hash` es un ID de auditoría (sha256), no un hash de transacción.
-  - **D3 — SEP-10 + SEP-24:** depósito interactivo desde la app contra el anchor de prueba del SDF **para todas las wallets** (semilla y passkey); la app convierte sola al USDC del fondo y el depósito termina en saldo con el que sí se paga.
-- **RBAC dinámico** (`RoleResolver` on-chain) + **seguridad fase 1** (bloqueo biométrico/PIN, seed cifrada).
-- **Passkey smart-wallet** (`OZSmartAccountKit` de Soneso) **implementado y demostrado**.
-
-### 🛣️ Roadmap
-
-El roadmap canónico es **F1–F6** de la propuesta de protocolo de ahorro (`docs/NuevaPropuesta/propuesta_raiz_ahorro_enjambre.md` §8 + `plan_trabajo_raiz.md`): **F1** Blend directo ✅ → **F2** Cadena de Barrio (`savings_circle`, ROSCA soulbound) → **F3** custodia de enjambre + atestación vecinal → **F4** metas/retos/sorteo → **F5** enjambre frontera (mesh, light-verify, DePIN) → **F6** voto secreto ZK.
-
-Pendientes de mainnet (subordinados al roadmap F1–F6; F3 elimina el primero y el KYC de residencia):
-
-- **Admin → custodia sin clave única** (multisig 2-de-3 ya preparado en `scripts/setup_admin_multisig.sh`; smart account comunal en F3) — requisito de **mainnet**.
-- **Anchors SEP de producción**: SEP-10/24 ya funcionan contra el anchor de prueba del SDF (D3); faltan SEP-38 (quotes), retiro, SEP-45 (autenticación directa de las wallets passkey, que hoy depositan a través de una cuenta de tránsito; plan en WP7) y anchors reales fiat↔USDC (MoneyGram, Vibrant/Anclap).
-- **Passkey con dominio propio** — hoy `github.io` choca con la Public Suffix List para el `rpId`; se resuelve con dominio propio + `assetlinks.json`.
-- **KYC de residencia (SEP-12)** en vez del mint manual del admin.
-- **IPFS** para las imágenes de premios (hoy URLs).
-- **Mainnet** (despliegue de contratos, keystore propio del APK y auditoría de seguridad).
+Lo que RAÍZ **no** hace ni garantiza está en [docs/limits.md](docs/limits.md) ([in English](docs/limits.en.md)). Para reportar una vulnerabilidad: [SECURITY.md](SECURITY.md).
 
 ---
 
-## 10. Estructura del repositorio 🗂️
+## 8. Estado y roadmap 📍
 
-```
+- **SOW Instaward** (sep–oct 2026), cerrado: el relayer sacó la clave del admin del APK, cada ejecución del fondo enlaza a su transacción y la app deposita con SEP-10 y SEP-24. [Evidencia](docs/evidencia_sow/README.md).
+- **SOW 2** (dic 2026): contratos v2 con credenciales por invitación, aporte que se puede apagar, eventos sin la dirección de quien paga, consentimiento de comercios, app en dos idiomas, y despliegues y versiones que cualquiera puede comprobar. [Evidencia](EVIDENCE.md).
+
+El roadmap a largo plazo es **F1–F6**, en la propuesta de protocolo de ahorro ([`docs/NuevaPropuesta/`](docs/NuevaPropuesta)): **F1** Blend directo ✅ → **F2** Cadena de Barrio (círculos de ahorro) → **F3** custodia de enjambre y atestación vecinal → **F4** metas, retos y sorteo → **F5** enjambre frontera → **F6** voto secreto.
+
+Antes de mainnet hacen falta, como mínimo:
+
+- una auditoría de seguridad;
+- que el admin no dependa de una sola clave;
+- una forma de comprobar la residencia que no dependa de quien reparte las invitaciones;
+- un anchor real, con retiro y cotización;
+- autenticar las peticiones al relayer con la wallet de cada persona.
+
+---
+
+## 9. Estructura del repositorio 🗂️
+
+```text
 Protocolo_Raiz/
-├── contracts/                       # Workspace Cargo (Rust + soroban-sdk)
-│   ├── pool/        src/lib.rs       # pagos, tip split, pool, comercios, yield vía adapter
-│   ├── governance/  src/lib.rs       # soulbound, propuestas, voto, tally, quórum
-│   ├── treasury/    src/lib.rs       # execute_proposal trustless, log de ejecuciones
-│   ├── rewards/     src/lib.rs       # puntos, premios, redeem, claim
-│   └── yield_adapter/ src/lib.rs     # BlendAdapter: el fondo rinde en Blend v2 (F1)
-├── android/                          # App Kotlin (Jetpack Compose + Hilt)
-│   └── app/src/main/java/com/raiz/app/
-│       ├── data/
-│       │   ├── stellar/              # WalletManager, PasskeyWalletManager,
-│       │   │                         #   SorobanClient, HorizonStream,
-│       │   │                         #   BlendClient, RoleResolver, ScvalParse…
-│       │   ├── relayer/              # RelayerClient: operaciones de admin por HTTP (D1)
-│       │   ├── anchor/               # AnchorClient: SEP-1 / SEP-10 / SEP-24 (D3)
-│       │   ├── local/                # ExecutionHashStore: hash real de cada ejecución (D2)
-│       │   ├── security/             # AppLock (biométrico/PIN)
-│       │   └── model/                # data classes espejo de los structs Rust
-│       └── ui/                       # wallet, pay, rewards, map, governance, dashboard,
-│                                     #   treasury(yield), deposit, profile, welcome,
-│                                     #   become_merchant, become_resident, security
-├── scripts/
-│   ├── deploy_testnet.sh             # despliegue de los 5 contratos + sync assets
-│   ├── seed_testnet.sh               # datos demo (barrios, comercios, residentes…)
-│   ├── setup_admin_multisig.sh       # admin a multisig 2-de-3 (preparado)
-│   ├── treasury_ttl.js               # estado del TTL de las entradas del Treasury
-│   └── verify_apk_no_secrets.py      # verifica que un APK no lleva claves privadas (D1)
-├── landing/                          # raizapp.xyz (se publica en un repo Pages aparte)
-├── docs/                             # spec, arquitectura técnica, pitch, guías
-│   ├── raiz_v2_spec_contratos.md     # spec canónica de los 5 contratos
-│   ├── ARQUITECTURA_TECNICA.md       # estado real implementado, verificado vs código
-│   ├── RaizModels.kt                 # modelos Kotlin espejo de los structs Rust
-│   ├── evidencia_sow/                # paquete de evidencia del SOW Instaward (D1, D2, D3)
-│   └── presentacion/pitch.md         # guion del pitch (7–10 min)
-├── deployments.json                  # IDs de contratos en testnet (versionado)
-├── CLAUDE.md                         # convenciones, comandos y subagentes del proyecto
-└── README.md
+├── contracts/        # los cinco contratos, la biblioteca raiz-common y los vectores de prueba
+├── android/          # la app
+├── tools/            # evidence (desplegar y verificar), ttl, metric, seed y acceptance
+├── scripts/          # firma de versiones, revisión del APK, evidencia del teléfono; y los scripts de v1
+├── docs/             # documentación; docs/README.md es el índice
+├── evidence/         # la evidencia del SOW 2, de la que sale EVIDENCE.md
+├── landing/          # raizapp.xyz (se publica en un repositorio aparte)
+├── deployments.json  # direcciones de los contratos vigentes
+└── manifest.json     # de qué commit salieron y la huella de cada Wasm
 ```
 
----
+Cómo contribuir: [CONTRIBUTING.md](CONTRIBUTING.md). Cómo se firma, se publica y se comprueba una versión: [docs/release.md](docs/release.md).
 
 ## Licencia
 
-Apache 2.0 — ver [`LICENSE`](LICENSE) y [`NOTICE`](NOTICE). Las versiones v0.4.0 y anteriores se publicaron bajo MIT.
-
-Cómo contribuir: [`CONTRIBUTING.md`](CONTRIBUTING.md). Cómo reportar una vulnerabilidad: [`SECURITY.md`](SECURITY.md).
-
-Cómo se firma, se publica y se comprueba una versión (tags firmados y Releases): [`docs/release.md`](docs/release.md).
+Apache 2.0: ver [LICENSE](LICENSE) y [NOTICE](NOTICE). Las versiones 0.4.0 y anteriores se publicaron bajo MIT.
 
 ---
 
-> **"2% de cada pago, gobernado por el barrio, verificable en la cadena."**
-> RAÍZ pone la decisión on-chain, en manos de quien vive ahí — pago, gobernanza y transparencia, en una sola app, sobre Stellar. 🌱
+> **"2 % de cada pago, gobernado por el barrio, verificable en la cadena."** 🌱
