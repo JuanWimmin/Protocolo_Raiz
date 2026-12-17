@@ -33,7 +33,7 @@ Todo es dinero de prueba.
 1. Abre la app. La primera pantalla dice "Solo testnet, sin auditoría, no apta para dinero real."
 2. Toca "Crear cuenta" y "Con frase semilla". Apunta las 12 palabras, toca "Ya las guardé en un lugar seguro" y sigue. Cuando pregunte cómo usarás RAÍZ, elige "Soy pagador".
 3. En Inicio, sigue los tres pasos: "Fondear con friendbot", "Activar trustline" y "USDC demo (Blend) · relayer". Llegan 20 USDC de prueba.
-4. Abre el mapa, elige La Candelaria, toca un cuadro verde y "Pagar aquí". Escribe 1. Con "Aportar al territorio" encendido, "Total a pagar" es 1.02 USDC.
+4. Abre el mapa, elige La Candelaria, toca un cuadro verde y "Pagar aquí". Escribe 1. Con "Aportar al territorio" encendido, "Total a pagar" es 1,02 USDC.
 5. Toca "Confirmar pago". El recibo separa lo que recibió el comercio y el aporte, y enlaza la transacción en Stellar Expert.
 
 ## Límites conocidos

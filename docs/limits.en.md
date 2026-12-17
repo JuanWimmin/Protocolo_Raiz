@@ -40,4 +40,12 @@ The linked documents are in Spanish.
 | 14 | The app has no export option. A seed phrase wallet is recovered with the 12 words written down when it was created | [deployment.md](deployment.md#la-app) |
 | 15 | It counts payments, not people | [metric.md](metric.md#límites) |
 
+## Testnet is reset
+
+The Stellar test network is wiped completely a few times a year. The contracts, the merchants, the credentials, the balances and the transactions cited in the evidence go with it. Its documentation says that resets are announced at least two weeks ahead, that none is left for 2026 and that the dates for 2027 have not been announced ([Stellar, read on 17 December 2026](https://developers.stellar.org/docs/networks)).
+
+After a reset, the contracts have to be deployed again and the territory registered again. A new version of the app is also needed, because the contract addresses are inside it ([deployment.md](deployment.md)).
+
+## Other lists
+
 There are two more lists. The limits of the contracts, each with its value and its test, are in [contracts/limits.md](contracts/limits.md). The limits of the deposit with the test anchor are in [sep10-sep24-limits.md](sep10-sep24-limits.md).
