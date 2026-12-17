@@ -15,7 +15,6 @@ import com.raiz.app.data.model.v2.Credential
 import com.raiz.app.data.model.v2.Proposal
 import com.raiz.app.data.model.v2.ProposalStatus
 import com.raiz.app.data.wallet.SignerWallet
-import com.raiz.app.data.wallet.WalletSigner
 import com.raiz.app.data.wallet.authorize
 import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.toUiText
@@ -109,9 +108,6 @@ class ProposalsViewModel @Inject constructor(
     private val _state = MutableStateFlow(ProposalsUiState())
     val state: StateFlow<ProposalsUiState> = _state.asStateFlow()
 
-    /** Quien firma con la wallet activa; se vuelve a pedir en cada carga. */
-    private var signer: WalletSigner? = null
-
     /** La credencial vista en la red; `null` si el territorio sale del canje en este teléfono. */
     private var credential: Credential? = null
 
@@ -137,12 +133,19 @@ class ProposalsViewModel @Inject constructor(
         loadJob = viewModelScope.launch { load() }
     }
 
+    /**
+     * Al volver a la pantalla: relee, salvo que ya lo esté haciendo. La pestaña se conserva al cambiar a otra, y mientras tanto
+     * se pudo crear una propuesta o canjear la invitación.
+     */
+    fun onResume() {
+        if (loadJob?.isActive != true) refresh()
+    }
+
     fun vote(proposalId: Long, support: Boolean, activity: Activity? = null) {
-        val current = signer ?: return
         val proposal = startable(proposalId, CardAction.VOTE) ?: return
         start(proposal, R.string.governance_card_vote_sending)
         viewModelScope.launch {
-            val result = current.authorize(
+            val result = wallet.authorize(
                 activity,
                 byAccount = { governance.vote(it, proposalId, support) },
                 bySmartAccount = { governance.vote(it, proposalId, support) },
@@ -164,11 +167,10 @@ class ProposalsViewModel @Inject constructor(
 
     /** Ejecuta una propuesta cerrada que pasa: `Treasury.execute_proposal` cuenta antes de pagar. */
     fun execute(proposalId: Long, activity: Activity? = null) {
-        val current = signer ?: return
         val proposal = startable(proposalId, CardAction.EXECUTE) ?: return
         start(proposal, R.string.governance_card_executing)
         viewModelScope.launch {
-            val result = current.authorize(
+            val result = wallet.authorize(
                 activity,
                 byAccount = { treasury.executeProposal(it, proposalId) },
                 bySmartAccount = { treasury.executeProposal(it, proposalId) },
@@ -192,11 +194,10 @@ class ProposalsViewModel @Inject constructor(
 
     /** Cierra el recuento de una propuesta cerrada que no pasa (`Governance.tally`). */
     fun tally(proposalId: Long, activity: Activity? = null) {
-        val current = signer ?: return
         val proposal = startable(proposalId, CardAction.TALLY) ?: return
         start(proposal, R.string.governance_card_tallying)
         viewModelScope.launch {
-            val result = current.authorize(
+            val result = wallet.authorize(
                 activity,
                 byAccount = { governance.tally(it, proposalId) },
                 bySmartAccount = { governance.tally(it, proposalId) },
@@ -221,7 +222,6 @@ class ProposalsViewModel @Inject constructor(
     private suspend fun load() {
         _state.update { it.copy(loading = true, error = null) }
         val current = wallet.signer()
-        signer = current
         if (current == null) {
             _state.value = ProposalsUiState(loading = false, error = UiText.Resource(R.string.governance_error_no_wallet))
             return

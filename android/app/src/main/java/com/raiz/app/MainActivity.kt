@@ -66,7 +66,11 @@ import com.raiz.app.ui.map.BarrioMapScreen
 import com.raiz.app.ui.pay.PayScreen
 import com.raiz.app.ui.profile.ProfileScreen
 import com.raiz.app.ui.rewards.RewardsScreen
-import com.raiz.app.ui.security.LockScreen
+import com.raiz.app.ui.security.LockGate
+import com.raiz.app.ui.session.SessionRole
+import com.raiz.app.ui.session.closeSession
+import com.raiz.app.ui.session.openNewTab
+import com.raiz.app.ui.session.openTab
 import com.raiz.app.ui.theme.RaizTheme
 import com.raiz.app.ui.treasury.YieldScreen
 import com.raiz.app.ui.wallet.WalletScreen
@@ -104,6 +108,9 @@ class MainActivity : FragmentActivity() {
     /** true = la app está bloqueada y requiere desbloqueo ahora. */
     private var locked by mutableStateOf(false)
 
+    /** true = ya se abrió una vez. Desde entonces, bloquearla solo la tapa ([LockGate]). */
+    private var opened by mutableStateOf(false)
+
     /** true = mostrar la intro de arranque (se auto-descarta ~1.2 s después). */
     private var showIntro by mutableStateOf(true)
 
@@ -111,15 +118,17 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         locked = appLock.isActive() && walletManager.hasUsableWallet()
+        opened = !locked
         setContent {
             RaizTheme {
                 Box(modifier = Modifier.fillMaxSize()) {
 
-                    // App principal + gate de lock (lógica intacta)
-                    if (locked) {
-                        LockScreen(onUnlock = ::requestUnlock)
-                        LaunchedEffect(Unit) { requestUnlock() }
-                    } else {
+                    LockGate(
+                        opened = opened,
+                        locked = locked,
+                        onUnlock = ::requestUnlock,
+                        onLeave = { moveTaskToBack(true) },
+                    ) {
                         RaizApp(
                             initiallyHasWallet = walletManager.hasUsableWallet(),
                             // Rol persistido en reaperturas (null → default TOURIST).
@@ -129,16 +138,14 @@ class MainActivity : FragmentActivity() {
                                 UserRole.TOURIST
                             },
                             onSetPreferredRole = { role -> walletManager.setPreferredRole(role) },
-                            // Address del wallet activo para resolver el rol on-chain tras login.
-                            getAccountId = { walletManager.currentAccountId() },
-                            // Resolución on-chain: delega en RoleResolver (Hilt singleton).
-                            resolveRole = { address -> roleResolver.resolve(address) },
+                            // El rol de la wallet activa en la red, con RoleResolver (Hilt singleton).
+                            readRole = { walletManager.currentAccountId()?.let { roleResolver.resolve(it) } },
                             onLogout = { walletManager.logout() },
                             passkeyEnabled = passkeyManager.isAvailable,
                         )
                     }
 
-                    // Intro de arranque: overlay encima de RaizApp, no encima del lock.
+                    // Intro de arranque: overlay encima de RaizApp, nunca con el bloqueo puesto.
                     // El contenido (SplashIntro) maneja su propio fade-in y scale-in;
                     // el AnimatedVisibility maneja el fade-out al descartarse.
                     AnimatedVisibility(
@@ -177,6 +184,7 @@ class MainActivity : FragmentActivity() {
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     showIntro = false  // No mostrar la intro después de un desbloqueo
+                    opened = true
                     locked = false
                 }
                 // En error/cancelación queda bloqueado; el botón de LockScreen reintenta.
@@ -194,22 +202,19 @@ class MainActivity : FragmentActivity() {
 /**
  * Composable raíz de la app.
  *
- * Mantiene el [currentRole] como MutableState para que todos los screens del
- * NavHost compartan la misma referencia — cambios (registro como comerciante)
- * se propagan automáticamente a toda la nav inferior.
+ * El rol de la sesión ([SessionRole]) es uno para todas las pantallas del
+ * NavHost: un cambio (registro como comerciante) llega a toda la nav inferior.
  *
  * @param initialRole Rol persistido leído en MainActivity al arrancar.
- * @param onSetPreferredRole Lambda que persiste el rol elegido en WalletManager.
+ * @param onSetPreferredRole Lambda que persiste el rol en WalletManager.
+ * @param readRole Lambda que lee en la red el rol de la wallet activa; `null` sin wallet.
  */
 @Composable
 private fun RaizApp(
     initiallyHasWallet: Boolean,
     initialRole: UserRole = UserRole.TOURIST,
     onSetPreferredRole: (UserRole) -> Unit = {},
-    /** Address del wallet activo (para resolver el rol on-chain tras login). */
-    getAccountId: () -> String? = { null },
-    /** Suspend lambda que consulta el rol on-chain a partir del address. */
-    resolveRole: suspend (String) -> RoleContext = { RoleContext(role = UserRole.TOURIST) },
+    readRole: suspend () -> RoleContext? = { null },
     onLogout: () -> Unit = {},
     passkeyEnabled: Boolean = false,
 ) {
@@ -219,13 +224,12 @@ private fun RaizApp(
     /** Si hay wallet guardada, la app arranca en la home. */
     var hasWallet by remember { mutableStateOf(initiallyHasWallet) }
 
-    /**
-     * Rol "activo" que controla qué tabs muestra el bottom nav en TODAS las
-     * pantallas. Se actualiza en 2 casos:
-     *   1. Login → resolución on-chain (navigateAfterLogin).
-     *   2. Registro exitoso en BecomeMerchantScreen (onboarding).
-     */
-    var currentRole by remember { mutableStateOf(initialRole) }
+    /** Rol activo, que controla qué tabs muestra el bottom nav en TODAS las pantallas. */
+    val sessionRole = remember { SessionRole(initialRole, save = onSetPreferredRole, read = readRole) }
+    val currentRole = sessionRole.current
+
+    // Quien entró sin red figura como pagador aunque sea comercio o residente: se pregunta hasta saberlo.
+    LaunchedEffect(hasWallet) { if (hasWallet) sessionRole.confirm() }
 
     /**
      * true mientras navigateAfterLogin está consultando el rol on-chain.
@@ -233,14 +237,7 @@ private fun RaizApp(
      */
     var resolvingRoleAfterLogin by remember { mutableStateOf(false) }
 
-    /** Navega a un destino de la app reemplazando el top del backstack. */
-    fun goTo(route: String) {
-        nav.navigate(route) {
-            popUpTo(Routes.WALLET) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
-        }
-    }
+    fun goTo(route: String) = nav.openTab(route)
 
     /**
      * Navega tras un login exitoso (passkey sign-in o importar semilla).
@@ -248,29 +245,17 @@ private fun RaizApp(
      * Resuelve el rol del usuario CONSULTANDO LA BLOCKCHAIN con [RoleResolver]:
      *   - Residente si tiene su credencial en Governance.
      *   - Comerciante si está registrado en Pool.
-     *   - Turista por defecto.
+     *   - Turista por defecto. Si la red no contestó, se sigue preguntando ([SessionRole.confirm]).
      *
      * Siempre navega a [Routes.WALLET] — NUNCA a [Routes.CHOOSE_ROLE].
      * CHOOSE_ROLE queda exclusivamente para el REGISTRO de cuenta nueva
      * (flujos CREATE_WALLET / CREATE_PASSKEY_WALLET / IMPORT_WALLET).
      */
     fun navigateAfterLogin() {
-        hasWallet = true
         resolvingRoleAfterLogin = true
         scope.launch {
-            val address = getAccountId() ?: ""
-            val resolved = if (address.isNotBlank()) {
-                try {
-                    resolveRole(address)
-                } catch (e: Exception) {
-                    // Red caída u otro fallo → default TOURIST para no bloquear al usuario.
-                    RoleContext(role = UserRole.TOURIST)
-                }
-            } else {
-                RoleContext(role = UserRole.TOURIST)
-            }
-            currentRole = resolved.role
-            onSetPreferredRole(resolved.role)
+            sessionRole.load()
+            hasWallet = true
             nav.navigate(Routes.WALLET) {
                 popUpTo(Routes.WELCOME) { inclusive = true }
             }
@@ -384,8 +369,7 @@ private fun RaizApp(
         composable(Routes.CHOOSE_ROLE) {
             ChooseRoleScreen(
                 onTourist = {
-                    onSetPreferredRole(UserRole.TOURIST)
-                    currentRole = UserRole.TOURIST
+                    sessionRole.choose(UserRole.TOURIST)
                     nav.navigate(Routes.WALLET) {
                         popUpTo(Routes.CHOOSE_ROLE) { inclusive = true }
                     }
@@ -410,8 +394,7 @@ private fun RaizApp(
             BecomeResidentScreen(
                 onBack = { nav.popBackStack() },
                 onConfirm = {
-                    onSetPreferredRole(UserRole.RESIDENT)
-                    currentRole = UserRole.RESIDENT
+                    sessionRole.choose(UserRole.RESIDENT)
                     nav.navigate(Routes.WALLET) {
                         // CHOOSE_ROLE es la raíz del onboarding presente en el
                         // backstack (WELCOME ya fue removido al entrar aquí), así
@@ -476,10 +459,8 @@ private fun RaizApp(
                 onLogout = {
                     onLogout()
                     hasWallet = false
-                    currentRole = UserRole.TOURIST
-                    nav.navigate(Routes.WELCOME) {
-                        popUpTo(Routes.WALLET) { inclusive = true }
-                    }
+                    sessionRole.forget()
+                    nav.closeSession()
                 },
                 currentRole = currentRole,
             )
@@ -491,8 +472,7 @@ private fun RaizApp(
             BecomeMerchantScreen(
                 onBack = { nav.popBackStack() },
                 onSuccess = {
-                    onSetPreferredRole(UserRole.MERCHANT)
-                    currentRole = UserRole.MERCHANT
+                    sessionRole.choose(UserRole.MERCHANT)
                     nav.popBackStack()
                 },
             )
@@ -505,8 +485,7 @@ private fun RaizApp(
             BecomeMerchantScreen(
                 onBack = { nav.popBackStack() },
                 onSuccess = {
-                    onSetPreferredRole(UserRole.MERCHANT)
-                    currentRole = UserRole.MERCHANT
+                    sessionRole.choose(UserRole.MERCHANT)
                     nav.navigate(Routes.WALLET) {
                         popUpTo(Routes.CHOOSE_ROLE) { inclusive = true }
                     }
@@ -551,17 +530,14 @@ private fun RaizApp(
         }
         // Canje del código de invitación, desde el aviso de Propuestas o desde
         // Perfil. Con el canje hecho la persona ya es residente: se guarda el rol
-        // y se abre una Propuestas nueva sobre Inicio (la de antes, si la había,
-        // aún cree que no lo es).
+        // y se abre una Propuestas nueva (la de antes, si la había, aún cree que
+        // no lo es).
         composable(Routes.REDEEM_INVITE) {
             RedeemInviteScreen(
                 onBack = { nav.popBackStack() },
                 onDone = {
-                    onSetPreferredRole(UserRole.RESIDENT)
-                    currentRole = UserRole.RESIDENT
-                    nav.navigate(Routes.PROPOSALS) {
-                        popUpTo(Routes.WALLET)
-                    }
+                    sessionRole.choose(UserRole.RESIDENT)
+                    nav.openNewTab(Routes.PROPOSALS)
                 },
             )
         }
@@ -687,7 +663,7 @@ private fun SplashIntro() {
 }
 
 /** Rutas de navegación de la app. */
-private object Routes {
+internal object Routes {
     // Welcome flow — entrada
     const val WELCOME                    = "welcome"
     // Registro (cuenta nueva): usuario elige método de protección

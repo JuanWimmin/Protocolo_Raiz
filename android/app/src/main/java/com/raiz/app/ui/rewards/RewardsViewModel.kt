@@ -54,10 +54,16 @@ class RewardsViewModel @Inject constructor(
     private var loadJob: Job? = null
 
     init {
-        loadAll()
+        refresh()
     }
 
-    fun loadAll() = load(quiet = false)
+    /**
+     * Relee los premios y los puntos, salvo que ya lo esté haciendo: al abrir la pantalla, al volver a ella y con "Reintentar".
+     * La pestaña se conserva al cambiar a otra, y mientras tanto se pudo pagar y ganar puntos.
+     */
+    fun refresh() {
+        if (loadJob?.isActive != true) load(quiet = _state.value.sections.isNotEmpty())
+    }
 
     /**
      * Canjea [reward] con los puntos de la wallet (Rewards v2, `redeem`): la cuenta `G…` firma; una
@@ -100,23 +106,43 @@ class RewardsViewModel @Inject constructor(
     private fun setRedeem(rewardId: Long, status: RedeemStatus) =
         _state.update { it.copy(redeemState = it.redeemState + (rewardId to status)) }
 
-    /** Lee los puntos de la wallet y los premios de cada territorio; [quiet]: sin la pantalla de carga. */
+    /**
+     * Lee los puntos de la wallet y los premios de cada territorio. Con [quiet], sin la pantalla de carga: si algo no se puede
+     * leer, queda lo que ya se veía.
+     */
     private fun load(quiet: Boolean) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             if (!quiet) _state.update { it.copy(loading = true, error = null) }
             val address = wallet.signer()?.address
-            val points = address?.let { readPoints(it) }
-            val territories = when (val listed = pool.listTerritories()) {
-                is RaizResult.Success -> listed.data
+            val points = address?.let { readPoints(it) } ?: _state.value.points
+            when (val read = readSections()) {
+                is RaizResult.Success -> _state.update { it.copy(loading = false, error = null, sections = read.data, points = points) }
                 is RaizResult.Error -> {
-                    _state.update { it.copy(loading = false, error = listed.code.toUiText(), points = points) }
-                    return@launch
+                    Log.w(TAG, "no se pudieron leer los premios: ${read.code}")
+                    _state.update { it.copy(loading = false, error = if (quiet) null else read.code.toUiText(), points = points) }
                 }
             }
-            val sections = territories.mapNotNull { territoryId -> section(territoryId) }
-            _state.update { it.copy(loading = false, error = null, sections = sections, points = points) }
         }
+    }
+
+    /** Los territorios que tienen premios. Es un error si no se pudo leer la lista de territorios, ni los premios de ninguno. */
+    private suspend fun readSections(): RaizResult<List<RewardSection>> {
+        val territories = when (val listed = pool.listTerritories()) {
+            is RaizResult.Success -> listed.data
+            is RaizResult.Error -> return listed
+        }
+        var failure: RaizResult.Error? = null
+        val sections = territories.mapNotNull { territoryId ->
+            when (val read = section(territoryId)) {
+                is RaizResult.Success -> read.data
+                is RaizResult.Error -> {
+                    failure = read
+                    _state.value.sections.firstOrNull { it.territoryId == territoryId }
+                }
+            }
+        }
+        return failure?.takeIf { sections.isEmpty() } ?: RaizResult.Success(sections)
     }
 
     /** Los puntos de [address]; `null` si no se pudieron leer (no se muestran como cero). */
@@ -128,21 +154,21 @@ class RewardsViewModel @Inject constructor(
         }
     }
 
-    /** Los premios de un territorio; `null` si no tiene o no se pudieron leer. */
-    private suspend fun section(territoryId: String): RewardSection? {
+    /** Los premios de un territorio; `null` si no tiene. */
+    private suspend fun section(territoryId: String): RaizResult<RewardSection?> {
         val listed = when (val read = rewards.listRewards(territoryId)) {
             is RaizResult.Success -> read.data
             is RaizResult.Error -> {
                 Log.w(TAG, "no se pudieron leer los premios de un territorio: ${read.code}")
-                return null
+                return read
             }
         }
-        if (listed.isEmpty()) return null
+        if (listed.isEmpty()) return RaizResult.Success(null)
         val name = when (val territory = pool.getTerritory(territoryId)) {
             is RaizResult.Success -> territory.data.name
             is RaizResult.Error -> null
         }
-        return RewardSection(territoryId, name, listed)
+        return RaizResult.Success(RewardSection(territoryId, name, listed))
     }
 
     private companion object {

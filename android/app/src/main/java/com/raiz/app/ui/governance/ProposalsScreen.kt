@@ -59,6 +59,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.raiz.app.R
 import com.raiz.app.data.model.UserRole
 import com.raiz.app.ui.components.RaizBottomNav
@@ -99,6 +101,8 @@ fun ProposalsScreen(
     // Una wallet passkey firma con su passkey: el Credential Manager necesita la Activity.
     val context = LocalContext.current
     val activity = context as? Activity
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
 
     ProposalsContent(
         state = state,

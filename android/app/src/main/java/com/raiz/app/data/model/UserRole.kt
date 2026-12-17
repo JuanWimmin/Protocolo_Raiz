@@ -24,9 +24,12 @@ enum class UserRole {
  *   - barrioId: el territorio al que pertenece (residente o comerciante).
  *   - barrioName: el nombre del territorio en la cadena o, si no se pudo
  *     leer, el principio de su identificador.
+ *   - confirmed: `false` si alguna lectura falló. El rol es TOURIST, pero
+ *     puede ser un comercio o un residente.
  */
 data class RoleContext(
     val role: UserRole,
     val barrioId: String? = null,
     val barrioName: String? = null,
+    val confirmed: Boolean = true,
 )

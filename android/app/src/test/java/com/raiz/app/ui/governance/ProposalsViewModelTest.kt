@@ -12,6 +12,7 @@ import com.raiz.app.data.chain.TreasuryClient
 import com.raiz.app.data.chain.V2Fixtures
 import com.raiz.app.data.chain.V2Fixtures.ASSET
 import com.raiz.app.data.chain.V2Fixtures.GOVERNANCE
+import com.raiz.app.data.chain.V2Fixtures.MERCHANT
 import com.raiz.app.data.chain.V2Fixtures.PAYER
 import com.raiz.app.data.chain.V2Fixtures.POOL
 import com.raiz.app.data.chain.V2Fixtures.SIGNER
@@ -21,6 +22,7 @@ import com.raiz.app.data.chain.argXdr
 import com.raiz.app.data.chain.asXdr
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.wallet.FakeSignerWallet
+import com.raiz.app.data.wallet.SignerWallet
 import com.raiz.app.data.wallet.WalletSigner
 import com.raiz.app.ui.governance.GovernanceFixtures.CLOSED_AT
 import com.raiz.app.ui.governance.GovernanceFixtures.TERRITORY_NAME
@@ -314,6 +316,41 @@ class ProposalsViewModelTest {
         fake.submitFails("vote", 209L, GOVERNANCE)
         vm.vote(7L, true)
         assertEquals(CardNotice(RaizErrorCode.PROPOSAL_CLOSED.toUiText(), NoticeTone.ERROR), vm.card(7L).notice)
+    }
+
+    @Test
+    fun `lo que se envia lo firma la wallet activa, no la que cargo la lista`() {
+        GovernanceFixtures.seed(fake, SIGNER, listOf(proposalValue(1L), proposalValue(2L)))
+        fake.submitConfirms("vote", Scv.toVoid())
+        var active: WalletSigner? = seedWallet
+        val vm = ProposalsViewModel(
+            governance,
+            treasury,
+            pool,
+            object : SignerWallet {
+                override suspend fun signer() = active
+                override fun redeemedTerritory(address: String): String? = null
+            },
+        )
+
+        active = WalletSigner.Account(FakeSigner(MERCHANT))
+        vm.vote(1L, true)
+        assertEquals(MERCHANT, signed().single().signer)
+
+        active = null
+        vm.vote(2L, true)
+        assertEquals("sin wallet no se envía nada", 1, signed().size)
+    }
+
+    @Test
+    fun `al volver a la pantalla se relee la lista`() {
+        GovernanceFixtures.seed(fake, SIGNER, emptyList())
+        val vm = viewModel()
+        assertTrue(vm.state.value.cards.isEmpty())
+
+        GovernanceFixtures.seed(fake, SIGNER, listOf(proposalValue(1L)))
+        vm.onResume()
+        assertEquals(CardAction.VOTE, vm.card(1L).action)
     }
 
     @Test

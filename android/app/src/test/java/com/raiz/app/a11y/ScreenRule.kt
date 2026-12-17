@@ -48,7 +48,7 @@ fun <T> List<Sample<T>>.inBothLanguages(): List<Array<Any>> =
  */
 class ScreenRule(private val language: AppLanguage) : TestRule {
 
-    private val compose = createAndroidComposeRule<ComponentActivity>()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val phone = object : ExternalResource() {
         override fun before() {
@@ -63,6 +63,9 @@ class ScreenRule(private val language: AppLanguage) : TestRule {
     override fun apply(base: Statement, description: Description): Statement =
         RuleChain.outerRule(phone).around(compose).apply(base, description)
 
+    /** Monta [content], para los tests que lo usan con [compose]. */
+    fun show(content: @Composable () -> Unit) = compose.setContent { RaizTheme { content() } }
+
     /** Falla si en [content], con el estado de [sample], algo que se puede pulsar no tiene texto ni descripción. */
     fun <T> assertLabeled(screen: String, sample: Sample<T>, content: @Composable (T) -> Unit) {
         val problem = findProblem(screen, sample.name, sample.controls) { content(sample.state) }
@@ -71,14 +74,14 @@ class ScreenRule(private val language: AppLanguage) : TestRule {
 
     /** Los textos de lo que [content] marca como elegido, en el orden de la pantalla. */
     fun selectedTexts(content: @Composable () -> Unit): List<String> {
-        compose.setContent { RaizTheme { content() } }
+        show(content)
         return compose.onAllNodes(isSelected()).fetchSemanticsNodes()
             .flatMap { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
     }
 
     /** El mensaje de [assertLabeled], o `null` si [content] está bien. */
     fun findProblem(screen: String, state: String, controls: Int, content: @Composable () -> Unit): String? {
-        compose.setContent { RaizTheme { content() } }
+        show(content)
         assertEquals("El idioma del teléfono", "$language", compose.activity.resources.configuration.locales[0].language)
         val roots = compose.onAllNodes(isRoot()).fetchSemanticsNodes()
         return ClickableLabels.problem("pantalla \"$screen\", estado \"$state\", idioma $language", roots, controls)

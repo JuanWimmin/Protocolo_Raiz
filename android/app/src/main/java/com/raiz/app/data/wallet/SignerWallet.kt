@@ -80,6 +80,14 @@ suspend fun <T> WalletSigner.authorize(
     }
 }
 
+/** Una escritura con la wallet activa en ese momento. Sin wallet no se envía nada y el resultado es `UNAUTHORIZED`. */
+suspend fun <T> SignerWallet.authorize(
+    activity: Activity?,
+    byAccount: suspend (TxSigner) -> RaizResult<T>,
+    bySmartAccount: suspend (SmartAccountCaller) -> RaizResult<T>,
+): RaizResult<T> = signer()?.authorize(activity, byAccount, bySmartAccount)
+    ?: RaizResult.Error(RaizErrorCode.UNAUTHORIZED, "no hay wallet con la que firmar")
+
 /** El mensaje del error sin kit: va al registro, nunca a la pantalla. */
 const val NO_KIT = "wallet passkey sin el kit de su smart account"
 
