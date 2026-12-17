@@ -146,29 +146,14 @@ class PasskeyWalletManager @Inject constructor(
     /**
      * Inicia sesión con una passkey existente (reconectar una smart wallet ya creada).
      *
-     * ## Flujo de dos caminos ([passkeySignInOptions])
+     * - **El teléfono guarda la wallet:** se conecta a ella ([reconnect]), sin pedir la passkey.
+     * - **No la guarda** (app recién instalada, otro teléfono o sesión cerrada): el SO enseña las passkeys
+     *   de RAÍZ (su `rpId`) que haya en Google Password Manager o en el gestor del teléfono, la persona
+     *   elige la suya y se entra a su wallet ([signInWithAnyPasskey]), que se guarda para las próximas veces.
      *
-     * ### Caso 1 — credencial guardada en [SecureWalletStore]
-     * Se conecta a su contrato, sin pedir la passkey: se pide al firmar.
-     *
-     * ### Caso 2 — sin credencial guardada (app recién instalada, otro teléfono o sesión cerrada)
-     * Se pide la passkey sin decir cuál: el SO enseña las de RAÍZ (su `rpId`) que haya en Google
-     * Password Manager o en el gestor del teléfono, y la persona elige la suya. De su `credentialId`
-     * la biblioteca saca la dirección C... y comprueba que el contrato existe; si no, la busca en el
-     * indexador. La wallet encontrada se guarda para las próximas veces.
-     *
-     * ### Caso especial — Ambiguous
-     * Si el indexer encontró más de un smart account para el mismo `credentialId`
-     * (situación anómala en RAÍZ, pero posible si el usuario desplegó dos wallets),
-     * se elige el primer candidato y se reconecta con él sin pedir nueva aserción.
-     *
-     * ## Limitación del flujo discoverable
-     * El caso 2 requiere que el proveedor WebAuthn del SO (API 28+) soporte
-     * credenciales "residentes" (passkeys sincronizadas). Si el dispositivo tiene
-     * passkeys pero NO las sincroniza con Google Password Manager (p.ej. dispositivos
-     * Vivo con gestor propio), el flujo discoverable puede no presentar la passkey
-     * correcta. En ese caso el usuario debe usar el mismo dispositivo donde creó la
-     * wallet (caso 1) o importar desde frase semilla.
+     * El segundo caso necesita que el gestor del teléfono (API 28+) guarde las passkeys como credenciales
+     * "residentes". Si no las sincroniza con Google (p. ej. los Vivo, con gestor propio), solo se puede
+     * entrar en el teléfono donde se creó la wallet.
      *
      * @param activity Activity activa — OBLIGATORIO para el Credential Manager del SO.
      * @return [RaizResult.Success] con el [WalletState] de la wallet reconectada
@@ -193,118 +178,24 @@ class PasskeyWalletManager @Inject constructor(
 
         val storedCredentialId = store.storedPasskeyCredentialId()
         val storedContractId   = store.storedPasskeyContractId()
-        val hasStoredCreds     = storedCredentialId != null && storedContractId != null
 
         return try {
             val kit = buildKit(activity)
-
-            resolveConnectResult(
-                kit           = kit,
-                options       = passkeySignInOptions(storedCredentialId, storedContractId),
-                hasStoredCreds = hasStoredCreds,
-            )
+            val connected = if (storedCredentialId != null && storedContractId != null) {
+                kit.reconnect(storedCredentialId, storedContractId)
+                    ?: return RaizResult.Error(RaizErrorCode.UNKNOWN, "la biblioteca no conectó la wallet guardada")
+            } else {
+                kit.signInWithAnyPasskey().also {
+                    store.savePasskeyWallet(credentialId = it.credentialId, contractId = it.contractId)
+                }
+            }
+            Log.i(TAG, "Passkey reconectada: ${connected.contractId.abbreviated()}")
+            successState(connected.contractId)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "El inicio de sesión con passkey no terminó", e)
             RaizResult.Error(passkeyErrorCode(e), "iniciar sesión con passkey: ${e.javaClass.simpleName}")
-        }
-    }
-
-    /**
-     * Llama a [OZWalletOperations.connectWallet] con las [options] dadas y despacha
-     * el resultado sellado [ConnectWalletResult].
-     *
-     * El caso [ConnectWalletResult.Ambiguous] (>1 contratos para el mismo credentialId)
-     * se resuelve automáticamente eligiendo el primer candidato y reconectando sin
-     * una nueva aserción WebAuthn (el usuario ya autenticó en la primera llamada).
-     *
-     * @param kit            Kit OZ listo con el Activity actual.
-     * @param options        Opciones con credentialId/contractId (o defaults para discoverable).
-     * @param hasStoredCreds true si el dispositivo tenía una credencial guardada previamente.
-     *                       Controla si se persiste el resultado en [SecureWalletStore].
-     */
-    private suspend fun resolveConnectResult(
-        kit: OZSmartAccountKit,
-        options: OZWalletOperations.ConnectWalletOptions,
-        hasStoredCreds: Boolean,
-    ): RaizResult<WalletState> {
-        return when (val result = kit.walletOperations.connectWallet(options)) {
-
-            is ConnectWalletResult.Connected -> {
-                // Si vino de discoverable (caso 2) o resolvimos una ambigüedad, persistir.
-                if (!hasStoredCreds) {
-                    store.savePasskeyWallet(
-                        credentialId = result.credentialId,
-                        contractId   = result.contractId,
-                    )
-                    Log.i(TAG, "Passkey discoverable: smart wallet guardada: ${result.contractId.abbreviated()}")
-                }
-                Log.i(
-                    TAG,
-                    "Passkey reconectada: ${result.contractId.abbreviated()} " +
-                    "(sesión restaurada sin nueva aserción: ${result.restoredFromSession})",
-                )
-                successState(result.contractId)
-            }
-
-            is ConnectWalletResult.Ambiguous -> {
-                // El indexer Soneso encontró más de un smart account para el credentialId.
-                // En RAÍZ un usuario debería tener exactamente uno; tomamos el primero.
-                // No es necesaria una nueva aserción WebAuthn porque el usuario ya autenticó
-                // en la primera llamada; solo re-conectamos apuntando al contrato elegido.
-                val primaryContract = result.candidates.firstOrNull()
-                    ?: return RaizResult.Error(
-                        code    = RaizErrorCode.NOT_FOUND,
-                        message = "Se detectaron múltiples wallets passkey pero la lista de " +
-                                  "candidatos llegó vacía. Contacta con soporte RAÍZ.",
-                    )
-
-                Log.w(
-                    TAG,
-                    "Passkey ambigua: ${result.candidates.size} contratos para la misma credencial. " +
-                    "Reconectando con el primero: ${primaryContract.abbreviated()}",
-                )
-
-                // Reconexión dirigida: fresh=false, prompt=false (ya autenticado).
-                val retry = kit.walletOperations.connectWallet(
-                    OZWalletOperations.ConnectWalletOptions(
-                        credentialId = result.credentialId,
-                        contractId   = primaryContract,
-                        fresh        = false,
-                        prompt       = false,
-                    ),
-                )
-
-                if (retry is ConnectWalletResult.Connected) {
-                    // Persistir siempre al resolver una ambigüedad, para que la próxima
-                    // vez vaya por el caso 1 (reconexión directa, más rápida).
-                    store.savePasskeyWallet(
-                        credentialId = retry.credentialId,
-                        contractId   = retry.contractId,
-                    )
-                    Log.i(TAG, "Passkey ambigua resuelta: ${retry.contractId.abbreviated()}")
-                    successState(retry.contractId)
-                } else {
-                    // Otro Ambiguous tras el reintento — situación anómala del indexer.
-                    Log.e(TAG, "Reintento post-Ambiguous devolvió otro Ambiguous — indexer inconsistente")
-                    RaizResult.Error(
-                        code    = RaizErrorCode.UNKNOWN,
-                        message = "No se pudo seleccionar un smart account único para esta passkey.",
-                    )
-                }
-            }
-
-            else -> {
-                // Otras variantes del sealed ConnectWalletResult (p.ej. cancelado / no
-                // encontrado en versiones futuras del SDK). No deberían darse en el flujo
-                // normal; las tratamos como error legible para no romper exhaustividad.
-                Log.w(TAG, "connectWallet devolvió un resultado no manejado: ${result?.javaClass?.simpleName}")
-                RaizResult.Error(
-                    code    = RaizErrorCode.UNKNOWN,
-                    message = "No se pudo iniciar sesión con la passkey. Intenta de nuevo o usa tu frase semilla.",
-                )
-            }
         }
     }
 
