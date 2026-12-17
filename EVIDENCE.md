@@ -186,7 +186,7 @@ Repositorio [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_
 |---|---|---|---|
 | E4.1 | La documentación está en `main` | [Índice de la documentación](docs/README.md)<br>[Índice en inglés](docs/README.en.md)<br>[Arquitectura, con diagrama](docs/architecture.md)<br>[Referencia de los contratos](docs/contracts/reference.md)<br>[API del relayer](docs/relayer-api.md)<br>[Modelo de amenazas](docs/threat-model.md)<br>[Inventario de datos](docs/data-inventory.md)<br>[Límites de SEP-10 y SEP-24](docs/sep10-sep24-limits.md)<br>[Despliegue y reproducibilidad](docs/deployment.md)<br>[Cómo se incorpora un territorio](docs/onboarding-territorio.md)<br>[Límites](docs/limits.md)<br>[Límites, en inglés](docs/limits.en.md) | Automática |
 | E4.2 | El CI de la herramienta de TTL está en verde, incluidos los casos de fallo y la completitud del manifiesto |  | **Pendiente**: se enlaza el run del commit del tag |
-| E4.3 | Su ejecución en testnet tiene transacciones de extensión |  | **Pendiente**: se ejecuta con v2 desplegado |
+| E4.3 | Su ejecución en testnet tiene transacciones de extensión | [Informe: plan, envío y huellas](evidence/e4/ttl/REPORT.md)<br>[La transacción: 24 entradas hasta 120 días](https://stellar.expert/explorer/testnet/tx/c84c3533a1810a7dc1cc6c04994a653c6c94e4e08e00eca78e32924f720664c3)<br>[Manifiesto de claves](tools/ttl/ttl-manifest.json)<br>[La orden, paso a paso](tools/ttl/README.md)<br>[Run de `ttl-testnet`](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50013691625) | Automática |
 | E4.4 | La versión candidata, con su tag firmado y sus notas, pasa `verify-apk` |  | **Pendiente**: falta la versión candidata |
 | E4.5 | La versión candidata pasa la lista de punta a punta en un teléfono: pago, invitación, propuesta, voto y ejecución |  | **Pendiente**: falta la versión candidata |
 | E4.6 | Video de la lista, con subtítulos en español e inglés *(complementaria)* |  | **Pendiente**: se graba con la lista |
@@ -201,6 +201,22 @@ python3 scripts/check_docs.py
 ```
 
 Resultado esperado: los enlaces, los comandos y los tests que citan los documentos existen (`Documentación: OK`)
+
+**E4.3**, desde `Protocolo_Raiz/tools/ttl`:
+
+```bash
+node src/cli.ts verify --dir ../../evidence/e4/ttl --deployments ../../deployments.json
+```
+
+Resultado esperado: el plan, el envío y el informe cuadran entre sí y con el despliegue; sin red (`el resultado de submit (complete) es de ese plan`)
+
+**E4.3**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts tx c84c3533a1810a7dc1cc6c04994a653c6c94e4e08e00eca78e32924f720664c3
+```
+
+Resultado esperado: la transacción está en testnet y tuvo éxito
 
 </details>
 

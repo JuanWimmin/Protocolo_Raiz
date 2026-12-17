@@ -324,9 +324,26 @@
         {
           "id": "E4.3",
           "claim": { "es": "Su ejecución en testnet tiene transacciones de extensión", "en": "Its testnet run has extension transactions" },
-          "links": [],
-          "checks": [],
-          "pending": { "es": "se ejecuta con v2 desplegado", "en": "runs once v2 is deployed" }
+          "links": [
+            { "text": { "es": "Informe: plan, envío y huellas", "en": "Report: plan, submission and footprints (Spanish)" }, "to": "evidence/e4/ttl/REPORT.md" },
+            { "text": { "es": "La transacción: 24 entradas hasta 120 días", "en": "The transaction: 24 entries up to 120 days" }, "to": "https://stellar.expert/explorer/testnet/tx/c84c3533a1810a7dc1cc6c04994a653c6c94e4e08e00eca78e32924f720664c3" },
+            { "text": { "es": "Manifiesto de claves", "en": "Key manifest" }, "to": "tools/ttl/ttl-manifest.json" },
+            { "text": { "es": "La orden, paso a paso", "en": "The command, step by step (Spanish)" }, "to": "tools/ttl/README.md" },
+            { "text": { "es": "Run de `ttl-testnet`", "en": "`ttl-testnet` run" }, "to": "https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50013691625" }
+          ],
+          "checks": [
+            {
+              "in": "Protocolo_Raiz/tools/ttl",
+              "run": ["node", "src/cli.ts", "verify", "--dir", "../../evidence/e4/ttl", "--deployments", "../../deployments.json"],
+              "output": "el resultado de submit (complete) es de ese plan",
+              "expect": { "es": "el plan, el envío y el informe cuadran entre sí y con el despliegue; sin red", "en": "the plan, the submission and the report match each other and the deployment; offline" }
+            },
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "tx", "c84c3533a1810a7dc1cc6c04994a653c6c94e4e08e00eca78e32924f720664c3"],
+              "expect": { "es": "la transacción está en testnet y tuvo éxito", "en": "the transaction is on testnet and succeeded" }
+            }
+          ]
         },
         {
           "id": "E4.4",
