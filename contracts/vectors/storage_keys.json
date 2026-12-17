@@ -1,0 +1,461 @@
+{
+  "schema": "raiz-vectors/storage-keys/1",
+  "notes": [
+    "Generado por el test `vectors` de contracts/vectors con los tipos de verdad de los contratos. No se edita a mano: UPDATE_VECTORS=1 cargo test -p raiz-vectors.",
+    "Una clave de ejemplo por cada clase de contracts/key-classes.json, en su mismo orden, para probar contra ella el codificador de la CLI de TTL (tools/ttl). key es la clave (un ScVal) en XDR base64, como la codifica el DataKey del contrato (o raiz_common::Role); ledger_key, la de su entrada en el ledger (LedgerKey::ContractData, persistente, en el contrato id). Las clases de instancia no tienen ledger_key: viven dentro de la entrada de instancia.",
+    "args: el tipo de cada argumento, como en key-classes.json, y su valor como texto: BytesN<32> en hexadecimal, Address como G… o C…, u64 como cadena decimal.",
+    "Los ID de los contratos y las cuentas salen de SHA-256(\"raiz/vectors/<rol>\"); el territorio es SHA-256(\"raiz/territory/la-candelaria\") (4.6). El wasm.hash es SHA-256(\"raiz/vectors/wasm/<contrato>\"), un valor fijo: instance y wasm traen la clave de la entrada de instancia y la del código.",
+    "foreign.asset: el saldo de un contrato en el contrato del activo (el USDC de Blend en testnet, con su dirección real), sacado de su almacenamiento después de acuñar a nombre del Pool. Para el contrato del activo es la variante Balance de su DataKey, persistente."
+  ],
+  "network_passphrase": "Test SDF Network ; September 2015",
+  "contracts": {
+    "pool": {
+      "id": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+      "instance": {
+        "ledger_key": "AAAABgAAAAGWVkOGA9hFAImm9aR+6+mrDgb9Zr4xrYoejV2SP0dd1gAAABQAAAAB"
+      },
+      "wasm": {
+        "hash": "c1e4426c968ca0ed8146b8d5fca09ffc3c74963106a7d908a9e3576a47acd2d8",
+        "ledger_key": "AAAAB8HkQmyWjKDtgUa41fygn/w8dJYxBqfZCKnjV2pHrNLY"
+      },
+      "classes": [
+        {
+          "variant": "Admin",
+          "args": [],
+          "durability": "instance",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAAVBZG1pbgAAAA=="
+        },
+        {
+          "variant": "Operator",
+          "args": [],
+          "durability": "instance",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAAhPcGVyYXRvcg=="
+        },
+        {
+          "variant": "Asset",
+          "args": [],
+          "durability": "instance",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAAVBc3NldAAAAA=="
+        },
+        {
+          "variant": "Treasury",
+          "args": [],
+          "durability": "instance",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAAhUcmVhc3VyeQ=="
+        },
+        {
+          "variant": "Rewards",
+          "args": [],
+          "durability": "instance",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAAdSZXdhcmRzAA=="
+        },
+        {
+          "variant": "YieldAdapter",
+          "args": [],
+          "durability": "instance",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAAxZaWVsZEFkYXB0ZXI="
+        },
+        {
+          "variant": "CushionBps",
+          "args": [],
+          "durability": "instance",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAApDdXNoaW9uQnBzAAA="
+        },
+        {
+          "variant": "Territory",
+          "args": [
+            {
+              "type": "BytesN<32>",
+              "value": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+            }
+          ],
+          "durability": "persistent",
+          "key": "AAAAEAAAAAEAAAACAAAADwAAAAlUZXJyaXRvcnkAAAAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHI",
+          "ledger_key": "AAAABgAAAAGWVkOGA9hFAImm9aR+6+mrDgb9Zr4xrYoejV2SP0dd1gAAABAAAAABAAAAAgAAAA8AAAAJVGVycml0b3J5AAAAAAAADQAAACAyNxuEXB3812MUr0krOsNpC4bwaXjzVHCIkZgvvBVxyAAAAAE="
+        },
+        {
+          "variant": "Merchant",
+          "args": [
+            {
+              "type": "Address",
+              "value": "GBO6REG6JHJHLKCLCIYG3Y2UJ4O4Z3CD6YXWVCZAVVDELIBMGIXD56WY"
+            }
+          ],
+          "durability": "persistent",
+          "key": "AAAAEAAAAAEAAAACAAAADwAAAAhNZXJjaGFudAAAABIAAAAAAAAAAF3okN5J0nWoSxIwbeNUTx3M7EP2L2qLIK1GRaAsMi4+",
+          "ledger_key": "AAAABgAAAAGWVkOGA9hFAImm9aR+6+mrDgb9Zr4xrYoejV2SP0dd1gAAABAAAAABAAAAAgAAAA8AAAAITWVyY2hhbnQAAAASAAAAAAAAAABd6JDeSdJ1qEsSMG3jVE8dzOxD9i9qiyCtRkWgLDIuPgAAAAE="
+        },
+        {
+          "variant": "TerritoryMerchants",
+          "args": [
+            {
+              "type": "BytesN<32>",
+              "value": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+            }
+          ],
+          "durability": "persistent",
+          "key": "AAAAEAAAAAEAAAACAAAADwAAABJUZXJyaXRvcnlNZXJjaGFudHMAAAAAAA0AAAAgMjcbhFwd/NdjFK9JKzrDaQuG8Gl481RwiJGYL7wVccg=",
+          "ledger_key": "AAAABgAAAAGWVkOGA9hFAImm9aR+6+mrDgb9Zr4xrYoejV2SP0dd1gAAABAAAAABAAAAAgAAAA8AAAASVGVycml0b3J5TWVyY2hhbnRzAAAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ=="
+        },
+        {
+          "variant": "AllTerritories",
+          "args": [],
+          "durability": "persistent",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAA5BbGxUZXJyaXRvcmllcwAA",
+          "ledger_key": "AAAABgAAAAGWVkOGA9hFAImm9aR+6+mrDgb9Zr4xrYoejV2SP0dd1gAAABAAAAABAAAAAQAAAA8AAAAOQWxsVGVycml0b3JpZXMAAAAAAAE="
+        }
+      ]
+    },
+    "governance": {
+      "id": "CCWIVBXYTQD5VJYHJMUKGRUO7UXGNWPPIGMGSB2BNFWUHQDBD6O2YIS5",
+      "instance": {
+        "ledger_key": "AAAABgAAAAGsiob4nAfapwdLKKNGjv0uZtnvQZhpB0FpbUPAYR+drAAAABQAAAAB"
+      },
+      "wasm": {
+        "hash": "5272080aeed612bfc61e311132366eb479ccedd7c02a83039e8e26220fcc63a7",
+        "ledger_key": "AAAAB1JyCAru1hK/xh4xETI2brR5zO3XwCqDA56OJiIPzGOn"
+      },
+      "classes": [
+        {
+          "variant": "Admin",
+          "args": [],
+          "durability": "instance",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAAVBZG1pbgAAAA=="
+        },
+        {
+          "variant": "Operator",
+          "args": [],
+          "durability": "instance",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAAhPcGVyYXRvcg=="
+        },
+        {
+          "variant": "Treasury",
+          "args": [],
+          "durability": "instance",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAAhUcmVhc3VyeQ=="
+        },
+        {
+          "variant": "TerritoryAdmin",
+          "args": [
+            {
+              "type": "BytesN<32>",
+              "value": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+            }
+          ],
+          "durability": "persistent",
+          "key": "AAAAEAAAAAEAAAACAAAADwAAAA5UZXJyaXRvcnlBZG1pbgAAAAAADQAAACAyNxuEXB3812MUr0krOsNpC4bwaXjzVHCIkZgvvBVxyA==",
+          "ledger_key": "AAAABgAAAAGsiob4nAfapwdLKKNGjv0uZtnvQZhpB0FpbUPAYR+drAAAABAAAAABAAAAAgAAAA8AAAAOVGVycml0b3J5QWRtaW4AAAAAAA0AAAAgMjcbhFwd/NdjFK9JKzrDaQuG8Gl481RwiJGYL7wVccgAAAAB"
+        },
+        {
+          "variant": "Credential",
+          "args": [
+            {
+              "type": "Address",
+              "value": "GBA7A5XQNFQIFSMLOZ3HYVXADVZKMW6PNYRV5NSJYPZ7DQFYQQLY2HBM"
+            }
+          ],
+          "durability": "persistent",
+          "key": "AAAAEAAAAAEAAAACAAAADwAAAApDcmVkZW50aWFsAAAAAAASAAAAAAAAAABB8HbwaWCCyYt2dnxW4B1yplvPbiNetknD8/HAuIQXjQ==",
+          "ledger_key": "AAAABgAAAAGsiob4nAfapwdLKKNGjv0uZtnvQZhpB0FpbUPAYR+drAAAABAAAAABAAAAAgAAAA8AAAAKQ3JlZGVudGlhbAAAAAAAEgAAAAAAAAAAQfB28GlggsmLdnZ8VuAdcqZbz24jXrZJw/PxwLiEF40AAAAB"
+        },
+        {
+          "variant": "Proposal",
+          "args": [
+            {
+              "type": "u64",
+              "value": "7"
+            }
+          ],
+          "durability": "persistent",
+          "key": "AAAAEAAAAAEAAAACAAAADwAAAAhQcm9wb3NhbAAAAAUAAAAAAAAABw==",
+          "ledger_key": "AAAABgAAAAGsiob4nAfapwdLKKNGjv0uZtnvQZhpB0FpbUPAYR+drAAAABAAAAABAAAAAgAAAA8AAAAIUHJvcG9zYWwAAAAFAAAAAAAAAAcAAAAB"
+        },
+        {
+          "variant": "ProposalCount",
+          "args": [],
+          "durability": "persistent",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAA1Qcm9wb3NhbENvdW50AAAA",
+          "ledger_key": "AAAABgAAAAGsiob4nAfapwdLKKNGjv0uZtnvQZhpB0FpbUPAYR+drAAAABAAAAABAAAAAQAAAA8AAAANUHJvcG9zYWxDb3VudAAAAAAAAAE="
+        },
+        {
+          "variant": "Census",
+          "args": [
+            {
+              "type": "BytesN<32>",
+              "value": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+            }
+          ],
+          "durability": "persistent",
+          "key": "AAAAEAAAAAEAAAACAAAADwAAAAZDZW5zdXMAAAAAAA0AAAAgMjcbhFwd/NdjFK9JKzrDaQuG8Gl481RwiJGYL7wVccg=",
+          "ledger_key": "AAAABgAAAAGsiob4nAfapwdLKKNGjv0uZtnvQZhpB0FpbUPAYR+drAAAABAAAAABAAAAAgAAAA8AAAAGQ2Vuc3VzAAAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ=="
+        },
+        {
+          "variant": "TerritoryProposals",
+          "args": [
+            {
+              "type": "BytesN<32>",
+              "value": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+            }
+          ],
+          "durability": "persistent",
+          "key": "AAAAEAAAAAEAAAACAAAADwAAABJUZXJyaXRvcnlQcm9wb3NhbHMAAAAAAA0AAAAgMjcbhFwd/NdjFK9JKzrDaQuG8Gl481RwiJGYL7wVccg=",
+          "ledger_key": "AAAABgAAAAGsiob4nAfapwdLKKNGjv0uZtnvQZhpB0FpbUPAYR+drAAAABAAAAABAAAAAgAAAA8AAAASVGVycml0b3J5UHJvcG9zYWxzAAAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ=="
+        },
+        {
+          "variant": "Vote",
+          "args": [
+            {
+              "type": "u64",
+              "value": "7"
+            },
+            {
+              "type": "Address",
+              "value": "GBA7A5XQNFQIFSMLOZ3HYVXADVZKMW6PNYRV5NSJYPZ7DQFYQQLY2HBM"
+            }
+          ],
+          "durability": "persistent",
+          "key": "AAAAEAAAAAEAAAADAAAADwAAAARWb3RlAAAABQAAAAAAAAAHAAAAEgAAAAAAAAAAQfB28GlggsmLdnZ8VuAdcqZbz24jXrZJw/PxwLiEF40=",
+          "ledger_key": "AAAABgAAAAGsiob4nAfapwdLKKNGjv0uZtnvQZhpB0FpbUPAYR+drAAAABAAAAABAAAAAwAAAA8AAAAEVm90ZQAAAAUAAAAAAAAABwAAABIAAAAAAAAAAEHwdvBpYILJi3Z2fFbgHXKmW89uI162ScPz8cC4hBeNAAAAAQ=="
+        }
+      ]
+    },
+    "treasury": {
+      "id": "CD6JQWUH4MVDBS3C7ZOZHYCIIWKYPPTHHL4RL5TB22R2MMCS7KAZI3ZC",
+      "instance": {
+        "ledger_key": "AAAABgAAAAH8mFqH4yowy2L+XZPgSEWVh75nOvkV9mHWo6YwUvqBlAAAABQAAAAB"
+      },
+      "wasm": {
+        "hash": "bc4e633f147a629cd74a6f85e82d124c88c9e47e098876aaecee54e17398a638",
+        "ledger_key": "AAAAB7xOYz8UemKc10pvhegtEkyIyeR+CYh2quzuVOFzmKY4"
+      },
+      "classes": [
+        {
+          "variant": "Admin",
+          "args": [],
+          "durability": "instance",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAAVBZG1pbgAAAA=="
+        },
+        {
+          "variant": "Pool",
+          "args": [],
+          "durability": "instance",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAARQb29s"
+        },
+        {
+          "variant": "Governance",
+          "args": [],
+          "durability": "instance",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAApHb3Zlcm5hbmNlAAA="
+        },
+        {
+          "variant": "Execution",
+          "args": [
+            {
+              "type": "u64",
+              "value": "3"
+            }
+          ],
+          "durability": "persistent",
+          "key": "AAAAEAAAAAEAAAACAAAADwAAAAlFeGVjdXRpb24AAAAAAAAFAAAAAAAAAAM=",
+          "ledger_key": "AAAABgAAAAH8mFqH4yowy2L+XZPgSEWVh75nOvkV9mHWo6YwUvqBlAAAABAAAAABAAAAAgAAAA8AAAAJRXhlY3V0aW9uAAAAAAAABQAAAAAAAAADAAAAAQ=="
+        },
+        {
+          "variant": "ExecutionCount",
+          "args": [
+            {
+              "type": "BytesN<32>",
+              "value": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+            }
+          ],
+          "durability": "persistent",
+          "key": "AAAAEAAAAAEAAAACAAAADwAAAA5FeGVjdXRpb25Db3VudAAAAAAADQAAACAyNxuEXB3812MUr0krOsNpC4bwaXjzVHCIkZgvvBVxyA==",
+          "ledger_key": "AAAABgAAAAH8mFqH4yowy2L+XZPgSEWVh75nOvkV9mHWo6YwUvqBlAAAABAAAAABAAAAAgAAAA8AAAAORXhlY3V0aW9uQ291bnQAAAAAAA0AAAAgMjcbhFwd/NdjFK9JKzrDaQuG8Gl481RwiJGYL7wVccgAAAAB"
+        },
+        {
+          "variant": "TerritoryExecutions",
+          "args": [
+            {
+              "type": "BytesN<32>",
+              "value": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+            }
+          ],
+          "durability": "persistent",
+          "key": "AAAAEAAAAAEAAAACAAAADwAAABNUZXJyaXRvcnlFeGVjdXRpb25zAAAAAA0AAAAgMjcbhFwd/NdjFK9JKzrDaQuG8Gl481RwiJGYL7wVccg=",
+          "ledger_key": "AAAABgAAAAH8mFqH4yowy2L+XZPgSEWVh75nOvkV9mHWo6YwUvqBlAAAABAAAAABAAAAAgAAAA8AAAATVGVycml0b3J5RXhlY3V0aW9ucwAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ=="
+        },
+        {
+          "variant": "TotalExecutions",
+          "args": [],
+          "durability": "persistent",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAA9Ub3RhbEV4ZWN1dGlvbnMA",
+          "ledger_key": "AAAABgAAAAH8mFqH4yowy2L+XZPgSEWVh75nOvkV9mHWo6YwUvqBlAAAABAAAAABAAAAAQAAAA8AAAAPVG90YWxFeGVjdXRpb25zAAAAAAE="
+        }
+      ]
+    },
+    "rewards": {
+      "id": "CBMO657JGRE7VZOR2QR6MRQCNA32RBRFSOTRC4UO4J2QIRYD6QZS3RIF",
+      "instance": {
+        "ledger_key": "AAAABgAAAAFY73fpNEn65dHUI+ZGAmg3qIYlk6cRco7idQRHA/QzLQAAABQAAAAB"
+      },
+      "wasm": {
+        "hash": "c995a2dcb0922f2c172c23ac2b6d4440f945cec93da25b737bba69b4876af0f4",
+        "ledger_key": "AAAAB8mVotywki8sFywjrCttRED5Rc7JPaJbc3u6abSHavD0"
+      },
+      "classes": [
+        {
+          "variant": "Admin",
+          "args": [],
+          "durability": "instance",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAAVBZG1pbgAAAA=="
+        },
+        {
+          "variant": "Operator",
+          "args": [],
+          "durability": "instance",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAAhPcGVyYXRvcg=="
+        },
+        {
+          "variant": "Pool",
+          "args": [],
+          "durability": "instance",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAARQb29s"
+        },
+        {
+          "variant": "Points",
+          "args": [
+            {
+              "type": "Address",
+              "value": "GDVOCVEMS2KEGX7YFGV4G7XB3YAQ3PI3KGFFSI2GQD44BG6B64AXO6DL"
+            }
+          ],
+          "durability": "persistent",
+          "key": "AAAAEAAAAAEAAAACAAAADwAAAAZQb2ludHMAAAAAABIAAAAAAAAAAOrhVIyWlENf+Cmrw37h3gENvRtRilkjRoD5wJvB9wF3",
+          "ledger_key": "AAAABgAAAAFY73fpNEn65dHUI+ZGAmg3qIYlk6cRco7idQRHA/QzLQAAABAAAAABAAAAAgAAAA8AAAAGUG9pbnRzAAAAAAASAAAAAAAAAADq4VSMlpRDX/gpq8N+4d4BDb0bUYpZI0aA+cCbwfcBdwAAAAE="
+        },
+        {
+          "variant": "Reward",
+          "args": [
+            {
+              "type": "u64",
+              "value": "2"
+            }
+          ],
+          "durability": "persistent",
+          "key": "AAAAEAAAAAEAAAACAAAADwAAAAZSZXdhcmQAAAAAAAUAAAAAAAAAAg==",
+          "ledger_key": "AAAABgAAAAFY73fpNEn65dHUI+ZGAmg3qIYlk6cRco7idQRHA/QzLQAAABAAAAABAAAAAgAAAA8AAAAGUmV3YXJkAAAAAAAFAAAAAAAAAAIAAAAB"
+        },
+        {
+          "variant": "RewardCount",
+          "args": [],
+          "durability": "persistent",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAAtSZXdhcmRDb3VudAA=",
+          "ledger_key": "AAAABgAAAAFY73fpNEn65dHUI+ZGAmg3qIYlk6cRco7idQRHA/QzLQAAABAAAAABAAAAAQAAAA8AAAALUmV3YXJkQ291bnQAAAAAAQ=="
+        },
+        {
+          "variant": "Redemption",
+          "args": [
+            {
+              "type": "u64",
+              "value": "5"
+            }
+          ],
+          "durability": "persistent",
+          "key": "AAAAEAAAAAEAAAACAAAADwAAAApSZWRlbXB0aW9uAAAAAAAFAAAAAAAAAAU=",
+          "ledger_key": "AAAABgAAAAFY73fpNEn65dHUI+ZGAmg3qIYlk6cRco7idQRHA/QzLQAAABAAAAABAAAAAgAAAA8AAAAKUmVkZW1wdGlvbgAAAAAABQAAAAAAAAAFAAAAAQ=="
+        },
+        {
+          "variant": "RedemptionCount",
+          "args": [],
+          "durability": "persistent",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAA9SZWRlbXB0aW9uQ291bnQA",
+          "ledger_key": "AAAABgAAAAFY73fpNEn65dHUI+ZGAmg3qIYlk6cRco7idQRHA/QzLQAAABAAAAABAAAAAQAAAA8AAAAPUmVkZW1wdGlvbkNvdW50AAAAAAE="
+        },
+        {
+          "variant": "TerritoryRewards",
+          "args": [
+            {
+              "type": "BytesN<32>",
+              "value": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+            }
+          ],
+          "durability": "persistent",
+          "key": "AAAAEAAAAAEAAAACAAAADwAAABBUZXJyaXRvcnlSZXdhcmRzAAAADQAAACAyNxuEXB3812MUr0krOsNpC4bwaXjzVHCIkZgvvBVxyA==",
+          "ledger_key": "AAAABgAAAAFY73fpNEn65dHUI+ZGAmg3qIYlk6cRco7idQRHA/QzLQAAABAAAAABAAAAAgAAAA8AAAAQVGVycml0b3J5UmV3YXJkcwAAAA0AAAAgMjcbhFwd/NdjFK9JKzrDaQuG8Gl481RwiJGYL7wVccgAAAAB"
+        }
+      ]
+    },
+    "yield_adapter": {
+      "id": "CDZHNWFXT3MD6URNJ44WJUXV7Y2SDUPW6IIBS4YCRHKK2FOKYBHSIDIY",
+      "instance": {
+        "ledger_key": "AAAABgAAAAHydti3ntg/Ui1POWTS9f41IdH28hAZcwKJ1K0VysBPJAAAABQAAAAB"
+      },
+      "wasm": {
+        "hash": "acb48e2448fed344f35e1bc0cde46b0815e93017e5d8bfb5333f7d827019cd74",
+        "ledger_key": "AAAAB6y0jiRI/tNE814bwM3kawgV6TAX5di/tTM/fYJwGc10"
+      },
+      "classes": [
+        {
+          "variant": "Admin",
+          "args": [],
+          "durability": "instance",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAAVBZG1pbgAAAA=="
+        },
+        {
+          "variant": "Pool",
+          "args": [],
+          "durability": "instance",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAARQb29s"
+        },
+        {
+          "variant": "BlendPool",
+          "args": [],
+          "durability": "instance",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAAlCbGVuZFBvb2wAAAA="
+        },
+        {
+          "variant": "Asset",
+          "args": [],
+          "durability": "instance",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAAVBc3NldAAAAA=="
+        },
+        {
+          "variant": "Shares",
+          "args": [
+            {
+              "type": "BytesN<32>",
+              "value": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+            }
+          ],
+          "durability": "persistent",
+          "key": "AAAAEAAAAAEAAAACAAAADwAAAAZTaGFyZXMAAAAAAA0AAAAgMjcbhFwd/NdjFK9JKzrDaQuG8Gl481RwiJGYL7wVccg=",
+          "ledger_key": "AAAABgAAAAHydti3ntg/Ui1POWTS9f41IdH28hAZcwKJ1K0VysBPJAAAABAAAAABAAAAAgAAAA8AAAAGU2hhcmVzAAAAAAANAAAAIDI3G4RcHfzXYxSvSSs6w2kLhvBpePNUcIiRmC+8FXHIAAAAAQ=="
+        },
+        {
+          "variant": "TotalShares",
+          "args": [],
+          "durability": "instance",
+          "key": "AAAAEAAAAAEAAAABAAAADwAAAAtUb3RhbFNoYXJlcwA="
+        }
+      ]
+    }
+  },
+  "foreign": {
+    "asset": {
+      "id": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+      "classes": [
+        {
+          "variant": "Balance",
+          "args": [
+            {
+              "type": "Address",
+              "value": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5"
+            }
+          ],
+          "durability": "persistent",
+          "key": "AAAAEAAAAAEAAAACAAAADwAAAAdCYWxhbmNlAAAAABIAAAABllZDhgPYRQCJpvWkfuvpqw4G/Wa+Ma2KHo1dkj9HXdY=",
+          "ledger_key": "AAAABgAAAAEgItVuCrpkUW9uYmBNKWIyvoZP/fuE1YYT50I8rOArKAAAABAAAAABAAAAAgAAAA8AAAAHQmFsYW5jZQAAAAASAAAAAZZWQ4YD2EUAiab1pH7r6asOBv1mvjGtih6NXZI/R13WAAAAAQ=="
+        }
+      ]
+    }
+  }
+}

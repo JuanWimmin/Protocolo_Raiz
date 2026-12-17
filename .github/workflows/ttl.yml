@@ -1,0 +1,50 @@
+# CI de tools/ttl, la CLI de TTL (plan del SOW 2, 10.2; E4, T1). No usa secretos ni toca la red
+# de Stellar: typecheck y tests, con una red falsa en memoria.
+#
+#   ttl   typecheck y tests de tools/ttl: el manifiesto versionado tiene la forma del esquema,
+#         la codificación de las claves coincide con la referencia de Rust
+#         (contracts/vectors/storage_keys.json), y check y plan validan, enumeran, trocean y
+#         escriben todo o nada contra la red falsa.
+#
+# Corre en cada pull request y en cada push a main, sin filtro de rutas, como contracts.yml.
+name: ttl
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ttl-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ttl:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: tools/ttl
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: tools/ttl/.nvmrc
+
+      - name: Instalar dependencias (sin scripts de instalación)
+        run: npm ci --ignore-scripts
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Tests
+        run: npm test

@@ -179,15 +179,15 @@ fn entry(class: KeyClass) -> Json {
 
 /// Una variante de un enum de claves: su nombre, los tipos de sus argumentos y una clave de
 /// ejemplo, con argumentos cualesquiera de esos tipos.
-struct Variant {
-    name: String,
+pub(crate) struct Variant {
+    pub(crate) name: String,
     args: Vec<String>,
     key: Val,
 }
 
 /// Las variantes de un enum de claves, en el orden en que se declaran, sacadas de su
 /// especificación.
-fn variants(env: &Env, spec: &[u8]) -> Vec<Variant> {
+pub(crate) fn variants(env: &Env, spec: &[u8]) -> Vec<Variant> {
     let ScSpecEntry::UdtUnionV0(spec) = ScSpecEntry::from_xdr(spec, Limits::none()).unwrap() else {
         panic!("no es la especificación de un enum de claves");
     };
