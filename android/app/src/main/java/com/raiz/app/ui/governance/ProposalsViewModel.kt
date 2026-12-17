@@ -124,6 +124,9 @@ class ProposalsViewModel @Inject constructor(
 
     private var loadJob: Job? = null
 
+    /** La hora del teléfono, en segundos Unix. Los tests la adelantan. */
+    internal var nowSeconds: () -> Long = { System.currentTimeMillis() / 1_000 }
+
     init {
         refresh()
     }
@@ -152,11 +155,15 @@ class ProposalsViewModel @Inject constructor(
             )
             ops[proposalId] = when (result) {
                 is RaizResult.Success -> when (val outcome = result.data) {
-                    is TxOutcome.Pending -> pendingOp(outcome.txHash)
-                    else -> CardOp.Done(CardAction.VOTED, notice(R.string.governance_card_vote_done, NoticeTone.SUCCESS, outcome.txHash))
+                    is TxOutcome.Pending -> pendingOp(outcome.txHash, untilClosed = true)
+                    else -> CardOp.Done(
+                        CardAction.VOTED,
+                        notice(R.string.governance_card_vote_done, NoticeTone.SUCCESS, outcome.txHash),
+                        untilClosed = true,
+                    )
                 }
                 is RaizResult.Error -> if (result.code == RaizErrorCode.ALREADY_VOTED) {
-                    CardOp.Done(CardAction.VOTED, CardNotice(result.code.toUiText(), NoticeTone.NEUTRAL))
+                    CardOp.Done(CardAction.VOTED, CardNotice(result.code.toUiText(), NoticeTone.NEUTRAL), untilClosed = true)
                 } else {
                     CardOp.Done(null, CardNotice(result.code.toUiText(), NoticeTone.ERROR))
                 }
@@ -308,12 +315,14 @@ class ProposalsViewModel @Inject constructor(
         val now = nowSeconds()
         val listed = proposals.map { it.id }.toSet()
         val shown = proposals + kept.values.filter { it.id !in listed }.sortedBy { it.id }
-        _state.update { state -> state.copy(cards = shown.map { card(it, now) }) }
+        _state.update { state -> state.copy(cards = shown.map { card(it, now, active = it.id in listed) }) }
     }
 
-    private fun card(proposal: Proposal, now: Long): ProposalCardModel {
+    /** [active]: la red la sigue dando por activa. Si no, los votos de [proposal] son los de cuando se envió algo. */
+    private fun card(proposal: Proposal, now: Long, active: Boolean): ProposalCardModel {
         val (base, baseNotice) = baseCard(proposal, now, voted)
-        val op = ops[proposal.id]
+        val closed = active && now >= proposal.closesAt
+        val op = ops[proposal.id]?.takeUnless { closed && it is CardOp.Done && it.untilClosed }
         return ProposalCardModel(
             id = proposal.id,
             description = proposal.description,
@@ -348,17 +357,19 @@ class ProposalsViewModel @Inject constructor(
         }
     }
 
-    private fun pendingOp(txHash: String) = CardOp.Done(CardAction.NONE, notice(R.string.governance_card_tx_pending, NoticeTone.NEUTRAL, txHash))
+    private fun pendingOp(txHash: String, untilClosed: Boolean = false) =
+        CardOp.Done(CardAction.NONE, notice(R.string.governance_card_tx_pending, NoticeTone.NEUTRAL, txHash), untilClosed)
 
     private fun notice(text: Int, tone: NoticeTone, txHash: String? = null) = CardNotice(UiText.Resource(text), tone, txHash)
-
-    private fun nowSeconds(): Long = System.currentTimeMillis() / 1_000
 
     private sealed interface CardOp {
         data class Sending(val text: UiText) : CardOp
 
-        /** [action] sustituye a la de la propuesta; `null`, la deja como está. */
-        data class Done(val action: CardAction?, val notice: CardNotice) : CardOp
+        /**
+         * [action] sustituye a la de la propuesta; `null`, la deja como está. [untilClosed]: es lo que
+         * dejó un voto, y vale hasta que cierra la votación. Entonces toca ejecutar o cerrar el recuento.
+         */
+        data class Done(val action: CardAction?, val notice: CardNotice, val untilClosed: Boolean = false) : CardOp
     }
 
     private companion object {

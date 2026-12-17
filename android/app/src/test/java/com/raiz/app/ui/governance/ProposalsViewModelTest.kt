@@ -25,6 +25,7 @@ import com.raiz.app.data.wallet.FakeSignerWallet
 import com.raiz.app.data.wallet.SignerWallet
 import com.raiz.app.data.wallet.WalletSigner
 import com.raiz.app.ui.governance.GovernanceFixtures.CLOSED_AT
+import com.raiz.app.ui.governance.GovernanceFixtures.OPEN_UNTIL
 import com.raiz.app.ui.governance.GovernanceFixtures.TERRITORY_NAME
 import com.raiz.app.ui.governance.GovernanceFixtures.proposalValue
 import com.raiz.app.ui.governance.GovernanceFixtures.status
@@ -223,6 +224,62 @@ class ProposalsViewModelTest {
         assertEquals(CardAction.NONE, done.action)
         assertEquals(CardNotice(UiText.Resource(R.string.governance_card_executed), NoticeTone.SUCCESS, executionTx), done.notice)
         assertTrue("execute_proposal cuenta antes de pagar: no se cuenta aparte", fake.calls.none { it.function == "tally" })
+    }
+
+    /** Votar dura al menos tres días y la app puede seguir abierta: lo que dejó el voto no tapa lo que toca al cerrar. */
+    @Test
+    fun `tras votar, la propuesta que cierra aprobada se ejecuta sin reiniciar la app`() {
+        GovernanceFixtures.seed(fake, SIGNER, listOf(proposalValue(7L, census = 1L)))
+        val executionTx = "ef".repeat(32)
+        fake.submitConfirms("vote", Scv.toVoid())
+        fake.submitConfirms("execute_proposal", Scv.toVoid(), txHash = executionTx)
+        val vm = viewModel()
+        vm.vote(7L, true)
+        assertEquals(CardAction.VOTED, vm.card(7L).action)
+
+        GovernanceFixtures.seed(fake, SIGNER, listOf(proposalValue(7L, census = 1L, votesFor = 1L)))
+        vm.nowSeconds = { OPEN_UNTIL }
+        vm.refresh()
+
+        val closed = vm.card(7L)
+        assertEquals(CardAction.EXECUTE, closed.action)
+        assertEquals(CardNotice(UiText.Resource(R.string.governance_card_closed_passed), NoticeTone.NEUTRAL), closed.notice)
+
+        vm.execute(7L)
+        assertEquals(CardAction.NONE, vm.card(7L).action)
+        assertEquals(CardNotice(UiText.Resource(R.string.governance_card_executed), NoticeTone.SUCCESS, executionTx), vm.card(7L).notice)
+    }
+
+    @Test
+    fun `un voto sin confirmar tampoco tapa el recuento de la propuesta que cierra`() {
+        GovernanceFixtures.seed(fake, SIGNER, listOf(proposalValue(7L)))
+        fake.submitPending("vote")
+        val vm = viewModel()
+        vm.vote(7L, true)
+        assertEquals(CardAction.NONE, vm.card(7L).action)
+        assertEquals(UiText.Resource(R.string.governance_card_tx_pending), vm.card(7L).notice?.text)
+
+        vm.nowSeconds = { OPEN_UNTIL }
+        vm.refresh()
+
+        assertEquals(CardAction.TALLY, vm.card(7L).action)
+        assertEquals(UiText.Resource(R.string.governance_card_closed_rejected), vm.card(7L).notice?.text)
+    }
+
+    /** La lista ya no la trae: la tarjeta guarda los votos de antes de votar, y con ellos parecería que no se aprobó. */
+    @Test
+    fun `si otra persona ya la ejecuto, la tarjeta del voto no ofrece cerrar su recuento`() {
+        GovernanceFixtures.seed(fake, SIGNER, listOf(proposalValue(7L, census = 1L)))
+        fake.submitConfirms("vote", Scv.toVoid())
+        val vm = viewModel()
+        vm.vote(7L, true)
+
+        GovernanceFixtures.seed(fake, SIGNER, emptyList())
+        vm.nowSeconds = { OPEN_UNTIL }
+        vm.refresh()
+
+        assertEquals(CardAction.VOTED, vm.card(7L).action)
+        assertEquals(UiText.Resource(R.string.governance_card_vote_done), vm.card(7L).notice?.text)
     }
 
     @Test
