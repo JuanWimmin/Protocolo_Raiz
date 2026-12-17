@@ -1,11 +1,15 @@
-# CI de tools/ttl, la CLI de TTL (plan del SOW 2, 10.2; E4, T1 y T2). No usa secretos ni toca la
-# red de Stellar: typecheck y tests, con una red falsa en memoria.
+# CI de tools/ttl, la CLI de TTL (plan del SOW 2, 10.2; E4, T1, T2 y T3). No usa secretos ni toca
+# la red de Stellar: typecheck y tests, con una red falsa en memoria, y verify de la evidencia.
 #
 #   ttl   typecheck y tests de tools/ttl: el manifiesto versionado tiene la forma del esquema y
-#         exactamente las clases de contracts/key-classes.json, la codificación de las claves
-#         coincide con la referencia de Rust (contracts/vectors/storage_keys.json), check y plan
-#         validan, enumeran, trocean y escriben todo o nada, y submit comprueba el plan, envía en
-#         orden y relee, todo contra la red falsa.
+#         exactamente las clases de contracts/key-classes.json, y lleva los ID y hashes de
+#         deployments.json cuando es de v2; la codificación de las claves coincide con la
+#         referencia de Rust (contracts/vectors/storage_keys.json); check y plan validan, enumeran,
+#         trocean y escriben todo o nada; submit comprueba el plan, envía en orden y relee;
+#         footprints simula cada función y clasifica las claves de sus huellas; todo contra la red
+#         falsa. Y `verify` de la evidencia archivada en evidence/e4/ttl/ (la que deja
+#         ttl-testnet.yml) contra deployments.json, sin red. Sin evidencia todavía, verify lo dice y
+#         pasa.
 #
 # Corre en cada pull request y en cada push a main, sin filtro de rutas, como contracts.yml: un
 # cambio en contracts/key-classes.json también lo dispara.
@@ -50,3 +54,7 @@ jobs:
 
       - name: Tests
         run: npm test
+
+      # --deployments siempre: ata la evidencia archivada al despliegue de deployments.json.
+      - name: verify de la evidencia archivada
+        run: node src/cli.ts verify --dir ../../evidence/e4/ttl --deployments ../../deployments.json

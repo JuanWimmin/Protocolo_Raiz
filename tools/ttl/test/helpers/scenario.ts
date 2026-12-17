@@ -13,11 +13,24 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Address, Keypair, StrKey, xdr } from "@stellar/stellar-sdk";
+import { PENDING } from "../../src/manifest.ts";
 import { accountFor, accountKeyOf, contractIdFor, FakeNetwork, instanceKeyOf, sha256, TESTNET_PASSPHRASE } from "./fake-network.ts";
 
 export const TTL_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const MANIFEST_FILE = join(TTL_DIR, "ttl-manifest.json");
 export const REPO_DIR = join(TTL_DIR, "..", "..");
+
+/**
+ * El manifiesto versionado tal como estaba antes de un despliegue: con el relleno donde van los ID y
+ * los hashes. Así los tests de `fill` valen lleve lo que lleve el archivo del repositorio.
+ */
+export async function unfilledManifest(): Promise<string> {
+  let text = await readFile(MANIFEST_FILE, "utf8");
+  const manifest = JSON.parse(text) as { contracts: Record<string, { id: string; wasmHash: string }>; foreign: { asset: { id: string } } };
+  const values = [...Object.values(manifest.contracts).flatMap((c) => [c.id, c.wasmHash]), manifest.foreign.asset.id];
+  for (const value of values) text = text.split(`"${value}"`).join(`"${PENDING}"`);
+  return text;
+}
 
 const created: string[] = [];
 

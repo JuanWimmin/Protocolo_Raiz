@@ -1,7 +1,7 @@
 {
   "name": "raiz-ttl",
   "version": "0.1.0",
-  "description": "CLI de TTL de RAÍZ: mantiene vivas las entradas del manifiesto de claves y nada más; valida, enumera, revisa y planifica sin restaurar (E4, T1).",
+  "description": "CLI de TTL de RAÍZ: mantiene vivas las entradas del manifiesto de claves y nada más; valida, enumera, revisa, planifica y envía sin restaurar, y comprueba la completitud por huellas (E4).",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
@@ -10,6 +10,7 @@
   },
   "scripts": {
     "ttl": "node src/cli.ts",
+    "manifest:fill": "node src/cli.ts fill --manifest ttl-manifest.json --deployments ../../deployments.json",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },

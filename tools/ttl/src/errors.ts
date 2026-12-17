@@ -44,7 +44,9 @@ export type TtlErrorCode =
   /** submit: la red rechazó una transacción, falló al aplicarla o no entró antes de caducar. */
   | "SUBMIT"
   /** submit: la relectura no cuadra con lo que se aplicó. */
-  | "REREAD";
+  | "REREAD"
+  /** report y verify: la carpeta de evidencia no cuadra (sus archivos, el resultado o las huellas con el plan, o REPORT.md). */
+  | "EVIDENCE";
 
 export class TtlError extends Error {
   readonly code: TtlErrorCode;
