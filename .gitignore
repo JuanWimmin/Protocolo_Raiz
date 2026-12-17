@@ -11,6 +11,8 @@ Cargo.lock.bak
 android/.gradle/
 android/build/
 android/app/build/
+android/buildSrc/.gradle/
+android/buildSrc/build/
 android/captures/
 android/.idea/
 android/local.properties
@@ -45,6 +47,11 @@ raiz_screen*.png
 # Capturas de debugging (los screenshots "buenos" de android/.shots/ raíz sí se versionan)
 # Capturas nuevas de debugging no se versionan por defecto (las 3 de referencia ya trackeadas se mantienen; `git add -f` para añadir otra)
 android/.shots/
+
+# Llaves de firma: nunca en el repo (la del APK vive en el entorno `release` de GitHub)
+*.jks
+*.keystore
+*.p12
 
 # ─── Claude Code ────────────────────────────────────────────────────
 .claude/settings.local.json

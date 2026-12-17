@@ -1,0 +1,13 @@
+# This is a Gradle generated file for dependency locking.
+# Manual edits can break the build and are not advised.
+# This file is expected to be part of source control.
+org.jetbrains.kotlin.plugin.serialization:org.jetbrains.kotlin.plugin.serialization.gradle.plugin:2.1.21=classpath
+org.jetbrains.kotlin:kotlin-build-tools-api:2.1.21=classpath
+org.jetbrains.kotlin:kotlin-gradle-plugin-annotations:2.1.21=classpath
+org.jetbrains.kotlin:kotlin-gradle-plugin-api:2.1.21=classpath
+org.jetbrains.kotlin:kotlin-gradle-plugins-bom:2.1.21=classpath
+org.jetbrains.kotlin:kotlin-native-utils:2.1.21=classpath
+org.jetbrains.kotlin:kotlin-serialization:2.1.21=classpath
+org.jetbrains.kotlin:kotlin-tooling-core:2.1.21=classpath
+org.jetbrains.kotlin:kotlin-util-io:2.1.21=classpath
+empty=

@@ -1,6 +1,16 @@
+import com.raiz.build.ReleaseVersion
 import java.util.Properties
+import org.cyclonedx.model.Component
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+
+buildscript {
+    // Bloqueo de dependencias también del classpath de este script: android/build.gradle.kts explica
+    // el bloqueo y cómo se regeneran los lockfiles.
+    configurations.classpath {
+        resolutionStrategy.activateDependencyLocking()
+    }
+}
 
 plugins {
     alias(libs.plugins.android.application)
@@ -9,17 +19,40 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    // SBOM del APK (D-36): ver cyclonedxDirectBom, al final.
+    alias(libs.plugins.cyclonedx)
 }
 
-// Carga `local.properties` (NO commiteado) para inyectar secrets/config local
-// como BuildConfig fields. Pattern estándar de Android para evitar exponer
-// valores sensibles en el repo.
+// Bloqueo de dependencias (D-36) de todas las configuraciones de :app, en modo estricto. El estado está
+// en app/gradle.lockfile; qué comprueba y cómo se regenera: android/build.gradle.kts.
+dependencyLocking {
+    lockAllConfigurations()
+    lockMode.set(LockMode.STRICT)
+}
+
+// Configuración que no va en el repo: primero la variable de entorno (así entra en CI, en
+// android-release.yml) y, si no está, `local.properties` (no versionado, en el equipo de cada uno).
 val localProps = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
 fun localProp(key: String, default: String = ""): String =
     localProps.getProperty(key, default)
+fun envOrLocalProp(env: String, key: String, default: String = ""): String =
+    providers.environmentVariable(env).orNull?.takeIf { it.isNotEmpty() } ?: localProp(key, default)
+
+// versionName y versionCode salen del tag (plan del SOW 2, 9.2), en RAIZ_VERSION_TAG, que pone
+// android-release.yml. Sin la variable, la versión de desarrollo (0.5.0-dev); un tag con otra forma hace
+// fallar la configuración. Las reglas: buildSrc/src/main/java/com/raiz/build/ReleaseVersion.java.
+val appVersion: ReleaseVersion = ReleaseVersion.resolve(providers.environmentVariable("RAIZ_VERSION_TAG").orNull)
+
+// Firma de release (D-30 y D-31): solo con la llave que dan estas cuatro variables de entorno. Sin
+// ellas no hay firma de release y checkReleaseSigning (al final) hace fallar cualquier tarea que firme
+// un release: nunca se firma con la clave debug. El build debug y los tests no las necesitan.
+val releaseSigningVars = listOf("RAIZ_KEYSTORE_FILE", "RAIZ_KEYSTORE_PASSWORD", "RAIZ_KEY_ALIAS", "RAIZ_KEY_PASSWORD")
+val releaseSigning: Map<String, String> = releaseSigningVars.mapNotNull { name ->
+    providers.environmentVariable(name).orNull?.takeIf { it.isNotEmpty() }?.let { name to it }
+}.toMap()
 
 android {
     namespace = "com.raiz.app"
@@ -29,27 +62,24 @@ android {
         applicationId = "com.raiz.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = appVersion.code
+        versionName = appVersion.name
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
 
-        // Secrets demo — desde local.properties, NO del repo.
-        // En release real estarían vacíos y la app pediría seed phrase / passkey.
-        buildConfigField("String", "DEMO_TOURIST_SECRET", "\"${localProp("raiz.tourist.secret")}\"")
-        buildConfigField("String", "DEMO_RESIDENT_SECRET", "\"${localProp("raiz.resident.secret")}\"")
-        // Mapbox public token (pk.*) — runtime de la app para descargar tiles.
-        buildConfigField("String", "MAPBOX_TOKEN", "\"${localProp("mapbox.access.token")}\"")
+        // Mapbox public token (pk.*) — runtime de la app para descargar tiles. RAIZ_MAPBOX_TOKEN o
+        // mapbox.access.token de local.properties; nunca en el repo.
+        buildConfigField("String", "MAPBOX_TOKEN", "\"${envOrLocalProp("RAIZ_MAPBOX_TOKEN", "mapbox.access.token")}\"")
 
         // Passkey / smart account (WebAuthn secp256r1).
         // rpId DEBE coincidir con el dominio del servidor de assetlinks.json en
         // producción. En desarrollo puede dejarse vacío — el botón "Crear wallet
         // con passkey" se oculta cuando está vacío (ver WelcomeScreen.kt).
-        // Ejemplo de local.properties:
+        // Ejemplo de local.properties (en CI, el rpId llega en RAIZ_PASSKEY_RP_ID):
         //   passkey.rp.id=raiz.app
         //   passkey.rp.name=RAIZ
-        buildConfigField("String", "PASSKEY_RP_ID",   "\"${localProp("passkey.rp.id")}\"")
+        buildConfigField("String", "PASSKEY_RP_ID",   "\"${envOrLocalProp("RAIZ_PASSKEY_RP_ID", "passkey.rp.id")}\"")
         buildConfigField("String", "PASSKEY_RP_NAME", "\"${localProp("passkey.rp.name", "RAIZ")}\"")
 
         // Relayer admin (D1 SOW): la app ya no lleva la clave privada del admin del
@@ -58,35 +88,41 @@ android {
         // servicio público de testnet con cupos del lado del servidor: la app no
         // lleva ninguna credencial propia para hablar con él, solo la URL (con
         // default; `raiz.relayer.url` permite apuntar a otro despliegue).
-        buildConfigField("String", "RELAYER_URL", "\"${localProp("raiz.relayer.url", "https://raiz-relayer.fly.dev")}\"")
+        // El de v2 es una app de Fly aparte: `raiz-relayer.fly.dev` sigue con v1.
+        buildConfigField("String", "RELAYER_URL", "\"${localProp("raiz.relayer.url", "https://raiz-relayer-v2.fly.dev")}\"")
+    }
+
+    signingConfigs {
+        // La llave de release solo existe si el entorno trae las cuatro variables (ver arriba).
+        if (releaseSigning.size == releaseSigningVars.size) {
+            create("release") {
+                storeFile = file(releaseSigning.getValue("RAIZ_KEYSTORE_FILE"))
+                storePassword = releaseSigning.getValue("RAIZ_KEYSTORE_PASSWORD")
+                keyAlias = releaseSigning.getValue("RAIZ_KEY_ALIAS")
+                keyPassword = releaseSigning.getValue("RAIZ_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // D1 SOW: el APK release NO lleva ninguna clave privada `S…`, tampoco
-            // las wallets demo (turista/residente), aunque estén en local.properties.
-            // Un buildConfigField en el buildType pisa al de defaultConfig; así la
-            // verificación por descompilación (docs/evidencia_sow/d1/verificacion_apk.md)
-            // no depende del local.properties de quien compile. En release el
-            // botón "Probar modo demo" se oculta (WelcomeScreen) y la app pide
-            // passkey / frase semilla.
-            buildConfigField("String", "DEMO_TOURIST_SECRET", "\"\"")
-            buildConfigField("String", "DEMO_RESIDENT_SECRET", "\"\"")
-            // Firma de evidencia del SOW (instalable en dispositivo): clave debug de
-            // Android. Se mantiene a propósito mientras RAÍZ viva en testnet — el
-            // `assetlinks.json` del passkey está atado a esta huella, así que cambiar
-            // de keystore rompería las wallets passkey existentes. El keystore propio
-            // llega con la publicación en tienda/mainnet (fuera del alcance del SOW).
-            // La clave de firma debug NO es un secreto de Stellar: el APK sigue sin
-            // ninguna `S…` (ver docs/evidencia_sow/d1/verificacion_apk.md).
-            signingConfig = signingConfigs.getByName("debug")
+            // D1 del SOW: el APK no lleva ninguna clave privada `S…`. Desde la 0.5.0 no hay wallets demo
+            // en ningún build (plan, 9.2).
+            // La 0.4.0 se firmaba con la clave debug; desde la 0.5.0, solo con la llave del entorno, y
+            // sin ella checkReleaseSigning para el build. Con otra llave, la 0.5.0 no actualiza encima de
+            // la 0.4.0: hay que desinstalarla (D-30).
+            signingConfig = signingConfigs.findByName("release")
         }
         debug {
             isMinifyEnabled = false
         }
     }
+
+    // El test JVM de la versión que sale del tag (ReleaseVersionTest) compila la clase de buildSrc
+    // desde su carpeta: prueba la misma que usa este script.
+    sourceSets.getByName("test").java.srcDir("../buildSrc/src/main/java")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -129,6 +165,11 @@ android {
                     .withPathSensitivity(PathSensitivity.RELATIVE)
                 test.inputs.dir("src/main/java")
                     .withPropertyName("appSources")
+                    .withPathSensitivity(PathSensitivity.RELATIVE)
+                // El despliegue publicado (raíz del repo): DeploymentsV2Test comprueba que el de
+                // los assets es su copia exacta.
+                test.inputs.files("../../deployments.json")
+                    .withPropertyName("publishedDeployments")
                     .withPathSensitivity(PathSensitivity.RELATIVE)
                 // El mensaje de un test que falla dice qué archivo y qué clave: que se vea entero.
                 test.testLogging.exceptionFormat = TestExceptionFormat.FULL
@@ -241,4 +282,40 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.ktor.client.mock)
+}
+
+// Sin la llave del entorno, cualquier tarea que firme un release (el APK, el AAB y el APK universal que
+// sale del AAB) falla aquí, con este mensaje, en vez de dejar un APK sin firmar o firmarlo con la debug.
+val releaseSigningTasks = setOf("packageRelease", "signReleaseBundle", "packageReleaseUniversalApk")
+val checkReleaseSigning = tasks.register("checkReleaseSigning") {
+    group = "verification"
+    description = "Falla si el entorno no trae la llave de firma de release (RAIZ_KEYSTORE_FILE y compañía)."
+    val missing = releaseSigningVars.filterNot { it in releaseSigning }
+    val keystore = releaseSigning["RAIZ_KEYSTORE_FILE"]?.let { file(it) }
+    doLast {
+        if (missing.isNotEmpty()) {
+            throw GradleException(
+                "Firma de release: falta ${missing.joinToString(", ")} en el entorno. Un release solo se firma " +
+                    "con la llave que dan RAIZ_KEYSTORE_FILE (ruta del keystore), RAIZ_KEYSTORE_PASSWORD, " +
+                    "RAIZ_KEY_ALIAS y RAIZ_KEY_PASSWORD, nunca con la clave debug. La llave y el entorno " +
+                    "`release`: README.md, \"Release de la app\".",
+            )
+        }
+        if (keystore != null && !keystore.isFile) {
+            throw GradleException("Firma de release: RAIZ_KEYSTORE_FILE es $keystore, y ahí no hay ningún archivo.")
+        }
+    }
+}
+tasks.configureEach {
+    if (name in releaseSigningTasks) dependsOn(checkReleaseSigning)
+}
+
+// SBOM CycloneDX (D-36) del classpath de release, que es lo que entra en el APK. Lo genera
+// android-release.yml con `:app:cyclonedxDirectBom` y va adjunto al Release; sale en
+// app/build/reports/cyclonedx-direct/bom.json (y bom.xml).
+tasks.cyclonedxDirectBom {
+    includeConfigs = listOf("releaseRuntimeClasspath")
+    projectType = Component.Type.APPLICATION
+    componentName = "com.raiz.app"
+    componentVersion = appVersion.name
 }

@@ -339,7 +339,8 @@ stellar contract deploy --wasm target/wasm/pool.wasm --source-account <cuenta> -
   stellar-sdk 17, 150 tests, integración real en testnet). La app (0.2.0) consume el relayer vía
   `data/relayer/RelayerClient` y el APK release **no lleva ninguna clave `S…`** (evidencia en
   `docs/evidencia_sow/d1/`). Config de la app: solo `raiz.relayer.url` (default
-  `https://raiz-relayer.fly.dev`) en `android/local.properties`. **Desde la app 0.4.0 no existe
+  `https://raiz-relayer-v2.fly.dev` desde la 0.5.0; el de v1 sigue en `https://raiz-relayer.fly.dev`)
+  en `android/local.properties`. **Desde la app 0.4.0 no existe
   `raiz.relayer.key`**: el relayer 0.3.0 (200 tests) es público y se protege con cupos por IP, por
   dirección y globales; la autenticación por wallet (SEP-10 + SEP-45) es WP7.
   **Relayer desplegado en Fly** (https://raiz-relayer.fly.dev, región `iad`, una sola máquina) y
@@ -411,8 +412,8 @@ stellar contract deploy --wasm target/wasm/pool.wasm --source-account <cuenta> -
   banner solo en debug). La app ya no lleva API key del relayer. 131 tests JVM. **Probado en el
   Motorola G04 el 4-oct**: 8 depósitos reales (7 passkey, 1 semilla; dos con la app matada a mitad;
   uno con el APK release), revisión adversarial aplicada (11 defectos), video de 60 s a velocidad
-  real y 11 capturas. La rama passkey NUNCA debe usar `WalletManager.currentKeyPair()` (cae a la
-  clave demo en debug). SEP-45 (autenticación directa del smart account) sigue pendiente: WP7.
+  real y 11 capturas. La rama passkey NUNCA debe usar `WalletManager.currentKeyPair()` (es la clave
+  de la frase semilla, otra cuenta). SEP-45 (autenticación directa del smart account) sigue pendiente: WP7.
   Detalle, hashes y límites: `docs/evidencia_sow/d3/README.md`.
 - **WP4 — paquete de evidencia: CERRADO el 4-oct.** Página principal `docs/evidencia_sow/README.md`
   (+ `README.en.md`): tabla entregable → evidencia, verificación en 10 minutos, campos del portal y nota

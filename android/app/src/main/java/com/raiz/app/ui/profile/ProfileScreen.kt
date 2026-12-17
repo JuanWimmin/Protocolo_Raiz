@@ -106,8 +106,6 @@ private enum class ProfileTab(@StringRes val labelRes: Int) {
  * Las ventas del comerciante se movieron a [CobrosScreen].
  *
  * [currentRole] determina los tabs del bottom nav.
- * [onDemoRoleChange] ya no se usa: el selector de rol del modo demo se quitó (C7). El parámetro
- * se queda porque MainActivity lo pasa, y MainActivity lo toca otro bloque (A1).
  */
 @Composable
 fun ProfileScreen(
@@ -121,7 +119,6 @@ fun ProfileScreen(
     /** Abre la pantalla Depositar (para terminar un depósito en camino antes de cerrar sesión). */
     onNavigateDeposit: () -> Unit = {},
     currentRole: UserRole = UserRole.TOURIST,
-    onDemoRoleChange: (UserRole) -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()

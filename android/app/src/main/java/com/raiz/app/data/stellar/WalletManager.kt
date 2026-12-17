@@ -1,6 +1,5 @@
 package com.raiz.app.data.stellar
 
-import com.raiz.app.BuildConfig
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.UserRole
@@ -16,8 +15,7 @@ import javax.inject.Singleton
  *
  * Orden de resolución de "qué wallet usar":
  *   1. La guardada en SecureWalletStore (crear/importar desde WelcomeScreen).
- *   2. La demo del local.properties (BuildConfig.DEMO_TOURIST_SECRET).
- *   3. Placeholder (no firmable, solo lectura).
+ *   2. Placeholder (no firmable, solo lectura).
  *
  * Métodos públicos clave:
  *   - hasUsableWallet() — sync — ¿la app puede ofrecer la home directo?
@@ -34,15 +32,9 @@ class WalletManager @Inject constructor(
 ) {
 
     /**
-     * ¿Hay una wallet REAL guardada (seed BIP-39 o passkey)?
-     *
-     * El modo demo NO cuenta a propósito: un usuario nuevo debe ver el
-     * onboarding completo (Welcome → crear/importar → elegir rol) y entrar
-     * con las pantallas de su rol. El demo es OPT-IN vía el botón "Probar
-     * modo demo" del Welcome (que entra como turista en sesión, sin persistir).
-     *
-     * Antes esto incluía `DEMO_TOURIST_SECRET.isNotBlank()`, lo que hacía que
-     * la app SIEMPRE arrancara en la home demo saltándose el onboarding.
+     * ¿Hay una wallet guardada (seed BIP-39 o passkey)? Sin ella, un usuario
+     * nuevo pasa por el onboarding completo (Welcome → crear/importar → elegir
+     * rol) y entra con las pantallas de su rol.
      */
     fun hasUsableWallet(): Boolean =
         store.hasStoredWallet() ||
@@ -50,7 +42,7 @@ class WalletManager @Inject constructor(
 
     /**
      * Public key / address activo en este momento (sync).
-     * Prioridad: seed guardada > passkey guardada (C...) > demo > null.
+     * Prioridad: seed guardada > passkey guardada (C...) > null.
      *
      * NOTA: Para wallets passkey este método retorna una dirección C...
      * (contrato Soroban), no un G... clásico. Los callers que asuman G...
@@ -59,7 +51,6 @@ class WalletManager @Inject constructor(
     fun currentAccountId(): String? {
         store.storedAccountId()?.let { return it }
         store.storedPasskeyContractId()?.let { return it }
-        if (BuildConfig.DEMO_TOURIST_SECRET.isNotBlank()) return DEMO_PUBLIC
         return null
     }
 
@@ -83,25 +74,17 @@ class WalletManager @Inject constructor(
     )
 
     /**
-     * KeyPair firmable. Suspend porque deriva criptografía.
-     * Prioridad: guardada > demo > null.
+     * KeyPair firmable de la seed guardada; null si no hay (una wallet passkey
+     * no tiene KeyPair). Suspend porque deriva criptografía.
      */
     suspend fun currentKeyPair(): KeyPair? {
-        // 1. Wallet guardada
         store.storedSeedPhrase()?.let { phrase ->
             return runCatching {
                 Mnemonic.from(phrase).use { it.getKeyPair(0) }
             }.getOrNull()
         }
-        // 2. Demo de BuildConfig
-        return demoKeyPair()
+        return null
     }
-
-    /**
-     * Compat: lo usaban WalletViewModel/ProfileViewModel/RewardsViewModel
-     * para obtener el publicKey rápidamente. Ahora delega a currentWallet().
-     */
-    fun mockWallet(): WalletState = currentWallet()
 
     // ── Crear / importar / borrar ─────────────────────────────────────────
 
@@ -144,7 +127,6 @@ class WalletManager @Inject constructor(
     /** Borra TODA la wallet guardada (seed + passkey) — efecto: la app vuelve a Welcome. */
     fun logout() {
         store.clear()
-        cachedDemoKp = null
     }
 
     // ── Rol preferido del usuario ─────────────────────────────────────────
@@ -182,20 +164,6 @@ class WalletManager @Inject constructor(
     /** El territorio de la credencial de [address] guardado al canjear, o null si no canjeó. */
     fun residentTerritory(address: String): String? = store.residentTerritory(address)
 
-    /**
-     * true si no hay ninguna wallet real guardada en el dispositivo (ni
-     * seed BIP-39 ni passkey) Y existe un DEMO_TOURIST_SECRET configurado
-     * en local.properties. Indica que el usuario entró por el atajo "demo"
-     * en el Welcome sin registrarse.
-     *
-     * La UI puede usar este flag para mostrar un banner persistente
-     * "Modo demo — crea tu wallet para guardar tus puntos".
-     */
-    val isDemoMode: Boolean
-        get() = !store.hasStoredWallet() &&
-                !store.hasStoredPasskeyWallet() &&
-                BuildConfig.DEMO_TOURIST_SECRET.isNotBlank()
-
     // ── Passkey ───────────────────────────────────────────────────────────
     //
     // La creación de la smart wallet passkey vive en PasskeyWalletManager
@@ -223,37 +191,11 @@ class WalletManager @Inject constructor(
         )
     }
 
-    // ── Demo keypair (raiz-tourist del seed) ──────────────────────────────
-
-    suspend fun demoKeyPair(): KeyPair? {
-        cachedDemoKp?.let { return it }
-        val secret = BuildConfig.DEMO_TOURIST_SECRET
-        if (secret.isBlank()) return null
-        return runCatching { KeyPair.fromSecretSeed(secret) }
-            .onSuccess { cachedDemoKp = it }
-            .getOrNull()
-    }
-
-    /** KeyPair de residente del Centro Histórico (para voto demo). */
-    suspend fun demoResidentKeyPair(): KeyPair? {
-        cachedResidentKp?.let { return it }
-        val secret = BuildConfig.DEMO_RESIDENT_SECRET
-        if (secret.isBlank()) return null
-        return runCatching { KeyPair.fromSecretSeed(secret) }
-            .onSuccess { cachedResidentKp = it }
-            .getOrNull()
-    }
-
     // Los flujos admin (faucet, registro de comercio, soulbound, vault) viven
     // en el relayer (data/relayer/RelayerClient) desde 0.2.0: el APK ya no
     // lleva autoridad admin ni el KeyPair del admin del protocolo.
 
-    private var cachedDemoKp: KeyPair? = null
-    private var cachedResidentKp: KeyPair? = null
-
     private companion object {
-        /** G... de raiz-tourist del seed; coincide con DEMO_TOURIST_SECRET. */
-        const val DEMO_PUBLIC = "GDLGYDO4XY6YC6TNSPZELYEP73QOL4SUOVPUMJPHYC7WTTRQNORQIZM7"
         /** Placeholder si no hay wallet alguna — fuerza al Welcome. */
         const val PLACEHOLDER_ACCOUNT = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
     }

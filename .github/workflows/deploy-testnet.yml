@@ -260,10 +260,13 @@ jobs:
           fi
           cp "${RUNNER_TEMP}/salida/manifest.json" manifest.json
           cp "${RUNNER_TEMP}/salida/deployments.json" deployments.json
+          # La app lee su copia de los assets; DeploymentsV2Test exige que sea idéntica.
+          mkdir -p android/app/src/main/assets
+          cp "${RUNNER_TEMP}/salida/deployments.json" android/app/src/main/assets/deployments.v2.json
           rm -rf evidence/e2
           mkdir -p evidence
           cp -R "${RUNNER_TEMP}/salida/evidence/e2" evidence/e2
-          git add -A -- manifest.json deployments.json evidence/e2
+          git add -A -- manifest.json deployments.json android/app/src/main/assets/deployments.v2.json evidence/e2
           git status --short
           git -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
@@ -279,7 +282,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           launched=""
-          for workflow in contracts.yml evidence.yml; do
+          for workflow in contracts.yml evidence.yml android.yml; do
             if gh workflow run "${workflow}" --ref "${BRANCH}"; then
               launched="${launched} \`${workflow}\`"
             else
@@ -300,6 +303,7 @@ jobs:
 
           - \`manifest.json\` (esquema \`raiz-manifest/1\`): compilación, cuenta que despliega, salts, IDs, hashes de Wasm, argumentos de los constructores, activo con su procedencia, tarifas y TTL medidos.
           - \`deployments.json\` (esquema \`raiz-deployments/2\`). El de v1 queda en \`deployments.v1.json\`.
+          - \`android/app/src/main/assets/deployments.v2.json\`: la copia que lee la app, idéntica a la de la raíz.
           - \`evidence/e2/\`: un JSON por transacción (sobre, resultado y metadatos en XDR, tal como los devolvió \`getTransaction\`) y \`REPORT.md\` con los dos pagos.
 
           ## Cómo se comprueba
