@@ -54,6 +54,7 @@ import com.raiz.app.ui.theme.RaizError
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizPurple
 import com.raiz.app.ui.theme.RaizWhite
+import com.raiz.app.ui.util.busyLabel
 
 /**
  * El canje del código de invitación: la persona escribe el código que le dieron y recibe la
@@ -216,7 +217,8 @@ private fun CodeForm(
         enabled = !redeeming && state.relayerConfigured,
         modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp),
+            .height(54.dp)
+            .busyLabel(redeeming, stringResource(R.string.invite_redeem_submit)),
         colors = ButtonDefaults.buttonColors(
             containerColor = RaizPurple,
             contentColor = RaizWhite,

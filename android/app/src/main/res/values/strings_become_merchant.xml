@@ -44,6 +44,7 @@
     <!-- Paso 3: ubicación del negocio. -->
     <string name="become_merchant_location_step">Step 3 of 3 · Business location</string>
     <string name="become_merchant_location_intro">Tap the map or search for the address. Only the square of about 111 m that contains it is sent, never the exact point.</string>
+    <string name="become_merchant_location_address_label">Business address</string>
     <!-- La dirección del ejemplo es un lugar real: queda igual. -->
     <string name="become_merchant_location_address_placeholder">E.g. Calle del Cuartel 36, Cartagena</string>
     <!-- Descripción del botón de buscar, para lectores de pantalla. -->

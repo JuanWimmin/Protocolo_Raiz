@@ -46,6 +46,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -60,6 +62,7 @@ import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizPurple
 import com.raiz.app.ui.theme.RaizWhite
 import com.raiz.app.ui.util.StellarExpert
+import com.raiz.app.ui.util.busyLabel
 
 /** El monto de ejemplo del placeholder ("Ej: 50.00"): 50 USDC, en stroops. */
 private const val AMOUNT_PLACEHOLDER_STROOPS = 50 * RaizConstants.USDC_STROOPS_PER_UNIT
@@ -90,14 +93,39 @@ fun CreateProposalScreen(
     val state by viewModel.state.collectAsState()
     // Una wallet passkey firma con su passkey: el Credential Manager necesita la Activity.
     val context = LocalContext.current
-    val openTx: (String) -> Unit = { hash -> StellarExpert.open(context, StellarExpert.txUrl(hash)) }
 
+    CreateProposalContent(
+        state = state,
+        onBack = onBack,
+        onDescription = viewModel::updateDescription,
+        onAmount = viewModel::updateAmountUsdc,
+        onRecipient = viewModel::updateRecipient,
+        onDuration = viewModel::updateDuration,
+        onSubmit = { viewModel.submit(context as? Activity) },
+        onDone = onSuccess,
+        onOpenTx = { hash -> StellarExpert.open(context, StellarExpert.txUrl(hash)) },
+    )
+}
+
+/** La pantalla sin ViewModel: lo que muestra sale de [state]. */
+@Composable
+internal fun CreateProposalContent(
+    state: CreateProposalUiState,
+    onBack: () -> Unit,
+    onDescription: (String) -> Unit,
+    onAmount: (String) -> Unit,
+    onRecipient: (String) -> Unit,
+    onDuration: (Int) -> Unit,
+    onSubmit: () -> Unit,
+    onDone: () -> Unit,
+    onOpenTx: (String) -> Unit,
+) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         if (state.success || state.pending) {
             ResultContent(
                 state = state,
-                onDone = onSuccess,
-                onOpenTx = openTx,
+                onDone = onDone,
+                onOpenTx = onOpenTx,
                 modifier = Modifier.padding(padding),
             )
             return@Scaffold
@@ -132,7 +160,7 @@ fun CreateProposalScreen(
             // ── Descripción ────────────────────────────────────────────
             OutlinedTextField(
                 value = state.description,
-                onValueChange = viewModel::updateDescription,
+                onValueChange = onDescription,
                 label = { Text(stringResource(R.string.governance_create_description_label)) },
                 placeholder = { Text(stringResource(R.string.governance_create_description_placeholder)) },
                 minLines = 3,
@@ -155,7 +183,7 @@ fun CreateProposalScreen(
             // ── Monto en USDC ──────────────────────────────────────────
             OutlinedTextField(
                 value = state.amountUsdc,
-                onValueChange = viewModel::updateAmountUsdc,
+                onValueChange = onAmount,
                 label = { Text(stringResource(R.string.governance_create_amount_label)) },
                 placeholder = {
                     Text(
@@ -186,7 +214,7 @@ fun CreateProposalScreen(
             // ── Beneficiario ───────────────────────────────────────────
             OutlinedTextField(
                 value = state.recipient,
-                onValueChange = viewModel::updateRecipient,
+                onValueChange = onRecipient,
                 label = { Text(stringResource(R.string.governance_create_recipient_label)) },
                 placeholder = { Text(stringResource(R.string.governance_create_recipient_placeholder)) },
                 singleLine = true,
@@ -209,21 +237,24 @@ fun CreateProposalScreen(
 
             // ── Duración (slider 3-14 días) ────────────────────────────
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val duration = pluralStringResource(
+                    R.plurals.governance_create_duration,
+                    state.durationDays,
+                    state.durationDays,
+                )
                 Text(
-                    text = pluralStringResource(
-                        R.plurals.governance_create_duration,
-                        state.durationDays,
-                        state.durationDays,
-                    ),
+                    text = duration,
                     style = MaterialTheme.typography.labelLarge,
                     color = RaizBlack,
                 )
                 Slider(
                     value = state.durationDays.toFloat(),
-                    onValueChange = { viewModel.updateDuration(it.toInt()) },
+                    onValueChange = { onDuration(it.toInt()) },
                     valueRange = MIN_DURATION_DAYS.toFloat()..MAX_DURATION_DAYS.toFloat(),
                     steps = 10, // 3,4,5,6,7,8,9,10,11,12,13,14 = 12 valores, 10 pasos
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = duration },
                     colors = SliderDefaults.colors(
                         thumbColor = RaizPurple,
                         activeTrackColor = RaizPurple,
@@ -261,11 +292,12 @@ fun CreateProposalScreen(
 
             // ── CTA ────────────────────────────────────────────────────
             Button(
-                onClick = { viewModel.submit(context as? Activity) },
+                onClick = onSubmit,
                 enabled = state.canSubmit,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
+                    .height(56.dp)
+                    .busyLabel(state.submitting, stringResource(R.string.governance_create_submit)),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = RaizPurple,
                     contentColor = RaizWhite,

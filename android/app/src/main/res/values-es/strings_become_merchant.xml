@@ -29,6 +29,7 @@
 
     <string name="become_merchant_location_step">Paso 3 de 3 · Ubicación del negocio</string>
     <string name="become_merchant_location_intro">Toca el mapa o busca la dirección. Solo se envía el cuadrado de unos 111 m que la contiene, nunca el punto exacto.</string>
+    <string name="become_merchant_location_address_label">Dirección del negocio</string>
     <string name="become_merchant_location_address_placeholder">Ej: Calle del Cuartel 36, Cartagena</string>
     <string name="become_merchant_location_search">Buscar dirección</string>
     <string name="become_merchant_location_map_hint">Toca el mapa para fijar la ubicación</string>

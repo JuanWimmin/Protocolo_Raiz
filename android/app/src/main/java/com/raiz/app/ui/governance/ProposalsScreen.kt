@@ -83,7 +83,6 @@ import com.raiz.app.ui.util.StellarExpert
  * no tiene credencial le ofrece canjear su código de invitación. El botón "+" abre una propuesta
  * nueva. Todo lo decide [ProposalsViewModel]: la lista y la tarjeta solo pintan su modelo.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProposalsScreen(
     onNavigateHome: () -> Unit = {},
@@ -101,6 +100,45 @@ fun ProposalsScreen(
     val context = LocalContext.current
     val activity = context as? Activity
 
+    ProposalsContent(
+        state = state,
+        role = currentRole,
+        selectedNav = selectedNav,
+        onNavigate = { dest ->
+            selectedNav = dest
+            when (dest) {
+                RaizDestination.Home -> onNavigateHome()
+                RaizDestination.Map -> onNavigateMap()
+                RaizDestination.Profile -> onNavigateProfile()
+                else -> Unit
+            }
+        },
+        onRefresh = viewModel::refresh,
+        onCreateProposal = onCreateProposal,
+        onRedeemInvite = onRedeemInvite,
+        onVote = { id, support -> viewModel.vote(id, support, activity) },
+        onExecute = { id -> viewModel.execute(id, activity) },
+        onTally = { id -> viewModel.tally(id, activity) },
+        onOpenTx = { hash -> StellarExpert.open(context, StellarExpert.txUrl(hash)) },
+    )
+}
+
+/** La pantalla sin ViewModel: lo que muestra sale de [state] y de la pestaña elegida. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ProposalsContent(
+    state: ProposalsUiState,
+    role: UserRole,
+    selectedNav: RaizDestination,
+    onNavigate: (RaizDestination) -> Unit,
+    onRefresh: () -> Unit,
+    onCreateProposal: () -> Unit,
+    onRedeemInvite: () -> Unit,
+    onVote: (Long, Boolean) -> Unit,
+    onExecute: (Long) -> Unit,
+    onTally: (Long) -> Unit,
+    onOpenTx: (String) -> Unit,
+) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -120,7 +158,7 @@ fun ProposalsScreen(
                 },
                 actions = {
                     if (state.isResident != false) {
-                        IconButton(onClick = viewModel::refresh, enabled = !state.loading) {
+                        IconButton(onClick = onRefresh, enabled = !state.loading) {
                             Icon(
                                 imageVector = Icons.Outlined.Refresh,
                                 contentDescription = stringResource(R.string.governance_proposals_refresh),
@@ -137,16 +175,8 @@ fun ProposalsScreen(
         bottomBar = {
             RaizBottomNav(
                 selected = selectedNav,
-                role = currentRole,
-                onSelect = { dest ->
-                    selectedNav = dest
-                    when (dest) {
-                        RaizDestination.Home -> onNavigateHome()
-                        RaizDestination.Map -> onNavigateMap()
-                        RaizDestination.Profile -> onNavigateProfile()
-                        else -> Unit
-                    }
-                },
+                role = role,
+                onSelect = onNavigate,
             )
         },
         floatingActionButton = {
@@ -173,10 +203,10 @@ fun ProposalsScreen(
             )
             else -> ProposalsList(
                 state = state,
-                onVote = { id, support -> viewModel.vote(id, support, activity) },
-                onExecute = { id -> viewModel.execute(id, activity) },
-                onTally = { id -> viewModel.tally(id, activity) },
-                onOpenTx = { hash -> StellarExpert.open(context, StellarExpert.txUrl(hash)) },
+                onVote = onVote,
+                onExecute = onExecute,
+                onTally = onTally,
+                onOpenTx = onOpenTx,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding),

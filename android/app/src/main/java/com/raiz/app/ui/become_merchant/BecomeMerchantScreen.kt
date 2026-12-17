@@ -3,7 +3,6 @@ package com.raiz.app.ui.become_merchant
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -42,6 +42,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -51,11 +52,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -83,6 +86,7 @@ import com.raiz.app.ui.theme.RaizPurple
 import com.raiz.app.ui.theme.RaizWhite
 import com.raiz.app.ui.theme.RaizYellow
 import com.raiz.app.ui.util.StellarExpert
+import com.raiz.app.ui.util.busyLabel
 import java.text.NumberFormat
 
 /**
@@ -114,11 +118,54 @@ fun BecomeMerchantScreen(
         if (state.step == OnboardingStep.LOCATION) viewModel.backToInfoStep() else viewModel.backToConsentStep()
     }
 
+    BecomeMerchantContent(
+        state = state,
+        onBack = onBack,
+        onDone = onSuccess,
+        onAcceptConsent = viewModel::setConsentAccepted,
+        onGoToInfo = viewModel::goToInfoStep,
+        onBackToConsent = viewModel::backToConsentStep,
+        onUpdateName = viewModel::updateName,
+        onSelectCategory = viewModel::selectCategory,
+        onSelectTerritory = viewModel::selectTerritory,
+        onRetryTerritories = viewModel::retryTerritories,
+        onGoToLocation = viewModel::goToLocationStep,
+        onBackToInfo = viewModel::backToInfoStep,
+        onAddressQueryChanged = viewModel::onAddressQueryChanged,
+        onSearchAddress = viewModel::searchAddress,
+        onSubmit = viewModel::submit,
+        map = { cell -> LocationMap(cell = cell, onMapTapped = viewModel::onMapTapped) },
+    )
+}
+
+/**
+ * La pantalla sin ViewModel: lo que muestra sale de [state]. El mapa del paso 3 llega en [map], con la celda
+ * elegida: es una vista nativa de Mapbox, que un test en la JVM no puede montar.
+ */
+@Composable
+internal fun BecomeMerchantContent(
+    state: BecomeMerchantUiState,
+    onBack: () -> Unit,
+    onDone: () -> Unit,
+    onAcceptConsent: (Boolean) -> Unit,
+    onGoToInfo: () -> Unit,
+    onBackToConsent: () -> Unit,
+    onUpdateName: (String) -> Unit,
+    onSelectCategory: (MerchantCategory) -> Unit,
+    onSelectTerritory: (String) -> Unit,
+    onRetryTerritories: () -> Unit,
+    onGoToLocation: () -> Unit,
+    onBackToInfo: () -> Unit,
+    onAddressQueryChanged: (String) -> Unit,
+    onSearchAddress: () -> Unit,
+    onSubmit: () -> Unit,
+    map: @Composable (cell: GeoPointE3?) -> Unit,
+) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         when {
             state.success -> SuccessContent(
                 padding = padding,
-                onDone = onSuccess,
+                onDone = onDone,
                 txHash = state.txHash,
                 note = state.successNote,
             )
@@ -126,27 +173,27 @@ fun BecomeMerchantScreen(
                 state = state,
                 padding = padding,
                 onBack = onBack,
-                onAccept = viewModel::setConsentAccepted,
-                onNext = viewModel::goToInfoStep,
+                onAccept = onAcceptConsent,
+                onNext = onGoToInfo,
             )
             state.step == OnboardingStep.INFO -> StepInfo(
                 state = state,
                 padding = padding,
-                onBack = viewModel::backToConsentStep,
-                onUpdateName = viewModel::updateName,
-                onSelectCategory = viewModel::selectCategory,
-                onSelectTerritory = viewModel::selectTerritory,
-                onRetryTerritories = viewModel::retryTerritories,
-                onNext = viewModel::goToLocationStep,
+                onBack = onBackToConsent,
+                onUpdateName = onUpdateName,
+                onSelectCategory = onSelectCategory,
+                onSelectTerritory = onSelectTerritory,
+                onRetryTerritories = onRetryTerritories,
+                onNext = onGoToLocation,
             )
             else -> StepLocation(
                 state = state,
                 padding = padding,
-                onBack = viewModel::backToInfoStep,
-                onAddressQueryChanged = viewModel::onAddressQueryChanged,
-                onSearchAddress = viewModel::searchAddress,
-                onMapTapped = viewModel::onMapTapped,
-                onSubmit = viewModel::submit,
+                onBack = onBackToInfo,
+                onAddressQueryChanged = onAddressQueryChanged,
+                onSearchAddress = onSearchAddress,
+                onSubmit = onSubmit,
+                map = map,
             )
         }
     }
@@ -218,17 +265,24 @@ private fun StepConsent(
             }
         }
 
-        // Aceptar: casilla y texto, los dos pulsables.
+        // Aceptar: la casilla y su texto son un solo control, la fila entera. La casilla sola no diría qué se acepta.
         val ready = consent is ConsentState.Ready
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(enabled = ready) { onAccept(!state.consentAccepted) },
+                .toggleable(
+                    value = state.consentAccepted,
+                    enabled = ready,
+                    role = Role.Checkbox,
+                    onValueChange = onAccept,
+                ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Checkbox(
                 checked = state.consentAccepted,
-                onCheckedChange = onAccept,
+                onCheckedChange = null,
+                // Sin acción propia, la casilla perdería su tamaño de siempre.
+                modifier = Modifier.minimumInteractiveComponentSize(),
                 enabled = ready,
                 colors = CheckboxDefaults.colors(checkedColor = RaizGreen),
             )
@@ -449,21 +503,11 @@ private fun StepLocation(
     onBack: () -> Unit,
     onAddressQueryChanged: (String) -> Unit,
     onSearchAddress: () -> Unit,
-    onMapTapped: (latitude: Double, longitude: Double) -> Unit,
     onSubmit: () -> Unit,
+    map: @Composable (cell: GeoPointE3?) -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
     val cell = state.cell
-
-    // El mapa abre en la celda elegida o, si aún no hay, en el centro de la ciudad de la demo.
-    val viewportState = rememberMapViewportState {
-        setCameraOptions {
-            center(cell?.let(::cellCenter) ?: Point.fromLngLat(DEFAULT_LONGITUDE, DEFAULT_LATITUDE))
-            zoom(15.0)
-            pitch(0.0)
-            bearing(0.0)
-        }
-    }
 
     Column(
         modifier = Modifier
@@ -494,6 +538,7 @@ private fun StepLocation(
             OutlinedTextField(
                 value = state.addressQuery,
                 onValueChange = onAddressQueryChanged,
+                label = { Text(stringResource(R.string.become_merchant_location_address_label)) },
                 placeholder = { Text(stringResource(R.string.become_merchant_location_address_placeholder)) },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
@@ -517,6 +562,7 @@ private fun StepLocation(
                     onSearchAddress()
                 },
                 enabled = state.addressQuery.isNotBlank() && !state.geocodingLoading,
+                modifier = Modifier.busyLabel(state.geocodingLoading, stringResource(R.string.become_merchant_location_search)),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = RaizGreen,
                     contentColor = RaizWhite,
@@ -545,39 +591,7 @@ private fun StepLocation(
                 .height(260.dp)
                 .clip(RoundedCornerShape(16.dp)),
         ) {
-            MapboxMap(
-                modifier = Modifier.fillMaxSize(),
-                mapViewportState = viewportState,
-            ) {
-                // El listener de tap se registra una vez. El punto tocado pasa al ViewModel, que lo
-                // redondea a la celda en el acto y no lo guarda.
-                MapEffect(Unit) { mapView ->
-                    mapView.gestures.addOnMapClickListener { tappedPoint ->
-                        onMapTapped(tappedPoint.latitude(), tappedPoint.longitude())
-                        true // consume el evento: evita acciones secundarias del SDK
-                    }
-                }
-
-                // Centra el mapa en la celda cada vez que cambia (tap o búsqueda).
-                MapEffect(cell) { mapView ->
-                    val chosen = cell ?: return@MapEffect
-                    mapView.mapboxMap.setCamera(
-                        CameraOptions.Builder()
-                            .center(cellCenter(chosen))
-                            .zoom(17.0)
-                            .build(),
-                    )
-                }
-
-                // La celda que se envía: un cuadrado de una milésima de grado de lado.
-                if (cell != null) {
-                    PolygonAnnotation(listOf(cellRing(cell))) {
-                        fillColor = RaizGreen
-                        fillOpacity = 0.25
-                        fillOutlineColor = RaizGreen
-                    }
-                }
-            }
+            map(cell)
 
             // Aviso flotante mientras no hay celda elegida.
             if (cell == null) {
@@ -677,7 +691,8 @@ private fun StepLocation(
             enabled = state.canSubmit,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp),
+                .height(56.dp)
+                .busyLabel(state.submitting, stringResource(R.string.become_merchant_location_submit)),
             colors = greenButtonColors(),
             shape = RoundedCornerShape(14.dp),
         ) {
@@ -687,6 +702,57 @@ private fun StepLocation(
                 Icon(Icons.Outlined.Storefront, contentDescription = null)
                 Spacer(modifier = Modifier.size(8.dp))
                 Text(stringResource(R.string.become_merchant_location_submit), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+/** El mapa del paso 3: se toca para elegir y dibuja la celda elegida ([cell]). */
+@Composable
+private fun LocationMap(
+    cell: GeoPointE3?,
+    onMapTapped: (latitude: Double, longitude: Double) -> Unit,
+) {
+    // El mapa abre en la celda elegida o, si aún no hay, en el centro de la ciudad de la demo.
+    val viewportState = rememberMapViewportState {
+        setCameraOptions {
+            center(cell?.let(::cellCenter) ?: Point.fromLngLat(DEFAULT_LONGITUDE, DEFAULT_LATITUDE))
+            zoom(15.0)
+            pitch(0.0)
+            bearing(0.0)
+        }
+    }
+
+    MapboxMap(
+        modifier = Modifier.fillMaxSize(),
+        mapViewportState = viewportState,
+    ) {
+        // El listener de tap se registra una vez. El punto tocado pasa al ViewModel, que lo
+        // redondea a la celda en el acto y no lo guarda.
+        MapEffect(Unit) { mapView ->
+            mapView.gestures.addOnMapClickListener { tappedPoint ->
+                onMapTapped(tappedPoint.latitude(), tappedPoint.longitude())
+                true // consume el evento: evita acciones secundarias del SDK
+            }
+        }
+
+        // Centra el mapa en la celda cada vez que cambia (tap o búsqueda).
+        MapEffect(cell) { mapView ->
+            val chosen = cell ?: return@MapEffect
+            mapView.mapboxMap.setCamera(
+                CameraOptions.Builder()
+                    .center(cellCenter(chosen))
+                    .zoom(17.0)
+                    .build(),
+            )
+        }
+
+        // La celda que se envía: un cuadrado de una milésima de grado de lado.
+        if (cell != null) {
+            PolygonAnnotation(listOf(cellRing(cell))) {
+                fillColor = RaizGreen
+                fillOpacity = 0.25
+                fillOutlineColor = RaizGreen
             }
         }
     }
@@ -777,6 +843,8 @@ private fun ChipChoice(
 ) {
     androidx.compose.material3.AssistChip(
         onClick = onClick,
+        // Lo elegido se ve por el color; a un lector de pantalla hay que decírselo.
+        modifier = Modifier.semantics { this.selected = selected },
         label = {
             Text(
                 label,
@@ -856,11 +924,7 @@ private fun SuccessContent(
                 text = stringResource(R.string.become_merchant_success_view_tx),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizGreen,
-                modifier = Modifier.pointerInput(Unit) {
-                    detectTapGestures(onTap = {
-                        StellarExpert.open(context, StellarExpert.txUrl(txHash))
-                    })
-                },
+                modifier = Modifier.clickable { StellarExpert.open(context, StellarExpert.txUrl(txHash)) },
             )
         }
         Spacer(modifier = Modifier.height(32.dp))

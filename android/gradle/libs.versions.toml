@@ -31,6 +31,13 @@ androidxBrowser = "1.8.0"
 # publicada en el Gradle Plugin Portal; la línea 3.x pide Gradle 8.4 o posterior (aquí 8.10.2) y admite la
 # caché de configuración, que este build tiene activada.
 cyclonedx = "3.6.1"
+# Robolectric (solo test): corre los tests de accesibilidad (com.raiz.app.a11y) en la JVM, con el código de
+# Android de verdad. La 4.14 es la línea que su tabla de compatibilidad empareja con Gradle 8.10.2 y AGP 8.7, los
+# de este build, y llega a la API 35, la de compileSdk (https://robolectric.org/compatibility_table/).
+robolectric = "4.14.1"
+# El jar de Android 15 (API 35) que usa esa versión de Robolectric. Los dos números cambian juntos: este sale de
+# DefaultSdkProvider.java, en el código de Robolectric.
+robolectricAndroid = "15-robolectric-12650502-i7"
 
 [libraries]
 # Core / Compose
@@ -95,6 +102,12 @@ ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 # Solo test JVM puro (src/test): JUnit 4 + kotlinx-coroutines-test (runTest).
 junit = { module = "junit:junit", version.ref = "junit" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+
+# Solo test: la pantalla montada en la JVM (Robolectric), el Android en el que corre y el árbol semántico de
+# Compose (ui-test-junit4, con la versión del BOM).
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+robolectric-android = { module = "org.robolectric:android-all-instrumented", version.ref = "robolectricAndroid" }
+compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 
 # ZXing — generación y escaneo de QR.
 # `core` puro JVM para generar bitmaps; `android-embedded` provee un
