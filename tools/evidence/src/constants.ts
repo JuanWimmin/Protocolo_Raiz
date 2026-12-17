@@ -22,7 +22,7 @@ export function expectedContribution(price: bigint, contribute: boolean): bigint
   return contribute ? (price * CONTRIBUTION_BPS) / BPS_DENOMINATOR : 0n;
 }
 
-/** Territorio de prueba de la siembra. No es `la-candelaria`: ese lo siembra el E3 con datos reales. */
+/** Territorio de prueba de la siembra. No es `la-candelaria`: ese lo da de alta la siembra del E3, con comercios de muestra. */
 export const SEED_TERRITORY = { slug: "e2-evidencia", name: "Evidencia E2" } as const;
 
 /** Los dos comercios de prueba: cuentas nuevas, sin persona detrás. */
