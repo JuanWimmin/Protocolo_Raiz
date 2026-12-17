@@ -1,0 +1,109 @@
+# Índice de evidencia del SOW 2 (plan, 10.4; E4, V1): evidence/index.json y las páginas EVIDENCE.md
+# y EVIDENCE.en.md que salen de él. No usa secretos.
+#
+#   index   en cada pull request y en cada push a main, sin red. Tests de tools/acceptance y `check`:
+#           el índice trae todas las filas que pide el SOW, sus rutas existen y las páginas son las
+#           que salen de él.
+#
+#   verify  solo a mano (Actions → acceptance → Run workflow). Vuelve a comprobar cada fila: abre sus
+#           enlaces y corre sus órdenes, las mismas que enseña la página. Una fila pendiente es un
+#           fallo, salvo con `allow_pending`. Lo que tiene que mirar una persona sale como tal.
+name: acceptance
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      allow_pending:
+        description: "No fallar por las filas que todavía están pendientes"
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: acceptance-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  index:
+    name: índice de evidencia (sin red)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: tools/acceptance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: tools/acceptance/.nvmrc
+
+      - name: Instalar dependencias (sin scripts de instalación)
+        run: npm ci --ignore-scripts
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Tests
+        run: npm test
+
+      - name: check del índice y de las páginas
+        run: node src/cli.ts check
+
+  verify:
+    name: volver a comprobar cada fila
+    needs: index
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      # Los runs que enlaza el índice y las atestaciones de los artefactos.
+      actions: read
+      attestations: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: Protocolo_Raiz
+    steps:
+      # Con toda la historia y los tags: verify-tag.sh los necesita.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: Protocolo_Raiz
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/raiz-relayer
+          path: raiz-relayer
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: Protocolo_Raiz/tools/acceptance/.nvmrc
+
+      - name: Instalar las herramientas que usan las órdenes
+        run: |
+          for tool in evidence metric ttl; do
+            (cd "tools/${tool}" && npm ci --ignore-scripts)
+          done
+
+      - name: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALLOW_PENDING: ${{ inputs.allow_pending }}
+        run: |
+          options=(--relayer ../raiz-relayer --summary "${GITHUB_STEP_SUMMARY}")
+          if [ "${ALLOW_PENDING}" = true ]; then options+=(--allow-pending); fi
+          node tools/acceptance/src/cli.ts verify "${options[@]}"
