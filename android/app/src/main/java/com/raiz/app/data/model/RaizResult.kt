@@ -125,4 +125,37 @@ enum class RaizErrorCode {
 
     /** `404 NOT_FOUND` en el registro: `CONSENT_HASHES` está vacío y el relayer tiene el registro apagado. */
     MERCHANT_REGISTRATION_OFF,
+
+    // Bz
+    // Avisos de la capa de datos que, con el código genérico, perdían lo que la persona tiene que hacer.
+
+    /** La frase escrita no es una frase BIP-39 válida (una palabra mal escrita, fuera de orden o de más). */
+    SEED_PHRASE_INVALID,
+
+    /** La persona cerró el diálogo de la passkey. No es un fallo. */
+    PASSKEY_CANCELLED,
+
+    /** Este teléfono no puede usar passkeys: Android 8 o un proveedor que no las admite. */
+    PASSKEY_UNSUPPORTED,
+
+    /**
+     * El anchor no pasó una comprobación de seguridad: el challenge SEP-10 no es válido (firma, dominio,
+     * cuenta, vigencia…) o su `stellar.toml` publica direcciones sin TLS. No se firma ni se envía nada.
+     */
+    ANCHOR_UNTRUSTED,
+
+    /** No hay ninguna ruta en la red para convertir el USDC del anchor en el del fondo. */
+    NO_LIQUIDITY,
+
+    /** El precio se movió más de lo tolerado entre la cotización y el envío: hay que volver a cotizar. */
+    QUOTE_EXPIRED,
+
+    /** La red rechazó la transacción por su vigencia (`tx_too_late` o `tx_too_early`): la hora del teléfono no es la de la red. */
+    DEVICE_CLOCK_WRONG,
+
+    /** La cuenta de depósito guardada en el teléfono no se pudo leer o no casa con su clave. */
+    DEPOSIT_ACCOUNT_UNREADABLE,
+
+    /** La cuenta de depósito no quedó guardada en el teléfono: no se inicia un depósito que podría perderse. */
+    DEPOSIT_ACCOUNT_NOT_SAVED,
 }

@@ -6,6 +6,7 @@ import com.raiz.app.data.model.PaymentRecord
 import com.raiz.app.data.model.RaizConstants
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
+import com.raiz.app.data.model.abbreviated
 import com.soneso.stellar.sdk.Asset
 import com.soneso.stellar.sdk.AssetTypeCreditAlphaNum4
 import com.soneso.stellar.sdk.ChangeTrustOperation
@@ -341,7 +342,7 @@ class HorizonStream @Inject constructor(
      * respuesta va en [StrictSendQuote.path], en el mismo orden, para reenviarlo
      * intacto a [pathPaymentStrictSend].
      *
-     * `RaizResult.Error(NOT_FOUND, …)` si Horizon no devuelve ningún camino (sin
+     * `RaizResult.Error(NO_LIQUIDITY, …)` si Horizon no devuelve ningún camino (sin
      * liquidez ahora mismo). Errores de red → `NETWORK_ERROR` (con reintento DNS
      * vía [withRetryOnDns]).
      */
@@ -366,7 +367,7 @@ class HorizonStream @Inject constructor(
                 val best = records.maxByOrNull { it.destinationAmount.toUsdcStroops() }
                 if (best == null) {
                     RaizResult.Error(
-                        RaizErrorCode.NOT_FOUND,
+                        RaizErrorCode.NO_LIQUIDITY,
                         "No hay liquidez en testnet para convertir este USDC ahora.",
                     )
                 } else {
@@ -496,7 +497,7 @@ class HorizonStream @Inject constructor(
         //    fallara no se habría enviado nada pero el resultado parecería ambiguo.
         try {
             val response = horizonServer.submitTransaction(envelope, skipMemoRequiredCheck = true)
-            Log.i(TAG, "pathPaymentStrictSend: $sendCode→$destCode OK para $accountId, hash=${response.hash}")
+            Log.i(TAG, "pathPaymentStrictSend: $sendCode→$destCode OK para ${accountId.abbreviated()}, hash=${response.hash}")
             journal?.settled(txHash)
             RaizResult.Success(response.hash)
         } catch (e: CancellationException) {
@@ -547,30 +548,14 @@ class HorizonStream @Inject constructor(
     }
 
     /**
-     * Traduce los `result_codes` de Horizon a [RaizResult.Error]. Viven en el body de la
-     * excepción: el mensaje del SDK solo dice "Bad request (code: 400)". Nunca vuelca el XDR,
-     * solo el fragmento `result_codes` acotado.
+     * Traduce los `result_codes` de Horizon a [RaizResult.Error] ([DepositPlan.rejectionCode]). Viven en
+     * el body de la excepción: el mensaje del SDK solo dice "Bad request (code: 400)". Nunca vuelca el
+     * XDR, solo el fragmento `result_codes` acotado.
      */
     private fun mapPathPaymentError(body: String, e: Exception): RaizResult.Error {
-        val lower = body.lowercase()
-        return when {
-            "op_underfunded" in lower ->
-                RaizResult.Error(RaizErrorCode.INSUFFICIENT_BALANCE, "No tienes suficiente USDC del anchor.")
-            "op_too_few_offers" in lower || "op_under_dest_min" in lower ->
-                RaizResult.Error(RaizErrorCode.NETWORK_ERROR, "La liquidez cambió: vuelve a cotizar.")
-            "op_no_trust" in lower ->
-                RaizResult.Error(RaizErrorCode.NOT_FOUND, "Falta la trustline al USDC del fondo.")
-            "tx_too_late" in lower || "tx_too_early" in lower ->
-                RaizResult.Error(
-                    RaizErrorCode.UNKNOWN,
-                    "La red rechazó la conversión por la hora. Revisa la fecha y hora del teléfono y reintenta.",
-                )
-            else -> {
-                val detail = (RESULT_CODES_REGEX.find(body)?.value ?: e.message ?: "horizon error").take(200)
-                Log.e(TAG, "pathPaymentStrictSend falló: $detail")
-                RaizResult.Error(RaizErrorCode.UNKNOWN, "Horizon rechazó la conversión: $detail")
-            }
-        }
+        val detail = (DepositPlan.resultCodesFragment(body) ?: e.message ?: "horizon error").take(200)
+        Log.e(TAG, "pathPaymentStrictSend falló: $detail")
+        return RaizResult.Error(DepositPlan.rejectionCode(body), "Horizon rechazó la conversión: $detail")
     }
 
     /**
@@ -636,7 +621,7 @@ class HorizonStream @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "accountSnapshot($accountId): no se pudo leer (${e.javaClass.simpleName})")
+            Log.w(TAG, "accountSnapshot(${accountId.abbreviated()}): no se pudo leer (${e.javaClass.simpleName})")
             RaizResult.Error(RaizErrorCode.NETWORK_ERROR, "No se pudo leer la cuenta. Revisa la red y reintenta.")
         }
     }
@@ -730,7 +715,7 @@ class HorizonStream @Inject constructor(
                     tx.sign(signer)
                     // submitTransaction de Horizon espera el XDR envelope base64.
                     horizonServer.submitTransaction(tx.toEnvelopeXdrBase64())
-                    Log.i(TAG, "Trustline $code activado para $accountId")
+                    Log.i(TAG, "Trustline $code activado para ${accountId.abbreviated()}")
                 }
             }.fold(
                 onSuccess = { RaizResult.Success(Unit) },
@@ -752,7 +737,7 @@ class HorizonStream @Inject constructor(
             horizonServer.accounts().account(accountId)
             true
         }.getOrElse { e ->
-            Log.i(TAG, "accountExists($accountId) → false (${e.message})")
+            Log.i(TAG, "accountExists(${accountId.abbreviated()}) → false (${e.message})")
             false
         }
     }
@@ -780,12 +765,12 @@ class HorizonStream @Inject constructor(
                 // lo tratamos como éxito para no mostrar un error confuso.
                 val low = body.lowercase()
                 if ("already funded" in low || "already exists" in low || "op_already_exists" in low) {
-                    Log.i(TAG, "Friendbot: $accountId ya estaba fondeada (tratado como OK)")
+                    Log.i(TAG, "Friendbot: ${accountId.abbreviated()} ya estaba fondeada (tratado como OK)")
                     return@runCatching
                 }
                 throw RuntimeException("friendbot HTTP $code: ${body.take(200)}")
             }
-            Log.i(TAG, "Friendbot fondeó $accountId")
+            Log.i(TAG, "Friendbot fondeó ${accountId.abbreviated()}")
         }.fold(
             onSuccess = { RaizResult.Success(Unit) },
             onFailure = { e ->
@@ -871,7 +856,5 @@ class HorizonStream @Inject constructor(
         const val TX_LOOKUP_DELAY_MS = 2_500L
         /** Vigencia (`maxTime`) de la tx de conversión: pasado ese tiempo ya no puede entrar. */
         const val PATH_PAYMENT_TIMEOUT_SEC = 60L
-        /** Fragmento `"result_codes": {...}` del body de error de Horizon (sin el XDR). */
-        val RESULT_CODES_REGEX = Regex("\"result_codes\"\\s*:\\s*\\{[^}]*\\}")
     }
 }

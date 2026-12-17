@@ -9,6 +9,7 @@ import com.soneso.stellar.sdk.KeyPair
 import com.soneso.stellar.sdk.sep.sep05.Mnemonic
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 
 /**
  * Custodia de claves de la wallet del turista.
@@ -103,11 +104,11 @@ class WalletManager @Inject constructor(
      */
     suspend fun saveWallet(words: List<String>): RaizResult<WalletState> {
         val phrase = words.joinToString(" ").trim()
-        if (phrase.isEmpty()) {
-            return RaizResult.Error(RaizErrorCode.PARSE_ERROR, "seed phrase vacía")
+        val accountId = when (val account = accountOfSeedPhrase(phrase)) {
+            is RaizResult.Success -> account.data
+            is RaizResult.Error -> return account
         }
         return runCatching {
-            val accountId = Mnemonic.from(phrase).use { it.getKeyPair(0) }.getAccountId()
             store.save(phrase, accountId)
             WalletState(
                 publicKey = accountId,
@@ -118,8 +119,9 @@ class WalletManager @Inject constructor(
             )
         }.fold(
             onSuccess = { RaizResult.Success(it) },
+            // La frase ya es válida: lo que falló es guardarla en el almacén cifrado.
             onFailure = {
-                RaizResult.Error(RaizErrorCode.PARSE_ERROR, "seed inválida: ${it.message}")
+                RaizResult.Error(RaizErrorCode.UNKNOWN, "no se pudo guardar la wallet (${it.javaClass.simpleName})")
             },
         )
     }
@@ -199,4 +201,13 @@ class WalletManager @Inject constructor(
         /** Placeholder si no hay wallet alguna — fuerza al Welcome. */
         const val PLACEHOLDER_ACCOUNT = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
     }
+}
+
+/** La cuenta `G…` de una frase BIP-39 (cuenta 0, SEP-5). El error nunca lleva la frase ni sus palabras. */
+internal suspend fun accountOfSeedPhrase(phrase: String): RaizResult<String> = try {
+    RaizResult.Success(Mnemonic.from(phrase).use { it.getKeyPair(0) }.getAccountId())
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    RaizResult.Error(RaizErrorCode.SEED_PHRASE_INVALID, "la frase no es BIP-39 (${e.javaClass.simpleName})")
 }

@@ -47,6 +47,7 @@ import androidx.lifecycle.viewModelScope
 import com.raiz.app.R
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
+import com.raiz.app.data.model.abbreviated
 import com.raiz.app.data.stellar.PasskeyWalletManager
 import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.resolve
@@ -116,7 +117,7 @@ class SignInViewModel @Inject constructor(
         viewModelScope.launch {
             when (val r = passkeyManager.signInWithPasskey(activity)) {
                 is RaizResult.Success -> {
-                    Log.i(TAG, "Sign-in passkey exitoso: ${r.data.publicKey}")
+                    Log.i(TAG, "Sign-in passkey exitoso: ${r.data.publicKey.abbreviated()}")
                     _state.update { it.copy(loading = false, success = true) }
                 }
                 is RaizResult.Error -> {

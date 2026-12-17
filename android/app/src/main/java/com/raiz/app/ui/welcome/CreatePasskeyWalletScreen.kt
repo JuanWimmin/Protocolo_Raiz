@@ -45,6 +45,7 @@ import androidx.lifecycle.viewModelScope
 import com.raiz.app.R
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.WalletState
+import com.raiz.app.data.model.abbreviated
 import com.raiz.app.data.stellar.PasskeyWalletManager
 import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.resolve
@@ -101,7 +102,7 @@ class CreatePasskeyWalletViewModel @Inject constructor(
         viewModelScope.launch {
             when (val r = passkeyManager.createSmartWallet(activity, userName)) {
                 is RaizResult.Success -> {
-                    Log.i(TAG, "Smart wallet passkey lista: ${r.data.publicKey}")
+                    Log.i(TAG, "Smart wallet passkey lista: ${r.data.publicKey.abbreviated()}")
                     _state.update { it.copy(loading = false, createdWallet = r.data) }
                 }
                 // En pantalla, el texto de su código (strings_errors.xml); el mensaje técnico,

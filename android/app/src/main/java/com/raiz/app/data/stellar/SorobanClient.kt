@@ -33,6 +33,7 @@ import com.soneso.stellar.sdk.xdr.HostFunctionXdr
 import com.soneso.stellar.sdk.xdr.InvokeContractArgsXdr
 import com.soneso.stellar.sdk.xdr.SCSymbolXdr
 import android.util.Log
+import com.raiz.app.data.model.abbreviated
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -747,7 +748,7 @@ class SorobanClient @Inject constructor(
             val detail = hostErrorFragment(e.message)
             Log.w(
                 TAG,
-                "sacTransfer: no se pudo preparar el envío $from → $to " +
+                "sacTransfer: no se pudo preparar el envío ${from.abbreviated()} → ${to.abbreviated()} " +
                     "(${e.javaClass.simpleName}${detail?.let { ": $it" }.orEmpty()})",
             )
             val code = if (e is PrepareTransactionException) {
@@ -784,7 +785,7 @@ class SorobanClient @Inject constructor(
         if (rejected) {
             // La red no aceptó el sobre: no está en vuelo ni puede entrar.
             journal?.settled(txHash)
-            Log.w(TAG, "sacTransfer: la red rechazó el envío $from → $to, hash=$txHash")
+            Log.w(TAG, "sacTransfer: la red rechazó el envío ${from.abbreviated()} → ${to.abbreviated()}, hash=$txHash")
             return RaizResult.Error(RaizErrorCode.UNKNOWN, MSG_SAC_REJECTED)
         }
 
@@ -792,7 +793,7 @@ class SorobanClient @Inject constructor(
         return when (awaitSacTransfer(server, txHash, validUntilSec)) {
             GetTransactionStatus.SUCCESS -> {
                 journal?.settled(txHash)
-                Log.i(TAG, "sacTransfer: USDC del fondo OK $from → $to, $amountStroops stroops, hash=$txHash")
+                Log.i(TAG, "sacTransfer: USDC del fondo OK ${from.abbreviated()} → ${to.abbreviated()}, $amountStroops stroops, hash=$txHash")
                 RaizResult.Success(txHash)
             }
             GetTransactionStatus.FAILED -> {
@@ -891,13 +892,13 @@ class SorobanClient @Inject constructor(
                     Asset.createNonNativeAsset("USDC", issuer),
                     network,
                 ).balanceEntry != null
-                if (!holdsUsdc) Log.w(TAG, "contractExists: $contractId no aparece en la red")
+                if (!holdsUsdc) Log.w(TAG, "contractExists: ${contractId.abbreviated()} no aparece en la red")
                 RaizResult.Success(holdsUsdc)
             }
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: Exception) {
-            Log.w(TAG, "contractExists($contractId): no se pudo consultar (${e.javaClass.simpleName})")
+            Log.w(TAG, "contractExists(${contractId.abbreviated()}): no se pudo consultar (${e.javaClass.simpleName})")
             RaizResult.Error(RaizErrorCode.NETWORK_ERROR, "No se pudo comprobar tu wallet en la red.")
         }
     }

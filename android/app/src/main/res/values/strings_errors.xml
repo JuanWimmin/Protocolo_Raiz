@@ -16,7 +16,6 @@
     <string name="error_simulation_failed">The network rejected the operation.</string>
     <string name="error_parse_error">Some data is invalid or could not be read.</string>
     <string name="error_not_found">The required data was not found.</string>
-    <!-- También cuando la persona cancela la passkey. -->
     <string name="error_unknown">The operation was not completed.</string>
     <string name="error_rate_limited">Too many requests. Wait a moment and try again.</string>
     <!-- Errores de los contratos v2: la tabla número de error → código está en
@@ -55,4 +54,17 @@
     <string name="error_consent_not_allowed">The server does not accept this version of the consent. Try again later or update the app.</string>
     <!-- Registro de comercio, relayer R3: el operador tiene el registro apagado (CONSENT_HASHES vacío). -->
     <string name="error_merchant_registration_off">Merchant registration is turned off right now.</string>
+
+    <!-- Bz -->
+    <!-- Crear o importar la wallet: la frase no es BIP-39. -->
+    <string name="error_seed_phrase_invalid">That phrase is not valid. Check that every word is spelled correctly and in the right order.</string>
+    <string name="error_passkey_cancelled">You cancelled the passkey. You can try again whenever you want.</string>
+    <string name="error_passkey_unsupported">This phone does not support passkeys. Use a seed phrase instead.</string>
+    <!-- Depósito: el challenge SEP-10 no es válido o el anchor publica direcciones sin TLS. -->
+    <string name="error_anchor_untrusted">The anchor did not pass a security check: do not trust this server.</string>
+    <string name="error_no_liquidity">There is no liquidity on testnet to convert this USDC right now.</string>
+    <string name="error_quote_expired">The price changed. Get a new quote.</string>
+    <string name="error_device_clock_wrong">The network rejected the operation because of the time. Check the date and time on your phone and try again.</string>
+    <string name="error_deposit_account_unreadable">Your deposit account on this phone could not be read. Try again later.</string>
+    <string name="error_deposit_account_not_saved">Your deposit account could not be saved on this phone. Its storage may be full: free up some space and try again.</string>
 </resources>

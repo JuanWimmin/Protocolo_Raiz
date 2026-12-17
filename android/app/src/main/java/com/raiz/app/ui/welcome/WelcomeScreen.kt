@@ -116,6 +116,15 @@ fun WelcomeScreen(
 
             Spacer(modifier = Modifier.weight(1f))
 
+            // Rótulo de la versión (plan 10.4): a la vista antes de crear una wallet.
+            Text(
+                text = stringResource(R.string.welcome_start_testnet_notice),
+                style = MaterialTheme.typography.labelLarge,
+                color = RaizBlack,
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
             // Enlace público — no requiere wallet
             Text(
                 text = stringResource(R.string.welcome_start_transparency),

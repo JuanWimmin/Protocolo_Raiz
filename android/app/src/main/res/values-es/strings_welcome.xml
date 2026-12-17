@@ -4,6 +4,7 @@
     <string name="welcome_start_intro">Pagos turísticos en USDC que construyen tu barrio, on-chain y transparentes.</string>
     <string name="welcome_start_create_account">Crear cuenta</string>
     <string name="welcome_start_sign_in">Iniciar sesión</string>
+    <string name="welcome_start_testnet_notice">Solo testnet, sin auditoría, no apta para dinero real.</string>
     <string name="welcome_start_transparency">Ver transparencia del barrio →</string>
     <string name="welcome_start_seed_note">Tu seed phrase nunca sale del dispositivo.\nCifrada con el Android Keystore.</string>
 
@@ -65,7 +66,7 @@
     <string name="welcome_sign_in_error">"%1$s  (toca para cerrar)"</string>
     <string name="welcome_sign_in_not_found_title">No encontramos una cuenta con esta passkey</string>
     <!-- Tal cual la mostraba la app, sin tildes en "esté", "RAÍZ" y "aún". -->
-    <string name="welcome_sign_in_not_found_message">Puede que hayas creado la cuenta en otro dispositivo, o que esta passkey no este registrada en RAIZ aun.</string>
+    <string name="welcome_sign_in_not_found_message">Puede que hayas creado la cuenta en otro dispositivo, o que esta passkey no esté registrada en RAÍZ aún.</string>
     <string name="welcome_sign_in_not_found_create">Crear cuenta</string>
     <string name="welcome_sign_in_not_found_retry">Reintentar con otra passkey</string>
 </resources>

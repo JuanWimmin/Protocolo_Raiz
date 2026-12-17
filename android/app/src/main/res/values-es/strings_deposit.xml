@@ -67,6 +67,7 @@
 
     <string name="deposit_unavailable_title">El anchor de prueba no responde</string>
     <string name="deposit_unavailable_message">Revisa tu conexión y reintenta. Si el anchor sigue caído, puedes seguir probando RAÍZ con USDC demo.</string>
+    <string name="deposit_untrusted_title">El anchor de prueba no es seguro</string>
     <string name="deposit_unavailable_demo_note">USDC demo: USDC del fondo (Blend) que te envía el relayer de RAÍZ. Solo para pruebas.</string>
 
     <string name="deposit_needs_xlm_title">Tu cuenta aún no existe en Stellar</string>
@@ -121,7 +122,6 @@
     <string name="deposit_error_no_wallet">No hay wallet activa.</string>
     <!-- El texto de DepositAccountManager.MSG_NO_SIGNER, que la pantalla mostraba tal cual. -->
     <string name="deposit_error_no_signer">No se pudo firmar: no hay wallet activa.</string>
-    <string name="deposit_error_anchor_unreachable">No se pudo hablar con el anchor de prueba.</string>
     <string name="deposit_error_unsafe_url">El anchor devolvió una URL no segura.</string>
     <string name="deposit_error_session_expired">Sesión del anchor caducada.</string>
     <string name="deposit_error_session_rejected_twice">El anchor rechazó la sesión dos veces seguidas. Reintenta el depósito.</string>

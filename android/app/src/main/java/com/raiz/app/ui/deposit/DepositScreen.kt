@@ -803,12 +803,16 @@ private fun AnchorUnavailableCard(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = stringResource(R.string.deposit_unavailable_title),
+            text = stringResource(
+                if (state.anchorUntrusted) R.string.deposit_untrusted_title else R.string.deposit_unavailable_title,
+            ),
             style = MaterialTheme.typography.labelLarge,
             color = RaizBlack,
         )
         Text(
-            text = stringResource(R.string.deposit_unavailable_message),
+            text = stringResource(
+                if (state.anchorUntrusted) R.string.error_anchor_untrusted else R.string.deposit_unavailable_message,
+            ),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.7f),
         )

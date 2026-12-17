@@ -4,11 +4,7 @@ import androidx.annotation.StringRes
 import com.raiz.app.R
 import com.raiz.app.data.model.MerchantCategory
 
-/**
- * El nombre de la categoría en el idioma de la app. `MerchantCategory.label` sigue en español
- * en la capa de datos hasta su bloque (Bz); `CategoryTextsTest` comprueba que el texto en español
- * de cada recurso es ese mismo `label`.
- */
+/** El nombre de la categoría en el idioma de la app. */
 @StringRes
 fun MerchantCategory.textRes(): Int = when (this) {
     MerchantCategory.CAFE -> R.string.common_category_cafe

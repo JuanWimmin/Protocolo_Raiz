@@ -1,5 +1,6 @@
 package com.raiz.app.data.stellar
 
+import com.raiz.app.data.model.RaizErrorCode
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -294,5 +295,17 @@ object DepositPlan {
         if (body.isNullOrBlank()) null else RESULT_CODES_REGEX.find(body)?.value
 
     private const val USDC_CODE = "USDC"
+    /** El código de un rechazo definitivo de la conversión, por sus `result_codes`: cada uno pide algo distinto. */
+    fun rejectionCode(body: String): RaizErrorCode {
+        val codes = resultCodesFragment(body).orEmpty().lowercase()
+        return when {
+            "op_underfunded" in codes -> RaizErrorCode.INSUFFICIENT_BALANCE
+            "op_too_few_offers" in codes || "op_under_dest_min" in codes -> RaizErrorCode.QUOTE_EXPIRED
+            "op_no_trust" in codes -> RaizErrorCode.NO_TRUSTLINE
+            "tx_too_late" in codes || "tx_too_early" in codes -> RaizErrorCode.DEVICE_CLOCK_WRONG
+            else -> RaizErrorCode.UNKNOWN
+        }
+    }
+
     private val RESULT_CODES_REGEX = Regex("\"result_codes\"\\s*:\\s*\\{[^}]*\\}")
 }

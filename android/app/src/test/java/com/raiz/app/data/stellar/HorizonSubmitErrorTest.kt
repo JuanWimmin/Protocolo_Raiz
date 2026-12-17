@@ -1,5 +1,6 @@
 package com.raiz.app.data.stellar
 
+import com.raiz.app.data.model.RaizErrorCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -108,5 +109,27 @@ class HorizonSubmitErrorTest {
   }
 }
 """.trim()
+    }
+
+    @Test
+    fun `cada rechazo definitivo dice que hacer`() {
+        fun body(vararg codes: String) =
+            """{"status":400,"extras":{"result_codes":{"transaction":"${codes[0]}","operations":[${codes.drop(1).joinToString(",") { "\"$it\"" }}]}}}"""
+        val expected = listOf(
+            body("tx_failed", "op_underfunded") to RaizErrorCode.INSUFFICIENT_BALANCE,
+            body("tx_failed", "op_too_few_offers") to RaizErrorCode.QUOTE_EXPIRED,
+            body("tx_failed", "op_under_dest_min") to RaizErrorCode.QUOTE_EXPIRED,
+            body("tx_failed", "op_no_trust") to RaizErrorCode.NO_TRUSTLINE,
+            body("tx_too_late") to RaizErrorCode.DEVICE_CLOCK_WRONG,
+            body("tx_too_early") to RaizErrorCode.DEVICE_CLOCK_WRONG,
+            body("tx_bad_seq") to RaizErrorCode.UNKNOWN,
+            body("tx_failed", "op_malformed") to RaizErrorCode.UNKNOWN,
+        )
+        for ((body, code) in expected) assertEquals(body, code, DepositPlan.rejectionCode(body))
+        // Fuera de `result_codes` no cuenta: el sobre o un texto del servidor pueden decir cualquier cosa.
+        assertEquals(
+            RaizErrorCode.UNKNOWN,
+            DepositPlan.rejectionCode("""{"detail":"op_underfunded","extras":{"result_codes":{"transaction":"tx_bad_seq"}}}"""),
+        )
     }
 }

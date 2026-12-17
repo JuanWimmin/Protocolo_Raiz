@@ -2,16 +2,16 @@ package com.raiz.app.data.model
 
 /**
  * Categorías de comercio — los mismos `Symbol` que usa el contrato Pool.
- * El `symbol` se usa para serializar a/de SCVal; el `label` es texto user-facing.
+ * El `symbol` se usa para serializar a/de SCVal; el nombre que se muestra está en `ui/i18n/CategoryTexts.kt`.
  */
-enum class MerchantCategory(val symbol: String, val label: String) {
-    CAFE("cafe", "Café"),
-    RESTAURANTE("restaurante", "Restaurante"),
-    ARTESANIA("artesania", "Artesanía"),
-    TIENDA("tienda", "Tienda"),
-    CULTURA("cultura", "Cultura"),
-    HOSPEDAJE("hospedaje", "Hospedaje"),
-    OTRO("otro", "Otro");
+enum class MerchantCategory(val symbol: String) {
+    CAFE("cafe"),
+    RESTAURANTE("restaurante"),
+    ARTESANIA("artesania"),
+    TIENDA("tienda"),
+    CULTURA("cultura"),
+    HOSPEDAJE("hospedaje"),
+    OTRO("otro");
 
     companion object {
         fun fromSymbol(s: String) = entries.firstOrNull { it.symbol == s } ?: OTRO

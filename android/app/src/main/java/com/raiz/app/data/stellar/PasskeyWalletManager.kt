@@ -13,13 +13,10 @@ import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.WalletAuthMethod
 import com.raiz.app.data.model.WalletState
+import com.raiz.app.data.model.abbreviated
 import com.soneso.stellar.sdk.smartaccount.AndroidStorageAdapter
 import com.soneso.stellar.sdk.smartaccount.AndroidWebAuthnProvider
-import com.soneso.stellar.sdk.smartaccount.core.CredentialException
-import com.soneso.stellar.sdk.smartaccount.core.IndexerException
-import com.soneso.stellar.sdk.smartaccount.core.SmartAccountException
 import com.soneso.stellar.sdk.smartaccount.core.SubmissionMethod
-import com.soneso.stellar.sdk.smartaccount.core.WebAuthnException
 import com.soneso.stellar.sdk.smartaccount.oz.ConnectWalletResult
 import com.soneso.stellar.sdk.smartaccount.oz.OZSmartAccountConfig
 import com.soneso.stellar.sdk.smartaccount.oz.OZSmartAccountKit
@@ -86,7 +83,6 @@ class PasskeyWalletManager @Inject constructor(
      * @param activity  Activity activa — OBLIGATORIO para que el Credential Manager
      *                  del SO pueda presentar el diálogo de creación de passkey.
      * @param userName  Nombre visible para el usuario en el selector de passkey.
-     *                  Por defecto "RAIZ Turista".
      * @return [RaizResult.Success] con el [WalletState] inicial (balances a cero);
      *         [RaizResult.Error] si el usuario cancela, el dispositivo no soporta
      *         passkeys, o el deploy del contrato falla.
@@ -97,11 +93,11 @@ class PasskeyWalletManager @Inject constructor(
      */
     suspend fun createSmartWallet(
         activity: Activity,
-        userName: String = "RAIZ Turista",
+        userName: String,
     ): RaizResult<WalletState> {
         if (!isSupported) {
             return RaizResult.Error(
-                code = RaizErrorCode.UNKNOWN,
+                code = RaizErrorCode.PASSKEY_UNSUPPORTED,
                 message = "Passkey requiere Android 9 (API 28) o superior. " +
                           "Este dispositivo tiene API ${Build.VERSION.SDK_INT}.",
             )
@@ -128,7 +124,7 @@ class PasskeyWalletManager @Inject constructor(
                 credentialId = result.credentialId,
                 contractId   = result.contractId,
             )
-            Log.i(TAG, "Smart wallet creada: ${result.contractId}")
+            Log.i(TAG, "Smart wallet creada: ${result.contractId.abbreviated()}")
 
             RaizResult.Success(
                 WalletState(
@@ -139,27 +135,11 @@ class PasskeyWalletManager @Inject constructor(
                     authMethod         = WalletAuthMethod.PASSKEY,
                 ),
             )
-        } catch (e: WebAuthnException.Cancelled) {
-            Log.d(TAG, "Passkey: usuario canceló")
-            RaizResult.Error(RaizErrorCode.UNKNOWN, "Operación cancelada por el usuario.")
-        } catch (e: WebAuthnException.NotSupported) {
-            Log.w(TAG, "Passkey no soportado: ${e.message}")
-            RaizResult.Error(RaizErrorCode.UNKNOWN, "Este dispositivo no soporta passkeys.")
-        } catch (e: WebAuthnException.RegistrationFailed) {
-            Log.e(TAG, "Passkey registro falló: ${e.message}")
-            RaizResult.Error(RaizErrorCode.UNKNOWN, "Error al registrar la passkey: ${e.message}")
-        } catch (e: CredentialException.DeploymentFailed) {
-            Log.e(TAG, "Deploy smart account falló: ${e.message}")
-            RaizResult.Error(
-                RaizErrorCode.NETWORK_ERROR,
-                "No se pudo desplegar el contrato en Soroban: ${e.message}",
-            )
-        } catch (e: SmartAccountException) {
-            Log.e(TAG, "SmartAccountException: ${e.message}")
-            RaizResult.Error(RaizErrorCode.UNKNOWN, e.message ?: "Error inesperado del SDK.")
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.e(TAG, "createSmartWallet falló", e)
-            RaizResult.Error(RaizErrorCode.UNKNOWN, e.message ?: "Error desconocido.")
+            Log.w(TAG, "Crear la wallet con passkey no terminó", e)
+            RaizResult.Error(passkeyErrorCode(e), "crear la wallet con passkey: ${e.javaClass.simpleName}")
         }
     }
 
@@ -206,7 +186,7 @@ class PasskeyWalletManager @Inject constructor(
     suspend fun signInWithPasskey(activity: Activity): RaizResult<WalletState> {
         if (!isSupported) {
             return RaizResult.Error(
-                code    = RaizErrorCode.UNKNOWN,
+                code    = RaizErrorCode.PASSKEY_UNSUPPORTED,
                 message = "Passkey requiere Android 9 (API 28) o superior. " +
                           "Este dispositivo tiene API ${Build.VERSION.SDK_INT}.",
             )
@@ -251,36 +231,11 @@ class PasskeyWalletManager @Inject constructor(
                 options       = options,
                 hasStoredCreds = hasStoredCreds,
             )
-        } catch (e: WebAuthnException.Cancelled) {
-            Log.d(TAG, "Passkey signIn: usuario canceló")
-            RaizResult.Error(RaizErrorCode.UNKNOWN, "Operación cancelada por el usuario.")
-        } catch (e: WebAuthnException.NotSupported) {
-            Log.w(TAG, "Passkey signIn: no soportada en este dispositivo: ${e.message}")
-            RaizResult.Error(RaizErrorCode.UNKNOWN, "Este dispositivo no soporta passkeys.")
-        } catch (e: WebAuthnException.AuthenticationFailed) {
-            Log.e(TAG, "Passkey signIn: aserción WebAuthn fallida: ${e.message}")
-            RaizResult.Error(RaizErrorCode.UNAUTHORIZED, "La verificación de la passkey falló.")
-        } catch (e: CredentialException.NotFound) {
-            // El indexer de Soneso no encontró un smart account para este credentialId.
-            // Ocurre si la passkey pertenece a otro entorno (mainnet vs testnet) o si
-            // el contrato fue borrado.
-            Log.e(TAG, "Passkey signIn: smart account no encontrado: ${e.message}")
-            RaizResult.Error(
-                code    = RaizErrorCode.NOT_FOUND,
-                message = "No se encontró una wallet RAÍZ para esta passkey. " +
-                          "Asegúrate de usar el mismo dispositivo donde la creaste " +
-                          "o importa tu wallet con la frase semilla.",
-            )
-        } catch (e: IndexerException) {
-            // Cubre IndexerException.RequestFailed e IndexerException.Timeout.
-            Log.e(TAG, "Passkey signIn: error del indexer Soneso: ${e.message}")
-            RaizResult.Error(RaizErrorCode.NETWORK_ERROR, "Error de red al recuperar la wallet.")
-        } catch (e: SmartAccountException) {
-            Log.e(TAG, "Passkey signIn: SmartAccountException: ${e.message}")
-            RaizResult.Error(RaizErrorCode.UNKNOWN, e.message ?: "Error inesperado del SDK.")
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.e(TAG, "signInWithPasskey falló de forma inesperada", e)
-            RaizResult.Error(RaizErrorCode.UNKNOWN, e.message ?: "Error desconocido.")
+            Log.w(TAG, "El inicio de sesión con passkey no terminó", e)
+            RaizResult.Error(passkeyErrorCode(e), "iniciar sesión con passkey: ${e.javaClass.simpleName}")
         }
     }
 
@@ -311,11 +266,11 @@ class PasskeyWalletManager @Inject constructor(
                         credentialId = result.credentialId,
                         contractId   = result.contractId,
                     )
-                    Log.i(TAG, "Passkey discoverable: smart wallet guardada: ${result.contractId}")
+                    Log.i(TAG, "Passkey discoverable: smart wallet guardada: ${result.contractId.abbreviated()}")
                 }
                 Log.i(
                     TAG,
-                    "Passkey reconectada: ${result.contractId} " +
+                    "Passkey reconectada: ${result.contractId.abbreviated()} " +
                     "(sesión restaurada sin nueva aserción: ${result.restoredFromSession})",
                 )
                 successState(result.contractId)
@@ -335,8 +290,8 @@ class PasskeyWalletManager @Inject constructor(
 
                 Log.w(
                     TAG,
-                    "Passkey ambigua: ${result.candidates.size} contratos para credencial " +
-                    "${result.credentialId}. Reconectando con el primero: $primaryContract",
+                    "Passkey ambigua: ${result.candidates.size} contratos para la misma credencial. " +
+                    "Reconectando con el primero: ${primaryContract.abbreviated()}",
                 )
 
                 // Reconexión dirigida: fresh=false, prompt=false (ya autenticado).
@@ -356,7 +311,7 @@ class PasskeyWalletManager @Inject constructor(
                         credentialId = retry.credentialId,
                         contractId   = retry.contractId,
                     )
-                    Log.i(TAG, "Passkey ambigua resuelta: ${retry.contractId}")
+                    Log.i(TAG, "Passkey ambigua resuelta: ${retry.contractId.abbreviated()}")
                     successState(retry.contractId)
                 } else {
                     // Otro Ambiguous tras el reintento — situación anómala del indexer.
@@ -372,7 +327,7 @@ class PasskeyWalletManager @Inject constructor(
                 // Otras variantes del sealed ConnectWalletResult (p.ej. cancelado / no
                 // encontrado en versiones futuras del SDK). No deberían darse en el flujo
                 // normal; las tratamos como error legible para no romper exhaustividad.
-                Log.w(TAG, "connectWallet devolvió un resultado no manejado: $result")
+                Log.w(TAG, "connectWallet devolvió un resultado no manejado: ${result?.javaClass?.simpleName}")
                 RaizResult.Error(
                     code    = RaizErrorCode.UNKNOWN,
                     message = "No se pudo iniciar sesión con la passkey. Intenta de nuevo o usa tu frase semilla.",
@@ -463,7 +418,7 @@ class PasskeyWalletManager @Inject constructor(
                     ),
                 )
                 if (connected !is ConnectWalletResult.Connected || connected.contractId != accountId) {
-                    Log.w(TAG, "${call.function} con passkey: la sesión no es la de $accountId ($connected)")
+                    Log.w(TAG, "${call.function} con passkey: la sesión no es la de ${accountId.abbreviated()} (${connected?.javaClass?.simpleName})")
                     return SmartAccountSubmission.Failed(
                         ChainFailure.Host("Auth", "la passkey no conectó el smart account $accountId"),
                     )

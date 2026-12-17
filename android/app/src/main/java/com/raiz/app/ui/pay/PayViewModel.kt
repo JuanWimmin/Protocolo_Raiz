@@ -11,6 +11,7 @@ import com.raiz.app.data.chain.TxOutcome
 import com.raiz.app.data.model.MerchantCategory
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
+import com.raiz.app.data.model.abbreviated
 import com.raiz.app.data.model.v2.PaymentQuote
 import com.raiz.app.data.model.v2.PaymentReceipt
 import com.raiz.app.data.model.v2.PaymentResult
@@ -133,7 +134,7 @@ class PayViewModel @Inject constructor(
             val merchant = when (val loaded = pool.getMerchant(merchantAddress)) {
                 is RaizResult.Success -> loaded.data
                 is RaizResult.Error -> {
-                    Log.w(TAG, "pago: no se pudo cargar el comercio $merchantAddress: ${loaded.code} (${loaded.message})")
+                    Log.w(TAG, "pago: no se pudo cargar el comercio ${merchantAddress.abbreviated()}: ${loaded.code} (${loaded.message})")
                     _state.value = PayUiState.Error(loaded.code)
                     return@launch
                 }
@@ -222,7 +223,7 @@ class PayViewModel @Inject constructor(
                 is Payer.SmartAccount -> {
                     val kit = payer.caller(activity)?.takeIf { it.accountId == payer.address }
                     if (kit == null) {
-                        Log.w(TAG, "pago con passkey: no hay kit para ${payer.address} (Activity: ${activity != null})")
+                        Log.w(TAG, "pago con passkey: no hay kit para ${payer.address.abbreviated()} (Activity: ${activity != null})")
                         _state.value = PayUiState.Error(RaizErrorCode.UNAUTHORIZED)
                         return@launch
                     }

@@ -3,14 +3,22 @@ package com.raiz.app.data.anchor
 import com.raiz.app.data.model.RaizConstants
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
+import com.soneso.stellar.sdk.Account
 import com.soneso.stellar.sdk.KeyPair
+import com.soneso.stellar.sdk.ManageDataOperation
+import com.soneso.stellar.sdk.Network
+import com.soneso.stellar.sdk.TimeBounds
+import com.soneso.stellar.sdk.TransactionBuilder
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import java.util.Base64
+import java.util.Locale
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -144,8 +152,77 @@ class AnchorClientTest {
         val result = client.loadInfo()
 
         assertTrue("debe ser Error, fue $result", result is RaizResult.Error)
-        assertEquals(RaizErrorCode.PARSE_ERROR, (result as RaizResult.Error).code)
+        // Un anchor sin TLS no es un dato ilegible: la persona tiene que saber que no se fíe.
+        assertEquals(RaizErrorCode.ANCHOR_UNTRUSTED, (result as RaizResult.Error).code)
         assertEquals(AnchorClient.MSG_ANCHOR_NO_TLS, result.message)
+    }
+
+    // ── SEP-10: un challenge que no viene del anchor ─────────────────────
+
+    /**
+     * Un challenge correcto en todo menos en la firma, que es de otra llave: alguien se hace pasar por
+     * el anchor. La app no lo firma ni lo devuelve, y la persona ve el aviso de seguridad, no un fallo
+     * de autorización cualquiera.
+     */
+    @Test
+    fun unChallengeFirmadoPorOtroNoSeFirmaYAvisaQueNoEsDeFiar() = runTest {
+        val keyPair = KeyPair.random()
+        val anchorKey = KeyPair.fromAccountId("GCHLHDBOKG2JWMJQBTLSL5XG6NO7ESXI2TAQKZXCXWXB5WI2X6W233PR")
+        val now = System.currentTimeMillis() / 1000L
+        val nonce = Base64.getEncoder().encode(ByteArray(48) { it.toByte() })
+        val challenge = TransactionBuilder(Account(anchorKey.getAccountId(), -1L), Network.TESTNET)
+            .setBaseFee(100L)
+            .addOperation(ManageDataOperation("$domain auth", nonce).apply { sourceAccount = keyPair.getAccountId() })
+            .addOperation(
+                ManageDataOperation("web_auth_domain", domain.encodeToByteArray()).apply { sourceAccount = anchorKey.getAccountId() },
+            )
+            .addTimeBounds(TimeBounds(now - 10L, now + 290L))
+            .build()
+            .apply { sign(KeyPair.random()) }
+            .toEnvelopeXdrBase64()
+        val mockEngine = engine { path ->
+            if (!path.endsWith("/auth")) return@engine null
+            """{"transaction":"$challenge","network_passphrase":"Test SDF Network ; September 2015"}""" to HttpStatusCode.OK
+        }
+
+        val result = buildClient(mockEngine).authenticate(keyPair)
+
+        assertTrue("debe ser Error, fue $result", result is RaizResult.Error)
+        assertEquals(RaizErrorCode.ANCHOR_UNTRUSTED, (result as RaizResult.Error).code)
+        assertEquals(AnchorClient.MSG_INVALID_CHALLENGE, result.message)
+        assertTrue("el challenge firmado salió", mockEngine.requestHistory.none { it.method == HttpMethod.Post })
+    }
+
+    /** La web del anchor se abre en el idioma de la app: español o, si no, inglés. */
+    @Test
+    fun elDepositoPideLaWebEnElIdiomaDeLaApp() = runTest {
+        val before = Locale.getDefault()
+        try {
+            for ((phone, expected) in listOf("es" to "es", "en" to "en", "fr" to "en")) {
+                Locale.setDefault(Locale.forLanguageTag(phone))
+                var body = ""
+                val mockEngine = MockEngine { request ->
+                    val path = request.url.encodedPath
+                    when {
+                        path.endsWith("stellar.toml") -> respond(TESTANCHOR_TOML, HttpStatusCode.OK, tomlHeaders())
+                        path.endsWith("/info") -> respond(INFO_JSON, HttpStatusCode.OK, jsonHeaders())
+                        else -> {
+                            body = String(request.body.toByteArray())
+                            respond(
+                                """{"type":"interactive_customer_info_needed","url":"https://anchor.example/x","id":"dep1"}""",
+                                HttpStatusCode.OK,
+                                jsonHeaders(),
+                            )
+                        }
+                    }
+                }
+                buildClient(mockEngine).startDeposit(AnchorSession("GABCDEF", "jwt", null), amountUsdc = "5")
+                val lang = Regex("name=lang\\s+(?:[A-Za-z-]+:[^\\n]*\\s+)*(\\w+)").find(body)?.groupValues?.get(1)
+                assertEquals("teléfono en $phone:\n$body", expected, lang)
+            }
+        } finally {
+            Locale.setDefault(before)
+        }
     }
 
     // ── SEP-24: deposit interactivo ──────────────────────────────────────
@@ -194,8 +271,8 @@ class AnchorClientTest {
         assertTrue("falta account en el multipart:\n$body", body.contains("name=account"))
         assertTrue(body.contains("GABCDEFTESTACCOUNT"))
         assertTrue("falta amount en el multipart:\n$body", body.contains("name=amount"))
+        // Qué idioma va, según el del teléfono: elDepositoPideLaWebEnElIdiomaDeLaApp.
         assertTrue("falta lang en el multipart:\n$body", body.contains("name=lang"))
-        assertTrue(body.contains("es"))
     }
 
     // ── SEP-24: consulta de estado (sin polling) ─────────────────────────

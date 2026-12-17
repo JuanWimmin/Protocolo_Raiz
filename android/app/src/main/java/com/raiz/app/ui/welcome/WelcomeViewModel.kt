@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.raiz.app.R
 import com.raiz.app.data.model.RaizResult
+import com.raiz.app.data.model.abbreviated
 import com.raiz.app.data.stellar.WalletManager
 import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.toUiText
@@ -99,11 +100,10 @@ class WelcomeViewModel @Inject constructor(
         viewModelScope.launch {
             when (val r = walletManager.saveWallet(words)) {
                 is RaizResult.Success -> {
-                    Log.i(TAG, "Wallet creada/importada: ${r.data.publicKey}")
+                    Log.i(TAG, "Wallet creada/importada: ${r.data.publicKey.abbreviated()}")
                     _state.update { it.copy(saving = false, walletReady = true) }
                 }
-                // En pantalla, el texto de su código (strings_errors.xml): PARSE_ERROR, una frase
-                // que no es BIP-39, ya tiene el suyo. El mensaje técnico, al registro.
+                // En pantalla, el texto de su código (strings_errors.xml). El mensaje técnico, al registro.
                 is RaizResult.Error -> {
                     Log.e(TAG, "saveWallet falló: ${r.code} — ${r.message}")
                     _state.update {
