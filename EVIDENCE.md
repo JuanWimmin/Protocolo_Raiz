@@ -173,10 +173,31 @@ Repositorio [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_
 | E3.1 | El tag firmado resuelve al SHA del commit |  | **Pendiente**: falta el tag de la beta |
 | E3.2 | El Release pasa `verify-apk`: procedencia, tag firmado, SHA-256, sin secretos, lockfiles, SBOM, instalación y prueba de humo |  | **Pendiente**: sale con el Release de la beta |
 | E3.3 | El CI está en verde: frontera de privacidad, atadura del aporte y textos en español e inglés |  | **Pendiente**: se enlaza el run del commit del tag |
-| E3.4 | El script de la métrica da, desde la cadena, el mismo valor que el panel |  | **Pendiente**: se mide con v2 desplegado |
+| E3.4 | El script de la métrica da, desde la cadena, el mismo valor que el panel | [La métrica archivada: 3 de 6 pagos](evidence/e3/metric/metric.json)<br>[Definición y cómo se recalcula](docs/metric.md)<br>[El script](tools/metric)<br>[Run que la midió en testnet y la comparó con el relayer, de donde lee el panel](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50014801182) | Automática |
 | E3.5 | Fixture sintético de La Candelaria y protocolo para incorporar un territorio | [Fixture](fixtures/la-candelaria.testnet.json)<br>[Protocolo de onboarding](docs/onboarding-territorio.md) | Automática: los enlaces abren |
 | E3.6 | La app corre en un teléfono físico: modelo, versión de Android, guion, resultados y límites |  | **Pendiente**: se graba con la beta instalada |
 | E3.7 | Capturas de la invitación, el consentimiento, el control del aporte y el recibo |  | **Pendiente**: se toman con la beta instalada |
+
+<details>
+<summary>Órdenes para repetirlo</summary>
+
+**E3.4**, desde `Protocolo_Raiz/tools/metric`:
+
+```bash
+node src/cli.ts verify --dir ../../evidence/e3/metric/ --deployments ../../deployments.json
+```
+
+Resultado esperado: el valor sale otra vez de los eventos archivados, y son del Pool desplegado; sin red
+
+**E3.4**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts run --repo JuanWimmin/Protocolo_Raiz --id 50014801182 --workflow metric.yml --commit 4468e5e58a7b61ae70b3384ddda752193cbbcad3 --job 'testnet (rango declarado, contra el relayer)'
+```
+
+Resultado esperado: el run que la comparó con el relayer está en verde
+
+</details>
 
 ## E4 · Documentación, herramienta de TTL y versión candidata
 
