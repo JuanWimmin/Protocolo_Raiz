@@ -65,6 +65,7 @@ fun ImportWalletScreen(
     onWalletReady: () -> Unit,
     viewModel: WelcomeViewModel = hiltViewModel(),
 ) {
+    SecureWindow()
     val state by viewModel.state.collectAsState()
     var phrase by remember { mutableStateOf("") }
 

@@ -45,6 +45,9 @@ android/app/src/test/resources/raiz-invite-v1.json text eol=lf
 # Evidencia del despliegue de v2 siempre LF: verify exige la forma canónica de los JSON y
 # compara REPORT.md byte a byte, también en un checkout de Windows.
 evidence/** text eol=lf
+# Salvo las grabaciones y las capturas (evidence/e3/device/): como texto, git les cambiaría bytes.
+evidence/**/*.mp4 binary
+evidence/**/*.png binary
 # Fixtures de territorio: la evidencia de la siembra (evidence/e3/seed/) guarda su SHA-256, que
 # tiene que ser el mismo en Windows y en Linux.
 fixtures/*.json text eol=lf
