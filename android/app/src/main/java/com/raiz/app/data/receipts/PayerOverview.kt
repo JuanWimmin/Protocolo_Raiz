@@ -2,6 +2,7 @@ package com.raiz.app.data.receipts
 
 import com.raiz.app.data.chain.PoolClient
 import com.raiz.app.data.chain.RewardsClient
+import com.raiz.app.data.chain.defaultTerritory
 import com.raiz.app.data.model.PassportTerritory
 import com.raiz.app.data.model.PaymentRecord
 import com.raiz.app.data.model.RaizErrorCode
@@ -74,13 +75,13 @@ class PayerOverview @Inject constructor(
 
     /**
      * El pool de [preferred] (el territorio de la credencial de residente, si la hay); si no, el del
-     * territorio del último pago de [payer]; si no, el del primer territorio registrado.
+     * territorio del último pago de [payer]; si no, el del que se enseña por defecto ([defaultTerritory]).
      */
     suspend fun poolLine(payer: String, preferred: String? = null): RaizResult<PoolLine> {
         val territoryId = preferred
             ?: history.payments(payer).firstOrNull()?.receipt?.territoryId
             ?: when (val all = pool.listTerritories()) {
-                is RaizResult.Success -> all.data.firstOrNull()
+                is RaizResult.Success -> all.data.defaultTerritory()
                     ?: return RaizResult.Error(RaizErrorCode.NOT_FOUND, "no hay territorios registrados")
                 is RaizResult.Error -> return all
             }

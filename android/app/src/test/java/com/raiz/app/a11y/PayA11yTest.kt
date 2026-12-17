@@ -23,7 +23,7 @@ class PayA11yTest(private val sample: Sample<PayUiState>, language: AppLanguage)
 
     @Test
     fun `lo que se puede pulsar tiene texto o descripcion`() = screen.assertLabeled("pago", sample) { state ->
-        PayContent(state = state, onAmountChange = {}, onToggleContribution = {}, onRetryQuote = {}, onConfirm = {}, onDone = {})
+        PayContent(state = state, onAmountChange = {}, onToggleContribution = {}, onRetryQuote = {}, onConfirm = {}, onDone = {}, onHome = {})
     }
 
     companion object {

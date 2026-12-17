@@ -89,7 +89,7 @@ private const val TERRITORY_MAX_ZOOM = 16.0
  *   Si el usuario lo concede, se activa el location puck nativo de Mapbox
  *   (sin Play Services) y la cámara se anima a la posición real del
  *   dispositivo mediante transitionToFollowPuckState (zoom 14).
- *   Si el permiso es denegado, la cámara va a los comercios del primer territorio
+ *   Si el permiso es denegado, la cámara va a los comercios del territorio por defecto
  *   que los tenga; si no hay ninguno, el mapa permanece en el centro de Cartagena.
  * - Un chip por territorio: elegir uno deja solo sus comercios y lleva allí la cámara.
  * - Un cuadro verde por celda con comercios. La red guarda la celda de una milésima de
@@ -216,7 +216,7 @@ fun BarrioMapScreen(
                 // transitionToFollowPuckState NO es suspend — se llama directamente
                 // y anima la cámara para seguir el puck del dispositivo a zoom 14.
                 // Si el permiso es denegado este bloque no se ejecuta y el mapa
-                // se queda en Cartagena o en el primer territorio con comercios.
+                // se queda en Cartagena o en el territorio por defecto.
                 MapEffect(locationPermissionGranted) { mapView ->
                     if (locationPermissionGranted) {
                         // Habilitar el componente de ubicación del SDK de Mapbox.

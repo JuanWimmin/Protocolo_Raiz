@@ -6,11 +6,19 @@ import com.raiz.app.Routes
 /** Las pestañas que se guardan al cambiar a otra. Inicio no: está siempre debajo. */
 private val SAVED_TABS = listOf(Routes.REWARDS, Routes.MAP, Routes.PROPOSALS, Routes.COBROS, Routes.PROFILE)
 
-/** Cambia de pestaña. La que se deja se guarda con sus datos y vuelve como estaba. */
+/**
+ * Cambia de pestaña. La que se deja se guarda con sus datos y vuelve como estaba. Inicio no se restaura: si se pidiera, la
+ * librería podría devolver la pestaña que había encima, y tocar Inicio abriría otra vez Propuestas.
+ */
 internal fun NavController.openTab(route: String) = navigate(route) {
     popUpTo(Routes.WALLET) { saveState = true }
     launchSingleTop = true
-    restoreState = true
+    restoreState = route != Routes.WALLET
+}
+
+/** Vuelve a Inicio y olvida lo que hubiera encima: la pestaña desde la que se pagó no puede guardar el recibo. */
+internal fun NavController.backToHome() {
+    popBackStack(Routes.WALLET, inclusive = false)
 }
 
 /** Abre una pestaña desde cero, cuando lo que guardaba ya no vale. */

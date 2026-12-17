@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
@@ -27,6 +28,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -39,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -135,18 +138,21 @@ fun CreateWalletScreen(
 
             Spacer(modifier = Modifier.weight(1f))
 
-            // Confirmación
+            // Confirmación: la casilla y su texto son un solo control, la fila entera.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .background(RaizYellow.copy(alpha = 0.15f))
+                    .toggleable(value = confirmed, role = Role.Checkbox, onValueChange = { confirmed = it })
                     .padding(12.dp),
             ) {
                 Checkbox(
                     checked = confirmed,
-                    onCheckedChange = { confirmed = it },
+                    onCheckedChange = null,
+                    // Sin acción propia, la casilla perdería su tamaño de siempre.
+                    modifier = Modifier.minimumInteractiveComponentSize(),
                     colors = CheckboxDefaults.colors(
                         checkedColor = RaizGreen,
                         uncheckedColor = RaizBlack.copy(alpha = 0.5f),

@@ -87,7 +87,7 @@ class DashboardViewModelTest {
     private var proposals: Map<Long, SCValXdr> = emptyMap()
 
     init {
-        fake.simulateReturns("list_territories", Scv.toVec(listOf(ScWrite.bytes32(TERRITORY), ScWrite.bytes32(OTHER_TERRITORY))))
+        fake.simulateReturns("list_territories", Scv.toVec(listOf(ScWrite.bytes32(OTHER_TERRITORY), ScWrite.bytes32(TERRITORY))))
         fake.onSimulate("get_territory") { call ->
             ChainResult.Ok(if (call.isFor(OTHER_TERRITORY)) territory(OTHER_TERRITORY, "Getsemaní", payments = 7L) else territory())
         }
@@ -150,11 +150,11 @@ class DashboardViewModelTest {
     // ── territorios y cifras ───────────────────────────────────────────────
 
     @Test
-    fun `los territorios y sus nombres salen de la cadena y se abre el primero`() {
+    fun `los territorios y sus nombres salen de la cadena y se abre el ultimo registrado`() {
         val vm = viewModel()
 
         assertEquals(
-            listOf(TerritoryChoice(TERRITORY, "La Candelaria"), TerritoryChoice(OTHER_TERRITORY, "Getsemaní")),
+            listOf(TerritoryChoice(OTHER_TERRITORY, "Getsemaní"), TerritoryChoice(TERRITORY, "La Candelaria")),
             vm.ui.territories,
         )
         assertEquals(TERRITORY, vm.ui.selectedTerritoryId)
@@ -250,7 +250,7 @@ class DashboardViewModelTest {
             }
         }
         assertEquals(
-            listOf(TerritoryChoice(TERRITORY, "La Candelaria"), TerritoryChoice(OTHER_TERRITORY, null)),
+            listOf(TerritoryChoice(OTHER_TERRITORY, null), TerritoryChoice(TERRITORY, "La Candelaria")),
             viewModel().ui.territories,
         )
     }

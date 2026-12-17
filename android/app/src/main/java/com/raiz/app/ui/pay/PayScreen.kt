@@ -91,6 +91,7 @@ import com.raiz.app.ui.util.busyLabel
 @Composable
 fun PayScreen(
     onDone: () -> Unit = {},
+    onHome: () -> Unit = onDone,
     viewModel: PayViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
@@ -110,10 +111,11 @@ fun PayScreen(
         onRetryQuote = viewModel::retryQuote,
         onConfirm = { viewModel.confirm(context as? Activity) },
         onDone = onDone,
+        onHome = onHome,
     )
 }
 
-/** La pantalla sin ViewModel: lo que muestra sale de [state]. */
+/** La pantalla sin ViewModel: lo que muestra sale de [state]. Tras pagar se va a Inicio ([onHome]); tras un error, atrás ([onDone]). */
 @Composable
 internal fun PayContent(
     state: PayUiState,
@@ -122,6 +124,7 @@ internal fun PayContent(
     onRetryQuote: () -> Unit,
     onConfirm: () -> Unit,
     onDone: () -> Unit,
+    onHome: () -> Unit,
 ) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         when (val s = state) {
@@ -146,28 +149,28 @@ internal fun PayContent(
             )
             is PayUiState.Paid -> PayPaid(
                 state = s,
-                onDone = onDone,
+                onDone = onHome,
                 contentPadding = padding,
             )
             is PayUiState.PaidWithoutReceipt -> PayUnconfirmed(
                 title = R.string.pay_no_receipt_title,
                 message = R.string.pay_no_receipt_message,
                 txHash = s.txHash,
-                onDone = onDone,
+                onDone = onHome,
                 contentPadding = padding,
             )
             is PayUiState.Pending -> PayUnconfirmed(
                 title = R.string.pay_pending_title,
                 message = R.string.pay_pending_message,
                 txHash = s.txHash,
-                onDone = onDone,
+                onDone = onHome,
                 contentPadding = padding,
             )
             PayUiState.OutcomeUnknown -> PayUnconfirmed(
                 title = R.string.pay_unknown_title,
                 message = R.string.pay_unknown_message,
                 txHash = null,
-                onDone = onDone,
+                onDone = onHome,
                 contentPadding = padding,
             )
             is PayUiState.Error -> PayError(

@@ -11,6 +11,7 @@ import com.raiz.app.data.chain.GovernanceClient
 import com.raiz.app.data.chain.PoolClient
 import com.raiz.app.data.chain.TreasuryClient
 import com.raiz.app.data.chain.TxOutcome
+import com.raiz.app.data.chain.defaultTerritory
 import com.raiz.app.data.local.ExecutionHashStore
 import com.raiz.app.data.local.ExecutionHashes
 import com.raiz.app.data.model.RaizErrorCode
@@ -223,7 +224,7 @@ class DashboardViewModel internal constructor(
             }
         }
         val current = _state.value.selectedTerritoryId
-        val selected = current?.takeIf { id -> territories.any { it.id == id } } ?: territories.firstOrNull()?.id
+        val selected = current?.takeIf { id -> territories.any { it.id == id } } ?: territories.defaultTerritory()?.id
         _state.update { state ->
             (if (selected == current) state else state.forTerritory(selected))
                 .copy(territories = territories, contracts = deployments.load().getOrNull()?.contracts)

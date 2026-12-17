@@ -157,10 +157,10 @@ class PayerOverviewTest {
     }
 
     @Test
-    fun thePoolLineUsesTheResidentTerritoryThenTheLastPaidThenTheFirstRegistered() = runTest {
+    fun thePoolLineUsesTheResidentTerritoryThenTheLastPaidThenTheLastRegistered() = runTest {
         PayFixtures.seed(fake)
         fake.simulateReturns("get_pool_balance", PayFixtures.amount(840_000L))
-        fake.simulateReturns("list_territories", Scv.toVec(listOf(ScWrite.bytes32(OTHER_TERRITORY))))
+        fake.simulateReturns("list_territories", Scv.toVec(listOf(ScWrite.bytes32(TERRITORY), ScWrite.bytes32(OTHER_TERRITORY))))
 
         assertEquals(
             RaizResult.Success(PoolLine(OTHER_TERRITORY, PaymentVectors.territoryName, 840_000L)),

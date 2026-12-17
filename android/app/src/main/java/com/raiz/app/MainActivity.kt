@@ -68,6 +68,7 @@ import com.raiz.app.ui.profile.ProfileScreen
 import com.raiz.app.ui.rewards.RewardsScreen
 import com.raiz.app.ui.security.LockGate
 import com.raiz.app.ui.session.SessionRole
+import com.raiz.app.ui.session.backToHome
 import com.raiz.app.ui.session.closeSession
 import com.raiz.app.ui.session.openNewTab
 import com.raiz.app.ui.session.openTab
@@ -443,7 +444,7 @@ private fun RaizApp(
                 },
             ),
         ) {
-            PayScreen(onDone = { nav.popBackStack() })
+            PayScreen(onDone = { nav.popBackStack() }, onHome = { nav.backToHome() })
         }
         composable(Routes.PROFILE) {
             ProfileScreen(
