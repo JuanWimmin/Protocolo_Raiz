@@ -34,7 +34,7 @@ Todo es dinero de prueba.
 1. Abre la app. La primera pantalla dice "Solo testnet, sin auditoría, no apta para dinero real."
 2. Toca "Crear cuenta" y "Con frase semilla". Apunta las 12 palabras, toca "Ya las guardé en un lugar seguro" y sigue. Cuando pregunte cómo usarás RAÍZ, elige "Soy pagador".
 3. En Inicio, sigue los tres pasos: "Fondear con friendbot", "Activar trustline" y "USDC demo (Blend) · relayer". Llegan 20 USDC de prueba.
-4. Abre el mapa, elige La Candelaria, toca un cuadro verde y "Pagar aquí". Escribe 1. Con "Aportar al territorio" encendido, "Total a pagar" es 1,02 USDC.
+4. Abre el mapa. Si Android pide tu ubicación, puedes decir que no. Elige La Candelaria, toca un cuadro verde y "Pagar aquí". Escribe 1. Con "Aportar al territorio" encendido, "Total a pagar" es 1,02 USDC.
 5. Toca "Confirmar pago". El recibo separa lo que recibió el comercio y el aporte, y enlaza la transacción en Stellar Expert.
 
 ## Límites conocidos
@@ -81,7 +81,7 @@ All of it is test money.
 1. Open the app. The first screen says "Testnet only, unaudited, not fit for real money."
 2. Tap "Create account" and "With a seed phrase". Write down the 12 words, tap "I've saved them somewhere safe" and continue. When it asks how you will use RAÍZ, choose the payer option.
 3. On the home screen, follow the three steps: "Fund with friendbot", "Activate trustline" and "Demo USDC (Blend) · relayer". You get 20 test USDC.
-4. Open the map, choose La Candelaria, tap a green square and "Pay here". Enter 1. With "Contribute to the territory" on, "Total to pay" is 1.02 USDC.
+4. Open the map. If Android asks for your location, you can say no. Choose La Candelaria, tap a green square and "Pay here". Enter 1. With "Contribute to the territory" on, "Total to pay" is 1.02 USDC.
 5. Tap "Confirm payment". The receipt shows separately what the merchant received and the contribution, and links to the transaction on Stellar Expert.
 
 ### Known limits

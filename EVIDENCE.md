@@ -166,20 +166,52 @@ Resultado esperado: las dos están en testnet y salieron bien
 
 ## E3 · App lista para territorio
 
-Repositorio [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_Raiz) · versión `v0.5.0-beta.1` (todavía sin publicar)
+Repositorio [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_Raiz) · versión [`v0.5.0-beta.1`](https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.5.0-beta.1) · commit [`57d41a824d27ee029e9e4aececcc35aafb2a140a`](https://github.com/JuanWimmin/Protocolo_Raiz/commit/57d41a824d27ee029e9e4aececcc35aafb2a140a)
 
 | | Qué se comprueba | Dónde está | Cómo se comprueba |
 |---|---|---|---|
-| E3.1 | El tag firmado resuelve al SHA del commit |  | **Pendiente**: falta el tag de la beta |
-| E3.2 | El Release pasa `verify-apk`: procedencia, tag firmado, SHA-256, sin secretos, lockfiles, SBOM, instalación y prueba de humo |  | **Pendiente**: sale con el Release de la beta |
-| E3.3 | El CI está en verde: frontera de privacidad, atadura del aporte y textos en español e inglés |  | **Pendiente**: se enlaza el run del commit del tag |
+| E3.1 | El tag firmado resuelve al SHA del commit | [Release `v0.5.0-beta.1`](https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.5.0-beta.1)<br>[Run de `android-release`: construyó, firmó y atestiguó el APK](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50100447349) | Automática |
+| E3.2 | El Release pasa `verify-apk`: procedencia, tag firmado, SHA-256, sin secretos, lockfiles, SBOM, instalación y prueba de humo | [Run de `verify-apk` sobre el Release](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50106392988)<br>[Qué comprueba y cómo se repite](docs/release.md) | Automática |
+| E3.3 | El CI está en verde: frontera de privacidad, atadura del aporte y textos en español e inglés | [Run de `android`](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50037829896) | Automática |
 | E3.4 | El script de la métrica da, desde la cadena, el mismo valor que el panel | [La métrica archivada: 3 de 6 pagos](evidence/e3/metric/metric.json)<br>[Definición y cómo se recalcula](docs/metric.md)<br>[El script](tools/metric)<br>[Run que la midió en testnet y la comparó con el relayer, de donde lee el panel](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50014801182) | Automática |
 | E3.5 | Fixture sintético de La Candelaria y protocolo para incorporar un territorio | [Fixture](fixtures/la-candelaria.testnet.json)<br>[Protocolo de onboarding](docs/onboarding-territorio.md) | Automática: los enlaces abren |
-| E3.6 | La app corre en un teléfono físico: modelo, versión de Android, guion, resultados y límites |  | **Pendiente**: se graba con la beta instalada |
-| E3.7 | Capturas de la invitación, el consentimiento, el control del aporte y el recibo |  | **Pendiente**: se toman con la beta instalada |
+| E3.6 | La app corre en un teléfono físico: modelo, versión de Android, guion, resultados y límites | [El teléfono, el guion, los resultados y los límites](evidence/e3/device/README.md)<br>[Lo que se leyó del teléfono: modelo, Android, APK instalado y firma](evidence/e3/device/device.json) | Automática<br>Persona: lo que se ve en el teléfono solo lo puede mirar alguien |
+| E3.7 | Capturas de la invitación, el consentimiento, el control del aporte y el recibo | [Las capturas, por flujo](evidence/e3/device/README.md)<br>[Los archivos](evidence/e3/device/capturas) | Persona: lo que se ve en el teléfono solo lo puede mirar alguien |
 
 <details>
 <summary>Órdenes para repetirlo</summary>
+
+**E3.1**, desde `Protocolo_Raiz`:
+
+```bash
+bash scripts/verify-tag.sh v0.5.0-beta.1
+```
+
+Resultado esperado: lo firma una llave de `allowed_signers` y apunta a ese commit de `main` (`57d41a824d27ee029e9e4aececcc35aafb2a140a`)
+
+**E3.1**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts release --repo JuanWimmin/Protocolo_Raiz --tag v0.5.0-beta.1
+```
+
+Resultado esperado: el Release está publicado, es inmutable y sus adjuntos tienen los SHA-256 que publica
+
+**E3.2**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts run --repo JuanWimmin/Protocolo_Raiz --id 50106392988 --workflow verify-apk.yml --commit 57d41a824d27ee029e9e4aececcc35aafb2a140a --job 'Tests de los verificadores' --job 'Procedencia, tag, SHA-256, secretos, firma y SBOM' --job 'Humo en emulador' --job Lockfiles --job Resumen
+```
+
+Resultado esperado: las comprobaciones de `verify-apk` están en verde sobre ese commit
+
+**E3.3**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts run --repo JuanWimmin/Protocolo_Raiz --id 50037829896 --workflow android.yml --commit 57d41a824d27ee029e9e4aececcc35aafb2a140a --job 'test (tests JVM)' --job 'privacy (frontera de privacidad)' --job 'i18n (textos ES/EN)' --job 'a11y (etiquetas de accesibilidad)'
+```
+
+Resultado esperado: el run está en verde y es de ese commit
 
 **E3.4**, desde `Protocolo_Raiz/tools/metric`:
 
@@ -196,6 +228,14 @@ node src/cli.ts run --repo JuanWimmin/Protocolo_Raiz --id 50014801182 --workflow
 ```
 
 Resultado esperado: el run que la comparó con el relayer está en verde
+
+**E3.6**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts tx d69972df1fcdb344fde7bd6a805e9bcb65d06ee67d083197357ff9f350869f37 992a790ddee5e754ceb9c03c24dee7534381a532890d451973803f95561e7ad2 0efc581a0aed62d8031230778c29bed37aa1d1e9dab1ab06282e1b7994130edc 473336d1efd8b6004b7f0e634c7aafef65b9feff0c18955b76ef22d0ed3775ef da3939dadc9a4b09bcb52d47fdb53760fb4290a07894bf8d8b5ecff6ac488d64 3a82621352f7b58c0ceccdacfc2aa039eda0ea5fb5704a6f81369b3bb380c5d0 3c5ab27254b80c0e48421a0413ac5ee5473c22c8d5a2bf95b1ebc6d82095c5e7 eee0001c7f4190b96f373192e68fc6a69c466137b5dfc398bc29336d435f591d 1679c00c9f67bbfe5fe6ac0ca6aa7ea81121791b616c9aea3ed14891883a785c
+```
+
+Resultado esperado: las transacciones del guion están en testnet y tuvieron éxito
 
 </details>
 

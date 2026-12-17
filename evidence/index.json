@@ -226,28 +226,57 @@
       "title": { "es": "App lista para territorio", "en": "Territory-ready app" },
       "repo": "JuanWimmin/Protocolo_Raiz",
       "tag": "v0.5.0-beta.1",
-      "commit": null,
+      "commit": "57d41a824d27ee029e9e4aececcc35aafb2a140a",
       "rows": [
         {
           "id": "E3.1",
           "claim": { "es": "El tag firmado resuelve al SHA del commit", "en": "The signed tag resolves to the commit's SHA" },
-          "links": [],
-          "checks": [],
-          "pending": { "es": "falta el tag de la beta", "en": "the beta tag is still to come" }
+          "links": [
+            { "text": { "es": "Release `v0.5.0-beta.1`", "en": "Release `v0.5.0-beta.1`" }, "to": "https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.5.0-beta.1" },
+            { "text": { "es": "Run de `android-release`: construyó, firmó y atestiguó el APK", "en": "`android-release` run: it built, signed and attested the APK" }, "to": "https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50100447349" }
+          ],
+          "checks": [
+            {
+              "in": "Protocolo_Raiz",
+              "run": ["bash", "scripts/verify-tag.sh", "v0.5.0-beta.1"],
+              "output": "57d41a824d27ee029e9e4aececcc35aafb2a140a",
+              "expect": { "es": "lo firma una llave de `allowed_signers` y apunta a ese commit de `main`", "en": "a key in `allowed_signers` signs it, and it points to that commit on `main`" }
+            },
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "release", "--repo", "JuanWimmin/Protocolo_Raiz", "--tag", "v0.5.0-beta.1"],
+              "expect": { "es": "el Release está publicado, es inmutable y sus adjuntos tienen los SHA-256 que publica", "en": "the Release is published and immutable, and its files match the SHA-256 sums it publishes" }
+            }
+          ]
         },
         {
           "id": "E3.2",
           "claim": { "es": "El Release pasa `verify-apk`: procedencia, tag firmado, SHA-256, sin secretos, lockfiles, SBOM, instalación y prueba de humo", "en": "The Release passes `verify-apk`: provenance, signed tag, SHA-256, no secrets, lockfiles, SBOM, install and smoke test" },
-          "links": [],
-          "checks": [],
-          "pending": { "es": "sale con el Release de la beta", "en": "comes with the beta Release" }
+          "links": [
+            { "text": { "es": "Run de `verify-apk` sobre el Release", "en": "`verify-apk` run on the Release" }, "to": "https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50106392988" },
+            { "text": { "es": "Qué comprueba y cómo se repite", "en": "What it checks and how to repeat it (Spanish)" }, "to": "docs/release.md" }
+          ],
+          "checks": [
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "run", "--repo", "JuanWimmin/Protocolo_Raiz", "--id", "50106392988", "--workflow", "verify-apk.yml", "--commit", "57d41a824d27ee029e9e4aececcc35aafb2a140a", "--job", "Tests de los verificadores", "--job", "Procedencia, tag, SHA-256, secretos, firma y SBOM", "--job", "Humo en emulador", "--job", "Lockfiles", "--job", "Resumen"],
+              "expect": { "es": "las comprobaciones de `verify-apk` están en verde sobre ese commit", "en": "the `verify-apk` checks are green on that commit" }
+            }
+          ]
         },
         {
           "id": "E3.3",
           "claim": { "es": "El CI está en verde: frontera de privacidad, atadura del aporte y textos en español e inglés", "en": "CI is green: privacy boundary, contribution binding, and Spanish and English texts" },
-          "links": [],
-          "checks": [],
-          "pending": { "es": "se enlaza el run del commit del tag", "en": "the run on the tagged commit will be linked" }
+          "links": [
+            { "text": { "es": "Run de `android`", "en": "`android` run" }, "to": "https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50037829896" }
+          ],
+          "checks": [
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "run", "--repo", "JuanWimmin/Protocolo_Raiz", "--id", "50037829896", "--workflow", "android.yml", "--commit", "57d41a824d27ee029e9e4aececcc35aafb2a140a", "--job", "test (tests JVM)", "--job", "privacy (frontera de privacidad)", "--job", "i18n (textos ES/EN)", "--job", "a11y (etiquetas de accesibilidad)"],
+              "expect": { "es": "el run está en verde y es de ese commit", "en": "the run is green and belongs to that commit" }
+            }
+          ]
         },
         {
           "id": "E3.4",
@@ -283,16 +312,28 @@
         {
           "id": "E3.6",
           "claim": { "es": "La app corre en un teléfono físico: modelo, versión de Android, guion, resultados y límites", "en": "The app runs on a physical phone: model, Android version, script, results and limits" },
-          "links": [],
-          "checks": [],
-          "pending": { "es": "se graba con la beta instalada", "en": "recorded with the beta installed" }
+          "links": [
+            { "text": { "es": "El teléfono, el guion, los resultados y los límites", "en": "The phone, the script, the results and the limits (Spanish)" }, "to": "evidence/e3/device/README.md" },
+            { "text": { "es": "Lo que se leyó del teléfono: modelo, Android, APK instalado y firma", "en": "What was read from the phone: model, Android, installed APK and signature" }, "to": "evidence/e3/device/device.json" }
+          ],
+          "checks": [
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "tx", "d69972df1fcdb344fde7bd6a805e9bcb65d06ee67d083197357ff9f350869f37", "992a790ddee5e754ceb9c03c24dee7534381a532890d451973803f95561e7ad2", "0efc581a0aed62d8031230778c29bed37aa1d1e9dab1ab06282e1b7994130edc", "473336d1efd8b6004b7f0e634c7aafef65b9feff0c18955b76ef22d0ed3775ef", "da3939dadc9a4b09bcb52d47fdb53760fb4290a07894bf8d8b5ecff6ac488d64", "3a82621352f7b58c0ceccdacfc2aa039eda0ea5fb5704a6f81369b3bb380c5d0", "3c5ab27254b80c0e48421a0413ac5ee5473c22c8d5a2bf95b1ebc6d82095c5e7", "eee0001c7f4190b96f373192e68fc6a69c466137b5dfc398bc29336d435f591d", "1679c00c9f67bbfe5fe6ac0ca6aa7ea81121791b616c9aea3ed14891883a785c"],
+              "expect": { "es": "las transacciones del guion están en testnet y tuvieron éxito", "en": "the script's transactions are on testnet and succeeded" }
+            }
+          ],
+          "person": { "es": "lo que se ve en el teléfono solo lo puede mirar alguien", "en": "only a person can look at what the phone shows" }
         },
         {
           "id": "E3.7",
           "claim": { "es": "Capturas de la invitación, el consentimiento, el control del aporte y el recibo", "en": "Screenshots of the invitation, the consent, the contribution control and the receipt" },
-          "links": [],
+          "links": [
+            { "text": { "es": "Las capturas, por flujo", "en": "The screenshots, by flow (Spanish)" }, "to": "evidence/e3/device/README.md" },
+            { "text": { "es": "Los archivos", "en": "The files" }, "to": "evidence/e3/device/capturas" }
+          ],
           "checks": [],
-          "pending": { "es": "se toman con la beta instalada", "en": "taken with the beta installed" }
+          "person": { "es": "lo que se ve en el teléfono solo lo puede mirar alguien", "en": "only a person can look at what the phone shows" }
         }
       ]
     },
