@@ -271,8 +271,8 @@ class AnchorClientTest {
         assertTrue("falta account en el multipart:\n$body", body.contains("name=account"))
         assertTrue(body.contains("GABCDEFTESTACCOUNT"))
         assertTrue("falta amount en el multipart:\n$body", body.contains("name=amount"))
+        // Qué idioma va, según el del teléfono: elDepositoPideLaWebEnElIdiomaDeLaApp.
         assertTrue("falta lang en el multipart:\n$body", body.contains("name=lang"))
-        assertTrue(body.contains("es"))
     }
 
     // ── SEP-24: consulta de estado (sin polling) ─────────────────────────
