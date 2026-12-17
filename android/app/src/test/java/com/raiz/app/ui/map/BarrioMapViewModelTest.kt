@@ -127,13 +127,14 @@ class BarrioMapViewModelTest {
     }
 
     @Test
-    fun `sin elegir, la camara apunta al primer territorio con comercios`() {
-        merchants = merchants + (TERRITORY to emptyList())
+    fun `sin elegir, la camara apunta al ultimo territorio registrado con comercios`() {
         with(viewModel().ui.camera!!) {
             assertFalse("nadie lo eligió: solo vale si no se sigue la ubicación", chosen)
             assertEquals(listOf(getsemani), cells)
         }
         merchants = merchants + (OTHER_TERRITORY to emptyList())
+        assertEquals("sin comercios en el último, el anterior", listOf(candelaria, chorro), viewModel().ui.camera!!.cells)
+        merchants = merchants + (TERRITORY to emptyList())
         assertNull("sin comercios el mapa se queda donde abre", viewModel().ui.camera)
     }
 

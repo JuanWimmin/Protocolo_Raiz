@@ -37,7 +37,7 @@ class PoolClient @Inject constructor(
     suspend fun getTerritory(id: String): RaizResult<Territory> =
         calls.read("pool.get_territory", { GET_TERRITORY.call(it.contracts.pool.id, ScWrite.bytes32(id)) }, ::decodeTerritory)
 
-    /** Los identificadores de los territorios registrados, en orden de registro. */
+    /** Los identificadores de los territorios registrados, en orden de registro ([defaultTerritory]). */
     suspend fun listTerritories(): RaizResult<List<String>> =
         calls.read("pool.list_territories", { LIST_TERRITORIES.call(it.contracts.pool.id) }) { value ->
             ScRead.vec(value, "list_territories").map { ScRead.bytes32(it, "list_territories[]") }
@@ -386,3 +386,9 @@ class PoolClient @Inject constructor(
         }
     }
 }
+
+/**
+ * El territorio que se enseña si nadie ha elegido otro, de una lista en orden de registro: el último. El primero de testnet es el
+ * que creó el despliegue para su evidencia.
+ */
+fun <T> List<T>.defaultTerritory(): T? = lastOrNull()

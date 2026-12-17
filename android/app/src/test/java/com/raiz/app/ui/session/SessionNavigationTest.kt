@@ -37,6 +37,7 @@ class SessionNavigationTest {
         NavHost(nav, startDestination = Routes.WALLET) {
             composable(Routes.WELCOME) { Text("bienvenida") }
             composable(Routes.REDEEM_INVITE) { Text("canje") }
+            composable(Routes.PAY_PREFIX) { Text("recibo") }
             (tabs + Routes.WALLET).forEach { route ->
                 composable(route) {
                     val tab = viewModel { Tab(account) }
@@ -95,5 +96,45 @@ class SessionNavigationTest {
         go { openTab(Routes.MAP) }
         go { openTab(Routes.PROPOSALS) }
         assertShown("proposals de A, ya residente")
+    }
+
+    @Test
+    fun `tras canjear la invitacion, Inicio abre Inicio`() {
+        start()
+        go { openTab(Routes.PROFILE) }
+        go { navigate(Routes.REDEEM_INVITE) }
+        go { openNewTab(Routes.PROPOSALS) }
+        go { openTab(Routes.WALLET) }
+        assertShown("wallet de A")
+        go { openTab(Routes.MAP) }
+        go { openTab(Routes.WALLET) }
+        assertShown("wallet de A")
+    }
+
+    @Test
+    fun `Inicio abre Inicio desde cualquier pestana, aunque la app se haya abierto en la bienvenida`() {
+        start()
+        tabs.forEach {
+            go { openTab(it) }
+            go { openTab(Routes.WALLET) }
+            assertShown("wallet de A")
+        }
+        tabs.forEach { go { openTab(it) } }
+        go { openTab(Routes.WALLET) }
+        assertShown("wallet de A")
+    }
+
+    @Test
+    fun `tras pagar desde el mapa se vuelve a Inicio, y el mapa no guarda el recibo`() {
+        start()
+        go { openTab(Routes.MAP) }
+        go { navigate(Routes.PAY_PREFIX) }
+        assertShown("recibo")
+        go { backToHome() }
+        assertShown("wallet de A")
+        go { openTab(Routes.MAP) }
+        assertShown("map de A")
+        go { openTab(Routes.WALLET) }
+        assertShown("wallet de A")
     }
 }

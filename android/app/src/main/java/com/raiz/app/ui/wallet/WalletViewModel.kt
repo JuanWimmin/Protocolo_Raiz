@@ -375,7 +375,7 @@ class WalletViewModel @Inject constructor(
 
     /**
      * La línea del pool (C7, Pool v2): el territorio de la credencial de residente, si la hay; si no,
-     * el del último pago del diario; si no, el primer territorio registrado.
+     * el del último pago del diario; si no, el último territorio registrado.
      */
     private fun loadPoolLine() {
         viewModelScope.launch {

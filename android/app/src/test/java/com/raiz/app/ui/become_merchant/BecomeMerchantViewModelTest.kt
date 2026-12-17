@@ -144,13 +144,13 @@ class BecomeMerchantViewModelTest {
         h.idle()
         val ready = h.state.territories as TerritoriesState.Ready
         assertEquals(listOf(TerritoryOption(TERRITORY, "La Candelaria"), TerritoryOption(OTHER_TERRITORY, "Getsemaní")), ready.options)
-        assertEquals("el primero queda elegido", TERRITORY, h.state.territoryId)
+        assertEquals("el último registrado queda elegido", OTHER_TERRITORY, h.state.territoryId)
         assertEquals(listOf("list_territories", "get_territory", "get_territory"), h.invoker.calls.map { it.function })
         assertTrue(h.invoker.calls.all { it.contractId == POOL })
-        h.vm.selectTerritory(OTHER_TERRITORY)
-        assertEquals(OTHER_TERRITORY, h.state.territoryId)
+        h.vm.selectTerritory(TERRITORY)
+        assertEquals(TERRITORY, h.state.territoryId)
         h.vm.selectTerritory("ff".repeat(32))
-        assertEquals("un territorio que no está en la lista no se elige", OTHER_TERRITORY, h.state.territoryId)
+        assertEquals("un territorio que no está en la lista no se elige", TERRITORY, h.state.territoryId)
     }
 
     @Test

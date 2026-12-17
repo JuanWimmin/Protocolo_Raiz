@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.raiz.app.R
 import com.raiz.app.data.chain.DeploymentsV2Source
 import com.raiz.app.data.chain.PoolClient
+import com.raiz.app.data.chain.defaultTerritory
 import com.raiz.app.data.consent.ConsentBlock
 import com.raiz.app.data.consent.ConsentMarkdown
 import com.raiz.app.data.consent.MerchantConsent
@@ -240,7 +241,7 @@ class BecomeMerchantViewModel internal constructor(
 
     /**
      * Los territorios del Pool de v2, todos o ninguno: si uno no se puede leer, no se enseña una
-     * lista a medias. Se conserva el elegido si sigue en la lista; si no, queda el primero.
+     * lista a medias. Se conserva el elegido si sigue en la lista; si no, queda el de por defecto.
      */
     private fun loadTerritories() {
         territoriesJob?.cancel()
@@ -250,7 +251,7 @@ class BecomeMerchantViewModel internal constructor(
             _state.update { current ->
                 if (loaded is TerritoriesState.Ready) {
                     val kept = current.territoryId?.takeIf { id -> loaded.options.any { it.id == id } }
-                    current.copy(territories = loaded, territoryId = kept ?: loaded.options.firstOrNull()?.id)
+                    current.copy(territories = loaded, territoryId = kept ?: loaded.options.defaultTerritory()?.id)
                 } else {
                     current.copy(territories = loaded, territoryId = null)
                 }

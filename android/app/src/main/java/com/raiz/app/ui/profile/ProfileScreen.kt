@@ -64,6 +64,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.raiz.app.R
 import com.raiz.app.data.model.PaymentRecord
@@ -802,11 +804,12 @@ private fun ConfigTab(
 }
 
 @Composable
-private fun SecuritySettingsCard(
+internal fun SecuritySettingsCard(
     enabled: Boolean,
     available: Boolean,
     onToggle: (Boolean) -> Unit,
 ) {
+    val title = stringResource(R.string.profile_security_title)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -819,7 +822,7 @@ private fun SecuritySettingsCard(
         Spacer(modifier = Modifier.size(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(R.string.profile_security_title),
+                text = title,
                 style = MaterialTheme.typography.labelLarge,
                 color = RaizBlack,
             )
@@ -835,6 +838,8 @@ private fun SecuritySettingsCard(
             checked = enabled && available,
             enabled = available,
             onCheckedChange = onToggle,
+            // El título es otro nodo: sin esto, un lector de pantalla no dice qué se enciende.
+            modifier = Modifier.semantics { contentDescription = title },
             colors = SwitchDefaults.colors(
                 checkedThumbColor = RaizWhite,
                 checkedTrackColor = RaizGreen,

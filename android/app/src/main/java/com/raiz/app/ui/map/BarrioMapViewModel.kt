@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.raiz.app.data.chain.DeploymentsV2Source
 import com.raiz.app.data.chain.PoolClient
+import com.raiz.app.data.chain.defaultTerritory
 import com.raiz.app.data.model.MerchantCategory
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
@@ -163,7 +164,7 @@ class BarrioMapViewModel @Inject constructor(
         )
         return when {
             next.selectedTerritoryId != null -> next.aimedAt(next.selectedTerritoryId, chosen = true)
-            camera == null -> territories.firstOrNull { next.cellsOf(it.id).isNotEmpty() }?.let { next.aimedAt(it.id, chosen = false) } ?: next
+            camera == null -> territories.filter { next.cellsOf(it.id).isNotEmpty() }.defaultTerritory()?.let { next.aimedAt(it.id, chosen = false) } ?: next
             else -> next
         }
     }

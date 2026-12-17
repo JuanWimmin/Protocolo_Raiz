@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.raiz.app.a11y.AppLanguage
 import com.raiz.app.a11y.ScreenRule
@@ -45,5 +46,13 @@ class SeedRegenerationTest {
         // Girar el teléfono vuelve a entrar en la pantalla: la frase apuntada no cambia.
         screen.compose.runOnUiThread { viewModel.generateNewSeed() }
         assertEquals(second, words())
+    }
+
+    @Test
+    fun `tocar el texto tambien marca la casilla`() {
+        screen.show { CreateWalletScreen(onBack = {}, onWalletReady = {}, viewModel = viewModel) }
+        words()
+        screen.compose.onNodeWithText("Ya las guardé en un lugar seguro").performClick()
+        screen.compose.onNode(isToggleable()).assertIsOn()
     }
 }
