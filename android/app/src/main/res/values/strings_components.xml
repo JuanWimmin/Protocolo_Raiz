@@ -33,9 +33,9 @@
     <string name="components_passport_level_forest">Forest</string>
     <!-- Rótulos de las tres casillas, debajo de su número. -->
     <string name="components_passport_stat_contributed">contributed to the territory</string>
-    <plurals name="components_passport_stat_local_tx">
-        <item quantity="one">local transaction</item>
-        <item quantity="other">local transactions</item>
+    <plurals name="components_passport_stat_merchants">
+        <item quantity="one">merchant paid</item>
+        <item quantity="other">merchants paid</item>
     </plurals>
     <plurals name="components_passport_stat_territories">
         <item quantity="one">territory visited</item>

@@ -65,7 +65,6 @@ import com.raiz.app.ui.components.BalanceCard
 import com.raiz.app.ui.components.PassportCard
 import com.raiz.app.ui.components.RaizBottomNav
 import com.raiz.app.ui.components.RaizDestination
-import com.raiz.app.ui.components.SellosCatalog
 import com.raiz.app.ui.components.StatBox
 import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.resolve
@@ -77,11 +76,11 @@ import com.raiz.app.ui.theme.RaizWhite
 import com.raiz.app.ui.theme.RaizYellow
 
 /**
- * Pantalla Home / Wallet del turista.
+ * Pantalla Home / Wallet del pagador.
  *
  * Estructura:
  *   - Card negro con balance USDC + public key
- *   - 2 stats: puntos acumulados, aporte total al barrio
+ *   - 2 stats: puntos de Rewards v2, aporte total al territorio (del diario de recibos)
  *   - CTA amarillo grande "Escanear y pagar"
  *   - Bottom nav fija (4 destinos)
  *
@@ -259,9 +258,9 @@ private fun WalletReady(
     val wallet = state.wallet
     val poolBalanceLabel = state.poolBalanceLabel
     val passport = state.passport
-    // Aporte al barrio: dato real del passport (suma de tips al pool del
-    // barrio). Si aún no cargó, mostramos 0 — sin valores fantasma.
-    val contributionStroops = passport?.aportadoAlBarrioStroops ?: 0L
+    // Aporte al territorio: la suma de los aportes de los recibos del diario (pagos hechos desde
+    // este teléfono). Si aún no cargó, mostramos 0 — sin valores fantasma.
+    val contributionStroops = passport?.contributionStroops ?: 0L
 
     Column(
         modifier = Modifier
@@ -283,7 +282,7 @@ private fun WalletReady(
                 style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                 color = RaizBlack,
             )
-            // Pool del barrio activo + link a la transparencia pública.
+            // Pool del territorio + link a la transparencia pública.
             Text(
                 text = stringResource(R.string.wallet_pool_line, poolBalanceLabel.resolve()),
                 style = MaterialTheme.typography.bodyMedium,
@@ -393,7 +392,6 @@ private fun WalletReady(
             if (passport != null) {
                 PassportCard(
                     data = passport,
-                    sellos = SellosCatalog.DEFAULT,
                 )
             }
 

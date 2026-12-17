@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.raiz.app.data.receipts.ReceiptJournalStorage
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -36,7 +37,7 @@ import javax.inject.Singleton
 @Singleton
 class SecureWalletStore @Inject constructor(
     @ApplicationContext context: Context,
-) {
+) : ReceiptJournalStorage {
     private val prefs: SharedPreferences by lazy { buildPrefs(context, FILE_NAME) }
 
     /**
@@ -160,6 +161,16 @@ class SecureWalletStore @Inject constructor(
 
     /** El territorio de la credencial de [address] que se guardó al canjear su invitación, o null. */
     fun residentTerritory(address: String): String? = prefs.getString(KEY_RESIDENT_TERRITORY + address, null)
+
+    /**
+     * El diario de recibos de [address] (C7: `DeviceReceiptJournal`), cifrado como el resto de este
+     * archivo. Se limpia con [clear] al hacer logout y se pierde al desinstalar la app.
+     */
+    override fun readReceipts(address: String): String? = prefs.getString(KEY_RECEIPTS + address, null)
+
+    override fun writeReceipts(address: String, encoded: String) {
+        prefs.edit().putString(KEY_RECEIPTS + address, encoded).apply()
+    }
 
     // ── Cuenta de depósito (wallets passkey) ──────────────────────────────
     //
@@ -373,6 +384,8 @@ class SecureWalletStore @Inject constructor(
         // invitación). Sustituye a "pending_resident_barrio", el barrio elegido en el onboarding
         // de v1, que ya no se escribe ni se lee (lo que quede de él se va con el logout).
         const val KEY_RESIDENT_TERRITORY = "resident_territory:"
+        // Diario de recibos de los pagos a comercios, con la dirección del pagador como sufijo.
+        const val KEY_RECEIPTS = "receipts:"
         const val TAG = "RAIZ"
     }
 }

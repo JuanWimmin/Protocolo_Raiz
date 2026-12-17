@@ -6,7 +6,7 @@
     <string name="wallet_scan_and_pay">Escanear y pagar</string>
 
     <!-- Las comillas conservan los dos espacios a cada lado del segundo punto medio. -->
-    <string name="wallet_pool_line">"Pool del barrio · %1$s  ·  Ver transparencia →"</string>
+    <string name="wallet_pool_line">"Pool del territorio · %1$s  ·  Ver transparencia →"</string>
     <string name="wallet_pool_connecting">Conectando…</string>
     <string name="wallet_pool_balance">%1$s: %2$s</string>
     <string name="wallet_pool_offline">Sin red</string>

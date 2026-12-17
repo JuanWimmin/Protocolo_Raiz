@@ -3,14 +3,15 @@ package com.raiz.app.ui.cobros
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.raiz.app.data.model.PaymentRecord
 import com.raiz.app.data.model.RaizConstants
 import com.raiz.app.data.model.RaizResult
-import com.raiz.app.data.stellar.SorobanClient
+import com.raiz.app.data.receipts.Cobro
+import com.raiz.app.data.receipts.MerchantSalesLoader
 import com.raiz.app.data.stellar.WalletManager
 import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,18 +24,20 @@ import javax.inject.Inject
  * Estado de CobrosScreen.
  *
  * [accountId] es la Stellar address del comerciante — se usa para generar el QR.
- * [ultimosCobros] son los últimos pagos ENTRANTES (isOutgoing = false).
- * [totalReceivedStroops] suma de todos los cobros cargados.
+ * [ultimosCobros] son sus cobros v2 (eventos `payment_v2`), del más reciente al más antiguo.
+ * [totalReceivedStroops] suma de los precios de esos cobros: el aporte va al territorio y no suma.
+ * [incomplete] el barrido no llegó al principio de la ventana del RPC: la lista puede estar incompleta.
  * [montoCobro] texto USDC que teclea el comerciante (vacío = cobro abierto).
  * [montoStroops] conversión de [montoCobro] a stroops; 0 = monto abierto.
  * [qrContent] contenido del QR: incluye monto si se especificó, si no solo la dirección.
- * [error] lo que se muestra si no se pudo leer el historial; el `message` técnico queda en el registro.
+ * [error] lo que se muestra si no se pudieron leer los cobros; el `message` técnico queda en el registro.
  */
 data class CobrosUiState(
     val accountId: String = "",
     val totalReceivedStroops: Long = 0L,
     val cobroCount: Int = 0,
-    val ultimosCobros: List<PaymentRecord> = emptyList(),
+    val ultimosCobros: List<Cobro> = emptyList(),
+    val incomplete: Boolean = false,
     val loading: Boolean = true,
     val error: UiText? = null,
     // Orden de cobro por monto fijo
@@ -57,22 +60,22 @@ data class CobrosUiState(
 /**
  * ViewModel de CobrosScreen — pantalla exclusiva del rol MERCHANT.
  *
- * Lee las VENTAS RECIBIDAS vía [SorobanClient.tourPaymentEvents] (eventos
- * `payment` del Pool donde este comerciante es el destinatario) y filtra los
- * entrantes. Horizon NO sirve aquí: los pagos a comercio son llamadas Soroban
- * (no pagos clásicos), y un comerciante passkey es un contrato C… que Horizon
- * tampoco indexa — por eso antes salía siempre 0.
+ * Lee los cobros del comercio en el Pool de v2 ([MerchantSalesLoader]): los eventos `payment_v2`
+ * filtrados por su dirección. El evento no lleva al pagador. Horizon no sirve aquí: los pagos a
+ * comercio son llamadas Soroban, y un comerciante passkey es un contrato C… que Horizon no indexa.
  */
 @HiltViewModel
 class CobrosViewModel @Inject constructor(
     private val walletManager: WalletManager,
-    private val sorobanClient: SorobanClient,
+    private val sales: MerchantSalesLoader,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
         CobrosUiState(accountId = walletManager.currentAccountId() ?: ""),
     )
     val state: StateFlow<CobrosUiState> = _state.asStateFlow()
+
+    private var loadJob: Job? = null
 
     init {
         load()
@@ -81,26 +84,24 @@ class CobrosViewModel @Inject constructor(
     fun load() {
         val accountId = walletManager.currentAccountId() ?: return
         _state.update { it.copy(accountId = accountId, loading = true, error = null) }
-        viewModelScope.launch {
-            when (val r = sorobanClient.tourPaymentEvents(accountId)) {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            when (val r = sales.load(accountId)) {
                 is RaizResult.Success -> {
-                    // Ventas recibidas = eventos del Pool donde este comerciante es
-                    // el destinatario (isOutgoing = false). Los salientes (compras
-                    // propias del comerciante) se excluyen.
-                    val incoming = r.data.filter { !it.isOutgoing }
-                    val total = incoming.sumOf { it.amountStroops }
-                    Log.i(TAG, "Ventas recibidas: ${incoming.size}, total=$total stroops")
+                    val cobros = r.data.cobros
+                    Log.i(TAG, "Cobros v2: ${cobros.size}, total=${r.data.totalStroops} stroops, incompleta=${r.data.incomplete}")
                     _state.update {
                         it.copy(
                             loading = false,
-                            ultimosCobros = incoming,
-                            cobroCount = incoming.size,
-                            totalReceivedStroops = total,
+                            ultimosCobros = cobros,
+                            cobroCount = cobros.size,
+                            totalReceivedStroops = r.data.totalStroops,
+                            incomplete = r.data.incomplete,
                         )
                     }
                 }
                 is RaizResult.Error -> {
-                    Log.e(TAG, "No se pudieron cargar las ventas: ${r.code} — ${r.message}")
+                    Log.e(TAG, "No se pudieron cargar los cobros: ${r.code} — ${r.message}")
                     _state.update { it.copy(loading = false, error = r.code.toUiText()) }
                 }
             }

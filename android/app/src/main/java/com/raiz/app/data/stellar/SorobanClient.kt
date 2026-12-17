@@ -6,7 +6,6 @@ import com.raiz.app.data.model.Execution
 import com.raiz.app.data.model.ExecutionEvent
 import com.raiz.app.data.model.Merchant
 import com.raiz.app.data.model.MerchantCategory
-import com.raiz.app.data.model.PaymentRecord
 import com.raiz.app.data.model.Proposal
 import com.raiz.app.data.model.ProposalStatus
 import com.raiz.app.data.model.RaizConstants
@@ -927,252 +926,6 @@ class SorobanClient @Inject constructor(
     /** Sobre de un [sacTransfer] ya firmado: se envía tal cual, nunca se reconstruye. */
     private class PreparedSacTransfer(val tx: Transaction, val hash: String, val validUntilSec: Long)
 
-    // ── Pool: eventos de pago vía Soroban RPC getEvents ─────────────────
-    //
-    // Los pagos `pay_merchant` se realizan DENTRO del contrato Pool (no son
-    // operaciones clásicas de Stellar), por lo que Horizon `/payments` NO los
-    // registra. En su lugar el contrato emite un evento en cada pago con:
-    //   topic[0] = Symbol("payment")
-    //   topic[1] = BytesN<32>(barrio_id)
-    //   value    = Vec([tourist_addr, merchant_addr, amount_i128, tip_i128])
-    //
-    // NOTA DE PASSKEY: para wallets passkey, WalletManager.currentKeyPair()
-    // cae al demoKeyPair() (G...) porque la firma via smart-account no está
-    // conectada todavía. Por tanto, el evento tiene el G... del demo como
-    // tourist, pero currentAccountId() devuelve el C... del contrato.
-    // El ViewModel DEBE pasar el G... del KeyPair realmente usado en payMerchant
-    // (no el C... del smart account) para que este filtro funcione. Ver:
-    // WalletManager.demoKeyPair().getAccountId() o currentKeyPair().getAccountId().
-    //
-    // LÍMITE DE RETENCIÓN: testnet RPC retiene ~17 000 ledgers (~24h). Si el RPC
-    // rechaza startLedger, se reintenta con ventana más pequeña (FALLBACK). Los
-    // errores se loguean explícitamente — nunca silenciosos.
-
-    /**
-     * Historial de pagos on-chain para un address, leído desde los eventos Soroban
-     * del contrato Pool. Complementa a [HorizonStream.paymentHistory] (que solo
-     * captura pagos clásicos y no ve las invocaciones Soroban).
-     *
-     * Devuelve tanto SALIENTES (tourist==addr) como ENTRANTES (merchant==addr).
-     * Un mismo address puede aparecer en ambos roles si tiene wallet dual
-     * (turista que también es comerciante).
-     *
-     * PAGINACIÓN: getEvents devuelve eventos en orden ASCENDENTE desde startLedger.
-     * Los pagos recientes están en las últimas páginas. Este método sigue el cursor
-     * de cada respuesta hasta que llega null (última página) o alcanza MAX_PAGES.
-     * Solo entonces filtra por addr — nunca a mitad de la lectura.
-     *
-     * PASSKEY: mientras el signing via smart-account no esté conectado, pasar el
-     * G... del demoKeyPair (el que realmente firma payMerchant), NO el C... del
-     * smart account. Ver WalletManager.currentKeyPair() y el TODO de passkey pleno.
-     *
-     * @param addr  G... o C... de la wallet. Devuelve SALIENTES (tourist==addr) y
-     *              ENTRANTES (merchant==addr).
-     * @return Lista de [PaymentRecord] en orden ledger desc (más reciente primero).
-     */
-    suspend fun tourPaymentEvents(
-        addr: String,
-    ): RaizResult<List<PaymentRecord>> {
-        Log.i(TAG, "tourPaymentEvents: addr=$addr pool=${deployments.pool}")
-        return runCatching {
-            val server = poolClient().server
-            val latestLedger = server.getLatestLedger().sequence
-            Log.i(TAG, "tourPaymentEvents: latestLedger=$latestLedger LOOKBACK=$EVENTS_LOOKBACK_LEDGERS FALLBACK=$EVENTS_LOOKBACK_FALLBACK")
-
-            // Preparamos el EventFilter (reutilizado en todas las páginas)
-            val eventFilter = GetEventsRequest.EventFilter(
-                type = GetEventsRequest.EventFilterType.CONTRACT,
-                contractIds = listOf(deployments.pool),
-                topics = emptyList(), // sin filtro de topic: match todos los eventos del Pool
-            )
-
-            // Intentamos la ventana principal; si el RPC rechaza startLedger
-            // por retención, reintentamos con la ventana de fallback.
-            val windowCandidates = listOf(
-                (latestLedger - EVENTS_LOOKBACK_LEDGERS).coerceAtLeast(1L),
-                (latestLedger - EVENTS_LOOKBACK_FALLBACK).coerceAtLeast(1L),
-            ).distinct()
-
-            var firstPage: GetEventsResponse? = null
-            for (candidateStart in windowCandidates) {
-                Log.i(TAG, "tourPaymentEvents: getEvents 1ª pág startLedger=$candidateStart")
-                try {
-                    firstPage = server.getEvents(
-                        GetEventsRequest(
-                            startLedger = candidateStart,
-                            endLedger = null,
-                            filters = listOf(eventFilter),
-                            pagination = GetEventsRequest.Pagination(cursor = null, limit = 100L),
-                        ),
-                    )
-                    Log.i(TAG, "tourPaymentEvents: 1ª pág OK → ${firstPage.events.size} ev cursor=${firstPage.cursor?.take(20)} oldest=${firstPage.oldestLedger}")
-                    break
-                } catch (ce: CancellationException) {
-                    throw ce
-                } catch (e: Exception) {
-                    val msg = e.message.orEmpty()
-                    Log.w(TAG, "tourPaymentEvents: getEvents(startLedger=$candidateStart) FALLÓ: $msg")
-                    val isRetentionError = "startledger" in msg.lowercase() ||
-                        "event retention" in msg.lowercase() ||
-                        "minimum ledger" in msg.lowercase()
-                    if (!isRetentionError) throw e   // error no relacionado → propagar al onFailure
-                    // Error de retención → prueba la siguiente ventana
-                }
-            }
-
-            if (firstPage == null) {
-                Log.w(TAG, "tourPaymentEvents: sin respuesta en ninguna ventana → vacío")
-                return@runCatching emptyList<PaymentRecord>()
-            }
-
-            // ── Paginación completa ───────────────────────────────────────────
-            // Protocolo cursor (Soroban RPC spec):
-            //   Pág 1: startLedger=N, cursor=null  → responde cursor=X (o null si última)
-            //   Pág 2: startLedger=null, cursor=X  → responde cursor=Y (o null si última)
-            //   REGLA: cuando cursor != null, startLedger DEBE ser null.
-            //
-            // Acumulamos todos los eventos; filtramos tourist solo al final.
-            val allEvents = mutableListOf<GetEventsResponse.EventInfo>()
-            allEvents.addAll(firstPage.events)
-
-            var pageCursor: String? = firstPage.cursor?.takeIf { it.isNotEmpty() }
-            var pageCount = 1
-
-            while (pageCursor != null && pageCount < MAX_PAGES) {
-                Log.i(TAG, "tourPaymentEvents: pág ${pageCount + 1} cursor=${pageCursor.take(20)} (total acum=${allEvents.size})")
-                val nextPage = server.getEvents(
-                    GetEventsRequest(
-                        startLedger = null,   // OBLIGATORIO null cuando cursor está presente
-                        endLedger = null,
-                        filters = listOf(eventFilter),
-                        pagination = GetEventsRequest.Pagination(cursor = pageCursor, limit = 100L),
-                    ),
-                )
-                pageCount++
-                allEvents.addAll(nextPage.events)
-                Log.i(TAG, "tourPaymentEvents: pág $pageCount → ${nextPage.events.size} ev (total=${allEvents.size}) nextCursor=${nextPage.cursor?.take(20)}")
-
-                pageCursor = nextPage.cursor?.takeIf { it.isNotEmpty() }
-                if (nextPage.events.isEmpty()) break  // página vacía = fin
-            }
-
-            if (pageCount >= MAX_PAGES && pageCursor != null) {
-                Log.w(TAG, "tourPaymentEvents: cap MAX_PAGES=$MAX_PAGES alcanzado — posibles eventos adicionales sin leer")
-            }
-            Log.i(TAG, "tourPaymentEvents: paginación completa: $pageCount págs, ${allEvents.size} eventos crudos")
-
-            // ── Filtrado y parseo ─────────────────────────────────────────────
-            val records = allEvents
-                .sortedByDescending { it.ledger }
-                .mapNotNull { event ->
-                    runCatching { parsePaymentEvent(event, addr) }
-                        .onFailure { Log.w(TAG, "tourPaymentEvents: parse falló event=${event.id}: ${it.message}") }
-                        .getOrNull()
-                }
-            Log.i(TAG, "tourPaymentEvents: RESULTADO → ${records.size} PaymentRecords de ${allEvents.size} crudos para $addr")
-            records
-        }.fold(
-            onSuccess = { RaizResult.Success(it) },
-            onFailure = { e ->
-                Log.w(TAG, "tourPaymentEvents: error no recuperable: ${e.message}")
-                RaizResult.Error(
-                    code = RaizErrorCode.NETWORK_ERROR,
-                    message = "tourPaymentEvents: ${e.message}",
-                )
-            },
-        )
-    }
-
-    /**
-     * Parsea un [GetEventsResponse.EventInfo] del Pool como [PaymentRecord].
-     * Loguea cada paso para facilitar diagnóstico en device.
-     *
-     * Devuelve null si:
-     *   - topic[0] no es Symbol("payment")  (puede ser "vault_dep", "vault_red")
-     *   - value no es Vec[≥4]
-     *   - ni tourist ni merchant del evento coinciden con addr
-     *   - cualquier decodificación XDR falla
-     *
-     * Lógica de dirección:
-     *   - tourist == addr → SALIENTE: from=tourist, to=merchant, amountStroops = amount + tip
-     *   - merchant == addr → ENTRANTE: from=tourist, to=merchant, amountStroops = amount
-     */
-    private fun parsePaymentEvent(
-        event: GetEventsResponse.EventInfo,
-        addr: String,
-    ): PaymentRecord? {
-        // ── topic[0] debe ser Symbol("payment") ───────────────────────────
-        val topics = runCatching { event.parseTopic() }.getOrElse { e ->
-            Log.w(TAG, "parsePaymentEvent: parseTopic() lanzó ${e.message} en event=${event.id}")
-            return null
-        }
-        if (topics.isEmpty()) {
-            Log.w(TAG, "parsePaymentEvent: topics vacíos en event=${event.id}")
-            return null
-        }
-        val topicSymbol = runCatching { Scv.fromSymbol(topics[0]) }.getOrElse { e ->
-            Log.w(TAG, "parsePaymentEvent: fromSymbol(topics[0]) lanzó ${e.message} en event=${event.id}")
-            return null
-        }
-        Log.i(TAG, "parsePaymentEvent: event=${event.id} ledger=${event.ledger} topic[0]=$topicSymbol")
-        if (topicSymbol != "payment") return null  // "vault_dep" / "vault_red" → skip silencioso
-
-        // ── value = Vec([tourist_addr, merchant_addr, amount_i128, tip_i128]) ──
-        // Rust tuple (A, B, C, D) → SCV_VEC con 4 elementos en Soroban.
-        val dataVec = runCatching { Scv.fromVec(event.parseValue()) }.getOrElse { e ->
-            Log.w(TAG, "parsePaymentEvent: parseValue/fromVec lanzó ${e.message} en event=${event.id}")
-            return null
-        }
-        if (dataVec.size < 4) {
-            Log.w(TAG, "parsePaymentEvent: dataVec.size=${dataVec.size} < 4 en event=${event.id}")
-            return null
-        }
-
-        // ── [0] tourist → Address ─────────────────────────────────────────
-        val tourist = runCatching { ScvalParse.asAddressString(dataVec[0]) }.getOrElse { e ->
-            Log.w(TAG, "parsePaymentEvent: asAddressString(tourist) lanzó ${e.message} en event=${event.id}")
-            return null
-        }
-        // ── [1] merchant → Address ────────────────────────────────────────
-        val merchant = runCatching { ScvalParse.asAddressString(dataVec[1]) }.getOrElse { e ->
-            Log.w(TAG, "parsePaymentEvent: asAddressString(merchant) lanzó ${e.message} en event=${event.id}")
-            return null
-        }
-        Log.i(TAG, "parsePaymentEvent: event=${event.id} tourist=$tourist merchant=$merchant buscando=$addr")
-
-        // Determinar si el evento es SALIENTE (addr pagó) o ENTRANTE (addr cobró).
-        // Si addr no coincide con ninguno de los dos, descartar silenciosamente.
-        val isOutgoing = when (addr) {
-            tourist  -> true
-            merchant -> false
-            else     -> {
-                Log.i(TAG, "parsePaymentEvent: SKIP addr=$addr no es tourist ni merchant en event=${event.id}")
-                return null
-            }
-        }
-
-        // ── [2] amount + [3] tip → i128 stroops ────────────────────────────
-        // El contrato define `amount` = monto base al comercio y `tip` = aporte al
-        // barrio (amount * tip_bps / 10_000).
-        // - SALIENTE: el turista pagó amount + tip (total deducido de su cuenta).
-        // - ENTRANTE: el comercio recibió `amount` (el tip fue al pool, no al comercio).
-        val amount = runCatching { ScvalParse.asLong(dataVec[2]) }.getOrElse { e ->
-            Log.w(TAG, "parsePaymentEvent: asLong(amount) lanzó ${e.message} en event=${event.id}")
-            return null
-        }
-        val tip = runCatching { ScvalParse.asLong(dataVec[3]) }.getOrElse { 0L }
-
-        return PaymentRecord(
-            txHash = event.transactionHash,
-            from = tourist,
-            to = merchant,
-            amountStroops = if (isOutgoing) amount + tip else amount,
-            assetCode = "USDC",
-            createdAt = event.ledgerClosedAt,
-            isOutgoing = isOutgoing,
-        )
-    }
-
     // ── Treasury: eventos `execution` vía getEvents (D2 — tx hash real) ──
     //
     // El contrato Treasury no puede conocer el hash de la transacción que lo
@@ -1191,8 +944,8 @@ class SorobanClient @Inject constructor(
     //   2. `getEvents` escanea como máximo ~10 000 ledgers por llamada y devuelve
     //      `cursor` AUNQUE la página venga vacía; al llegar al último ledger el
     //      cursor se repite en vez de volver `null`. Por eso NO se puede cortar
-    //      en la primera página vacía (tourPaymentEvents sí lo hace porque su
-    //      ventana es corta) y hay que parar cuando el cursor deja de avanzar.
+    //      en la primera página vacía y hay que parar cuando el cursor deja
+    //      de avanzar.
     //      El cursor codifica el ledger en sus 32 bits altos (formato TOID).
 
     /**
@@ -1454,14 +1207,6 @@ class SorobanClient @Inject constructor(
          * en testnet. Cubre todos los pagos de la sesión de demostración reciente.
          */
         const val EVENTS_LOOKBACK_FALLBACK = 600L
-
-        /**
-         * Límite de seguridad de páginas de paginación en getEvents. Con limit=100
-         * por página, esto cubre hasta 2 000 eventos del Pool. Un pool activo de
-         * hackathon raramente supera las 5 páginas — el cap solo protege contra
-         * contratos con miles de eventos que harían el fetch inmanejable.
-         */
-        const val MAX_PAGES = 20
 
         /**
          * Margen sobre `oldestLedger` de getHealth al pedir eventos `execution`:

@@ -5,8 +5,8 @@
     <string name="cobros_bar_refresh">Actualizar cobros</string>
 
     <string name="cobros_amount_label">Monto a cobrar</string>
-    <string name="cobros_amount_hint_fixed">El turista escaneará este QR, verá el resumen de %1$s y confirmará el pago.</string>
-    <string name="cobros_amount_hint_open">Deja vacío para cobro abierto — el turista ingresa el monto antes de confirmar.</string>
+    <string name="cobros_amount_hint_fixed">El pagador escaneará este QR, verá el resumen de %1$s y confirmará el pago.</string>
+    <string name="cobros_amount_hint_open">Deja vacío para cobro abierto — el pagador ingresa el monto antes de confirmar.</string>
 
     <string name="cobros_qr_caption">Cobro · %1$s</string>
 
@@ -19,10 +19,12 @@
     </plurals>
 
     <string name="cobros_list_title">Últimos cobros</string>
-    <string name="cobros_list_empty">Aún no tienes cobros. Comparte tu QR con los turistas.</string>
+    <string name="cobros_list_empty">Aún no tienes cobros. Comparte tu QR con los pagadores.</string>
     <string name="cobros_row_icon">Cobro recibido</string>
     <string name="cobros_row_received">Recibido · %1$s</string>
-    <string name="cobros_row_from">De %1$s</string>
+    <string name="cobros_row_territory">Territorio: %1$s</string>
+    <string name="cobros_row_contribution">El pagador aportó %1$s al territorio</string>
+    <string name="cobros_list_incomplete">Esta lista puede estar incompleta: la red no devolvió todos los cobros de la última semana.</string>
 
     <string name="cobros_error_message">No se pudieron cargar los cobros.\n%1$s</string>
 </resources>

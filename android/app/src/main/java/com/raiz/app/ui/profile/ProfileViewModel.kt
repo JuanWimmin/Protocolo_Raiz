@@ -3,11 +3,12 @@ package com.raiz.app.ui.profile
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.raiz.app.data.model.PaymentRecord
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.RoleContext
 import com.raiz.app.data.model.UserRole
 import com.raiz.app.data.model.WalletState
+import com.raiz.app.data.receipts.HistoryEntry
+import com.raiz.app.data.receipts.PayerOverview
 import com.raiz.app.data.security.AppLock
 import com.raiz.app.data.stellar.DepositAccountManager
 import com.raiz.app.data.stellar.HorizonStream
@@ -18,6 +19,7 @@ import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,40 +30,27 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
- * Nombre propio del territorio sembrado en testnet (`scripts/seed_testnet.sh`) que el perfil toma
- * por defecto. Es un dato de demostración, no un texto de la interfaz: se muestra tal cual en los
- * dos idiomas (excepción `const` en `android/i18n-exceptions.txt`).
- */
-private object ProfileTerritoryNames {
-    const val CENTRO_HISTORICO = "Centro Histórico"
-}
-
-/**
- * Estado limpio de ProfileScreen (post-refactor).
+ * Estado de ProfileScreen.
  *
- * Las secciones de votación (residentes) y cobros (comerciantes) se movieron
- * a sus propias pantallas: ProposalsScreen y CobrosScreen respectivamente.
- * ProfileScreen ahora gestiona exclusivamente: historial de pagos, QR propio
- * y configuración (seguridad + demo role switch).
+ * Las secciones de votación (residentes) y cobros (comerciantes) viven en sus propias pantallas:
+ * ProposalsScreen y CobrosScreen. ProfileScreen gestiona el historial de pagos, el QR propio y la
+ * configuración (seguridad, alta de comercio, salir).
  *
  * - [detectedRole]  : rol real on-chain del address del wallet. Null mientras resuelve.
- * - [roleOverride]  : solo demo — "ver como" otro rol. Actualiza el chip de rol del header
- *                     Y (vía callback en ProfileScreen) la nav en RaizApp.
- * - [effectiveRole] : lo que la UI renderiza (override > real > TOURIST por defecto).
- * - [isDemoMode]    : proviene de WalletManager.isDemoMode. Solo en modo demo aparece
- *                     el DemoRoleSwitch en la tab Configuración.
+ * - [effectiveRole] : lo que la UI renderiza (rol real o pagador por defecto).
+ * - [history]       : pagos a comercios del diario de recibos (solo los hechos desde este
+ *                     teléfono), los cobros si la cuenta es un comercio, y pagos clásicos de
+ *                     Horizon, del más reciente al más antiguo.
  */
 data class ProfileUiState(
     val wallet: WalletState,
     val detectedRole: RoleContext? = null,
-    val roleOverride: UserRole? = null,
-    val history: List<PaymentRecord> = emptyList(),
+    val history: List<HistoryEntry> = emptyList(),
     val historyLoading: Boolean = true,
     /** Texto del error del historial, solo si no hay nada que enseñar; el detalle va al registro. */
     val historyError: UiText? = null,
     val appLockEnabled: Boolean = false,
     val appLockAvailable: Boolean = false,
-    val isDemoMode: Boolean = false,
     /**
      * Wallet passkey con un depósito a medio camino en su cuenta de depósito. Se decide solo
      * con datos locales (sirve sin red): antes de cerrar sesión se avisa, porque ese dinero se
@@ -69,39 +58,29 @@ data class ProfileUiState(
      */
     val depositInTransit: Boolean = false,
 ) {
-    val effectiveRole: UserRole get() = roleOverride ?: detectedRole?.role ?: UserRole.TOURIST
-
-    /** Barrio del rol activo — fallback al barrio demo del seed. */
-    val activeBarrioId: String get() = detectedRole?.barrioId ?: DEMO_BARRIO_ID
-    val activeBarrioName: String get() = detectedRole?.barrioName ?: ProfileTerritoryNames.CENTRO_HISTORICO
-
-    private companion object {
-        const val DEMO_BARRIO_ID =
-            "ce47120000000000000000000000000000000000000000000000000000000001"
-    }
+    val effectiveRole: UserRole get() = detectedRole?.role ?: UserRole.TOURIST
 }
 
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     private val walletManager: WalletManager,
     private val horizonStream: HorizonStream,
-    private val sorobanClient: SorobanClient,   // Bug 1 & 2: saldo SAC + puntos
+    private val sorobanClient: SorobanClient,   // saldo SAC de las wallets passkey
     private val roleResolver: RoleResolver,
     private val appLock: AppLock,
     private val depositAccounts: DepositAccountManager,
+    // C7: puntos de Rewards v2 e historial (diario de recibos + Horizon).
+    private val payerOverview: PayerOverview,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(
-        ProfileUiState(
-            wallet = walletManager.mockWallet(),
-            isDemoMode = walletManager.isDemoMode,
-        ),
-    )
+    private val _state = MutableStateFlow(ProfileUiState(wallet = walletManager.currentWallet()))
     val state: StateFlow<ProfileUiState> = _state.asStateFlow()
+
+    private var historyJob: Job? = null
 
     init {
         observeBalance()
-        loadPoints()           // Bug 2: cargar puntos del contrato Rewards
+        loadPoints()
         loadHistory()
         resolveRole()
         refreshDepositInTransit()
@@ -124,17 +103,6 @@ class ProfileViewModel @Inject constructor(
     }
 
     /**
-     * Override de rol para el demo (Configuración → "Ver como…").
-     *
-     * null = volver al rol real.
-     * El caller (ProfileScreen) también propagará el cambio al nivel de RaizApp
-     * para actualizar la nav inferior.
-     */
-    fun setRoleOverride(role: UserRole?) {
-        _state.update { it.copy(roleOverride = role) }
-    }
-
-    /**
      * Suscribe al balance USDC:
      *   - Passkey (C...): lectura puntual inicial — las actualizaciones se delegan
      *     al loop de auto-refresco periódico (un solo loop activo por ViewModel).
@@ -142,8 +110,7 @@ class ProfileViewModel @Inject constructor(
      */
     private fun observeBalance() {
         viewModelScope.launch {
-            val accountId = walletManager.currentAccountId()
-                ?: walletManager.mockWallet().publicKey
+            val accountId = walletManager.currentAccountId() ?: return@launch
 
             if (walletManager.isPasskeyWallet()) {
                 // Solo lectura inicial — refresh() llama refreshBalanceOnce()
@@ -166,7 +133,7 @@ class ProfileViewModel @Inject constructor(
      */
     private suspend fun refreshBalanceOnce() {
         if (!walletManager.isPasskeyWallet()) return
-        val accountId = walletManager.currentAccountId() ?: walletManager.mockWallet().publicKey
+        val accountId = walletManager.currentAccountId() ?: return
         when (val r = sorobanClient.usdcBalanceOfContract(accountId)) {
             is RaizResult.Success -> {
                 Log.i(TAG, "Saldo SAC (refresco): ${r.data} stroops")
@@ -177,28 +144,21 @@ class ProfileViewModel @Inject constructor(
     }
 
     /**
-     * Bug 2 — Puntos en perfil.
-     *
-     * ProfileViewModel nunca llamaba getPoints, por lo que wallet.points
-     * permanecía en 0 aunque WalletScreen y RewardsScreen los mostraran bien.
-     *
-     * Hasta 3 reintentos con delay porque el RPC de Soroban a veces tarda en
-     * propagar ledgers recientes. Al actualizar wallet.points, BalancesRow
-     * en ProfileScreen lo renderiza automáticamente (ya tenía el tile de puntos).
+     * Los puntos del pagador en Rewards v2. Hasta 3 intentos con pausa, porque el RPC de Soroban
+     * a veces tarda en propagar ledgers recientes. BalancesRow los muestra al llegar.
      */
     private fun loadPoints() {
         viewModelScope.launch {
-            val accountId = walletManager.currentAccountId()
-                ?: walletManager.mockWallet().publicKey
+            val accountId = walletManager.currentAccountId() ?: return@launch
             repeat(MAX_POINTS_RETRIES) { intento ->
-                when (val r = sorobanClient.getPoints(accountId)) {
+                when (val r = payerOverview.points(accountId)) {
                     is RaizResult.Success -> {
-                        Log.i(TAG, "Puntos en perfil: ${r.data} pts")
+                        Log.i(TAG, "Puntos v2 en perfil: ${r.data} pts")
                         _state.update { it.copy(wallet = it.wallet.copy(points = r.data)) }
                         return@launch   // éxito — no seguir reintentando
                     }
                     is RaizResult.Error -> {
-                        Log.w(TAG, "getPoints intento ${intento + 1}/$MAX_POINTS_RETRIES: ${r.message}")
+                        Log.w(TAG, "puntos v2 intento ${intento + 1}/$MAX_POINTS_RETRIES: ${r.code} — ${r.message}")
                         if (intento < MAX_POINTS_RETRIES - 1) delay(RETRY_DELAY_MS)
                     }
                 }
@@ -207,50 +167,29 @@ class ProfileViewModel @Inject constructor(
     }
 
     /**
-     * Historial fusionado de DOS fuentes:
-     *  1. Eventos Soroban `payment` del Pool ([SorobanClient.tourPaymentEvents]) —
-     *     incluye SALIENTES (accountId==tourist) e ENTRANTES (accountId==merchant).
-     *     Horizon NO ve estos movimientos (son invocaciones de contrato, no ops clásicas).
-     *  2. Pagos clásicos de Horizon ([HorizonStream.paymentHistory]) — incluye TANTO
-     *     entrantes COMO salientes. Para wallets seed (G...) incluye el faucet ENTRANTE.
-     *     Para passkey (C...) Horizon devuelve vacío (no es cuenta clásica).
-     *     Los registros ya traen [PaymentRecord.isOutgoing] correcto; el merge NO filtra
-     *     por dirección — se muestra todo el historial.
-     *
-     * NOTA passkey (stretch): el faucet de una wallet C... es un SAC transfer — no
-     * aparece ni en Horizon (no es cuenta clásica) ni en los eventos del Pool.
-     * Para mostrarlo habría que leer getEvents(contractId=usdcSac, topic=transfer, to=accountId).
-     * Pendiente de implementar cuando WalletManager soporte signing pleno via smart-account.
-     *
-     * Se mezclan y ordenan por fecha (createdAt ISO 8601, orden lexicográfico = cronológico).
+     * Historial fusionado ([PayerOverview.history]):
+     *  1. Los pagos a comercios del diario de recibos: solo los hechos desde este teléfono. La red
+     *     no deja buscar los pagos de un pagador y la app no pide eventos filtrados por su dirección.
+     *  2. Los pagos clásicos de Horizon, entrantes y salientes (el faucet de una wallet semilla,
+     *     por ejemplo). Las transferencias de un pago a comercio que ya está en el diario no se repiten.
+     *  3. Los cobros, solo si el rol ya resuelto es el de un comercio: [resolveRole] recarga al saberlo.
      */
     fun loadHistory() {
-        viewModelScope.launch {
+        historyJob?.cancel()
+        historyJob = viewModelScope.launch {
             _state.update { it.copy(historyLoading = true, historyError = null) }
-            val accountId = walletManager.currentAccountId() ?: walletManager.mockWallet().publicKey
-
-            // Pool events: SALIENTES cuando accountId==tourist, ENTRANTES cuando accountId==merchant.
-            val poolEvents = (sorobanClient.tourPaymentEvents(accountId) as? RaizResult.Success)?.data
-                ?: emptyList()
-
-            // Horizon: pagos clásicos en ambas direcciones (incluye faucet ENTRANTE de seed).
-            val classicResult = horizonStream.paymentHistory(accountId, limit = 30)
-            val classic = (classicResult as? RaizResult.Success)?.data ?: emptyList()
-
-            // Merge sin filtrar por isOutgoing — se quiere ver todo el historial (entrada + salida).
-            val merged = (poolEvents + classic).sortedByDescending { it.createdAt }
-            // Solo mostramos error si NO hay nada que enseñar y Horizon falló: el texto de su
-            // código en pantalla y el mensaje en el registro.
-            val error = if (merged.isEmpty() && classicResult is RaizResult.Error) {
-                Log.e(TAG, "paymentHistory falló: ${classicResult.code} — ${classicResult.message}")
-                classicResult.code.toUiText()
-            } else {
-                null
+            val accountId = walletManager.currentAccountId()
+            if (accountId == null) {
+                _state.update { it.copy(history = emptyList(), historyLoading = false) }
+                return@launch
             }
-
-            _state.update {
-                it.copy(history = merged, historyLoading = false, historyError = error)
+            val page = payerOverview.history(accountId, isMerchant = _state.value.detectedRole?.role == UserRole.MERCHANT)
+            // Solo hay error si NO hay nada que enseñar y falló una lectura.
+            val error = page.error?.let {
+                Log.e(TAG, "historial: falló la lectura ($it) y no hay pagos que enseñar")
+                it.toUiText()
             }
+            _state.update { it.copy(history = page.entries, historyLoading = false, historyError = error) }
         }
     }
 
@@ -278,9 +217,11 @@ class ProfileViewModel @Inject constructor(
 
     private fun resolveRole() {
         viewModelScope.launch {
-            val role = roleResolver.resolve(walletManager.mockWallet().publicKey)
+            val accountId = walletManager.currentAccountId() ?: return@launch
+            val role = roleResolver.resolve(accountId)
             Log.i(TAG, "Rol detectado en perfil: ${role.role}")
             _state.update { it.copy(detectedRole = role) }
+            if (role.role == UserRole.MERCHANT) loadHistory()
         }
     }
 
@@ -288,7 +229,7 @@ class ProfileViewModel @Inject constructor(
         const val TAG = "RAIZ"
         /** Intervalo del loop de auto-refresco periódico (20 s). Mismo valor que WalletViewModel. */
         const val AUTO_REFRESH_INTERVAL_MS = 20_000L
-        /** Pausa entre reintentos de getPoints. */
+        /** Pausa entre reintentos de los puntos. */
         const val RETRY_DELAY_MS = 2_000L
         /** Número máximo de intentos para cargar puntos. */
         const val MAX_POINTS_RETRIES = 3

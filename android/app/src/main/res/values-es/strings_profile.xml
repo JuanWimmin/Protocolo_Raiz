@@ -10,8 +10,8 @@
     <string name="profile_header_copy_address">Copiar dirección</string>
     <string name="profile_header_view_address">Ver en Stellar Expert</string>
     <!-- Los mismos textos que UserRole.label. -->
-    <string name="profile_role_tourist">Turista</string>
-    <string name="profile_role_resident">Residente del barrio</string>
+    <string name="profile_role_tourist">Pagador</string>
+    <string name="profile_role_resident">Residente del territorio</string>
     <string name="profile_role_merchant">Comerciante</string>
 
     <string name="profile_balance_usdc">Saldo</string>
@@ -21,6 +21,10 @@
     <string name="profile_history_sent">Enviado</string>
     <string name="profile_history_received">Recibido</string>
     <string name="profile_history_view_tx">Ver transacción en Stellar Expert</string>
+    <string name="profile_history_paid_to">Pagado a %1$s</string>
+    <string name="profile_history_territory">Territorio: %1$s</string>
+    <string name="profile_history_contribution">Aporte al territorio: %1$s</string>
+    <string name="profile_history_device_only">Los pagos a comercios solo aparecen aquí si se hicieron desde este teléfono.</string>
 
     <string name="profile_qr_hint">Comparte este QR para recibir pagos en USDC</string>
 
@@ -39,11 +43,6 @@
     <string name="profile_deposit_finish">Terminar depósito</string>
     <string name="profile_deposit_logout">Salir de todos modos</string>
 
-    <string name="profile_demo_title">Modo demo · ver como…</string>
-    <string name="profile_demo_message">Cambia de rol para mostrar las diferentes vistas al jurado — la nav inferior se adapta en tiempo real.</string>
-    <string name="profile_demo_tourist">Turista</string>
-    <string name="profile_demo_resident">Residente</string>
-    <string name="profile_demo_merchant">Comerciante</string>
 
     <string name="profile_security_title">Bloqueo biométrico</string>
     <string name="profile_security_available">Pide huella, rostro o PIN del dispositivo al abrir la app.</string>

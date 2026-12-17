@@ -9,6 +9,7 @@ import com.raiz.app.data.model.PassportLevel
 import com.raiz.app.data.model.RaizConstants
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.WalletState
+import com.raiz.app.data.receipts.PayerOverview
 import com.raiz.app.data.relayer.RelayerClient
 import com.raiz.app.data.stellar.DeploymentsLoader
 import com.raiz.app.data.stellar.DepositAccountManager
@@ -29,27 +30,6 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
- * Nombres propios de los territorios sembrados en testnet (`scripts/seed_testnet.sh`); [CENTRO] es
- * el nombre corto con el que Inicio rotula el saldo del fondo. Son datos de demostración, no textos
- * de la interfaz: se muestran tal cual en los dos idiomas (excepciones `const` en
- * `android/i18n-exceptions.txt`).
- */
-private object WalletTerritoryNames {
-    const val CENTRO = "Centro"
-    const val CENTRO_HISTORICO = "Centro Histórico"
-    const val BARRIO_NORTE = "Barrio Norte"
-    const val COSTA_VIEJA = "Costa Vieja"
-}
-
-/**
- * Lugar y año de la edición que muestra el RAÍZ Passport. Es un dato de demostración, igual en los
- * dos idiomas (excepción `const` en `android/i18n-exceptions.txt`).
- */
-private object PassportDemoData {
-    const val LOCATION = "Colombia 2026"
-}
-
-/**
  * Estado del onboarding on-chain del wallet activo. Una wallet recién creada
  * tiene que pasar por estos 3 pasos antes de poder operar como turista o
  * comerciante. El banner de WalletScreen muestra uno solo a la vez según el
@@ -66,7 +46,7 @@ sealed interface WalletUiState {
     data object Loading : WalletUiState
     data class Ready(
         val wallet: WalletState,
-        /** Estado del fondo del barrio: conectando, su saldo o sin red. */
+        /** Estado del pool del territorio: conectando, su saldo, sin territorio o sin red. */
         val poolBalanceLabel: UiText,
         val passport: PassportData? = null,
         val setupStep: AccountSetupStep = AccountSetupStep.DONE,
@@ -110,15 +90,16 @@ class WalletViewModel @Inject constructor(
     private val deploymentsLoader: DeploymentsLoader,
     private val relayerClient: RelayerClient,
     private val depositAccounts: DepositAccountManager,
+    // C7: puntos de Rewards v2, pool del territorio y pasaporte del diario de recibos.
+    private val payerOverview: PayerOverview,
 ) : ViewModel() {
 
     private val deployments by lazy { deploymentsLoader.load() }
 
     private val _state = MutableStateFlow<WalletUiState>(
         WalletUiState.Ready(
-            // Arranca con `points = 0` hasta que getPoints responda; las
-            // demás propiedades del wallet vienen del mock por ahora.
-            wallet = walletManager.mockWallet().copy(points = 0L),
+            // Arranca con `points = 0` hasta que Rewards v2 responda.
+            wallet = walletManager.currentWallet().copy(points = 0L),
             poolBalanceLabel = UiText.Resource(R.string.wallet_pool_connecting),
             relayerConfigured = relayerClient.isConfigured(),
         ),
@@ -128,7 +109,7 @@ class WalletViewModel @Inject constructor(
     init {
         observeUsdcBalance()
         observeAnchorBalance()
-        loadCentroPoolBalance()
+        loadPoolLine()
         loadPassport()
         refreshSetupStep()
         refreshDepositInTransit()
@@ -360,7 +341,7 @@ class WalletViewModel @Inject constructor(
      */
     private fun observeUsdcBalance() {
         viewModelScope.launch {
-            val accountId = walletManager.mockWallet().publicKey
+            val accountId = walletManager.currentAccountId() ?: return@launch
 
             if (walletManager.isPasskeyWallet()) {
                 // Los smart accounts C... no aparecen en la Horizon accounts API;
@@ -441,7 +422,7 @@ class WalletViewModel @Inject constructor(
     private fun observeAnchorBalance() {
         if (walletManager.isPasskeyWallet()) return
         viewModelScope.launch {
-            val accountId = walletManager.mockWallet().publicKey
+            val accountId = walletManager.currentAccountId() ?: return@launch
             horizonStream.assetBalanceFlow(
                 accountId,
                 RaizConstants.ANCHOR_USDC_CODE,
@@ -456,125 +437,68 @@ class WalletViewModel @Inject constructor(
         }
     }
 
-    /** Smoke test del Soroban RPC: lee saldo del pool Centro Histórico. */
-    private fun loadCentroPoolBalance() {
+    /**
+     * La línea del pool (C7, Pool v2): el territorio de la credencial de residente, si la hay; si no,
+     * el del último pago del diario; si no, el primer territorio registrado.
+     */
+    private fun loadPoolLine() {
         viewModelScope.launch {
-            Log.i(TAG, "Llamando get_pool_balance para Centro Histórico…")
-            val result = sorobanClient.getPoolBalance(BARRIO_CENTRO_ID)
-            when (result) {
-                is RaizResult.Success -> {
-                    Log.i(TAG, "Pool balance Centro: ${result.data} stroops")
-                    val label = UiText.Resource(
-                        R.string.wallet_pool_balance,
-                        listOf(WalletTerritoryNames.CENTRO, UiText.Usdc(result.data)),
-                    )
-                    _state.update { current ->
-                        if (current is WalletUiState.Ready) {
-                            current.copy(poolBalanceLabel = label)
-                        } else current
-                    }
-                }
+            val accountId = walletManager.currentAccountId() ?: return@launch
+            val resident = withContext(Dispatchers.IO) { walletManager.residentTerritory(accountId) }
+            val label = when (val r = payerOverview.poolLine(accountId, preferred = resident)) {
+                is RaizResult.Success -> UiText.Resource(
+                    R.string.wallet_pool_balance,
+                    listOf(r.data.territoryName ?: "${r.data.territoryId.take(8)}…", UiText.Usdc(r.data.balanceStroops)),
+                )
                 is RaizResult.Error -> {
-                    Log.e(TAG, "getPoolBalance falló: ${result.code} — ${result.message}")
-                    _state.update { current ->
-                        if (current is WalletUiState.Ready) {
-                            current.copy(poolBalanceLabel = UiText.Resource(R.string.wallet_pool_offline))
-                        } else current
-                    }
+                    Log.e(TAG, "pool v2 falló: ${r.code} — ${r.message}")
+                    UiText.Resource(R.string.wallet_pool_offline)
                 }
+            }
+            _state.update { current ->
+                if (current is WalletUiState.Ready) current.copy(poolBalanceLabel = label) else current
             }
         }
     }
 
     /**
-     * Carga datos del RAÍZ Passport:
-     * 1. Trae los puntos del turista vía Rewards.get_points (REAL).
-     * 2. Trae los merchants de los 3 barrios → mapa addr→barrio.
-     * 3. Trae el historial de pagos del turista.
-     * 4. Calcula aporte al pool, transacciones locales, barrios visitados.
+     * Carga el RAÍZ Passport (C7):
+     * 1. Los puntos del pagador en Rewards v2 (la ÚNICA fuente de "puntos" en la app).
+     * 2. Aporte total, comercios pagados y territorios: del diario de recibos del teléfono, así que
+     *    solo cuentan los pagos hechos desde este teléfono. Ni eventos por pagador ni barrios fijos.
      *
-     * Actualiza tanto `wallet.points` como `passport` con la misma fuente.
+     * Actualiza tanto `wallet.points` como `passport`.
      */
     private fun loadPassport() {
         viewModelScope.launch {
-            val accountId = walletManager.mockWallet().publicKey
-
-            // 1. Puntos reales del contrato Rewards. Esta es la ÚNICA fuente
-            //    de "puntos" en toda la app — la UI lee siempre desde aquí.
-            val points = when (val r = sorobanClient.getPoints(accountId)) {
+            val accountId = walletManager.currentAccountId() ?: return@launch
+            val points = when (val r = payerOverview.points(accountId)) {
                 is RaizResult.Success -> r.data
                 is RaizResult.Error -> {
-                    Log.w(TAG, "getPoints en passport: ${r.message}")
+                    Log.w(TAG, "puntos v2 en passport: ${r.code} — ${r.message}")
                     0L
                 }
             }
-            // Propaga al WalletState inmediatamente para que el StatBox
-            // "Puntos" se actualice incluso si las otras lecturas se demoran.
+            // Propaga al WalletState inmediatamente para que el StatBox "Puntos" se actualice
+            // aunque el resto se demore.
             _state.update { current ->
                 if (current is WalletUiState.Ready) {
                     current.copy(wallet = current.wallet.copy(points = points))
                 } else current
             }
-
-            // 2. Mapa merchant → barrio.
-            val merchantToBarrio: Map<String, String> = buildMap {
-                BARRIOS.forEach { (id, _) ->
-                    when (val r = sorobanClient.listMerchants(id)) {
-                        is RaizResult.Success -> r.data.forEach { put(it.address, id) }
-                        is RaizResult.Error -> Log.w(TAG, "listMerchants($id): ${r.message}")
-                    }
-                }
-            }
-            // Diagnóstico: dirección del turista y merchants registrados por barrio.
-            Log.i(TAG, "loadPassport: touristAddress=${accountId}")
-            Log.i(TAG, "loadPassport: merchantToBarrio keys=${merchantToBarrio.keys}")
-
-            // 3. Pagos a comercios del turista — vía EVENTOS Soroban del Pool.
-            //    Horizon NO ve pay_merchant (mueve USDC DENTRO del contrato vía el SAC),
-            //    así que los pagos a comercios salen de los eventos `payment` del Pool.
-            val merchantPayments = when (val r = sorobanClient.tourPaymentEvents(accountId)) {
-                is RaizResult.Success -> r.data
-                is RaizResult.Error -> {
-                    Log.w(TAG, "tourPaymentEvents en passport: ${r.message}")
-                    emptyList()
-                }
-            }
-            // Diagnóstico: merchants que aparecen en los pagos del turista.
-            Log.i(TAG, "loadPassport: merchantPayments=${merchantPayments.size} -> ${merchantPayments.map { it.to }}")
-
-            // 4. Stats agregadas.
-            //
-            // Aporte al barrio: derivado de los puntos (proxy exacto del tip acumulado).
-            //   1 punto = 0.01 USDC de tip = 100_000 stroops (POINTS_PER_STROOP_DIVISOR).
-            // Coherente porque los puntos se acreditan en el mismo Pool que emite el tip.
-            val aportadoStroops = points * com.raiz.app.data.model.RaizConstants.POINTS_PER_STROOP_DIVISOR
-
-            // Transacciones locales y barrios visitados: de los eventos de pago a comercios
-            // (cada evento ya viene filtrado por este turista). Esto desbloquea los sellos.
-            val txsLocales: Set<String> = merchantPayments
-                .filter { merchantToBarrio.containsKey(it.to) }
-                .map { it.txHash }
-                .toSet()
-
-            val barriosVisitados: Set<String> = merchantPayments
-                .mapNotNull { merchantToBarrio[it.to] }
-                .toSet()
-            // Diagnóstico: IDs de barrios que resultan del cruce merchant→barrio.
-            Log.i(TAG, "loadPassport: barriosVisitados=${barriosVisitados}")
-
-            val nivel = PassportLevel.fromPoints(points)
+            val stats = payerOverview.passport(accountId)
+            val level = PassportLevel.fromPoints(points)
             val passport = PassportData(
                 // Solo la seña de la cuenta: PassportCard le antepone "Viajer@" en el idioma de la app.
-                nombre = accountId.takeLast(4),
-                ubicacion = PassportDemoData.LOCATION,
-                nivel = nivel,
+                accountTag = accountId.takeLast(4),
+                level = level,
                 points = points,
-                ptsParaSiguienteNivel = nivel.ptsToNext(points),
-                aportadoAlBarrioStroops = aportadoStroops,
-                transaccionesLocales = txsLocales.size,
-                barriosVisitados = barriosVisitados,
+                pointsToNextLevel = level.ptsToNext(points),
+                contributionStroops = stats.contributionStroops,
+                merchantsPaid = stats.merchantsPaid,
+                territories = stats.territories,
             )
-            Log.i(TAG, "Passport: pts=$points · aportado=$aportadoStroops stroops tx=${txsLocales.size} barrios=${barriosVisitados.size}")
+            Log.i(TAG, "Passport: pts=$points · aporte=${stats.contributionStroops} stroops · comercios=${stats.merchantsPaid} · territorios=${stats.territories.size}")
             _state.update { current ->
                 if (current is WalletUiState.Ready) current.copy(passport = passport) else current
             }
@@ -582,12 +506,12 @@ class WalletViewModel @Inject constructor(
     }
 
     /**
-     * Recarga todos los datos: passport (puntos + stats), pool del barrio y saldo USDC.
+     * Recarga todos los datos: passport (puntos + stats), pool del territorio y saldo USDC.
      * Llamado desde ON_RESUME y desde el loop de auto-refresco periódico.
      */
     fun refresh() {
         loadPassport()
-        loadCentroPoolBalance()
+        loadPoolLine()
         // El alta on-chain puede avanzar fuera del banner (Depositar → Convertir deja USDC del
         // fondo en la cuenta): mientras haya un paso pendiente se re-evalúa al volver.
         val ready = _state.value as? WalletUiState.Ready
@@ -606,11 +530,5 @@ class WalletViewModel @Inject constructor(
         const val TAG = "RAIZ"
         /** Intervalo del loop de auto-refresco periódico (20 s). */
         const val AUTO_REFRESH_INTERVAL_MS = 20_000L
-        const val BARRIO_CENTRO_ID = "ce47120000000000000000000000000000000000000000000000000000000001"
-        val BARRIOS: LinkedHashMap<String, String> = linkedMapOf(
-            BARRIO_CENTRO_ID to WalletTerritoryNames.CENTRO_HISTORICO,
-            "bba17e0000000000000000000000000000000000000000000000000000000002" to WalletTerritoryNames.BARRIO_NORTE,
-            "c057a9000000000000000000000000000000000000000000000000000000000a" to WalletTerritoryNames.COSTA_VIEJA,
-        )
     }
 }

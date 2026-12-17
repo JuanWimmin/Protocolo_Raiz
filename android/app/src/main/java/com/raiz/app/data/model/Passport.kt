@@ -1,30 +1,26 @@
 package com.raiz.app.data.model
 
 /**
- * Datos del "RAÍZ Passport" del turista — agregado de su actividad on-chain
- * que se renderiza en la WalletScreen.
+ * Datos del "RAÍZ Passport" del pagador, que se muestran en la WalletScreen (C7).
  *
- * Derivado del paymentHistory + listMerchants + Rewards.get_points:
- *  - aportadoAlBarrioStroops: suma de tips enviados al contrato Pool
- *    (transacciones donde `to == deployments.pool`).
- *  - transaccionesLocales: número de tx unique donde el turista pagó a algún
- *    merchant registrado.
- *  - barriosVisitados: set de barrioIds con al menos un pago a merchant
- *    del barrio.
- *  - points: SALDO DE PUNTOS del contrato Rewards. Es la ÚNICA medida que
- *    llamamos "puntos" en toda la app — el saldo USDC se muestra como USDC
- *    en el BalanceCard, no aquí.
+ *  - points: saldo de puntos del contrato Rewards de v2. Es la ÚNICA medida que llamamos
+ *    "puntos" en toda la app; el saldo USDC se muestra como USDC en el BalanceCard.
+ *  - contributionStroops, merchantsPaid y territories salen del diario de recibos del
+ *    teléfono: solo cuentan los pagos hechos desde este teléfono.
  */
 data class PassportData(
-    val nombre: String,
-    val ubicacion: String,
-    val nivel: PassportLevel,
-    val points: Long,                         // del contrato Rewards
-    val ptsParaSiguienteNivel: Long,
-    val aportadoAlBarrioStroops: Long,
-    val transaccionesLocales: Int,
-    val barriosVisitados: Set<String>,
+    val accountTag: String,
+    val level: PassportLevel,
+    val points: Long,
+    val pointsToNextLevel: Long,
+    val contributionStroops: Long,
+    val merchantsPaid: Int,
+    /** Los territorios pagados, del último al primero. */
+    val territories: List<PassportTerritory>,
 )
+
+/** Un territorio del pasaporte: su id y su nombre en el Pool (null si no se pudo leer). */
+data class PassportTerritory(val id: String, val name: String?)
 
 /**
  * Niveles del passport — basados en PUNTOS del contrato Rewards.

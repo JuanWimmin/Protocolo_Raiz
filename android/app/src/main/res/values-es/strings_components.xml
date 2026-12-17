@@ -24,17 +24,17 @@
     <string name="components_passport_level_seed">Semilla</string>
     <string name="components_passport_level_root">Raíz</string>
     <string name="components_passport_level_forest">Bosque</string>
-    <string name="components_passport_stat_contributed">aportados al barrio</string>
+    <string name="components_passport_stat_contributed">aportados al territorio</string>
     <!-- one corrige el singular: antes "1 transacciones locales" y "1 barrios visitados". -->
-    <plurals name="components_passport_stat_local_tx">
-        <item quantity="one">transacción local</item>
-        <item quantity="many">transacciones locales</item>
-        <item quantity="other">transacciones locales</item>
+    <plurals name="components_passport_stat_merchants">
+        <item quantity="one">comercio pagado</item>
+        <item quantity="many">comercios pagados</item>
+        <item quantity="other">comercios pagados</item>
     </plurals>
     <plurals name="components_passport_stat_territories">
-        <item quantity="one">barrio visitado</item>
-        <item quantity="many">barrios visitados</item>
-        <item quantity="other">barrios visitados</item>
+        <item quantity="one">territorio visitado</item>
+        <item quantity="many">territorios visitados</item>
+        <item quantity="other">territorios visitados</item>
     </plurals>
     <string name="components_passport_stamps_title">Sellos coleccionados</string>
     <string name="components_passport_stamp_more">+más</string>
