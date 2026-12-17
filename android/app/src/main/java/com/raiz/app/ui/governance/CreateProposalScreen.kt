@@ -19,6 +19,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.HourglassTop
+import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -31,6 +33,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -39,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -55,6 +59,7 @@ import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizPurple
 import com.raiz.app.ui.theme.RaizWhite
+import com.raiz.app.ui.util.StellarExpert
 
 /** El monto de ejemplo del placeholder ("Ej: 50.00"): 50 USDC, en stroops. */
 private const val AMOUNT_PLACEHOLDER_STROOPS = 50 * RaizConstants.USDC_STROOPS_PER_UNIT
@@ -64,15 +69,16 @@ private const val MIN_DURATION_DAYS = 3
 private const val MAX_DURATION_DAYS = 14
 
 /**
- * Formulario para crear una propuesta de gasto del fondo del barrio.
+ * Formulario para crear una propuesta de gasto del fondo del territorio (C5, Governance v2).
  *
  * Campos:
  *   - Descripción (texto libre, máx 200 chars)
- *   - Monto solicitado (USDC → se convierte a stroops ×10_000_000)
- *   - Beneficiario (Stellar address G... de 56 chars)
+ *   - Monto solicitado (USDC → stroops, sin `Double`: ver [CreateProposalUiState.amountStroops])
+ *   - Beneficiario (cuenta Stellar G… de 56 caracteres)
  *   - Duración (3-14 días, slider)
  *
- * Al confirmar: llama [SorobanClient.createProposal] y vuelve a
+ * Al confirmar, [CreateProposalViewModel.submit] la crea con la wallet (cuenta G… o passkey) y la
+ * pantalla enseña el número de la propuesta y el enlace a la transacción; "Ver propuestas" vuelve a
  * ProposalsScreen (onSuccess).
  */
 @Composable
@@ -82,15 +88,17 @@ fun CreateProposalScreen(
     viewModel: CreateProposalViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
-    // El Activity es necesario para la rama passkey (Credential Manager WebAuthn).
-    // Se ignora en la rama clásica/demo.
+    // Una wallet passkey firma con su passkey: el Credential Manager necesita la Activity.
     val context = LocalContext.current
+    val openTx: (String) -> Unit = { hash -> StellarExpert.open(context, StellarExpert.txUrl(hash)) }
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
-        if (state.success) {
-            SuccessContent(
-                proposalId = state.successProposalId,
+        if (state.success || state.pending) {
+            ResultContent(
+                state = state,
                 onDone = onSuccess,
+                onOpenTx = openTx,
+                modifier = Modifier.padding(padding),
             )
             return@Scaffold
         }
@@ -253,8 +261,6 @@ fun CreateProposalScreen(
 
             // ── CTA ────────────────────────────────────────────────────
             Button(
-                // Pasamos el Activity al ViewModel para la rama passkey (WebAuthn).
-                // En demo/clásico el parámetro se ignora.
                 onClick = { viewModel.submit(context as? Activity) },
                 enabled = state.canSubmit,
                 modifier = Modifier
@@ -280,10 +286,21 @@ fun CreateProposalScreen(
     }
 }
 
+/**
+ * La propuesta salió: confirmada (con su número, si se pudo leer) o pendiente, que no invita a
+ * publicarla otra vez. En los dos casos, el enlace a la transacción que envió la app.
+ */
 @Composable
-private fun SuccessContent(proposalId: Long?, onDone: () -> Unit) {
+private fun ResultContent(
+    state: CreateProposalUiState,
+    onDone: () -> Unit,
+    onOpenTx: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val confirmed = state.success
+    val icon: ImageVector = if (confirmed) Icons.Outlined.CheckCircle else Icons.Outlined.HourglassTop
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .padding(24.dp),
         verticalArrangement = Arrangement.Center,
@@ -297,7 +314,7 @@ private fun SuccessContent(proposalId: Long?, onDone: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Outlined.CheckCircle,
+                icon,
                 contentDescription = null,
                 tint = RaizPurple,
                 modifier = Modifier.size(56.dp),
@@ -305,11 +322,12 @@ private fun SuccessContent(proposalId: Long?, onDone: () -> Unit) {
         }
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = stringResource(R.string.governance_create_success_title),
+            text = stringResource(if (confirmed) R.string.governance_create_success_title else R.string.governance_create_pending_title),
             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
             color = RaizBlack,
         )
-        if (proposalId != null) {
+        val proposalId = state.successProposalId
+        if (confirmed && proposalId != null) {
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = stringResource(R.string.governance_create_success_id, proposalId),
@@ -319,10 +337,29 @@ private fun SuccessContent(proposalId: Long?, onDone: () -> Unit) {
         }
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = stringResource(R.string.governance_create_success_body),
+            text = stringResource(if (confirmed) R.string.governance_create_success_body else R.string.governance_create_pending_body),
             style = MaterialTheme.typography.bodyMedium,
             color = RaizBlack.copy(alpha = 0.7f),
         )
+        val txHash = state.txHash
+        if (txHash != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            TextButton(onClick = { onOpenTx(txHash) }) {
+                Icon(
+                    imageVector = Icons.Outlined.OpenInNew,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .padding(end = 6.dp)
+                        .size(16.dp),
+                    tint = RaizGreen,
+                )
+                Text(
+                    text = stringResource(R.string.governance_create_view_tx),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = RaizGreen,
+                )
+            }
+        }
         Spacer(modifier = Modifier.height(32.dp))
         Button(
             onClick = onDone,

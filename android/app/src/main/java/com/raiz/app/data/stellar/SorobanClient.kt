@@ -13,7 +13,6 @@ import com.raiz.app.data.model.RaizConstants
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.ResidentToken
-import com.raiz.app.data.model.Reward
 import com.ionspin.kotlin.bignum.integer.BigInteger
 import com.soneso.stellar.sdk.Address
 import com.soneso.stellar.sdk.Asset
@@ -173,50 +172,15 @@ class SorobanClient @Inject constructor(
         )
     }
 
-    // ── Pool: get_vault_value (valor USDC actual del fondo en la fuente de yield) ─
-
-    /**
-     * Valor USDC actual (en stroops) de la posición del barrio en la fuente
-     * de yield configurada (F1: Blend v2 vía `yield_adapter`, antes DeFindex):
-     * shares del barrio × precio en el momento de la consulta. Lectura pura —
-     * usa el admin como source y signer = null. Devuelve 0 si el barrio no
-     * tiene shares o el adapter no está configurado.
-     *
-     * Internamente Pool delega en `adapter.value_of(barrio_id)` (= shares ×
-     * b_rate / 1e12 en Blend). Como cualquier lectura Soroban sobre entradas
-     * con TTL expirado (sin actividad >~1 mes), el RPC puede en teoría
-     * rechazar con "Signer required for write call" por footprint de
-     * restore (gotcha general documentado en CLAUDE.md, no específico de
-     * ningún proveedor de yield); en ese caso el resultado será
-     * RaizResult.Error(NETWORK_ERROR, ...).
-     */
-    suspend fun getVaultValue(barrioId: String): RaizResult<Long> {
-        val bytes = barrioId.hexToBytes()
-            ?: return RaizResult.Error(RaizErrorCode.PARSE_ERROR, "barrio_id inválido")
-        return runCatching {
-            poolClient().invoke<Long>(
-                functionName = "get_vault_value",
-                arguments = mapOf("barrio_id" to bytes),
-                source = deployments.admin,
-                signer = null,
-                parseResultXdrFn = { ScvalParse.asLong(it) },
-            )
-        }.fold(
-            onSuccess = { RaizResult.Success(it) },
-            onFailure = { e ->
-                RaizResult.Error(RaizErrorCode.NETWORK_ERROR, "getVaultValue: ${e.message}")
-            },
-        )
-    }
-
     // ── Pool: deposit_idle_to_vault / redeem_from_vault ───────────────────
     //
     // Los flujos admin (faucet, registro de comercio, soulbound, vault) viven
     // en el relayer (data/relayer/RelayerClient) desde 0.2.0: el APK ya no
     // lleva autoridad admin. Aquí vivían las escrituras `deposit_idle_to_vault`
     // y `redeem_from_vault` firmadas por el admin (hoy `POST /v1/vault/deposit`
-    // y `POST /v1/vault/redeem` del relayer). Las lecturas `getVaultShares` /
-    // `getVaultValue` siguen aquí.
+    // y `POST /v1/vault/redeem` del relayer). Aquí sigue la lectura `getVaultShares`
+    // (Dashboard); la pantalla de rendimiento lee el Pool v2 con data/chain/PoolClient
+    // (C5), y `getVaultValue` de v1 se quitó con ella.
 
     // ── Pool: list_barrios (RBAC dinámico) ───────────────────────────────
 
@@ -368,7 +332,7 @@ class SorobanClient @Inject constructor(
     // El pago (pay_merchant de v1, con tip_bps) se quitó en C2: la pantalla de pago va contra el Pool
     // v2 con data/chain/PoolClient (quotePayMerchant y payMerchant).
 
-    // ── Governance: get_resident / list_active_proposals / get_resident_count ──
+    // ── Governance: get_resident / list_active_proposals ─────────────────
 
     /** Si el address tiene ResidentToken, lo retorna. NOT_FOUND si no. */
     suspend fun getResident(address: String): RaizResult<ResidentToken> {
@@ -440,23 +404,6 @@ class SorobanClient @Inject constructor(
         )
     }
 
-    suspend fun getResidentCount(barrioId: String): RaizResult<Int> {
-        val bytes = barrioId.hexToBytes()
-            ?: return RaizResult.Error(RaizErrorCode.PARSE_ERROR, "barrio_id inválido")
-        return runCatching {
-            governanceClient().invoke<Int>(
-                functionName = "get_resident_count",
-                arguments = mapOf("barrio_id" to bytes),
-                source = deployments.admin,
-                signer = null,
-                parseResultXdrFn = { ScvalParse.asUIntAsInt(it) },
-            )
-        }.fold(
-            onSuccess = { RaizResult.Success(it) },
-            onFailure = { RaizResult.Error(RaizErrorCode.NETWORK_ERROR, it.message ?: "?") },
-        )
-    }
-
     // ── Governance: mint_resident ─────────────────────────────────────────
     //
     // Los flujos admin (faucet, registro de comercio, soulbound, vault) viven
@@ -465,105 +412,11 @@ class SorobanClient @Inject constructor(
     // por el admin del barrio. Hoy la credencial de residente sale del canje
     // del código de invitación (`POST /v1/invites/redeem`, `redeemInvite`).
 
-    // ── Governance: vote (ESCRITURA firmada) ─────────────────────────────
+    // El voto y la creación de propuestas de v1 (`vote`, `create_proposal`) y `get_resident_count`
+    // se quitaron en C5: las pantallas de gobernanza van contra Governance v2 con
+    // data/chain/GovernanceClient, que firma con la cuenta G… o autoriza con la passkey.
 
-    suspend fun vote(
-        resident: KeyPair,
-        proposalId: Long,
-        support: Boolean,
-    ): RaizResult<Unit> {
-        return runCatching {
-            governanceClient().invoke<Unit>(
-                functionName = "vote",
-                arguments = mapOf(
-                    "resident" to resident.getAccountId(),
-                    "proposal_id" to proposalId.toULong(),
-                    "support" to support,
-                ),
-                source = resident.getAccountId(),
-                signer = resident,
-                parseResultXdrFn = { /* void */ },
-            )
-        }.fold(
-            onSuccess = { RaizResult.Success(Unit) },
-            onFailure = { e ->
-                val msg = e.message.orEmpty()
-                val code = when {
-                    "AlreadyVoted" in msg || "Error(Contract, #10)" in msg -> RaizErrorCode.ALREADY_VOTED
-                    "NotAResident" in msg || "Error(Contract, #6)" in msg -> RaizErrorCode.NOT_A_RESIDENT
-                    "ProposalClosed" in msg || "Error(Contract, #11)" in msg -> RaizErrorCode.PROPOSAL_CLOSED
-                    else -> RaizErrorCode.NETWORK_ERROR
-                }
-                RaizResult.Error(code, "vote: ${e.message}")
-            },
-        )
-    }
-
-    // ── Governance: create_proposal (ESCRITURA firmada) ──────────────────
-
-    /**
-     * Crea una propuesta de gasto del fondo comunitario.
-     *
-     * El proposer debe ser residente verificado del barrio indicado; el
-     * contrato valida esto on-chain y rechaza con NotAResident si no lo es.
-     * El contrato también valida amount > 0 y duration_days en [3, 14].
-     *
-     * Retorna el id (u64) de la propuesta recién creada, que la UI puede
-     * usar para navegar directamente a la pantalla de detalle.
-     *
-     * Errores mapeados:
-     *   - NotAResident (#6)    → NOT_A_RESIDENT  — "Debes ser residente de este barrio"
-     *   - InvalidAmount (#9)   → PARSE_ERROR      — "El monto debe ser mayor que cero"
-     *   - InvalidDuration (#8) → PARSE_ERROR      — "La duración debe ser 3-14 días"
-     */
-    suspend fun createProposal(
-        proposer: KeyPair,
-        barrioId: String,
-        description: String,
-        amountStroops: Long,
-        recipient: String,
-        durationDays: Int,
-    ): RaizResult<Long> {
-        val barrioBytes = barrioId.hexToBytes()
-            ?: return RaizResult.Error(RaizErrorCode.PARSE_ERROR, "barrio_id inválido")
-
-        return runCatching {
-            governanceClient().invoke<Long>(
-                functionName = "create_proposal",
-                arguments = mapOf(
-                    "proposer" to proposer.getAccountId(),
-                    "barrio_id" to barrioBytes,
-                    "description" to description,
-                    "amount" to amountStroops,
-                    "recipient" to recipient,
-                    "duration_days" to durationDays.toUInt(),
-                ),
-                source = proposer.getAccountId(),
-                signer = proposer,
-                parseResultXdrFn = { ScvalParse.asULongAsLong(it) },
-            )
-        }.fold(
-            onSuccess = { RaizResult.Success(it) },
-            onFailure = { e ->
-                val msg = e.message.orEmpty()
-                val (code, text) = when {
-                    "NotAResident" in msg ||
-                        "Error(Contract, #6)" in msg ->
-                        RaizErrorCode.NOT_A_RESIDENT to "Debes ser residente de este barrio"
-                    "InvalidAmount" in msg ||
-                        "Error(Contract, #9)" in msg ->
-                        RaizErrorCode.PARSE_ERROR to "El monto debe ser mayor que cero"
-                    "InvalidDuration" in msg ||
-                        "Error(Contract, #8)" in msg ->
-                        RaizErrorCode.PARSE_ERROR to "La duración debe ser 3-14 días"
-                    else -> RaizErrorCode.NETWORK_ERROR to "createProposal: ${e.message}"
-                }
-                RaizResult.Error(code, text)
-            },
-        )
-    }
-
-    // ── Rewards: get_points / list_rewards / redeem ──────────────────────
+    // ── Rewards: get_points ──────────────────────────────────────────────
 
     suspend fun getPoints(tourist: String): RaizResult<Long> {
         return runCatching {
@@ -580,79 +433,9 @@ class SorobanClient @Inject constructor(
         )
     }
 
-    /** Lista los rewards (artesanías) disponibles de un barrio. */
-    suspend fun listRewards(barrioId: String): RaizResult<List<Reward>> {
-        val bytes = barrioId.hexToBytes()
-            ?: return RaizResult.Error(RaizErrorCode.PARSE_ERROR, "barrio_id inválido")
-        return runCatching {
-            rewardsClient().invoke<List<Reward>>(
-                functionName = "list_rewards",
-                arguments = mapOf("barrio_id" to bytes),
-                source = deployments.admin,
-                signer = null,
-                parseResultXdrFn = { scval ->
-                    ScvalParse.asVec(scval).map { item ->
-                        val f = ScvalParse.asStruct(item)
-                        Reward(
-                            id = ScvalParse.asULongAsLong(f.req("id")),
-                            barrioId = ScvalParse.asHex(f.req("barrio_id")),
-                            name = ScvalParse.asString(f.req("name")),
-                            artisan = ScvalParse.asAddressString(f.req("artisan")),
-                            pointsCost = ScvalParse.asULongAsLong(f.req("points_cost")),
-                            stock = ScvalParse.asUIntAsInt(f.req("stock")),
-                            imageRef = ScvalParse.asString(f.req("image_ref")),
-                        )
-                    }
-                },
-            )
-        }.fold(
-            onSuccess = { RaizResult.Success(it) },
-            onFailure = { e ->
-                RaizResult.Error(RaizErrorCode.NETWORK_ERROR, "listRewards: ${e.message}")
-            },
-        )
-    }
-
-    /**
-     * Canjea un reward firmando con la KeyPair del turista.
-     * On-chain: el contrato quema los puntos, decrementa stock, crea Redemption
-     * y emite evento `redeem`. Errores típicos: InsufficientPoints (#5),
-     * OutOfStock (#6), RewardNotFound (#4).
-     *
-     * Retorna el `redemption_id` de la nueva Redemption creada.
-     */
-    suspend fun redeem(
-        tourist: KeyPair,
-        rewardId: Long,
-    ): RaizResult<Long> {
-        return runCatching {
-            rewardsClient().invoke<Long>(
-                functionName = "redeem",
-                arguments = mapOf(
-                    "tourist" to tourist.getAccountId(),
-                    "reward_id" to rewardId.toULong(),
-                ),
-                source = tourist.getAccountId(),
-                signer = tourist,
-                parseResultXdrFn = { ScvalParse.asULongAsLong(it) },
-            )
-        }.fold(
-            onSuccess = { RaizResult.Success(it) },
-            onFailure = { e ->
-                val msg = e.message.orEmpty()
-                val code = when {
-                    "InsufficientPoints" in msg ||
-                        "Error(Contract, #5)" in msg -> RaizErrorCode.INSUFFICIENT_POINTS
-                    "OutOfStock" in msg ||
-                        "Error(Contract, #6)" in msg -> RaizErrorCode.OUT_OF_STOCK
-                    "RewardNotFound" in msg ||
-                        "Error(Contract, #4)" in msg -> RaizErrorCode.NOT_FOUND
-                    else -> RaizErrorCode.NETWORK_ERROR
-                }
-                RaizResult.Error(code, "redeem: ${e.message}")
-            },
-        )
-    }
+    // Los premios y su canje de v1 (`list_rewards`, `redeem`) se quitaron en C5: la pantalla de
+    // premios va contra Rewards v2 con data/chain/RewardsClient. `getPoints` sigue aquí para el
+    // perfil y la wallet.
 
     // ── Treasury: execute_proposal (ESCRITURA trustless) ─────────────────
 

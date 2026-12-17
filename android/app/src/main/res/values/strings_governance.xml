@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Gobernanza (ui/governance): las propuestas del territorio, el voto, el aviso a quien aún no es
-     residente y el formulario de una propuesta nueva. Claves: governance_<pantalla>_<elemento>. Los
-     nombres de los territorios son datos: no están aquí. -->
+<!-- Gobernanza (ui/governance): las propuestas del territorio, el voto, el recuento y la ejecución,
+     el aviso a quien aún no es residente y el formulario de una propuesta nueva. Claves:
+     governance_<pantalla>_<elemento>. Los nombres de los territorios son datos: no están aquí. -->
 <resources>
     <!-- Lista de propuestas: barra superior. -->
     <string name="governance_proposals_title">Proposals</string>
@@ -15,13 +15,17 @@
     <string name="governance_proposals_empty_hint">Use the + button to create the first one.</string>
     <!-- No se pudo leer la lista. %1$s: el texto del error (strings_errors.xml). -->
     <string name="governance_proposals_error">Couldn\'t load the proposals.\n%1$s</string>
+    <!-- La app no tiene wallet con la que leer la credencial ni firmar. -->
+    <string name="governance_error_no_wallet">There\'s no wallet on this phone.</string>
 
     <!-- Tarjeta de una propuesta. %1$s: el monto con su unidad, ya formateado (usdcText). -->
     <string name="governance_card_requested">Requests %1$s</string>
-    <!-- %1$d: votos emitidos; %2$d: votos que pide el quórum. -->
+    <!-- Lo que dice el lector de pantalla en lugar de "3↑ · 1↓". %1$d: votos a favor; %2$d: en contra. -->
+    <string name="governance_card_votes_description">%1$d in favor, %2$d against</string>
+    <!-- %1$d: votos emitidos; %2$d: votos que pide el quórum sobre el censo de la propuesta. -->
     <string name="governance_card_quorum_reached">Quorum reached (%1$d/%2$d votes)</string>
     <string name="governance_card_quorum_progress">Quorum: %1$d/%2$d votes (30%%)</string>
-    <!-- Sin residentes contados todavía. %1$d: votos emitidos. -->
+    <!-- La propuesta se creó con el censo en 0: no hay quórum que alcanzar. %1$d: votos emitidos. -->
     <plurals name="governance_card_quorum_votes">
         <item quantity="one">Quorum: %1$d vote</item>
         <item quantity="other">Quorum: %1$d votes</item>
@@ -32,8 +36,30 @@
     <string name="governance_card_voted">Voted</string>
     <string name="governance_card_vote_sending">Sending your vote to the network…</string>
     <string name="governance_card_vote_done">Your vote is on-chain</string>
-    <!-- La wallet no tiene con qué firmar el voto (demo o semilla). -->
-    <string name="governance_card_vote_error_no_keypair">No resident keypair available. Check local.properties.</string>
+    <!-- La credencial se canjeó en este teléfono, pero la red aún no la muestra: no se ofrece votar. -->
+    <string name="governance_card_credential_pending">Your resident credential isn\'t visible on the network yet: you\'ll be able to vote once it shows up.</string>
+    <!-- La votación cerró y nadie la contó todavía (sigue activa en el contrato). -->
+    <string name="governance_card_closed_passed">Voting closed and the proposal passed: anyone can ask the treasury to carry it out.</string>
+    <string name="governance_card_closed_rejected">Voting closed without the proposal passing. Its count still has to be closed.</string>
+    <!-- Botones de una propuesta cerrada: ejecutarla (Treasury) o cerrar su recuento (Governance). -->
+    <string name="governance_card_execute">Carry out with the treasury</string>
+    <string name="governance_card_tally">Close the count</string>
+    <string name="governance_card_executing">Sending the execution to the network…</string>
+    <string name="governance_card_tallying">Sending the count to the network…</string>
+    <string name="governance_card_executed">Carried out: the treasury paid the recipient.</string>
+    <!-- El Pool no tiene en el fondo del territorio el monto de la propuesta. -->
+    <string name="governance_card_execute_error_no_funds">The territory\'s fund doesn\'t have enough balance for this proposal.</string>
+    <!-- Lo que devolvió el recuento. -->
+    <string name="governance_card_tally_rejected">Count closed: the proposal didn\'t pass.</string>
+    <string name="governance_card_tally_passed">Count closed: the proposal passed and can be carried out now.</string>
+    <string name="governance_card_tally_not_closed">The network doesn\'t consider the vote closed yet. Try again in a few minutes.</string>
+    <!-- El recuento entró, pero su resultado no se pudo leer. -->
+    <string name="governance_card_tally_done">The count went through on the network.</string>
+    <string name="governance_card_already_executed">This proposal was already carried out.</string>
+    <!-- Una transacción salió sin veredicto: no se invita a repetirla. -->
+    <string name="governance_card_tx_pending">The transaction was sent and the network hasn\'t confirmed it yet: check it before trying again.</string>
+    <!-- Enlace a la transacción que envió la app, en el explorador de testnet. -->
+    <string name="governance_card_view_tx">View transaction on Stellar Expert</string>
 
     <!-- La cuenta aún no tiene credencial de residente: se obtiene canjeando un código de invitación. -->
     <string name="governance_pending_title">You\'re not a verified resident yet</string>
@@ -43,7 +69,7 @@
 
     <!-- Formulario de una propuesta nueva. -->
     <string name="governance_create_title">New proposal</string>
-    <string name="governance_create_intro">Propose how to use the territory\'s fund. Residents will vote and, if quorum and a majority are reached, the treasury carries out the transfer automatically.</string>
+    <string name="governance_create_intro">Propose how to use the territory\'s fund. Residents will vote and, if quorum and a majority are reached, once voting closes anyone can ask the treasury to carry out the transfer.</string>
     <string name="governance_create_description_label">Description</string>
     <string name="governance_create_description_placeholder">e.g. Paint the mural in the main square</string>
     <string name="governance_create_amount_label">Requested amount (USDC)</string>
@@ -67,13 +93,15 @@
         <item quantity="other">%1$d days</item>
     </plurals>
     <string name="governance_create_submit">Publish proposal</string>
-    <string name="governance_create_error_no_territory">Couldn\'t determine your territory. Try again.</string>
-    <string name="governance_create_error_no_keypair">No keypair available to sign.</string>
 
     <!-- Propuesta publicada. -->
     <string name="governance_create_success_title">Proposal published!</string>
     <!-- %1$d: el número de la propuesta en el contrato. -->
     <string name="governance_create_success_id">On-chain ID: #%1$d</string>
-    <string name="governance_create_success_body">Residents can vote now. If it reaches quorum (30%) and a simple majority, the treasury will carry out the transfer automatically.</string>
+    <string name="governance_create_success_body">Residents can vote now. If it reaches quorum (30%) and a simple majority, once voting closes anyone can ask the treasury for the transfer from the proposals list.</string>
+    <!-- La transacción salió sin veredicto: no se invita a publicarla otra vez. -->
+    <string name="governance_create_pending_title">Proposal sent</string>
+    <string name="governance_create_pending_body">The network hasn\'t confirmed the transaction yet: check it before publishing the proposal again.</string>
+    <string name="governance_create_view_tx">View transaction on Stellar Expert</string>
     <string name="governance_create_success_done">View proposals</string>
 </resources>

@@ -1,12 +1,11 @@
 package com.raiz.app.ui.pay
 
 import android.app.Activity
-import com.raiz.app.data.chain.KeyPairSigner
 import com.raiz.app.data.chain.SmartAccountCaller
 import com.raiz.app.data.chain.TxSigner
 import com.raiz.app.data.security.AppLock
-import com.raiz.app.data.stellar.PasskeyWalletManager
-import com.raiz.app.data.stellar.WalletManager
+import com.raiz.app.data.wallet.SignerWallet
+import com.raiz.app.data.wallet.WalletSigner
 import javax.inject.Inject
 
 /** Quién paga: una cuenta `G…` que firma la transacción, o una wallet passkey `C…`. */
@@ -42,22 +41,19 @@ interface PayerWallet {
 }
 
 /**
- * La wallet de verdad. Una wallet passkey nunca firma con [WalletManager.currentKeyPair], que en un
- * build de depuración cae a la clave de demostración: paga solo por el kit.
+ * La wallet de verdad. Quién firma lo decide [SignerWallet], el mismo que usan la gobernanza y los
+ * premios: una wallet passkey nunca firma con `WalletManager.currentKeyPair()`, que en un build de
+ * depuración cae a la clave de demostración; paga solo por el kit.
  */
 class DevicePayerWallet @Inject constructor(
-    private val wallets: WalletManager,
-    private val passkeys: PasskeyWalletManager,
+    private val wallet: SignerWallet,
     private val appLock: AppLock,
 ) : PayerWallet {
 
-    override suspend fun payer(): Payer? {
-        if (wallets.isPasskeyWallet()) {
-            val address = wallets.currentAccountId() ?: return null
-            return Payer.SmartAccount(address) { activity -> activity?.let { passkeys.smartAccountCaller(it) } }
-        }
-        val keyPair = wallets.currentKeyPair() ?: return null
-        return Payer.Account(KeyPairSigner(keyPair))
+    override suspend fun payer(): Payer? = when (val signer = wallet.signer()) {
+        is WalletSigner.Account -> Payer.Account(signer.signer)
+        is WalletSigner.SmartAccount -> Payer.SmartAccount(signer.address, signer::caller)
+        null -> null
     }
 
     override fun requiresUnlock(): Boolean = appLock.isActive()

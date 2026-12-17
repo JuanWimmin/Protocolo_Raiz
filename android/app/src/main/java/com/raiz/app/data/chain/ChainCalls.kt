@@ -7,7 +7,7 @@ import com.raiz.app.data.stellar.TxJournal
 import com.soneso.stellar.sdk.xdr.SCValXdr
 
 /**
- * Lo que comparten los cuatro clientes: cargar el despliegue, construir la llamada, pasarla por la
+ * Lo que comparten los clientes: cargar el despliegue, construir la llamada, pasarla por la
  * puerta y traducir el resultado a [RaizResult].
  *
  * Un error lleva su [RaizErrorCode] y, como mensaje, solo la etiqueta técnica de la operación

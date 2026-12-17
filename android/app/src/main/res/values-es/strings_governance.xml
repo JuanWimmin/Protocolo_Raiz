@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Gobernanza (ui/governance), en español: los textos que la app ya mostraba. -->
+<!-- Gobernanza (ui/governance), en español. -->
 <resources>
     <string name="governance_proposals_title">Propuestas</string>
     <string name="governance_proposals_default_territory">Mi barrio</string>
@@ -8,8 +8,10 @@
     <string name="governance_proposals_empty">No hay propuestas activas en tu barrio.</string>
     <string name="governance_proposals_empty_hint">Usa el botón + para crear la primera.</string>
     <string name="governance_proposals_error">No se pudieron cargar las propuestas.\n%1$s</string>
+    <string name="governance_error_no_wallet">No hay una wallet en este teléfono.</string>
 
     <string name="governance_card_requested">Solicita %1$s</string>
+    <string name="governance_card_votes_description">%1$d a favor, %2$d en contra</string>
     <string name="governance_card_quorum_reached">Quórum alcanzado (%1$d/%2$d votos)</string>
     <string name="governance_card_quorum_progress">Quórum: %1$d/%2$d votos (30%%)</string>
     <!-- one corrige el singular: antes decía "Quórum: 1 votos". many: millones exactos (1000000). -->
@@ -23,14 +25,30 @@
     <string name="governance_card_voted">Ya votaste</string>
     <string name="governance_card_vote_sending">Enviando voto a la red…</string>
     <string name="governance_card_vote_done">Tu voto quedó on-chain</string>
-    <string name="governance_card_vote_error_no_keypair">No hay keypair de residente disponible. Revisa local.properties.</string>
+    <string name="governance_card_credential_pending">Tu credencial de residente aún no se ve en la red: podrás votar cuando aparezca.</string>
+    <string name="governance_card_closed_passed">La votación cerró y la propuesta se aprobó: cualquiera puede pedir a la tesorería que la ejecute.</string>
+    <string name="governance_card_closed_rejected">La votación cerró sin que la propuesta se aprobara. Falta cerrar su recuento.</string>
+    <string name="governance_card_execute">Ejecutar con la tesorería</string>
+    <string name="governance_card_tally">Cerrar el recuento</string>
+    <string name="governance_card_executing">Enviando la ejecución a la red…</string>
+    <string name="governance_card_tallying">Enviando el recuento a la red…</string>
+    <string name="governance_card_executed">Ejecutada: la tesorería pagó al beneficiario.</string>
+    <string name="governance_card_execute_error_no_funds">El fondo del territorio no tiene saldo suficiente para esta propuesta.</string>
+    <string name="governance_card_tally_rejected">Recuento cerrado: la propuesta no se aprobó.</string>
+    <string name="governance_card_tally_passed">Recuento cerrado: la propuesta se aprobó y ya se puede ejecutar.</string>
+    <string name="governance_card_tally_not_closed">La red aún no da la votación por cerrada. Inténtalo en unos minutos.</string>
+    <string name="governance_card_tally_done">El recuento entró en la red.</string>
+    <string name="governance_card_already_executed">Esta propuesta ya se ejecutó.</string>
+    <string name="governance_card_tx_pending">La transacción salió y la red aún no la confirma: compruébala antes de repetir.</string>
+    <string name="governance_card_view_tx">Ver transacción en Stellar Expert</string>
 
     <string name="governance_pending_title">Aún no eres residente verificado</string>
     <string name="governance_pending_body">Para proponer y votar necesitas una credencial de residente. La obtienes con el código de invitación que te da quien coordina tu territorio.</string>
     <string name="governance_pending_redeem">Canjear código de invitación</string>
 
     <string name="governance_create_title">Nueva propuesta</string>
-    <string name="governance_create_intro">Propón cómo usar el fondo del barrio. Los residentes votarán y, si se alcanza el quórum y mayoría, la tesorería ejecuta la transferencia automáticamente.</string>
+    <!-- Antes decía que la tesorería ejecutaba "automáticamente": en v2 alguien la pide al cerrar la votación. -->
+    <string name="governance_create_intro">Propón cómo usar el fondo del barrio. Los residentes votarán y, si se alcanzan el quórum y la mayoría, al cerrar la votación cualquiera puede pedir a la tesorería que haga la transferencia.</string>
     <string name="governance_create_description_label">Descripción</string>
     <string name="governance_create_description_placeholder">Ej: Pintar el mural de la plaza central</string>
     <string name="governance_create_amount_label">Monto solicitado (USDC)</string>
@@ -53,11 +71,12 @@
         <item quantity="other">%1$d días</item>
     </plurals>
     <string name="governance_create_submit">Publicar propuesta</string>
-    <string name="governance_create_error_no_territory">No se pudo determinar tu barrio. Intenta de nuevo.</string>
-    <string name="governance_create_error_no_keypair">No hay keypair disponible para firmar.</string>
 
     <string name="governance_create_success_title">¡Propuesta publicada!</string>
     <string name="governance_create_success_id">ID on-chain: #%1$d</string>
-    <string name="governance_create_success_body">Los residentes ya pueden votar. Si alcanza el quórum (30%) y mayoría simple, la tesorería ejecutará la transferencia automáticamente.</string>
+    <string name="governance_create_success_body">Los residentes ya pueden votar. Si alcanza el quórum (30%) y mayoría simple, al cerrar la votación cualquiera puede pedir a la tesorería la transferencia desde la lista de propuestas.</string>
+    <string name="governance_create_pending_title">Propuesta enviada</string>
+    <string name="governance_create_pending_body">La red aún no confirma la transacción: compruébala antes de publicar la propuesta otra vez.</string>
+    <string name="governance_create_view_tx">Ver transacción en Stellar Expert</string>
     <string name="governance_create_success_done">Ver propuestas</string>
 </resources>

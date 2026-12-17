@@ -51,19 +51,49 @@ class GovernanceClient @Inject constructor(
             "governance.create_proposal",
             signer,
             journal,
-            {
-                CREATE_PROPOSAL.call(
-                    it.contracts.governance.id,
-                    ScWrite.address(signer.accountId),
-                    ScWrite.bytes32(territoryId),
-                    ScWrite.string(description),
-                    ScWrite.i128(amount),
-                    ScWrite.address(recipient),
-                    ScWrite.u32(durationDays),
-                )
-            },
+            { createProposalCall(it, signer.accountId, territoryId, description, amount, recipient, durationDays) },
         ) { confirmed, _ -> ScRead.u64(confirmed.value.returnValue, "create_proposal") }
     }
+
+    /**
+     * Si [resident] ya votó [proposalId]. El contrato no tiene una lectura para esto: se simula su
+     * `vote` (sin firmar ni enviar nada); `AlreadyVoted` (208) es que sí, y una simulación limpia, que
+     * no. Cualquier otro error del contrato (cerrada, no residente, no elegible) se devuelve tal cual.
+     */
+    suspend fun hasVoted(resident: String, proposalId: Long): RaizResult<Boolean> =
+        when (val simulated = calls.read("governance.vote", { voteCall(it, resident, proposalId, true) }) { ScRead.void(it, "vote") }) {
+            is RaizResult.Success -> RaizResult.Success(false)
+            is RaizResult.Error -> if (simulated.code == RaizErrorCode.ALREADY_VOTED) RaizResult.Success(true) else simulated
+        }
+
+    /** Crea una propuesta desde una wallet passkey (C5): el `proposer` es el smart account de [account]. */
+    suspend fun createProposal(
+        account: SmartAccountCaller,
+        territoryId: String,
+        description: String,
+        amount: Long,
+        recipient: String,
+        durationDays: Long,
+    ): RaizResult<TxOutcome<Long>> {
+        if (amount <= 0L) return RaizResult.Error(RaizErrorCode.INVALID_AMOUNT, "governance.create_proposal")
+        return calls.submitThrough(
+            "governance.create_proposal",
+            account,
+            { createProposalCall(it, account.accountId, territoryId, description, amount, recipient, durationDays) },
+        ) { confirmed, _ -> ScRead.u64(confirmed.value.returnValue, "create_proposal") }
+    }
+
+    /** Vota desde una wallet passkey (C5): el `resident` es el smart account de [account]. */
+    suspend fun vote(account: SmartAccountCaller, proposalId: Long, support: Boolean): RaizResult<TxOutcome<Unit>> =
+        calls.submitThrough("governance.vote", account, { voteCall(it, account.accountId, proposalId, support) }) { confirmed, _ ->
+            ScRead.void(confirmed.value.returnValue, "vote")
+        }
+
+    /** Cierra el recuento desde una wallet passkey (C5): el kit firma y paga la comisión. */
+    suspend fun tally(account: SmartAccountCaller, proposalId: Long): RaizResult<TxOutcome<ProposalStatus>> =
+        calls.submitThrough("governance.tally", account, { TALLY.call(it.contracts.governance.id, ScWrite.u64(proposalId)) }) { confirmed, _ ->
+            decodeStatus(confirmed.value.returnValue)
+        }
 
     /** Vota una propuesta; quien firma es el `resident`. */
     suspend fun vote(signer: TxSigner, proposalId: Long, support: Boolean, journal: TxJournal? = null): RaizResult<TxOutcome<Unit>> =
@@ -71,8 +101,29 @@ class GovernanceClient @Inject constructor(
             "governance.vote",
             signer,
             journal,
-            { VOTE.call(it.contracts.governance.id, ScWrite.address(signer.accountId), ScWrite.u64(proposalId), ScWrite.bool(support)) },
+            { voteCall(it, signer.accountId, proposalId, support) },
         ) { confirmed, _ -> ScRead.void(confirmed.value.returnValue, "vote") }
+
+    private fun createProposalCall(
+        deployments: DeploymentsV2,
+        proposer: String,
+        territoryId: String,
+        description: String,
+        amount: Long,
+        recipient: String,
+        durationDays: Long,
+    ): ContractCall = CREATE_PROPOSAL.call(
+        deployments.contracts.governance.id,
+        ScWrite.address(proposer),
+        ScWrite.bytes32(territoryId),
+        ScWrite.string(description),
+        ScWrite.i128(amount),
+        ScWrite.address(recipient),
+        ScWrite.u32(durationDays),
+    )
+
+    private fun voteCall(deployments: DeploymentsV2, resident: String, proposalId: Long, support: Boolean): ContractCall =
+        VOTE.call(deployments.contracts.governance.id, ScWrite.address(resident), ScWrite.u64(proposalId), ScWrite.bool(support))
 
     /** Cierra el recuento de una propuesta vencida; cualquiera puede pedirlo (quien firma paga la comisión). */
     suspend fun tally(signer: TxSigner, proposalId: Long, journal: TxJournal? = null): RaizResult<TxOutcome<ProposalStatus>> =

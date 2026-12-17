@@ -5,15 +5,22 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.raiz.app.R
-import com.raiz.app.data.model.Proposal
+import com.raiz.app.data.chain.GovernanceClient
+import com.raiz.app.data.chain.PoolClient
+import com.raiz.app.data.chain.TreasuryClient
+import com.raiz.app.data.chain.TxOutcome
+import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
-import com.raiz.app.data.stellar.PasskeyWalletManager
-import com.raiz.app.data.stellar.RoleResolver
-import com.raiz.app.data.stellar.SorobanClient
-import com.raiz.app.data.stellar.WalletManager
+import com.raiz.app.data.model.v2.Credential
+import com.raiz.app.data.model.v2.Proposal
+import com.raiz.app.data.model.v2.ProposalStatus
+import com.raiz.app.data.wallet.SignerWallet
+import com.raiz.app.data.wallet.WalletSigner
+import com.raiz.app.data.wallet.authorize
 import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,278 +28,352 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/** Lo que la tarjeta de una propuesta ofrece hacer. */
+enum class CardAction {
+    /** Votar a favor o en contra. */
+    VOTE,
+
+    /** La wallet ya votó: se dice y no se ofrece votar. */
+    VOTED,
+
+    /** Cerró sin aprobarse y nadie la contó: cerrar el recuento (`Governance.tally`). */
+    TALLY,
+
+    /** Cerró aprobada: ejecutarla (`Treasury.execute_proposal`, que cuenta antes de pagar). */
+    EXECUTE,
+
+    /** Nada que hacer desde la tarjeta. */
+    NONE,
+}
+
+enum class NoticeTone { NEUTRAL, SUCCESS, ERROR }
+
+/** Un aviso de la tarjeta: su texto, su tono y, si lo hay, el hash de la transacción que envió la app. */
+data class CardNotice(val text: UiText, val tone: NoticeTone, val txHash: String? = null)
+
 /**
- * Nombres propios de los territorios sembrados en testnet (`scripts/seed_testnet.sh`). Son datos de
- * demostración, no textos de la interfaz: se muestran tal cual en los dos idiomas (excepciones
- * `const` en `android/i18n-exceptions.txt`).
+ * Lo que muestra la tarjeta de una propuesta, ya decidido: la pantalla no calcula nada.
+ * [quorumTarget] son los votos que pide el quórum sobre el censo de la propuesta ([census], el del
+ * territorio al crearla): el 30 %, redondeado hacia arriba.
  */
-private object ProposalsTerritoryNames {
-    const val CENTRO_HISTORICO = "Centro Histórico"
-    const val BARRIO_NORTE = "Barrio Norte"
-    const val COSTA_VIEJA = "Costa Vieja"
-}
-
-/** Estado del voto en curso sobre una propuesta. */
-sealed interface VoteStatus {
-    data object Submitting : VoteStatus
-    data object Ok : VoteStatus
-
-    /** El voto no se registró. [text] es lo que se muestra; el `message` técnico queda en el registro. */
-    data class Failed(val text: UiText) : VoteStatus
+data class ProposalCardModel(
+    val id: Long,
+    val description: String,
+    val amountStroops: Long,
+    val votesFor: Long,
+    val votesAgainst: Long,
+    val census: Long,
+    val quorumTarget: Long,
+    val quorumReached: Boolean,
+    val action: CardAction,
+    /** Mientras se envía algo: el texto de lo que se envía. Los botones no se ofrecen. */
+    val sending: UiText? = null,
+    val notice: CardNotice? = null,
+) {
+    val totalVotes: Long get() = votesFor + votesAgainst
 }
 
 /**
- * Estado de ProposalsScreen.
- *
- * [isRegisteredOnChain] null mientras se verifica, false si la cuenta no tiene
- * ResidentToken, true si está registrada. En modo demo se asume true para que
- * el juez pueda ver contenido completo sin un residente real.
- *
- * [residentCount] se usa junto con [Proposal.reachedQuorum] para mostrar
- * el estado de quórum de cada propuesta.
- *
- * [error] es lo que se muestra; el `message` técnico de un error queda en el registro. Quien aún no
- * es residente canjea su código de invitación en otra pantalla (`ui/invite/`).
+ * Estado de ProposalsScreen. [isResident]: `null` mientras se comprueba o si no se pudo comprobar
+ * ([error] dice por qué); `false` si la wallet no tiene credencial (se invita a canjear el código de
+ * invitación); `true` si la tiene, o si la canjeó en este teléfono y la red aún no la muestra.
  */
 data class ProposalsUiState(
-    val proposals: List<Proposal> = emptyList(),
     val loading: Boolean = true,
     val error: UiText? = null,
-    val residentCount: Int = 0,
-    /** null = verificando; false = no registrado; true = registrado on-chain. */
-    val isRegisteredOnChain: Boolean? = null,
-    val barrioId: String = "",
-    /** Nombre del barrio, un dato; null mientras no se conoce (la pantalla muestra "Mi barrio"). */
-    val barrioName: String? = null,
-    val voteState: Map<Long, VoteStatus> = emptyMap(),
-    val isDemoMode: Boolean = false,
-) {
-    companion object {
-        const val DEMO_BARRIO_ID =
-            "ce47120000000000000000000000000000000000000000000000000000000001"
-        const val DEMO_BARRIO_NAME = ProposalsTerritoryNames.CENTRO_HISTORICO
-
-        /** Mapa hex → nombre de los 3 barrios del seed (espejo de RoleResolver). */
-        val BARRIOS: Map<String, String> = linkedMapOf(
-            "ce47120000000000000000000000000000000000000000000000000000000001" to ProposalsTerritoryNames.CENTRO_HISTORICO,
-            "bba17e0000000000000000000000000000000000000000000000000000000002" to ProposalsTerritoryNames.BARRIO_NORTE,
-            "c057a9000000000000000000000000000000000000000000000000000000000a" to ProposalsTerritoryNames.COSTA_VIEJA,
-        )
-    }
-}
+    val isResident: Boolean? = null,
+    val territoryId: String? = null,
+    /** El nombre del territorio, un dato del contrato; `null` mientras no se conoce. */
+    val territoryName: String? = null,
+    val cards: List<ProposalCardModel> = emptyList(),
+)
 
 /**
- * ViewModel de ProposalsScreen — pantalla exclusiva del rol RESIDENT.
+ * ViewModel de ProposalsScreen (C5): las propuestas del territorio en Governance v2.
  *
- * Flujo de carga:
- *   1. Si isDemoMode → carga el barrio demo + propuestas sin verificar registro
- *      (usa demoResidentKeyPair para votar).
- *   2. Si no → getResident(address) para obtener el barrioId real del residente.
- *      Si falla y la dirección canjeó su invitación en esta app → el territorio que confirmó
- *      el relayer al canjear (la lectura de v1 puede no verlo todavía).
- *      Si falla y no canjeó → isRegisteredOnChain = false (la UI ofrece canjear el código).
- *      Si ok → carga propuestas + getResidentCount del barrio en paralelo.
- *
- * Para crear propuestas se usa CreateProposalViewModel (pantalla separada).
+ * El territorio sale de la credencial de la wallet (`get_credential`); el canjeado en este teléfono
+ * vale solo mientras la red no la muestra, y entonces se ve pero no se vota. El quórum se calcula
+ * sobre el censo de cada propuesta. Una credencial emitida después de crear la propuesta no vota: se
+ * dice por qué y no se envía nada, para que el contrato nunca conteste `NotEligible`. Una propuesta
+ * cerrada que sigue `Active` ofrece ejecutarse con el Treasury (si pasa) o cerrar su recuento (si no).
+ * La hora es la del teléfono: si va por delante de la red, el contrato contesta y se dice.
  */
 @HiltViewModel
 class ProposalsViewModel @Inject constructor(
-    private val walletManager: WalletManager,
-    private val sorobanClient: SorobanClient,
-    private val roleResolver: RoleResolver,
-    private val passkeyWalletManager: PasskeyWalletManager,
+    private val governance: GovernanceClient,
+    private val treasury: TreasuryClient,
+    private val pool: PoolClient,
+    private val wallet: SignerWallet,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(ProposalsUiState(isDemoMode = walletManager.isDemoMode))
+    private val _state = MutableStateFlow(ProposalsUiState())
     val state: StateFlow<ProposalsUiState> = _state.asStateFlow()
 
+    /** Quien firma con la wallet activa; se vuelve a pedir en cada carga. */
+    private var signer: WalletSigner? = null
+
+    /** La credencial vista en la red; `null` si el territorio sale del canje en este teléfono. */
+    private var credential: Credential? = null
+
+    private var proposals: List<Proposal> = emptyList()
+
+    /** Las propuestas que la wallet ya votó, según la simulación de su voto. */
+    private var voted: Set<Long> = emptySet()
+
+    /** Lo que se envió desde cada tarjeta: su aviso sigue tras releer la lista. */
+    private val ops = mutableMapOf<Long, CardOp>()
+
+    /** Las propuestas desde las que se envió algo: siguen en la lista aunque dejen de estar activas. */
+    private val kept = mutableMapOf<Long, Proposal>()
+
+    private var loadJob: Job? = null
+
     init {
-        resolveAndLoad()
+        refresh()
     }
 
-    private fun resolveAndLoad() {
-        viewModelScope.launch {
-            val address = walletManager.currentAccountId() ?: return@launch
-
-            // En demo el turista demo no tiene ResidentToken, pero el juez
-            // necesita ver las pantallas completas. Usamos el barrio demo y
-            // demoResidentKeyPair() para firmar votos.
-            if (walletManager.isDemoMode) {
-                _state.update {
-                    it.copy(
-                        isRegisteredOnChain = true,
-                        barrioId = ProposalsUiState.DEMO_BARRIO_ID,
-                        barrioName = ProposalsUiState.DEMO_BARRIO_NAME,
-                    )
-                }
-                loadProposalsAndCount(ProposalsUiState.DEMO_BARRIO_ID)
-                return@launch
-            }
-
-            // Verificación on-chain del token de residencia.
-            when (val r = sorobanClient.getResident(address)) {
-                is RaizResult.Success -> {
-                    val barrioId = r.data.barrioId
-                    // El RoleResolver tiene el nombre del barrio en cache (o lo infiere).
-                    val ctx = roleResolver.resolve(address)
-                    val barrioName = ctx.barrioName ?: barrioId.take(8) + "…"
-                    _state.update {
-                        it.copy(
-                            isRegisteredOnChain = true,
-                            barrioId = barrioId,
-                            barrioName = barrioName,
-                        )
-                    }
-                    loadProposalsAndCount(barrioId)
-                }
-                is RaizResult.Error -> {
-                    // El territorio que confirmó el relayer al canjear la invitación de esta dirección
-                    // (ui/invite/). La lectura de v1 puede no verlo todavía (la red tarda en propagar)
-                    // o no verlo nunca (con el esquema 2 la credencial es de Governance v2): se da por
-                    // buena, como antes el barrio recién verificado, para no bloquear a la persona.
-                    val redeemed = walletManager.residentTerritory(address)
-                    if (redeemed != null) {
-                        Log.i(TAG, "getResident falló; la dirección canjeó su invitación: se usa ese territorio.")
-                        _state.update {
-                            it.copy(
-                                isRegisteredOnChain = true,
-                                barrioId = redeemed,
-                                barrioName = barrioNameFor(redeemed),
-                            )
-                        }
-                        loadProposalsAndCount(redeemed)
-                    } else {
-                        Log.i(TAG, "getResident falló — cuenta no registrada como residente.")
-                        _state.update { it.copy(isRegisteredOnChain = false, loading = false) }
-                    }
-                }
-            }
-        }
-    }
-
-    private fun barrioNameFor(barrioId: String): String =
-        ProposalsUiState.BARRIOS[barrioId] ?: (barrioId.take(8) + "…")
-
-    /** Carga propuestas activas y conteo de residentes en paralelo. */
-    private fun loadProposalsAndCount(barrioId: String) {
-        viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null) }
-
-            // Propuestas
-            launch {
-                when (val r = sorobanClient.listActiveProposals(barrioId)) {
-                    is RaizResult.Success -> {
-                        Log.i(TAG, "Propuestas activas: ${r.data.size}")
-                        _state.update { it.copy(proposals = r.data, loading = false) }
-                    }
-                    is RaizResult.Error -> {
-                        Log.e(TAG, "No se pudieron cargar las propuestas: ${r.code} — ${r.message}")
-                        _state.update { it.copy(loading = false, error = r.code.toUiText()) }
-                    }
-                }
-            }
-
-            // Conteo de residentes (para calcular quórum).
-            launch {
-                when (val r = sorobanClient.getResidentCount(barrioId)) {
-                    is RaizResult.Success -> {
-                        Log.i(TAG, "Residentes en barrio: ${r.data}")
-                        _state.update { it.copy(residentCount = r.data) }
-                    }
-                    is RaizResult.Error ->
-                        Log.w(TAG, "getResidentCount falló: ${r.message}")
-                }
-            }
-        }
-    }
-
-    /** Pull-to-refresh manual. */
     fun refresh() {
-        val barrioId = _state.value.barrioId
-            .ifEmpty { ProposalsUiState.DEMO_BARRIO_ID }
-        loadProposalsAndCount(barrioId)
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch { load() }
+    }
+
+    fun vote(proposalId: Long, support: Boolean, activity: Activity? = null) {
+        val current = signer ?: return
+        val proposal = startable(proposalId, CardAction.VOTE) ?: return
+        start(proposal, R.string.governance_card_vote_sending)
+        viewModelScope.launch {
+            val result = current.authorize(
+                activity,
+                byAccount = { governance.vote(it, proposalId, support) },
+                bySmartAccount = { governance.vote(it, proposalId, support) },
+            )
+            ops[proposalId] = when (result) {
+                is RaizResult.Success -> when (val outcome = result.data) {
+                    is TxOutcome.Pending -> pendingOp(outcome.txHash)
+                    else -> CardOp.Done(CardAction.VOTED, notice(R.string.governance_card_vote_done, NoticeTone.SUCCESS, outcome.txHash))
+                }
+                is RaizResult.Error -> if (result.code == RaizErrorCode.ALREADY_VOTED) {
+                    CardOp.Done(CardAction.VOTED, CardNotice(result.code.toUiText(), NoticeTone.NEUTRAL))
+                } else {
+                    CardOp.Done(null, CardNotice(result.code.toUiText(), NoticeTone.ERROR))
+                }
+            }
+            finish()
+        }
+    }
+
+    /** Ejecuta una propuesta cerrada que pasa: `Treasury.execute_proposal` cuenta antes de pagar. */
+    fun execute(proposalId: Long, activity: Activity? = null) {
+        val current = signer ?: return
+        val proposal = startable(proposalId, CardAction.EXECUTE) ?: return
+        start(proposal, R.string.governance_card_executing)
+        viewModelScope.launch {
+            val result = current.authorize(
+                activity,
+                byAccount = { treasury.executeProposal(it, proposalId) },
+                bySmartAccount = { treasury.executeProposal(it, proposalId) },
+            )
+            ops[proposalId] = when (result) {
+                is RaizResult.Success -> when (val outcome = result.data) {
+                    is TxOutcome.Pending -> pendingOp(outcome.txHash)
+                    // El enlace es el de la transacción que envió la app, nunca el `ref_hash` de la ejecución.
+                    else -> CardOp.Done(CardAction.NONE, notice(R.string.governance_card_executed, NoticeTone.SUCCESS, outcome.txHash))
+                }
+                is RaizResult.Error -> when (result.code) {
+                    // `Pool.withdraw_to` (106) o el contrato del activo (10): el fondo no tiene ese saldo.
+                    RaizErrorCode.INVALID_AMOUNT, RaizErrorCode.INSUFFICIENT_BALANCE ->
+                        CardOp.Done(null, notice(R.string.governance_card_execute_error_no_funds, NoticeTone.ERROR))
+                    else -> CardOp.Done(null, CardNotice(result.code.toUiText(), NoticeTone.ERROR))
+                }
+            }
+            finish()
+        }
+    }
+
+    /** Cierra el recuento de una propuesta cerrada que no pasa (`Governance.tally`). */
+    fun tally(proposalId: Long, activity: Activity? = null) {
+        val current = signer ?: return
+        val proposal = startable(proposalId, CardAction.TALLY) ?: return
+        start(proposal, R.string.governance_card_tallying)
+        viewModelScope.launch {
+            val result = current.authorize(
+                activity,
+                byAccount = { governance.tally(it, proposalId) },
+                bySmartAccount = { governance.tally(it, proposalId) },
+            )
+            ops[proposalId] = when (result) {
+                is RaizResult.Success -> when (val outcome = result.data) {
+                    is TxOutcome.Confirmed -> when (outcome.value) {
+                        ProposalStatus.REJECTED -> CardOp.Done(CardAction.NONE, notice(R.string.governance_card_tally_rejected, NoticeTone.NEUTRAL, outcome.txHash))
+                        ProposalStatus.PASSED -> CardOp.Done(CardAction.EXECUTE, notice(R.string.governance_card_tally_passed, NoticeTone.NEUTRAL, outcome.txHash))
+                        ProposalStatus.ACTIVE -> CardOp.Done(null, notice(R.string.governance_card_tally_not_closed, NoticeTone.NEUTRAL, outcome.txHash))
+                        ProposalStatus.EXECUTED -> CardOp.Done(CardAction.NONE, notice(R.string.governance_card_already_executed, NoticeTone.NEUTRAL, outcome.txHash))
+                    }
+                    is TxOutcome.ConfirmedUnreadable -> CardOp.Done(CardAction.NONE, notice(R.string.governance_card_tally_done, NoticeTone.NEUTRAL, outcome.txHash))
+                    is TxOutcome.Pending -> pendingOp(outcome.txHash)
+                }
+                is RaizResult.Error -> CardOp.Done(null, CardNotice(result.code.toUiText(), NoticeTone.ERROR))
+            }
+            finish()
+        }
+    }
+
+    private suspend fun load() {
+        _state.update { it.copy(loading = true, error = null) }
+        val current = wallet.signer()
+        signer = current
+        if (current == null) {
+            _state.value = ProposalsUiState(loading = false, error = UiText.Resource(R.string.governance_error_no_wallet))
+            return
+        }
+        val territoryId = when (val residency = resolveResidency(governance, wallet, current.address)) {
+            is Residency.OnChain -> {
+                credential = residency.credential
+                residency.credential.territoryId
+            }
+            is Residency.Redeemed -> {
+                credential = null
+                residency.territoryId
+            }
+            Residency.None -> {
+                credential = null
+                _state.value = ProposalsUiState(loading = false, isResident = false)
+                return
+            }
+            is Residency.Unknown -> {
+                _state.update { it.copy(loading = false, error = residency.code.toUiText()) }
+                return
+            }
+        }
+        val name = when (val territory = pool.getTerritory(territoryId)) {
+            is RaizResult.Success -> territory.data.name
+            is RaizResult.Error -> {
+                Log.w(TAG, "no se pudo leer el nombre del territorio: ${territory.code}")
+                null
+            }
+        }
+        _state.update { it.copy(isResident = true, territoryId = territoryId, territoryName = name) }
+        when (val listed = governance.listActiveProposals(territoryId)) {
+            is RaizResult.Success -> proposals = listed.data
+            is RaizResult.Error -> {
+                _state.update { it.copy(loading = false, error = listed.code.toUiText()) }
+                return
+            }
+        }
+        voted = votedAmong(current.address, proposals)
+        _state.update { it.copy(loading = false, error = null) }
+        render()
     }
 
     /**
-     * Vota sobre una propuesta.
-     *
-     * Rama passkey: si la wallet activa es un smart account (C...), firma
-     * el voto vía WebAuthn usando [PasskeyWalletManager.voteWithPasskey].
-     * [activity] es obligatorio en esta rama (Credential Manager lo necesita).
-     *
-     * Rama demo: firma con demoResidentKeyPair (la cuenta turista demo no tiene
-     * ResidentToken — el contrato rechazaría con NOT_A_RESIDENT).
-     *
-     * Rama clásica: firma con el KeyPair real del residente.
+     * Las propuestas que [address] ya votó, entre las que ofrecerían votar. Se sabe simulando su voto
+     * ([GovernanceClient.hasVoted]); si la simulación falla, se ofrece votar y el contrato contestará.
      */
-    fun vote(proposalId: Long, support: Boolean, activity: Activity? = null) {
-        viewModelScope.launch {
-            _state.update {
-                it.copy(voteState = it.voteState + (proposalId to VoteStatus.Submitting))
-            }
-
-            // Rama passkey: el smart account C... firma el voto vía WebAuthn.
-            if (walletManager.isPasskeyWallet() && activity != null) {
-                Log.i(TAG, "Voto passkey: proposalId=$proposalId support=$support")
-                when (val r = passkeyWalletManager.voteWithPasskey(activity, proposalId, support)) {
-                    is RaizResult.Success -> {
-                        Log.i(TAG, "Voto passkey registrado on-chain")
-                        _state.update {
-                            it.copy(voteState = it.voteState + (proposalId to VoteStatus.Ok))
-                        }
-                        refresh()
-                    }
+    private suspend fun votedAmong(address: String, list: List<Proposal>): Set<Long> {
+        val now = nowSeconds()
+        return list.filter { baseCard(it, now, emptySet()).first == CardAction.VOTE }
+            .filter { proposal ->
+                when (val asked = governance.hasVoted(address, proposal.id)) {
+                    is RaizResult.Success -> asked.data
                     is RaizResult.Error -> {
-                        Log.e(TAG, "Voto passkey falló: ${r.code} — ${r.message}")
-                        _state.update {
-                            it.copy(voteState = it.voteState + (proposalId to VoteStatus.Failed(r.code.toUiText())))
-                        }
-                    }
-                }
-                return@launch
-            }
-
-            // Rama clásica / demo: firma con KeyPair ed25519.
-            val signer = if (walletManager.isDemoMode) {
-                walletManager.demoResidentKeyPair()
-            } else {
-                walletManager.currentKeyPair()
-            }
-
-            if (signer == null) {
-                _state.update {
-                    it.copy(
-                        voteState = it.voteState + (proposalId to VoteStatus.Failed(
-                            UiText.Resource(R.string.governance_card_vote_error_no_keypair),
-                        )),
-                    )
-                }
-                return@launch
-            }
-
-            Log.i(TAG, "Votando proposalId=$proposalId support=$support con ${signer.getAccountId()}")
-            when (val r = sorobanClient.vote(signer, proposalId, support)) {
-                is RaizResult.Success -> {
-                    Log.i(TAG, "Voto registrado on-chain")
-                    _state.update {
-                        it.copy(voteState = it.voteState + (proposalId to VoteStatus.Ok))
-                    }
-                    // Refresca la lista para reflejar el nuevo conteo.
-                    refresh()
-                }
-                // El texto de su código (strings_errors.xml): ALREADY_VOTED, NOT_A_RESIDENT y
-                // PROPOSAL_CLOSED ya tienen el suyo; el resto ya no muestra el mensaje técnico.
-                is RaizResult.Error -> {
-                    Log.e(TAG, "Voto falló: ${r.code} — ${r.message}")
-                    _state.update {
-                        it.copy(voteState = it.voteState + (proposalId to VoteStatus.Failed(r.code.toUiText())))
+                        Log.w(TAG, "no se pudo saber si ya votó la propuesta ${proposal.id}: ${asked.code}")
+                        false
                     }
                 }
             }
+            .map { it.id }
+            .toSet()
+    }
+
+    /** La propuesta de una tarjeta que ofrece [action] y no está enviando nada; `null` si no. */
+    private fun startable(proposalId: Long, action: CardAction): Proposal? {
+        val card = _state.value.cards.firstOrNull { it.id == proposalId } ?: return null
+        if (card.action != action || card.sending != null) return null
+        return proposals.firstOrNull { it.id == proposalId } ?: kept[proposalId]
+    }
+
+    private fun start(proposal: Proposal, sending: Int) {
+        kept[proposal.id] = proposal
+        ops[proposal.id] = CardOp.Sending(UiText.Resource(sending))
+        render()
+    }
+
+    /** Tras enviar: se enseña el aviso y se relee la lista (votos, estado). */
+    private fun finish() {
+        render()
+        refresh()
+    }
+
+    private fun render() {
+        val now = nowSeconds()
+        val listed = proposals.map { it.id }.toSet()
+        val shown = proposals + kept.values.filter { it.id !in listed }.sortedBy { it.id }
+        _state.update { state -> state.copy(cards = shown.map { card(it, now) }) }
+    }
+
+    private fun card(proposal: Proposal, now: Long): ProposalCardModel {
+        val (base, baseNotice) = baseCard(proposal, now, voted)
+        val op = ops[proposal.id]
+        return ProposalCardModel(
+            id = proposal.id,
+            description = proposal.description,
+            amountStroops = proposal.amount,
+            votesFor = proposal.votesFor,
+            votesAgainst = proposal.votesAgainst,
+            census = proposal.census,
+            quorumTarget = quorumTarget(proposal.census),
+            quorumReached = quorumReached(proposal),
+            action = (op as? CardOp.Done)?.action ?: base,
+            sending = (op as? CardOp.Sending)?.text,
+            notice = when (op) {
+                is CardOp.Done -> op.notice
+                is CardOp.Sending -> null
+                null -> baseNotice
+            },
+        )
+    }
+
+    /** Lo que ofrece una propuesta por sí misma, antes de lo que se haya enviado desde su tarjeta. */
+    private fun baseCard(proposal: Proposal, now: Long, voted: Set<Long>): Pair<CardAction, CardNotice?> {
+        val held = credential
+        val closed = now >= proposal.closesAt
+        return when {
+            closed && passes(proposal) -> CardAction.EXECUTE to notice(R.string.governance_card_closed_passed, NoticeTone.NEUTRAL)
+            closed -> CardAction.TALLY to notice(R.string.governance_card_closed_rejected, NoticeTone.NEUTRAL)
+            held == null -> CardAction.NONE to notice(R.string.governance_card_credential_pending, NoticeTone.NEUTRAL)
+            // El contrato contestaría NotEligible (204): no se ofrece votar y se dice por qué.
+            held.issuedAt > proposal.createdAt -> CardAction.NONE to CardNotice(RaizErrorCode.NOT_ELIGIBLE.toUiText(), NoticeTone.NEUTRAL)
+            proposal.id in voted -> CardAction.VOTED to null
+            else -> CardAction.VOTE to null
         }
+    }
+
+    private fun pendingOp(txHash: String) = CardOp.Done(CardAction.NONE, notice(R.string.governance_card_tx_pending, NoticeTone.NEUTRAL, txHash))
+
+    private fun notice(text: Int, tone: NoticeTone, txHash: String? = null) = CardNotice(UiText.Resource(text), tone, txHash)
+
+    private fun nowSeconds(): Long = System.currentTimeMillis() / 1_000
+
+    private sealed interface CardOp {
+        data class Sending(val text: UiText) : CardOp
+
+        /** [action] sustituye a la de la propuesta; `null`, la deja como está. */
+        data class Done(val action: CardAction?, val notice: CardNotice) : CardOp
     }
 
     private companion object {
         const val TAG = "RAIZ"
     }
 }
+
+/** Los votos que pide el quórum: el 30 % del censo de la propuesta, hacia arriba. */
+internal fun quorumTarget(census: Long): Long = (census * QUORUM_PERCENT + 99) / 100
+
+/** Como `Governance.tally`: hay quórum si el censo no es 0 y los votos llegan al 30 %. */
+internal fun quorumReached(proposal: Proposal): Boolean =
+    proposal.census > 0 && (proposal.votesFor + proposal.votesAgainst) * 100 >= QUORUM_PERCENT * proposal.census
+
+/** Como `Governance.tally`: pasa con quórum y más votos a favor que en contra. */
+internal fun passes(proposal: Proposal): Boolean = quorumReached(proposal) && proposal.votesFor > proposal.votesAgainst
+
+private const val QUORUM_PERCENT = 30L

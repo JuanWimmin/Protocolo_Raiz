@@ -25,6 +25,14 @@ class TreasuryClient @Inject constructor(
             { EXECUTE_PROPOSAL.call(it.contracts.treasury.id, ScWrite.u64(proposalId)) },
         ) { confirmed, _ -> ScRead.void(confirmed.value.returnValue, "execute_proposal") }
 
+    /** Ejecuta una propuesta aprobada desde una wallet passkey (C5): el kit firma y paga la comisión. */
+    suspend fun executeProposal(account: SmartAccountCaller, proposalId: Long): RaizResult<TxOutcome<Unit>> =
+        calls.submitThrough(
+            "treasury.execute_proposal",
+            account,
+            { EXECUTE_PROPOSAL.call(it.contracts.treasury.id, ScWrite.u64(proposalId)) },
+        ) { confirmed, _ -> ScRead.void(confirmed.value.returnValue, "execute_proposal") }
+
     suspend fun getExecutionLog(territoryId: String): RaizResult<List<Execution>> =
         calls.read(
             "treasury.get_execution_log",

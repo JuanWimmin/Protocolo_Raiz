@@ -29,6 +29,7 @@ class InterfaceConformanceTest {
     private val governance = GovernanceClient(fake, V2Fixtures.source)
     private val treasury = TreasuryClient(fake, V2Fixtures.source)
     private val rewards = RewardsClient(fake, V2Fixtures.source)
+    private val yieldSource = YieldSourceClient(fake, V2Fixtures.source)
     private val signer = FakeSigner(V2Fixtures.SIGNER)
 
     private val specs: Map<String, List<FunctionSpec>> = mapOf(
@@ -36,6 +37,7 @@ class InterfaceConformanceTest {
         "governance" to GovernanceClient.FUNCTIONS,
         "treasury" to TreasuryClient.FUNCTIONS,
         "rewards" to RewardsClient.FUNCTIONS,
+        "yield_adapter" to YieldSourceClient.FUNCTIONS,
     )
 
     /** Cada operación de los clientes que llama a un contrato, con argumentos de ejemplo. */
@@ -58,6 +60,7 @@ class InterfaceConformanceTest {
         "treasury.get_execution_count" to { treasury.getExecutionCount(TERRITORY) },
         "rewards.get_points" to { rewards.getPoints(PAYER) },
         "rewards.list_rewards" to { rewards.listRewards(TERRITORY) },
+        "yield_adapter.apy_hint" to { yieldSource.apyHintBps() },
     )
 
     private val writes: List<Pair<String, suspend () -> RaizResult<*>>> = listOf(

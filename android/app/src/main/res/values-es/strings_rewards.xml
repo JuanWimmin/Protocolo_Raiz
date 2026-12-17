@@ -3,7 +3,10 @@
 <resources>
     <string name="rewards_header_title">Tus puntos</string>
     <string name="rewards_header_points">%1$,d</string>
+    <string name="rewards_header_points_unknown">—</string>
     <string name="rewards_header_points_unit">pts</string>
+
+    <string name="rewards_section_unnamed">Territorio %1$s…</string>
 
     <!-- one corrige el singular: antes decía "Quedan 1". many: millones exactos (1000000). -->
     <plurals name="rewards_card_stock">
@@ -30,6 +33,8 @@
         <item quantity="other">Te faltan %1$d pts</item>
     </plurals>
     <string name="rewards_card_redeem">Canjear</string>
+    <string name="rewards_card_pending">Canje enviado: la red aún no lo confirma. Compruébalo antes de repetir.</string>
+    <string name="rewards_card_view_tx">Ver transacción en Stellar Expert</string>
     <string name="rewards_card_error_no_wallet">No hay wallet configurada para canjear.</string>
 
     <string name="rewards_list_error">No pudimos cargar los premios.\n%1$s</string>
