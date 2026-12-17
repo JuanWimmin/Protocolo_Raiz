@@ -1,0 +1,40 @@
+{
+  "schema": "raiz-metric/1",
+  "definition": "docs/metric.md",
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "contract": "CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N",
+  "event": "payment_v2",
+  "fromLedger": 6292023,
+  "toLedger": 6294800,
+  "total": 6,
+  "contributing": 3,
+  "ratio": 0.5,
+  "rpc": {
+    "origin": "https://soroban-testnet.stellar.org",
+    "oldestLedger": 6173851,
+    "latestLedger": 6294810
+  },
+  "events": {
+    "served": 6,
+    "duplicates": 0,
+    "excluded": {
+      "notContract": 0,
+      "otherContract": 0,
+      "otherTopic": 0,
+      "failedCall": 0,
+      "outOfRange": 0
+    }
+  },
+  "pages": [
+    {
+      "file": "pages/0001.json",
+      "sha256": "7a620ea875440339b240636ed087fb93c4f734d2cda9cd775ab4f89aa98814b2"
+    }
+  ],
+  "collectedAt": "2026-12-17T08:55:09.062Z",
+  "tool": {
+    "name": "raiz-metric",
+    "version": "0.1.0"
+  }
+}

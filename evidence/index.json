@@ -252,9 +252,24 @@
         {
           "id": "E3.4",
           "claim": { "es": "El script de la métrica da, desde la cadena, el mismo valor que el panel", "en": "The metric script gives, from the chain, the same value as the panel" },
-          "links": [],
-          "checks": [],
-          "pending": { "es": "se mide con v2 desplegado", "en": "measured once v2 is deployed" }
+          "links": [
+            { "text": { "es": "La métrica archivada: 3 de 6 pagos", "en": "The archived metric: 3 of 6 payments" }, "to": "evidence/e3/metric/metric.json" },
+            { "text": { "es": "Definición y cómo se recalcula", "en": "Definition and how to recompute it (Spanish)" }, "to": "docs/metric.md" },
+            { "text": { "es": "El script", "en": "The script" }, "to": "tools/metric" },
+            { "text": { "es": "Run que la midió en testnet y la comparó con el relayer, de donde lee el panel", "en": "Run that measured it on testnet and compared it with the relayer, which feeds the panel" }, "to": "https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50014801182" }
+          ],
+          "checks": [
+            {
+              "in": "Protocolo_Raiz/tools/metric",
+              "run": ["node", "src/cli.ts", "verify", "--dir", "../../evidence/e3/metric/", "--deployments", "../../deployments.json"],
+              "expect": { "es": "el valor sale otra vez de los eventos archivados, y son del Pool desplegado; sin red", "en": "the value is recomputed from the archived events, which belong to the deployed Pool; offline" }
+            },
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "run", "--repo", "JuanWimmin/Protocolo_Raiz", "--id", "50014801182", "--workflow", "metric.yml", "--commit", "4468e5e58a7b61ae70b3384ddda752193cbbcad3", "--job", "testnet (rango declarado, contra el relayer)"],
+              "expect": { "es": "el run que la comparó con el relayer está en verde", "en": "the run that compared it with the relayer is green" }
+            }
+          ]
         },
         {
           "id": "E3.5",
