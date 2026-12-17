@@ -306,15 +306,15 @@ Tipos:
 - **`Reward { id: u64, territory_id: BytesN<32>, name: String, artisan: Address, points_cost: u64, stock: u32, image_ref: String }`.**
 - **`Redemption { id: u64, payer: Address, reward_id: u64, redeemed_at: u64, claimed: bool }`.**
 
-Eventos. `redeem` y `claim` siguen como en v1, con los datos en vector, y la sección 4 no los lista. Lo comprueba `ct_evt_10_redeem_and_claim_travel_as_in_v1`. `register_reward` y `accrue_points` no publican nada.
+Eventos. `redeem` y `claim` tienen la forma de v1, con los datos en vector, y la sección 4 no los lista. Lo comprueba `ct_evt_10_redeem_and_claim_travel_as_in_v1_without_the_payer`. `register_reward` y `accrue_points` no publican nada.
 
 | Tema 0 | Temas siguientes | Datos, en vector | Lo publica |
 |---|---|---|---|
-| `redeem` | `territory: BytesN<32>` | `[payer: Address, reward_id: u64, redemption_id: u64]` | `redeem` |
+| `redeem` | `territory: BytesN<32>` | `[reward_id: u64, redemption_id: u64]` | `redeem` |
 | `claim` | `territory: BytesN<32>` | `[artisan: Address, redemption_id: u64]` | `claim_redemption` |
 | `operator_set`, `upgraded` | Ver [Común a los cinco](#común-a-los-cinco) | | |
 
-`redeem` lleva la dirección del pagador. No es un evento de pago, pero D-21 dice que ningún evento de RAÍZ lleva al pagador: ver [Diferencias con la sección 4 y el plan](#diferencias-con-la-sección-4-y-el-plan).
+En v1 el primer dato de `redeem` era la dirección del pagador. En v2 no está, porque D-21 dice que ningún evento de RAÍZ lleva al pagador. El canje sí la guarda y cualquiera la lee con `get_redemption`: ver [limits.md](limits.md#privacidad-más-allá-del-evento-de-pago).
 
 Errores (`contracts/rewards/src/lib.rs`, `enum Error`):
 
@@ -388,10 +388,9 @@ Las líneas son las de `SOW2_plan_claude_code.md`. En todos los casos manda el c
 | 4.2, líneas 185–186; 4.3, línea 256; 4.4, líneas 305, 311 y 317 | Los constructores no devuelven nada | Devuelven `Result<(), Error>`. Es una de las tres diferencias de C2 que el dueño del proyecto tiene planteadas |
 | 4.2, línea 239; 4.3, línea 291 | Las listas de errores del Pool y de Governance | Además, `InvalidOperator` y `NotAContract`: 113 y 114 en el Pool, 211 y 212 en Governance. Rewards tiene los suyos, 408 y 409 |
 | 4.3, líneas 293–299 | La tabla de eventos de Governance | Governance publica además `operator_set` y `upgraded` |
-| 4.4, líneas 301–323 | No da errores del Treasury, de Rewards ni del adaptador. De eventos, solo `execution_v2` | Los errores son los de esta página. Se publican además `upgraded` (los cinco), `operator_set` (Rewards), `redeem` y `claim` (Rewards) y `supply` y `withdrw` (adaptador), los cuatro últimos como en v1 |
+| 4.4, líneas 301–323 | No da errores del Treasury, de Rewards ni del adaptador. De eventos, solo `execution_v2` | Los errores son los de esta página. Se publican además `upgraded` (los cinco), `operator_set` (Rewards), `redeem` y `claim` (Rewards) y `supply` y `withdrw` (adaptador), los cuatro últimos con la forma de v1 |
 | 4.1, línea 171 | El admin tiene "`upgrade` y `set_operator` en cada contrato" | `set_operator` solo existe en el Pool, Governance y Rewards. El Treasury y el adaptador no tienen operador. 7.2.3 (línea 796) dice lo mismo que el código |
 | 4.1, línea 176 | Pagador, comercio y residente: "Pagar; darse de baja; proponer y votar" | Además, el pagador canjea premios (`redeem`) y el artesano de un premio reclama el canje (`claim_redemption`) |
-| D-21, línea 119 | "Ningún evento de los contratos de RAÍZ lleva al pagador" | El evento `redeem` de Rewards lleva `payer`. CT-EVT-02 solo cubre los eventos de un pago |
 | D-26, línea 124 | El operador: "territorios, comercios y credenciales" | El operador también registra premios y mueve fondos entre el Pool y el adaptador, como dice 4.1, línea 172. Ver [roles.md](roles.md#un-relayer-comprometido) |
 | 4.3, línea 289 | `vote` rechaza una credencial con `issued_at` posterior a `created_at` | Se compara en segundos de la hora del ledger: una credencial emitida en el mismo ledger que la propuesta, aunque sea después, vota. Ver [limits.md](limits.md#governance) |
 
