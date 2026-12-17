@@ -11,6 +11,7 @@ La 0.5.0 es la primera versión de la app para los contratos v2 de RAÍZ, desple
 - **Alta de comercio con consentimiento.** Antes de registrarse, la app enseña qué va a ser público. En la cadena queda una ubicación aproximada, un cuadro de unos 110 metros, y no la dirección.
 - **El fondo, a la vista.** Cualquiera puede ver lo recaudado, las propuestas y los gastos. También puede cerrar una votación que ya terminó y ejecutar lo que se aprobó.
 - **Menos datos en el teléfono y fuera de él.** El historial de pagos solo se guarda en el teléfono, y la frase semilla no sale en las capturas de pantalla.
+- **Volver a entrar con tu passkey**, también en un teléfono nuevo o tras reinstalar la app. En la 0.4.0 fallaba.
 - **En español y en inglés**, según el idioma del teléfono.
 - **Ya no hay modo demo.**
 
@@ -56,6 +57,7 @@ Todo es dinero de prueba.
 - **Merchant registration with consent.** Before you register, the app shows what will be public. The chain keeps an approximate location, a square of about 110 meters, and not the address.
 - **The fund in plain sight.** Anyone can see what was collected, the proposals and the spending. Anyone can also close a vote that has ended and carry out what was approved.
 - **Less data, on the phone and off it.** The payment history is kept only on the phone, and the seed phrase does not appear in screenshots.
+- **Signing in again with your passkey**, also on a new phone or after reinstalling the app. It failed in 0.4.0.
 - **In Spanish and English**, following the language of the phone.
 - **The demo mode is gone.**
 
