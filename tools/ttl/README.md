@@ -6,9 +6,11 @@ Mantiene vivas las entradas de los contratos de RAÍZ (plan del SOW 2, 10.2). Le
 
 - `check` dice qué está por debajo de un umbral (solo lee);
 - `plan` escribe un plan de extensión: transacciones `ExtendFootprintTTL` **sin firmar**, con los
-  recursos y la comisión de la simulación, que `ttl submit` (T2) firmará tal cual.
+  recursos y la comisión de la simulación;
+- `submit` comprueba el plan contra sí mismo y contra la red, lo firma tal cual, lo envía y relee.
 
-La CLI no firma ni envía nada: solo lee y simula. Node 24, sin más dependencias que
+`check` y `plan` solo leen y simulan. `submit` es lo único que firma y envía, y solo los XDR de un
+plan, con la clave de una variable de entorno. Node 24, sin más dependencias que
 `@stellar/stellar-sdk`.
 
 ```bash
@@ -22,11 +24,16 @@ npm test
 
 ```bash
 node src/cli.ts check --manifest ttl-manifest.json --deployments ../../deployments.json \
-  --list credentials=credenciales.json [--rpc-url URL] --threshold-days 30
+  --list credentials=credenciales.json --key-classes ../../contracts/key-classes.json \
+  [--rpc-url URL] --threshold-days 30
 
 node src/cli.ts plan --manifest ttl-manifest.json --deployments ../../deployments.json \
-  --list credentials=credenciales.json [--rpc-url URL] \
-  --source G… --target-days 120 --out plan-ttl/
+  --list credentials=credenciales.json --key-classes ../../contracts/key-classes.json \
+  [--rpc-url URL] --source G… --target-days 120 [--inclusion-fee 100] --out plan-ttl/
+
+read -rs RAIZ_TTL_SECRET && export RAIZ_TTL_SECRET   # se teclea sin eco: no queda en el historial
+node src/cli.ts submit --plan plan-ttl/ --secret-env RAIZ_TTL_SECRET [--rpc-url URL] --out resultado.json
+unset RAIZ_TTL_SECRET
 ```
 
 | Opción | Qué es |
@@ -34,28 +41,36 @@ node src/cli.ts plan --manifest ttl-manifest.json --deployments ../../deployment
 | `--manifest` | El manifiesto de claves (formato abajo). |
 | `--deployments` | `deployments.json` del despliegue, esquema `raiz-deployments/2` (plan 4.5). |
 | `--list NOMBRE=ARCHIVO` | El archivo de cada lista que usa el manifiesto (regla `list`). Una por lista; faltar una es un error de uso. |
+| `--key-classes ARCHIVO` | `check` y `plan`, opcional: `contracts/key-classes.json`. El manifiesto tiene que tener exactamente sus clases (abajo). |
 | `--rpc-url` | El RPC. Por defecto `https://soroban-testnet.stellar.org`. Tiene que ser de la red del manifiesto. |
 | `--threshold-days N` | `check`: el umbral. Por debajo: TTL menor que N días. Un TTL igual al umbral no está por debajo. |
 | `--source G…` | `plan`: la cuenta que paga y firma. Tiene que existir: su secuencia fija la de las transacciones. |
 | `--target-days N` | `plan`: el objetivo. Se extiende lo que esté por debajo de N días hasta N días. |
+| `--inclusion-fee STROOPS` | `plan`: la comisión de inclusión de cada transacción. Por defecto 100; de 100 a 10 000 000 (1 XLM). |
 | `--out CARPETA` | `plan`: donde se escribe. Tiene que no existir o estar vacía: un plan no se sobrescribe. |
+| `--plan CARPETA` | `submit`: la carpeta que escribió `plan`. No se toca. |
+| `--secret-env NOMBRE` | `submit`: la variable de entorno con la clave secreta (`S…`) de la cuenta que paga el plan. Nunca un argumento ni un archivo. |
+| `--out ARCHIVO` | `submit`, opcional: también escribe ahí el resultado. Se sobrescribe: el de la última pasada vale por los anteriores. |
 
 Los días se pasan a ledgers con el ritmo que publica la red (`ledgerTargetCloseTimeMilliseconds`;
 en testnet, 5 s: 17 280 ledgers por día), redondeando hacia arriba.
 
 ### Códigos de salida
 
-| Código | `check` | `plan` |
-| --- | --- | --- |
-| 0 | Todo lo que debe vivir está por encima del umbral. | Plan completo escrito. |
-| 1 | Algo que debe vivir está por debajo del umbral, o archivado. Lo lista. | — |
-| 2 | Argumentos que faltan o mal puestos (también un objetivo que pasa del máximo de la red). | Igual. |
-| 3 | — | Plan escrito, pero hay entradas que deben vivir archivadas: quedan fuera y se listan. |
-| 4 | Fallo: validación, red o RPC. | Fallo: validación, red, simulación o escritura. **No se escribió nada.** |
+| Código | `check` | `plan` | `submit` |
+| --- | --- | --- | --- |
+| 0 | Todo lo que debe vivir está por encima del umbral. | Plan completo escrito. | Todo el plan entró (en esta pasada o en una anterior) y la relectura cuadra. |
+| 1 | Algo que debe vivir está por debajo del umbral, o archivado. Lo lista. | — | — |
+| 2 | Argumentos que faltan o mal puestos (también un objetivo que pasa del máximo de la red). | Igual. | Igual; también si la variable de `--secret-env` no está o está vacía. |
+| 3 | — | Plan escrito, pero hay entradas que deben vivir archivadas: quedan fuera y se listan. | — |
+| 4 | Fallo: validación, red o RPC. | Fallo: validación, red, simulación o escritura. **No se escribió nada.** | **No entró nada del plan**: paró antes de enviar (plan tocado, clave, red, caducado, secuencia) o lo enviado se rechazó o se perdió. |
+| 5 | — | — | **Entró una parte**: algo entró y lo siguiente se rechazó, falló o se perdió, o el RPC cayó con una en vuelo y no se sabe si entró. |
+| 6 | — | — | **Entró todo, pero la relectura no cuadra** (o no se pudo hacer). |
 
 Los errores salen como `error (CÓDIGO): mensaje`, con un código estable: `MANIFEST`,
 `DEPLOYMENTS`, `MISMATCH`, `LIST`, `NETWORK`, `CONTRACT`, `INDEX`, `MISSING`, `SOURCE`, `LIMITS`,
-`SIMULATION`, `RPC`, `OUTPUT` (salida 4) o `USAGE` (salida 2).
+`SIMULATION`, `RPC`, `OUTPUT`, `CLASSES`; en `submit`, además, `PLAN`, `SECRET`, `EXPIRED`,
+`SEQUENCE`, `SUBMIT` y `REREAD`; y `USAGE` (salida 2).
 
 ## El manifiesto (`raiz-ttl-manifest/1`)
 
@@ -160,7 +175,8 @@ elementos. La huella del archivo va al plan.
 ## Qué valida antes de escribir nada
 
 1. El manifiesto tiene la forma del esquema (todos los problemas a la vez, con el campo que
-   falla) y ya no lleva relleno.
+   falla) y ya no lleva relleno. Con `--key-classes`, tiene exactamente sus clases (`CLASSES`;
+   antes de tocar la red).
 2. El manifiesto y `deployments.json` (esquema 2) dicen la misma red, los mismos ID y hashes.
 3. Las listas cuadran con sus clases.
 4. El RPC es de la red del manifiesto.
@@ -216,15 +232,91 @@ mitades y se simulan otra vez.
 + 721: vale durante 720 ledgers (unos 60 minutos). Su comisión de recursos sale de simular la
 extensión hasta el objetivo **más esos 720 ledgers**, así que, entre cuando entre dentro de su
 validez, el alquiler que se cobra no pasa del simulado; la operación extiende hasta el objetivo.
-La comisión de inclusión es fija: 100 stroops. Las secuencias van seguidas desde la de la cuenta
-que paga: se envían en orden. Un objetivo que, con la validez, pasa de `maxEntryTtl − 1` es un
+La comisión de inclusión es la de `--inclusion-fee`: 100 stroops por defecto, hasta 10 000 000
+(1 XLM, tope contra un error de dedo). Se sube al generar el plan, para entrar con la red
+congestionada: un XDR firmado no se toca. Las secuencias van seguidas desde la de la cuenta que
+paga: se envían en orden. Un objetivo que, con la validez, pasa de `maxEntryTtl − 1` es un
 error de uso.
 
-## Lo que no hace (T2, T3)
+## `submit`
 
-- `ttl submit`: firmar y enviar el plan, comprobando antes su `planHash` y que sigue vigente (T2).
-- Restaurar entradas archivadas (`RestoreFootprint`): el plan solo las reporta.
-- El test de un RPC que cae a mitad del envío y el que comprueba que el manifiesto cubre todas
-  las clases de `key-classes.json` (T2). Hoy coinciden: comprobado a mano el 16-dic-2026.
-- La completitud por huellas y la corrida contra testnet con los contratos de v2, que aún no
-  están desplegados (T3), y la documentación de operación en `docs/ttl.md` (K1).
+Antes de firmar nada comprueba **el plan entero contra sí mismo**; si algo no cuadra, no firma ni
+envía nada (`PLAN`, salida 4):
+
+- `plan.json` es del esquema y su `planHash` es el SHA-256 de su contenido;
+- en la carpeta están los `tx-NNN.xdr` del plan y ningún otro `.xdr` (las copias firmadas a mano,
+  fuera de ella);
+- cada XDR, leído con la red del plan, va sin firmas y tiene el hash, la cuenta, la secuencia
+  (la del plan más su número), la comisión (la de inclusión más la de recursos) y los
+  `ledgerBounds` que dice `plan.json`; no lleva memo; lleva una sola operación,
+  `extendFootprintTtl`, hasta el objetivo del plan y sin cuenta propia; su huella de escritura
+  está vacía y la de lectura tiene exactamente las entradas que el plan le asigna. Y, por si
+  queda otro campo, el XDR tiene que ser byte a byte el que construye `plan` con esos datos.
+
+**La clave** sale de la variable de entorno de `--secret-env`, nunca de un argumento ni de un
+archivo, y tiene que ser de la cuenta que paga el plan (`SECRET`). No aparece en ninguna salida,
+error ni archivo: cada línea pasa por un filtro que tapa esa clave y todo lo que tenga forma de
+clave secreta (`[secreto oculto]`), también un mensaje del RPC que la repitiera.
+
+**Contra la red**: el RPC es de la red del plan (`NETWORK`). Después mira, por hash y en orden,
+qué transacciones del plan ya entraron; para lo que falta exige que el plan valga y que la
+secuencia de la cuenta sea la que espera el plan después de las que ya entraron (`SEQUENCE`: otra
+transacción de esa cuenta la movió). Si el plan caducó, o le quedan menos de **10 ledgers por
+transacción que falta** antes de `maxLedger` (`EXPIRED`), no envía nada. Diez ledgers son unos
+50 s: una transacción entra normalmente en el ledger siguiente y el resto cubre reintentos y una
+red congestionada; con los 720 ledgers de validez, un plan recién hecho admite 72 transacciones.
+El margen evita empezar algo que probablemente quedaría a medias.
+
+**El envío**: en orden, de una en una; firma el XDR comprobado (una firma, nada más) y no envía la
+siguiente hasta tener el resultado de la anterior. `PENDING` y `DUPLICATE`: espera. `TRY_AGAIN_LATER`:
+reenvía el mismo sobre firmado cada 2 s, hasta 30 veces y mientras el plan valga. `ERROR`: la red
+la rechazó; el resultado dice su código (`txBadSeq`, `txInsufficientFee`, `txTooLate`…). Luego
+pregunta por ella cada 2 s: `SUCCESS`, entró; `FAILED`, entró y falló (cobra la comisión y no
+extiende); `NOT_FOUND`, sigue esperando, y solo la da por perdida cuando el último ledger cerrado
+llega a su `maxLedger`. Para en el primer fallo, también si el RPC cae (o deja de avanzar) con
+una en vuelo: entonces no se sabe si entró.
+
+**La relectura**: al final lee las entradas que extendió lo que entró y comprueba que cada una
+vive al menos hasta el ledger en que entró su transacción más el objetivo. Si una no (por
+ejemplo, se archivó entre el plan y el envío: la extensión no alcanza a una archivada), lo dice
+(`REREAD`) y no sale con 0.
+
+**El resultado**, en JSON canónico (esquema `raiz-ttl-submit/1`), va por la salida estándar y,
+con `--out`, a un archivo, entero o nada (un temporal junto al destino que se renombra encima).
+El progreso y los errores van por la de errores. Lleva el `planHash`, la cuenta, el desenlace
+(`complete`, `partial`, `reread-mismatch` o `nothing-applied`), el ledger del plan, su `maxLedger`
+y el de la relectura; por transacción, su hash, su estado (`applied`, `applied-before`, `failed`,
+`failed-before`, `rejected`, `lost`, `unknown` o `not-sent`), el ledger, la comisión cobrada y el
+código de la red; y por entrada extendida, su TTL antes (el del plan, en su ledger) y después (en
+el de la relectura), hasta dónde tenía que llegar y si llega. Si `submit` para antes de que haya
+nada del plan en la red (salida 4 sin nada enviado), no escribe resultado. Si ya envió algo y el
+archivo no se puede escribir, lo dice y el resultado queda en la salida.
+
+### Si se corta a mitad
+
+- **Salida 5 con una `unknown`** (el RPC cayó, se cortó la conexión o se mató el proceso): se
+  vuelve a correr la misma orden con el mismo plan. Reconoce por su hash lo que ya entró
+  (`applied-before`) y sigue con el resto, firmando los mismos XDR: nunca envía otra forma de una
+  transacción. Si mientras tanto el plan caducó, para sin enviar nada.
+- **Salida 5 o 4 con una `rejected`, `failed` o `lost`**, o `EXPIRED` o `SEQUENCE`: ese plan no
+  se puede terminar. Se genera otro con `plan`: lo que ya entró sale como `covered` y el plan
+  nuevo lleva solo el resto. Si fue por comisión (`txInsufficientFee`), con más `--inclusion-fee`.
+- **Salida 6**: todo entró, pero una entrada no llega al objetivo. Se mira cuál en el resultado;
+  si está archivada, hay que restaurarla (fuera de esta CLI) y planificar otra vez.
+- Una pasada repetida sobre un plan que ya entró entero no envía nada: relee y sale con 0.
+
+## Completitud de clases (primer nivel)
+
+`contracts/key-classes.json` (esquema `raiz-key-classes/1`) lo escriben los contratos: sus clases
+de clave, con argumentos, durabilidad y ciclo de vida. El manifiesto tiene que tener las mismas,
+ninguna más: lo comprueba `test/classes.test.ts` con el manifiesto versionado, y `check` y `plan`
+con `--key-classes`, que hace de una clase que falta, que sobra o que difiere un fallo (`CLASSES`,
+salida 4, sin archivos), antes de tocar la red. Las clases de `foreign` no son de RAÍZ y no
+cuentan.
+
+## Lo que no hace (T3)
+
+- Restaurar entradas archivadas (`RestoreFootprint`): `plan` solo las reporta y `submit` no
+  restaura.
+- La completitud por huellas (el segundo nivel) y la corrida contra testnet con los contratos de
+  v2, que aún no están desplegados (T3), y la documentación de operación en `docs/ttl.md` (K1).

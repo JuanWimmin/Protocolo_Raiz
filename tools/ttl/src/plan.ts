@@ -1,5 +1,5 @@
 /**
- * `ttl plan`: el plan de extensión, sin firmar, que T2 (`ttl submit`) firmará tal cual.
+ * `ttl plan`: el plan de extensión, sin firmar, que `ttl submit` firma tal cual.
  *
  * En la carpeta de salida, todo o nada (una temporal junto a la de destino que se renombra al
  * final):
@@ -23,7 +23,8 @@
  *
  * Comisión: la de recursos sale de simular la extensión hasta el objetivo más los 720 ledgers
  * de validez del plan: si la transacción entra más tarde dentro de su validez, el alquiler que
- * se cobra no pasa del simulado. La de inclusión es fija, 100 stroops.
+ * se cobra no pasa del simulado. La de inclusión es la de `--inclusion-fee`: 100 stroops por
+ * defecto, más para entrar con la red congestionada sin tocar después un XDR firmado.
  *
  * Determinista: con el mismo estado de la red y los mismos archivos, los mismos bytes. No hay
  * marca de tiempo: el plan se fecha con el ledger en que se leyó.
@@ -51,7 +52,9 @@ export const PLAN_SCHEMA = "raiz-ttl-plan/1";
 /** Ledgers durante los que vale cada transacción del plan (unos 60 minutos a 5 s por ledger). */
 export const VALIDITY_LEDGERS = 720;
 /** Comisión de inclusión, en stroops, de cada transacción. */
-export const INCLUSION_FEE = 100;
+export const DEFAULT_INCLUSION_FEE = 100;
+/** Tope de `--inclusion-fee`, en stroops (1 XLM): pasado eso, es un error de dedo. */
+export const MAX_INCLUSION_FEE = 10_000_000;
 /** Lo que se reserva para la firma de la cuenta que paga: una `DecoratedSignature`. */
 export const SIGNATURE_BYTES = 72;
 const UINT32_MAX = 4_294_967_295n;
@@ -63,6 +66,10 @@ export interface PlanOptions {
   /** La cuenta que pagará y firmará (G…). */
   source: string;
   targetDays: number;
+  /** Con él, el manifiesto tiene que tener exactamente sus clases (completitud, primer nivel). */
+  keyClassesPath?: string | undefined;
+  /** Comisión de inclusión por transacción, en stroops: de 100 a `MAX_INCLUSION_FEE`. */
+  inclusionFee?: number | undefined;
   out: string;
   net: TtlNetwork;
   hooks?: WriteHooks | undefined;
@@ -152,6 +159,10 @@ export async function plan(options: PlanOptions): Promise<PlanResult> {
   if (!Number.isSafeInteger(options.targetDays) || options.targetDays < 1) {
     throw new TtlError("USAGE", `--target-days es un número entero de días, desde 1, y llegó ${options.targetDays}`);
   }
+  const inclusionFee = options.inclusionFee ?? DEFAULT_INCLUSION_FEE;
+  if (!Number.isSafeInteger(inclusionFee) || inclusionFee < DEFAULT_INCLUSION_FEE || inclusionFee > MAX_INCLUSION_FEE) {
+    throw new TtlError("USAGE", `--inclusion-fee va en stroops, de ${DEFAULT_INCLUSION_FEE} a ${MAX_INCLUSION_FEE}, y llegó ${inclusionFee}`);
+  }
   await assertOutFree(options.out);
   const s = await survey(options);
   const limits = s.limits;
@@ -169,7 +180,7 @@ export async function plan(options: PlanOptions): Promise<PlanResult> {
   const maxLedger = ledger + VALIDITY_LEDGERS + 1;
   const passphrase = s.manifest.networkPassphrase;
   const build = (seq: bigint, keys: xdr.LedgerKey[], extendTo: number, data?: xdr.SorobanTransactionData): Transaction =>
-    buildExtension({ source: options.source, sequence: seq, passphrase, keys, extendTo, maxLedger, data });
+    buildExtension({ source: options.source, sequence: seq, passphrase, keys, extendTo, maxLedger, fee: inclusionFee, data });
 
   const actions = s.entries.map((e) => ({ entry: e, action: actionOf(e, target) }));
   const toExtend = actions.filter((a) => a.action === "extend").map((a) => a.entry);
@@ -191,7 +202,7 @@ export async function plan(options: PlanOptions): Promise<PlanResult> {
     if (footprint.readWrite.length > 0 || got.length !== asked.size || got.some((k) => !asked.has(k))) {
       throw new TtlError("SIMULATION", `la simulación de la transacción ${n} devolvió otra huella que la pedida`);
     }
-    if (BigInt(INCLUSION_FEE) + data.resourceFee > UINT32_MAX) {
+    if (BigInt(inclusionFee) + data.resourceFee > UINT32_MAX) {
       if (entries.length === 1) {
         throw new TtlError("LIMITS", `${entryLabel(entries[0] as EntryState)}: extenderla sola cuesta ${data.resourceFee} stroops, más de lo que cabe en la comisión (u32)`);
       }
@@ -256,7 +267,7 @@ export async function plan(options: PlanOptions): Promise<PlanResult> {
     limits,
     target: { days: options.targetDays, ledgers: target, simulatedExtendTo },
     validity: { maxLedger },
-    inclusionFee: INCLUSION_FEE,
+    inclusionFee,
     entries: planEntries,
     archived: planEntries.filter((e) => e.action === "archived"),
     transactions,
@@ -295,18 +306,22 @@ async function sourceSequence(net: TtlNetwork, source: string): Promise<bigint> 
   return data.account.seqNum;
 }
 
-/** Una transacción ExtendFootprintTTL sin firmar. Sin `data`, con recursos y comisión en 0: así se simula. */
-function buildExtension(o: {
+/**
+ * Una transacción ExtendFootprintTTL sin firmar. Sin `data`, con recursos y comisión en 0: así se
+ * simula. `ttl submit` la usa solo para comparar: rehace cada XDR del plan y lo exige idéntico.
+ */
+export function buildExtension(o: {
   source: string;
   sequence: bigint;
   passphrase: string;
   keys: xdr.LedgerKey[];
   extendTo: number;
   maxLedger: number;
+  fee: number;
   data?: xdr.SorobanTransactionData | undefined;
 }): Transaction {
   const data = o.data ?? new SorobanDataBuilder().setReadOnly(o.keys).setResources(0, 0, 0).setResourceFee(0).build();
-  return new TransactionBuilder(new Account(o.source, o.sequence.toString()), { fee: String(INCLUSION_FEE), networkPassphrase: o.passphrase })
+  return new TransactionBuilder(new Account(o.source, o.sequence.toString()), { fee: String(o.fee), networkPassphrase: o.passphrase })
     .setSorobanData(data)
     .addOperation(Operation.extendFootprintTtl({ extendTo: o.extendTo }))
     .setLedgerbounds(0, o.maxLedger)
@@ -360,7 +375,7 @@ function instructions(p: PlanDocument, archived: EntryState[], limits: NetworkLi
     `Ya llegan al objetivo: ${p.totals.covered}. No existen (su clase es optional): ${p.totals.absent}. ` +
       `Pueden archivarse porque su when no se cumple: ${p.totals.outsideWhen}.`,
     "",
-    `Comisión máxima de todo el plan: ${p.totals.fee} stroops.`,
+    `Comisión de inclusión: ${p.inclusionFee} stroops por transacción. Comisión máxima de todo el plan: ${p.totals.fee} stroops.`,
     "",
     "## Cómo se firma y se envía",
     "",
@@ -381,7 +396,17 @@ function instructions(p: PlanDocument, archived: EntryState[], limits: NetworkLi
     `stellar tx send --network ${p.network.name} tx-001.firmada.xdr`,
     "```",
     "",
-    "`ttl submit` (T2) hará lo mismo y comprobará antes que el plan sigue siendo el de este planHash.",
+    "Las copias firmadas, fuera de esta carpeta: `ttl submit` no admite en ella un `.xdr` que no sea del plan.",
+    "",
+    "O con `ttl submit`, desde `tools/ttl` y con la clave en una variable de entorno (nunca en un argumento ni en un archivo):",
+    "",
+    "```",
+    "node src/cli.ts submit --plan CARPETA_DEL_PLAN --secret-env NOMBRE_DE_LA_VARIABLE --out resultado.json",
+    "```",
+    "",
+    "`ttl submit` comprueba antes que el plan sigue siendo el de este planHash, que la red, la secuencia y la " +
+      "validez cuadran, y no firma nada que no esté aquí. Si se corta a mitad, se vuelve a correr igual: " +
+      "reconoce por su hash lo que ya entró.",
   ];
   if (p.transactions.length === 0) lines.push("", "Este plan no tiene transacciones: no hay nada que extender.");
   if (archived.length > 0) {
@@ -419,8 +444,8 @@ export async function assertOutFree(out: string): Promise<void> {
 
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
-/** En Windows, un antivirus o el indexador pueden tener abierta la carpeta un instante. */
-async function renameDir(from: string, to: string): Promise<void> {
+/** En Windows, un antivirus o el indexador pueden tener abierta la carpeta (o el archivo) un instante. */
+export async function renameDir(from: string, to: string): Promise<void> {
   for (let attempt = 1; ; attempt += 1) {
     try {
       await rename(from, to);

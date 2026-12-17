@@ -1,17 +1,21 @@
 /**
  * Línea de órdenes de la CLI de TTL (plan del SOW 2, 10.2). Formatos y ejemplos en el README.
  *
- *   node src/cli.ts check --manifest M --deployments D [--list NOMBRE=ARCHIVO …] [--rpc-url URL] --threshold-days N
- *   node src/cli.ts plan  --manifest M --deployments D [--list NOMBRE=ARCHIVO …] [--rpc-url URL]
- *                         --source G… --target-days N --out CARPETA
+ *   node src/cli.ts check  --manifest M --deployments D [--list NOMBRE=ARCHIVO …] [--key-classes K] [--rpc-url URL] --threshold-days N
+ *   node src/cli.ts plan   --manifest M --deployments D [--list NOMBRE=ARCHIVO …] [--key-classes K] [--rpc-url URL]
+ *                          --source G… --target-days N [--inclusion-fee STROOPS] --out CARPETA
+ *   node src/cli.ts submit --plan CARPETA --secret-env NOMBRE [--rpc-url URL] [--out ARCHIVO]
  *
- * Solo lee la red y simula: no firma ni envía nada.
+ * check y plan solo leen la red y simulan. submit es lo único que firma y envía, y solo los XDR de
+ * un plan; la clave sale de una variable de entorno y ninguna salida la muestra.
  */
 import { parseArgs } from "node:util";
+import { canonicalJson } from "./canonical.ts";
 import { describeError, TtlError } from "./errors.ts";
 import { ledgersToDays, daysToLedgers } from "./limits.ts";
 import { createStellarNetwork, type TtlNetwork } from "./network.ts";
-import { plan } from "./plan.ts";
+import { DEFAULT_INCLUSION_FEE, MAX_INCLUSION_FEE, plan } from "./plan.ts";
+import { submit, writeResult, type SubmitOutcome } from "./submit.ts";
 import { entryLabel, survey, type EntryState } from "./survey.ts";
 
 /** Los códigos de salida. */
@@ -24,39 +28,81 @@ export const EXIT = {
   USAGE: 2,
   /** plan: plan escrito, pero hay entradas que deben vivir archivadas y quedaron fuera. */
   ARCHIVED: 3,
-  /** Fallo: validación, red, simulación o escritura. No se escribió nada. */
+  /** Fallo: validación, red, simulación o escritura. No se escribió nada. submit: no entró nada del plan. */
   FAILURE: 4,
+  /** submit: entró una parte del plan, o una entró y falló, o no se sabe si entró. */
+  PARTIAL: 5,
+  /** submit: entró todo el plan, pero la relectura no cuadra (o no se pudo hacer). */
+  REREAD: 6,
 } as const;
+
+const SUBMIT_EXIT: Record<SubmitOutcome, number> = {
+  complete: EXIT.OK,
+  "reread-mismatch": EXIT.REREAD,
+  partial: EXIT.PARTIAL,
+  "nothing-applied": EXIT.FAILURE,
+};
 
 export const DEFAULT_RPC_URL = "https://soroban-testnet.stellar.org";
 
 export const USAGE = `CLI de TTL de RAÍZ (tools/ttl/README.md).
 
 Uso:
-  node src/cli.ts check --manifest M --deployments D [--list NOMBRE=ARCHIVO …] [--rpc-url URL] --threshold-days N
-  node src/cli.ts plan  --manifest M --deployments D [--list NOMBRE=ARCHIVO …] [--rpc-url URL]
-                        --source G… --target-days N --out CARPETA
+  node src/cli.ts check  --manifest M --deployments D [--list NOMBRE=ARCHIVO …] [--key-classes K]
+                         [--rpc-url URL] --threshold-days N
+  node src/cli.ts plan   --manifest M --deployments D [--list NOMBRE=ARCHIVO …] [--key-classes K]
+                         [--rpc-url URL] --source G… --target-days N [--inclusion-fee STROOPS] --out CARPETA
+  node src/cli.ts submit --plan CARPETA --secret-env NOMBRE [--rpc-url URL] [--out ARCHIVO]
 
-  check  Solo lee. Enumera las entradas del manifiesto, las valida contra la red y lista lo que
-         debe vivir y tiene un TTL por debajo de N días, o está archivado.
-  plan   Valida igual y escribe en CARPETA (que no existe o está vacía) plan.json,
-         instructions.md y una transacción ExtendFootprintTTL sin firmar por archivo, que llevan
-         al objetivo de N días lo que debe vivir. Todo o nada. Lo archivado queda fuera.
+  check   Solo lee. Enumera las entradas del manifiesto, las valida contra la red y lista lo que
+          debe vivir y tiene un TTL por debajo de N días, o está archivado.
+  plan    Valida igual y escribe en CARPETA (que no existe o está vacía) plan.json,
+          instructions.md y una transacción ExtendFootprintTTL sin firmar por archivo, que llevan
+          al objetivo de N días lo que debe vivir. Todo o nada. Lo archivado queda fuera.
+  submit  Comprueba el plan de CARPETA contra sí mismo y contra la red, firma sus XDR tal cual con
+          la clave de la variable de entorno NOMBRE, los envía en orden, uno a uno, y relee. El
+          resultado, en JSON, va por la salida y a ARCHIVO. Si se corta, se vuelve a correr igual.
 
-  --list   El archivo de cada lista del manifiesto (regla list), p. ej. credentials=creds.json.
-  --rpc-url  Por defecto, ${DEFAULT_RPC_URL}.
+  --list           El archivo de cada lista del manifiesto (regla list), p. ej. credentials=creds.json.
+  --key-classes    contracts/key-classes.json: el manifiesto tiene que tener exactamente sus clases.
+  --inclusion-fee  Comisión de inclusión por transacción, de ${DEFAULT_INCLUSION_FEE} (por defecto) a ${MAX_INCLUSION_FEE} stroops.
+  --rpc-url        Por defecto, ${DEFAULT_RPC_URL}.
 
 Salida: 0 bien; 1 check: algo por debajo del umbral o archivado; 2 argumentos mal puestos;
-3 plan: escrito, pero hay archivadas que deben vivir fuera de él; 4 fallo (no se escribió nada).`;
+3 plan: escrito, pero hay archivadas que deben vivir fuera de él; 4 fallo (no se escribió nada;
+submit: no entró nada del plan); 5 submit: entró una parte; 6 submit: entró todo y la relectura
+no cuadra.`;
 
 export interface Io {
   out(line: string): void;
   err(line: string): void;
 }
 
-/** Para los tests: la red real se cambia por la falsa. */
+/** Para los tests: la red real se cambia por la falsa, el entorno por uno propio y las esperas por nada. */
 export interface CliDeps {
   createNetwork?: ((url: string) => TtlNetwork) | undefined;
+  env?: Record<string, string | undefined> | undefined;
+  sleep?: ((ms: number) => Promise<void>) | undefined;
+}
+
+export const REDACTED = "[secreto oculto]";
+
+/** Una clave secreta de Stellar suelta: S y 55 caracteres en base32. */
+const SECRET_PATTERN = /(?<![A-Z2-7])S[A-Z2-7]{55}(?![A-Z2-7])/g;
+
+/** Tapa en cada línea de salida lo que parezca una clave secreta y la de la variable de submit. */
+class Redactor {
+  private readonly secrets = new Set<string>();
+
+  add(secret: string): void {
+    if (secret.length >= 8) this.secrets.add(secret);
+  }
+
+  apply(text: string): string {
+    let out = text;
+    for (const secret of this.secrets) out = out.split(secret).join(REDACTED);
+    return out.replace(SECRET_PATTERN, REDACTED);
+  }
 }
 
 const consoleIo: Io = {
@@ -68,12 +114,14 @@ const COMMON = {
   manifest: { type: "string" },
   deployments: { type: "string" },
   list: { type: "string", multiple: true },
+  "key-classes": { type: "string" },
   "rpc-url": { type: "string" },
 } as const;
 
 const OPTIONS = {
   check: { ...COMMON, "threshold-days": { type: "string" } },
-  plan: { ...COMMON, source: { type: "string" }, "target-days": { type: "string" }, out: { type: "string" } },
+  plan: { ...COMMON, source: { type: "string" }, "target-days": { type: "string" }, "inclusion-fee": { type: "string" }, out: { type: "string" } },
+  submit: { plan: { type: "string" }, "secret-env": { type: "string" }, "rpc-url": { type: "string" }, out: { type: "string" } },
 } as const;
 
 type Command = keyof typeof OPTIONS;
@@ -93,6 +141,32 @@ function days(values: Record<string, unknown>, name: string, min: number): numbe
   const n = Number(text);
   if (!/^\d+$/.test(text) || !Number.isSafeInteger(n) || n < min) usage(`--${name} es un número entero de días, desde ${min}, y llegó "${text}"`);
   return n;
+}
+
+function optional(values: Record<string, unknown>, name: string): string | undefined {
+  const value = values[name];
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || value === "") usage(`--${name} está vacío`);
+  return value;
+}
+
+function inclusionFee(values: Record<string, unknown>): number | undefined {
+  const text = optional(values, "inclusion-fee");
+  if (text === undefined) return undefined;
+  const n = Number(text);
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(n) || n < DEFAULT_INCLUSION_FEE || n > MAX_INCLUSION_FEE) {
+    usage(`--inclusion-fee va en stroops, de ${DEFAULT_INCLUSION_FEE} a ${MAX_INCLUSION_FEE}, y llegó "${text}"`);
+  }
+  return n;
+}
+
+function common(values: Record<string, unknown>) {
+  return {
+    manifestPath: required(values, "manifest"),
+    deploymentsPath: required(values, "deployments"),
+    lists: lists(values),
+    keyClassesPath: optional(values, "key-classes"),
+  };
 }
 
 function lists(values: Record<string, unknown>): Record<string, string> {
@@ -147,14 +221,14 @@ function classSummary(entries: EntryState[], ledgersPerDay: (ledgers: number) =>
   });
 }
 
-async function run(command: Command, values: Record<string, unknown>, io: Io, deps: CliDeps): Promise<number> {
-  const common = { manifestPath: required(values, "manifest"), deploymentsPath: required(values, "deployments"), lists: lists(values) };
-  const url = rpcUrl(values);
+async function run(command: Command, values: Record<string, unknown>, io: Io, deps: CliDeps, redactor: Redactor): Promise<number> {
   switch (command) {
     case "check": {
+      const inputs = common(values);
+      const url = rpcUrl(values);
       const thresholdDays = days(values, "threshold-days", 0);
       const net = (deps.createNetwork ?? createStellarNetwork)(url);
-      const s = await survey({ ...common, net });
+      const s = await survey({ ...inputs, net });
       const threshold = daysToLedgers(thresholdDays, s.limits);
       const toDays = (ledgers: number): string => ledgersToDays(ledgers, s.limits);
       io.out(`Red "${s.manifest.networkPassphrase}", ledger ${s.latestLedger}: ${plural(s.entries.length, "entrada enumerada", "entradas enumeradas")}.`);
@@ -177,7 +251,15 @@ async function run(command: Command, values: Record<string, unknown>, io: Io, de
       return EXIT.BELOW_THRESHOLD;
     }
     case "plan": {
-      const options = { ...common, source: required(values, "source"), targetDays: days(values, "target-days", 1), out: required(values, "out") };
+      const inputs = common(values);
+      const url = rpcUrl(values);
+      const options = {
+        ...inputs,
+        source: required(values, "source"),
+        targetDays: days(values, "target-days", 1),
+        inclusionFee: inclusionFee(values),
+        out: required(values, "out"),
+      };
       const net = (deps.createNetwork ?? createStellarNetwork)(url);
       const result = await plan({ ...options, net });
       const p = result.plan;
@@ -196,10 +278,44 @@ async function run(command: Command, values: Record<string, unknown>, io: Io, de
       for (const e of result.archived) io.err(`  ${entryLabel(e)}: archivada, ${e.size ?? 0} B`);
       return EXIT.ARCHIVED;
     }
+    case "submit":
+      return runSubmit(values, io, deps, redactor);
   }
 }
 
-export async function main(argv: readonly string[], io: Io = consoleIo, deps: CliDeps = {}): Promise<number> {
+async function runSubmit(values: Record<string, unknown>, io: Io, deps: CliDeps, redactor: Redactor): Promise<number> {
+  const planDir = required(values, "plan");
+  const secretEnv = required(values, "secret-env");
+  const out = optional(values, "out");
+  const url = rpcUrl(values);
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(secretEnv)) usage(`--secret-env es el nombre de una variable de entorno (letras, cifras y _) y llegó "${secretEnv}"`);
+  const raw = (deps.env ?? process.env)[secretEnv];
+  const secret = raw?.trim() ?? "";
+  if (secret === "") {
+    usage(`la variable de entorno ${secretEnv} no está o está vacía: submit lee de ella la clave secreta de la cuenta que paga, nunca de un argumento ni de un archivo`);
+  }
+  redactor.add(raw as string);
+  redactor.add(secret);
+  const net = (deps.createNetwork ?? createStellarNetwork)(url);
+  const report = await submit({ planDir, secret, secretEnv, net, log: (line) => io.err(line), sleep: deps.sleep });
+  for (const e of report.errors) io.err(`error (${e.code}): ${e.message}`);
+  // El resultado, entero y con la clave tapada si algo la hubiera repetido, a la salida y al archivo.
+  const text = redactor.apply(canonicalJson(report.result));
+  io.out(text.trimEnd());
+  if (out !== undefined) {
+    try {
+      await writeResult(out, text);
+      io.err(`Resultado escrito en ${out}.`);
+    } catch (e) {
+      io.err(`no se pudo escribir el resultado en ${out} (${describeError(e)}): queda solo en la salida`);
+    }
+  }
+  return SUBMIT_EXIT[report.result.outcome];
+}
+
+export async function main(argv: readonly string[], console_: Io = consoleIo, deps: CliDeps = {}): Promise<number> {
+  const redactor = new Redactor();
+  const io: Io = { out: (line) => console_.out(redactor.apply(line)), err: (line) => console_.err(redactor.apply(line)) };
   const [command, ...rest] = argv;
   if (command === "--help" || command === "-h" || command === "help") {
     io.out(USAGE);
@@ -213,7 +329,7 @@ export async function main(argv: readonly string[], io: Io = consoleIo, deps: Cl
     } catch (e) {
       return usage((e as Error).message);
     }
-    return await run(command as Command, values, io, deps);
+    return await run(command as Command, values, io, deps, redactor);
   } catch (e) {
     if (e instanceof TtlError) {
       io.err(`error (${e.code}): ${e.message}`);

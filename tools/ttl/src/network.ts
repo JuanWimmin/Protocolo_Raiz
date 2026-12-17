@@ -2,7 +2,8 @@
  * Lo que la CLI necesita de la red, detrás de una interfaz pequeña: la implementación real es
  * `rpc.Server` del SDK; los tests usan una falsa en memoria (test/helpers/fake-network.ts).
  *
- * Solo lee y simula: no hay nada aquí que firme o envíe una transacción. `getLedgerEntries` y
+ * `check` y `plan` solo leen y simulan; `submit` es lo único que envía, y solo lo que ya trae
+ * firmado: aquí no se firma nada. `getLedgerEntries` y
  * `simulateTransaction` se piden en crudo (`_getLedgerEntries`, `_simulateTransaction`): las
  * entradas llegan en XDR base64, tal como las devuelve el RPC.
  */
@@ -19,12 +20,35 @@ export interface LedgerEntryRead {
   liveUntilLedgerSeq?: number | undefined;
 }
 
+/** Lo que responde `sendTransaction`. */
+export type SendStatus = "PENDING" | "DUPLICATE" | "TRY_AGAIN_LATER" | "ERROR";
+
+export interface SendResult {
+  status: SendStatus;
+  hash: string;
+  latestLedger: number;
+  /** `TransactionResult` en XDR base64, solo con `ERROR`. */
+  errorResultXdr?: string | undefined;
+}
+
+/** Lo que responde `getTransaction`. */
+export interface TxStatus {
+  status: "SUCCESS" | "FAILED" | "NOT_FOUND";
+  latestLedger: number;
+  ledger?: number | undefined;
+  /** `TransactionResult` en XDR base64, con `SUCCESS` y `FAILED`. */
+  resultXdr?: string | undefined;
+}
+
 export interface TtlNetwork {
   /** La frase de la red del RPC, para no leer ni planificar en otra red por error. */
   getNetwork(): Promise<{ passphrase: string }>;
   /** Las entradas que existen de entre las pedidas, en cualquier orden. Como mucho 200 claves. */
   getLedgerEntries(keys: readonly xdr.LedgerKey[]): Promise<{ latestLedger: number; entries: LedgerEntryRead[] }>;
   simulateTransaction(tx: Transaction): Promise<rpc.Api.RawSimulateTransactionResponse>;
+  /** Solo `submit`: envía una transacción ya firmada. */
+  sendTransaction(tx: Transaction): Promise<SendResult>;
+  getTransaction(hash: string): Promise<TxStatus>;
 }
 
 /** El tope de claves de una llamada a `getLedgerEntries` que publica el RPC. */
@@ -50,6 +74,15 @@ export function createStellarNetwork(url: string): TtlNetwork {
       };
     },
     simulateTransaction: (tx) => server._simulateTransaction(tx),
+    async sendTransaction(tx) {
+      const raw = await server._sendTransaction(tx);
+      return { status: raw.status, hash: raw.hash, latestLedger: raw.latestLedger, errorResultXdr: raw.errorResultXdr };
+    },
+    async getTransaction(hash) {
+      const raw = await server._getTransaction(hash);
+      const status = String(raw.status) as TxStatus["status"];
+      return { status, latestLedger: raw.latestLedger, ledger: raw.ledger, resultXdr: raw.resultXdr };
+    },
   };
 }
 

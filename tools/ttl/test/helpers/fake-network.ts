@@ -14,10 +14,17 @@
  *    quien construye la transacción.
  *
  * Los tests pueden hacer fallar una llamada con `failWhen`.
+ *
+ * Para `submit`, la red falsa lleva también un libro: `sendTransaction` comprueba la firma, la
+ * secuencia y los `ledgerBounds` como la red y deja la transacción pendiente; cada
+ * `getTransaction` con algo en vuelo cierra un ledger y aplica, en orden, lo pendiente que aún vale. Una
+ * extensión aplicada lleva cada entrada viva a, al menos, su ledger más `extendTo`; una
+ * archivada no se extiende. Los tests pueden forzar la respuesta de un envío (`sendAs`), dejar
+ * una transacción sin entrar nunca (`stalled`) o hacer que falle al aplicarse (`failing`).
  */
 import { createHash } from "node:crypto";
-import { Address, SorobanDataBuilder, StrKey, type Transaction, xdr, type rpc } from "@stellar/stellar-sdk";
-import type { LedgerEntryRead, TtlNetwork } from "../../src/network.ts";
+import { Address, Keypair, type Operation, SorobanDataBuilder, StrKey, type Transaction, xdr, type rpc } from "@stellar/stellar-sdk";
+import type { LedgerEntryRead, SendResult, SendStatus, TtlNetwork, TxStatus } from "../../src/network.ts";
 
 export const TESTNET_PASSPHRASE = "Test SDF Network ; September 2015";
 
@@ -54,7 +61,26 @@ interface Stored {
   lastModified: number;
 }
 
-export type FakeMethod = "getNetwork" | "getLedgerEntries" | "simulateTransaction";
+export type FakeMethod = "getNetwork" | "getLedgerEntries" | "simulateTransaction" | "sendTransaction" | "getTransaction";
+
+/** Una transacción que llegó a la red falsa. */
+interface Sent {
+  tx: Transaction;
+  state: "pending" | "dropped" | "SUCCESS" | "FAILED";
+  ledger?: number | undefined;
+  feeCharged?: bigint | undefined;
+}
+
+/** El `TransactionResult` en XDR base64. */
+function txResult(feeCharged: bigint, result: xdr.TransactionResultResult): string {
+  return new xdr.TransactionResult({ feeCharged, result, ext: xdr.TransactionResultExt.v0() }).toXdr("base64");
+}
+
+function readOnlyOf(tx: Transaction): string[] {
+  const envelope = tx.toEnvelope();
+  const ext = envelope.type === "envelopeTypeTx" ? envelope.v1.tx.ext : undefined;
+  return ext?.type === "sorobanData" ? ext.sorobanData.resources.footprint.readOnly.map(keyB64) : [];
+}
 
 export function sha256(text: string): Buffer {
   return createHash("sha256").update(text, "utf8").digest();
@@ -73,7 +99,17 @@ export class FakeNetwork implements TtlNetwork {
   readonly entries = new Map<string, Stored>();
   /** Lo que devuelve `config()` de cada contrato (C…). */
   readonly configs = new Map<string, xdr.ScVal>();
-  readonly calls: Record<FakeMethod, number> = { getNetwork: 0, getLedgerEntries: 0, simulateTransaction: 0 };
+  readonly calls: Record<FakeMethod, number> = { getNetwork: 0, getLedgerEntries: 0, simulateTransaction: 0, sendTransaction: 0, getTransaction: 0 };
+  /** Lo que llegó con `sendTransaction`, por hash. */
+  readonly sent = new Map<string, Sent>();
+  /** Cada envío, en orden: el hash, el sobre firmado y cuántas había pendientes al llegar. */
+  readonly sendLog: { hash: string; envelope: string; inFlight: number }[] = [];
+  /** Fuerza la respuesta de un envío, por hash y número de intento (desde 1). */
+  sendAs: ((hash: string, attempt: number) => SendStatus | undefined) | undefined;
+  /** Estas no entran nunca en un ledger. */
+  readonly stalled = new Set<string>();
+  /** Estas entran en un ledger y fallan. */
+  readonly failing = new Set<string>();
   /** Las extensiones simuladas, en orden: cuántas claves y hasta dónde. */
   readonly extensions: { keys: string[]; extendTo: number }[] = [];
   /** Si devuelve algo, la llamada número `n` (desde 1) de `method` lo lanza. */
@@ -175,6 +211,105 @@ export class FakeNetwork implements TtlNetwork {
     return { ...base, transactionData: transactionData.toXdr("base64"), minResourceFee: String(fee) };
   }
 
+  async sendTransaction(tx: Transaction): Promise<SendResult> {
+    this.count("sendTransaction");
+    const hash = Buffer.from(tx.hash()).toString("hex");
+    const inFlight = [...this.sent.values()].filter((s) => s.state === "pending").length;
+    this.sendLog.push({ hash, envelope: tx.toEnvelope().toXdr("base64"), inFlight });
+    const attempt = this.sendLog.filter((s) => s.hash === hash).length;
+    const base = { hash, latestLedger: this.latestLedger };
+    const forced = this.sendAs?.(hash, attempt);
+    if (forced === "TRY_AGAIN_LATER") return { ...base, status: forced };
+    if (forced === "ERROR") return { ...base, status: forced, errorResultXdr: txResult(0n, xdr.TransactionResultResult.txInsufficientFee()) };
+    if (this.sent.get(hash)?.state === "pending") return { ...base, status: "DUPLICATE" };
+    const rejected = this.rejection(tx);
+    if (rejected !== undefined) return { ...base, status: "ERROR", errorResultXdr: txResult(0n, rejected) };
+    this.sent.set(hash, { tx, state: "pending" });
+    return { ...base, status: forced ?? "PENDING" };
+  }
+
+  async getTransaction(hash: string): Promise<TxStatus> {
+    this.count("getTransaction");
+    // El tiempo pasa mientras se espera algo en vuelo: con algo pendiente, cada consulta cierra un ledger.
+    if ([...this.sent.values()].some((s) => s.state === "pending")) this.closeLedger();
+    const s = this.sent.get(hash);
+    if (s === undefined || s.state === "pending" || s.state === "dropped") return { status: "NOT_FOUND", latestLedger: this.latestLedger };
+    const result = s.state === "SUCCESS" ? xdr.TransactionResultResult.txSuccess([]) : xdr.TransactionResultResult.txFailed([]);
+    return { status: s.state, latestLedger: this.latestLedger, ledger: s.ledger, resultXdr: txResult(s.feeCharged ?? 0n, result) };
+  }
+
+  /** Por qué la red rechazaría la transacción al enviarla, o nada. */
+  private rejection(tx: Transaction): xdr.TransactionResultResult | undefined {
+    const sequence = this.sequenceOf(tx.source);
+    if (sequence === undefined) return xdr.TransactionResultResult.txNoAccount();
+    const [signature] = tx.signatures;
+    if (tx.signatures.length !== 1 || signature === undefined || !Keypair.fromPublicKey(tx.source).verify(tx.hash(), Buffer.from(signature.signature.value))) {
+      return xdr.TransactionResultResult.txBadAuth();
+    }
+    if (BigInt(tx.sequence) !== sequence + 1n) return xdr.TransactionResultResult.txBadSeq();
+    const max = Number(tx.ledgerBounds?.maxLedger ?? 0);
+    if (max !== 0 && this.latestLedger + 1 >= max) return xdr.TransactionResultResult.txTooLate();
+    return undefined;
+  }
+
+  /** Cierra un ledger: aplica, en orden de llegada, lo pendiente que aún vale. */
+  closeLedger(): void {
+    this.latestLedger += 1;
+    for (const [hash, s] of this.sent) {
+      if (s.state !== "pending" || this.stalled.has(hash)) continue;
+      const { tx } = s;
+      const max = Number(tx.ledgerBounds?.maxLedger ?? 0);
+      const sequence = this.sequenceOf(tx.source);
+      if ((max !== 0 && this.latestLedger >= max) || sequence === undefined || BigInt(tx.sequence) !== sequence + 1n) {
+        s.state = "dropped";
+        continue;
+      }
+      this.setSequence(tx.source, BigInt(tx.sequence));
+      s.ledger = this.latestLedger;
+      // Como la red, devuelve parte de la comisión de recursos que no se usó.
+      s.feeCharged = BigInt(tx.fee) - 1_000n;
+      if (this.failing.has(hash)) {
+        s.state = "FAILED";
+        continue;
+      }
+      s.state = "SUCCESS";
+      const op = tx.operations[0] as Operation.ExtendFootprintTTL;
+      for (const key of readOnlyOf(tx)) {
+        const stored = this.entries.get(key);
+        if (stored?.liveUntil === undefined || stored.evicted === true || stored.liveUntil < this.latestLedger) continue;
+        stored.liveUntil = Math.max(stored.liveUntil, this.latestLedger + op.extendTo);
+      }
+    }
+  }
+
+  /** La secuencia de una cuenta de la red falsa. */
+  sequenceOf(account: string): bigint | undefined {
+    const stored = this.entries.get(keyB64(accountKeyOf(account)));
+    const data = stored?.data;
+    return data?.type === "account" ? data.account.seqNum : undefined;
+  }
+
+  /** Cambia la secuencia de una cuenta, como haría otra transacción suya. */
+  setSequence(account: string, sequence: bigint): void {
+    const key = keyB64(accountKeyOf(account));
+    const stored = this.entries.get(key);
+    if (stored?.data.type !== "account") throw new Error("la cuenta no existe en la red falsa");
+    const a = stored.data.account;
+    const entry = new xdr.AccountEntry({
+      accountId: a.accountId,
+      balance: a.balance,
+      seqNum: sequence,
+      numSubEntries: a.numSubEntries,
+      inflationDest: a.inflationDest,
+      flags: a.flags,
+      homeDomain: a.homeDomain,
+      thresholds: a.thresholds,
+      signers: a.signers,
+      ext: a.ext,
+    });
+    this.entries.set(key, { ...stored, data: xdr.LedgerEntryData.account(entry) });
+  }
+
   /** Los topes de la red, como las entradas `ConfigSetting` que lee la CLI. */
   private settings(): Map<string, Stored> {
     const l = this.limits;
@@ -255,6 +390,10 @@ export class FakeNetwork implements TtlNetwork {
     );
     return out;
   }
+}
+
+export function accountKeyOf(account: string): xdr.LedgerKey {
+  return xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId: xdr.PublicKey.publicKeyTypeEd25519(StrKey.decodeEd25519PublicKey(account)) }));
 }
 
 export function configSettingKey(id: xdr.ConfigSettingId): xdr.LedgerKey {

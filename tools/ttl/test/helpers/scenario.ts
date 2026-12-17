@@ -12,8 +12,8 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Address, StrKey, xdr } from "@stellar/stellar-sdk";
-import { accountFor, contractIdFor, FakeNetwork, instanceKeyOf, sha256, TESTNET_PASSPHRASE } from "./fake-network.ts";
+import { Address, Keypair, StrKey, xdr } from "@stellar/stellar-sdk";
+import { accountFor, accountKeyOf, contractIdFor, FakeNetwork, instanceKeyOf, sha256, TESTNET_PASSPHRASE } from "./fake-network.ts";
 
 export const TTL_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const MANIFEST_FILE = join(TTL_DIR, "ttl-manifest.json");
@@ -63,9 +63,7 @@ export function codeKeyOf(hashHex: string): xdr.LedgerKey {
   return xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: Buffer.from(hashHex, "hex") }));
 }
 
-export function accountKeyOf(g: string): xdr.LedgerKey {
-  return xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId: xdr.PublicKey.publicKeyTypeEd25519(StrKey.decodeEd25519PublicKey(g)) }));
-}
+export { accountKeyOf };
 
 function dataEntry(contract: string, key: xdr.ScVal, val: xdr.ScVal): xdr.LedgerEntryData {
   return xdr.LedgerEntryData.contractData(
@@ -103,6 +101,8 @@ export interface Scenario {
   admin: string;
   operator: string;
   source: string;
+  /** La clave secreta de la cuenta que paga (solo de los tests). */
+  sourceSecret: string;
   sourceSequence: bigint;
   merchants: [string, string];
   residents: [string, string];
@@ -143,7 +143,8 @@ export async function scenario(options: ScenarioOptions = {}): Promise<Scenario>
   const hashes = Object.fromEntries(NAMES.map((name) => [name, sha256(`raiz/ttl-test/wasm/${name}`).toString("hex")])) as Record<Name, string>;
   const admin = accountFor("admin");
   const operator = accountFor("operator");
-  const source = accountFor("source");
+  const sourceKeys = Keypair.fromRawEd25519Seed(sha256("raiz/ttl-test/source"));
+  const source = sourceKeys.publicKey();
   const sourceSequence = 4_321n << 32n;
   const merchants: [string, string] = [accountFor("merchant-1"), accountFor("merchant-2")];
   const residents: [string, string] = [accountFor("resident-1"), accountFor("resident-2")];
@@ -331,6 +332,7 @@ export async function scenario(options: ScenarioOptions = {}): Promise<Scenario>
     admin,
     operator,
     source,
+    sourceSecret: sourceKeys.secret(),
     sourceSequence,
     merchants,
     residents,
