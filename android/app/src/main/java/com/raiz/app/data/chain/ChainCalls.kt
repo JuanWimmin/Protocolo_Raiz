@@ -94,9 +94,9 @@ internal class ChainCalls(
         val sent = when (val submission = account.call(call)) {
             is SmartAccountSubmission.Failed -> return failed(label, submission.failure, deployments)
             is SmartAccountSubmission.Unknown -> {
-                // Sin hash no hay con qué comprobarla: NETWORK_ERROR, cuyo texto pide comprobar antes de repetir.
+                // Sin hash no hay con qué comprobarla.
                 Log.w(TAG, "$label: no se sabe si el kit envió la transacción: ${submission.diagnostic}")
-                return RaizResult.Error(RaizErrorCode.NETWORK_ERROR, label)
+                return RaizResult.Error(RaizErrorCode.OUTCOME_UNKNOWN, label)
             }
             is SmartAccountSubmission.Sent -> submission
         }

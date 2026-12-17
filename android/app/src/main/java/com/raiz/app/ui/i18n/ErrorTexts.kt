@@ -55,6 +55,7 @@ fun RaizErrorCode.textRes(): Int = when (this) {
     RaizErrorCode.SEED_PHRASE_INVALID -> R.string.error_seed_phrase_invalid
     RaizErrorCode.PASSKEY_CANCELLED -> R.string.error_passkey_cancelled
     RaizErrorCode.PASSKEY_UNSUPPORTED -> R.string.error_passkey_unsupported
+    RaizErrorCode.OUTCOME_UNKNOWN -> R.string.error_outcome_unknown
     RaizErrorCode.ANCHOR_UNTRUSTED -> R.string.error_anchor_untrusted
     RaizErrorCode.NO_LIQUIDITY -> R.string.error_no_liquidity
     RaizErrorCode.QUOTE_EXPIRED -> R.string.error_quote_expired

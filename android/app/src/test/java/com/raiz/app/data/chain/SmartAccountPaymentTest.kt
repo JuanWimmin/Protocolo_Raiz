@@ -109,9 +109,9 @@ class SmartAccountPaymentTest {
         assertEquals(RaizResult.Error(RaizErrorCode.UNKNOWN, "pool.pay_merchant"), pay())
         kit.answer = { SmartAccountSubmission.Failed(ChainFailure.Cancelled("la persona canceló la passkey")) }
         assertEquals(RaizResult.Error(RaizErrorCode.PASSKEY_CANCELLED, "pool.pay_merchant"), pay())
-        // Sin hash no hay con qué comprobarla: NETWORK_ERROR, cuyo texto pide comprobar antes de repetir.
+        // Sin hash no hay con qué comprobarla: puede haber salido, y el código lo dice.
         kit.answer = { SmartAccountSubmission.Unknown("el kit falló sin hash") }
-        assertEquals(RaizResult.Error(RaizErrorCode.NETWORK_ERROR, "pool.pay_merchant"), pay())
+        assertEquals(RaizResult.Error(RaizErrorCode.OUTCOME_UNKNOWN, "pool.pay_merchant"), pay())
         assertTrue("sin hash no se lee nada", fake.records.isEmpty())
     }
 

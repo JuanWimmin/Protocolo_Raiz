@@ -46,6 +46,10 @@ The Stellar test network is wiped completely a few times a year. The contracts, 
 
 After a reset, the contracts have to be deployed again and the territory registered again. A new version of the app is also needed, because the contract addresses are inside it ([deployment.md](deployment.md)).
 
+## The payment history lives on the phone
+
+A payment event does not carry the address of whoever paid, so the payments to merchants shown in the app are the ones it saved itself. They are lost when the app is uninstalled. If Android closes the app while a payment is being sent, that payment may go through and never appear in the history. The balance does reflect it.
+
 ## Other lists
 
 There are two more lists. The limits of the contracts, each with its value and its test, are in [contracts/limits.md](contracts/limits.md). The limits of the deposit with the test anchor are in [sep10-sep24-limits.md](sep10-sep24-limits.md).

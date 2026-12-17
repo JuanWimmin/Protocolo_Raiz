@@ -23,7 +23,7 @@ class PayA11yTest(private val sample: Sample<PayUiState>, language: AppLanguage)
 
     @Test
     fun `lo que se puede pulsar tiene texto o descripcion`() = screen.assertLabeled("pago", sample) { state ->
-        PayContent(state = state, onToggleContribution = {}, onRetryQuote = {}, onConfirm = {}, onDone = {})
+        PayContent(state = state, onAmountChange = {}, onToggleContribution = {}, onRetryQuote = {}, onConfirm = {}, onDone = {})
     }
 
     companion object {
@@ -36,6 +36,7 @@ class PayA11yTest(private val sample: Sample<PayUiState>, language: AppLanguage)
             merchantAddress = V2Fixtures.MERCHANT,
             category = MerchantCategory.CAFE,
             price = PRICE,
+            amountInput = "10",
             contribute = contribution > 0L,
             quote = QuoteState.Ready(
                 PaymentQuote(
@@ -67,15 +68,17 @@ class PayA11yTest(private val sample: Sample<PayUiState>, language: AppLanguage)
         )
 
         private val STATES = listOf<Sample<PayUiState>>(
-            Sample("consultando el aporte", controls = 2, on.copy(quote = QuoteState.Quoting)),
-            Sample("cotizado con aporte", controls = 2, on),
-            Sample("cotizado sin aporte", controls = 2, quoted(contribution = 0L)),
+            Sample("sin monto", controls = 3, on.copy(price = 0L, amountInput = "", quote = QuoteState.NoAmount)),
+            Sample("consultando el aporte", controls = 3, on.copy(quote = QuoteState.Quoting)),
+            Sample("cotizado con aporte", controls = 3, on),
+            Sample("cotizado sin aporte", controls = 3, quoted(contribution = 0L)),
             Sample("cotizado desde una orden de cobro", controls = 2, on.copy(esOrdenDeCobro = true)),
-            Sample("cotización fallida", controls = 3, on.copy(quote = QuoteState.Failed(RaizErrorCode.NETWORK_ERROR))),
-            Sample("enviando el pago", controls = 2, on.copy(submitting = true)),
+            Sample("cotización fallida", controls = 4, on.copy(quote = QuoteState.Failed(RaizErrorCode.NETWORK_ERROR))),
+            Sample("enviando el pago", controls = 3, on.copy(submitting = true)),
             Sample("pagado", controls = 2, paid),
             Sample("pagado sin recibo", controls = 2, PayUiState.PaidWithoutReceipt(TX_HASH)),
             Sample("pendiente de confirmar", controls = 2, PayUiState.Pending(TX_HASH)),
+            Sample("no se sabe si salió", controls = 1, PayUiState.OutcomeUnknown),
             Sample("error", controls = 1, PayUiState.Error(RaizErrorCode.INSUFFICIENT_BALANCE)),
         )
 

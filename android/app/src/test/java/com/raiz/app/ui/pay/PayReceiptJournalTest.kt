@@ -1,15 +1,25 @@
 package com.raiz.app.ui.pay
 
+import androidx.lifecycle.viewModelScope
+import com.raiz.app.data.chain.ChainResult
+import com.raiz.app.data.chain.ContractCall
+import com.raiz.app.data.chain.ContractInvoker
 import com.raiz.app.data.chain.FakeContractInvoker
 import com.raiz.app.data.chain.FakeContractInvoker.Companion.LEDGER
 import com.raiz.app.data.chain.FakeContractInvoker.Companion.TX_HASH
 import com.raiz.app.data.chain.FakeSigner
 import com.raiz.app.data.chain.PaymentVectors
 import com.raiz.app.data.chain.PoolClient
+import com.raiz.app.data.chain.SubmittedCall
+import com.raiz.app.data.chain.TxOutcome
+import com.raiz.app.data.chain.TxSigner
 import com.raiz.app.data.chain.V2Fixtures
 import com.raiz.app.data.chain.V2Fixtures.SIGNER
 import com.raiz.app.data.receipts.DeviceReceiptJournal
 import com.raiz.app.data.receipts.MemoryReceiptStorage
+import com.raiz.app.data.stellar.TxJournal
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -25,9 +35,9 @@ class PayReceiptJournalTest {
     private val storage = MemoryReceiptStorage()
     private val journal = DeviceReceiptJournal(storage) { 7_000L }
 
-    private fun viewModel() = PayViewModel(
+    private fun viewModel(invoker: ContractInvoker = fake) = PayViewModel(
         PayFixtures.handle(42_000_000L),
-        PoolClient(fake, V2Fixtures.source),
+        PoolClient(invoker, V2Fixtures.source),
         FakePayerWallet(Payer.Account(FakeSigner(SIGNER))),
         journal,
     )
@@ -47,6 +57,28 @@ class PayReceiptJournalTest {
         assertEquals(paid.receipt, saved.single().receipt)
         assertEquals(7_000L, saved.single().paidAtMillis)
         assertEquals(setOf(SIGNER), storage.values.keys)
+    }
+
+    @Test
+    fun closingTheScreenWhileSendingDoesNotLoseTheReceipt() {
+        PayFixtures.seed(fake)
+        val case = PaymentVectors.case("contribution-on")
+        val answer = CompletableDeferred<Unit>()
+        fake.simulateReturns("pay_merchant", PaymentVectors.returnedXdr(case))
+        fake.submitConfirms("pay_merchant", PaymentVectors.returnedXdr(case), events = listOf(PaymentVectors.eventOf(case)))
+        val slow = object : ContractInvoker by fake {
+            override suspend fun submit(call: ContractCall, signer: TxSigner, journal: TxJournal?): ChainResult<TxOutcome<SubmittedCall>> {
+                answer.await()
+                return fake.submit(call, signer, journal)
+            }
+        }
+        val vm = viewModel(slow)
+        vm.confirm()
+        // Lo que hace Android al cerrar la pantalla. La transacción ya salió.
+        vm.viewModelScope.cancel()
+        assertTrue(journal.payments(SIGNER).isEmpty())
+        answer.complete(Unit)
+        assertEquals(listOf(PaymentVectors.receipt(case, TX_HASH, LEDGER)), journal.payments(SIGNER).map { it.receipt })
     }
 
     @Test
