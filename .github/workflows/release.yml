@@ -339,6 +339,9 @@ jobs:
 
           repo="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
           {
+            # El rótulo va lo primero, como en las notas de la app (scripts/release_notes.py).
+            printf '> **No lista para producción; no apta para pagos con valor real; sin auditoría de seguridad; solo testnet.**\n>\n'
+            printf '> *Not production-ready; not suitable for payments with real value; no security audit; testnet only.*\n\n'
             printf 'RAÍZ `%s`: los cinco contratos de v2 desplegados en testnet, con su manifiesto y la evidencia del despliegue (`evidence/e2/`). Es un alpha (D-49): no trae APK.\n\n' "${GITHUB_REF_NAME}"
             printf -- '- Commit etiquetado: [`%s`](%s/commit/%s)\n' "${COMMIT}" "${repo}" "${COMMIT}"
             printf -- '- Informe de la evidencia: [`evidence/e2/REPORT.md`](%s/blob/%s/evidence/e2/REPORT.md), generado sin red por `tools/evidence` desde el XDR de cada transacción\n' "${repo}" "${COMMIT}"

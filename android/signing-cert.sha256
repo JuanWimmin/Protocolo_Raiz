@@ -11,6 +11,6 @@
 #     https://raizapp.xyz/.well-known/assetlinks.json la autorice para com.raiz.app, junto a la
 #     huella anterior.
 #
-# La llave aún no existe, así que este archivo no declara ninguna huella todavía: mientras tanto
-# android-release.yml no compila y la comprobación 5 falla. La anota aquí, por un pull request, el
-# dueño del proyecto cuando cree la llave (README.md, "Release de la app").
+# La llave se creó el 16-dic-2026 (README.md, "Release de la app"). Si algún día se cambia por otra,
+# esta línea y assetlinks.json cambian antes de etiquetar.
+BE:90:E9:B9:39:09:5D:EA:66:58:DD:AB:E7:46:50:7C:FA:42:02:33:81:A5:8E:2C:77:25:A9:5F:7F:6F:0B:65

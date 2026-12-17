@@ -10,7 +10,7 @@ releases inmutables) y D-49 (una sola línea de versiones para contratos y app).
 | Tag | Qué es | Qué tiene que decir su commit | Qué hace `release` |
 |---|---|---|---|
 | `v0.5.0-alpha.1` (E2) | El despliegue de los contratos en testnet | La `release` de `deployments.json` y de `manifest.json` es el tag | Comprueba el tag, la evidencia y los Wasm, y deja un Release en borrador |
-| `v0.5.0-beta.1` (E3), `v0.5.0-rc.1` (E4), `v0.5.0` | La app | Nada: la app toma del tag su `versionName` y su `versionCode` al compilar (plan, 9.2) | Solo comprueba el tag: el APK y su Release son de `android-release.yml` |
+| `v0.5.0-beta.1` (E3), `v0.5.0-rc.1` (E4), `v0.5.0` | La app | Trae el despliegue de v2 (`manifest.json` y `deployments.json`) y las notas de la versión, `docs/notas-0.5.0.md`. La app toma del tag su `versionName` y su `versionCode` al compilar (plan, 9.2) | Solo comprueba el tag: el APK y su Release son de `android-release.yml` |
 
 Hace falta `git` 2.34 o posterior con `ssh-keygen`. Los ejemplos usan `v0.5.0-alpha.1` y
 `<dueño>/Protocolo_Raiz` por el repositorio en GitHub.
@@ -88,11 +88,25 @@ etiquetado esté en verde (plan, 7.5): el workflow `release` no lo comprueba.
 ## El APK: `android-release` y `verify-apk`
 
 Una beta, una candidata o la final las compila
-[`android-release`](../.github/workflows/android-release.yml), al empujar su tag: comprueba el tag
-con `scripts/verify-tag.sh`, exige que la variable `RAIZ_SIGNING_SHA256` del entorno `release` sea la
-huella declarada en [`android/signing-cert.sha256`](../android/signing-cert.sha256), firma el APK y
-deja el Release en borrador con el APK, su `.sha256`, el SBOM y la atestación de procedencia (la llave
-y el entorno: README.md, "Release de la app"). Al publicarlo una persona,
+[`android-release`](../.github/workflows/android-release.yml), al empujar su tag:
+
+1. Comprueba el tag con `scripts/verify-tag.sh`.
+2. Exige que la variable `RAIZ_SIGNING_SHA256` del entorno `release` sea la huella declarada en
+   [`android/signing-cert.sha256`](../android/signing-cert.sha256), y que el commit traiga el
+   despliegue de v2 y las notas de la versión.
+3. Corre los tests y firma el APK (la llave y el entorno: README.md, "Release de la app"). Comprueba su
+   huella, que no lleve secretos y que los contratos con los que habla sean los del `deployments.json`
+   del commit.
+4. Escribe las notas del Release con [`scripts/release_notes.py`](../scripts/release_notes.py): el
+   rótulo, el texto de [`docs/notas-0.5.0.md`](notas-0.5.0.md) (qué trae, cómo se instala, la prueba
+   rápida y los límites, en español y en inglés), el SHA-256 de cada adjunto, con qué se compiló y cómo
+   se comprueba.
+5. Deja el Release **en borrador** con la atestación de procedencia del APK y estos adjuntos: el APK, su
+   `.sha256`, el SBOM, `manifest.json`, `deployments.json` y `vectors.tar`, los vectores de los
+   contratos.
+
+La beta, la candidata y la final de una versión comparten el archivo de notas, que se actualiza en `main`
+antes de cada tag. Al publicar el Release una persona,
 [`verify-apk`](../.github/workflows/verify-apk.yml) hace ocho comprobaciones y deja en el resumen de la
 ejecución una línea por cada una, con su resultado y lo que miró:
 
@@ -134,6 +148,17 @@ gh attestation verify "$d/raiz-0.5.0-beta.1.apk" --repo <dueño>/Protocolo_Raiz 
   --source-ref refs/tags/v0.5.0-beta.1 --deny-self-hosted-runners
 python3 -I scripts/verify_apk_no_secrets.py "$d/raiz-0.5.0-beta.1.apk"
 apksigner verify --print-certs "$d/raiz-0.5.0-beta.1.apk"   # su SHA-256, la de android/signing-cert.sha256
+```
+
+Que los otros tres adjuntos son los del tag, y que el APK habla con esos contratos:
+
+```bash
+t=refs/tags/v0.5.0-beta.1
+git cat-file blob "$t:manifest.json" | cmp - "$d/manifest.json"
+git cat-file blob "$t:deployments.json" | cmp - "$d/deployments.json"
+git -c core.autocrlf=false -c core.eol=lf -c tar.umask=0002 \
+  archive --format=tar "$t" contracts/vectors | cmp - "$d/vectors.tar"
+unzip -p "$d/raiz-0.5.0-beta.1.apk" assets/deployments.v2.json | cmp - "$d/deployments.json"
 ```
 
 `apksigner` está en las build-tools del SDK de Android. La prueba de humo se repite en un emulador

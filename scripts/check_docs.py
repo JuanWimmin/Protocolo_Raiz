@@ -502,8 +502,9 @@ PROGRAMS = {
     "bash": Console.script, "node": Console.script, "python3": Console.script,
     "npm": Console.npm, "gh": Console.gh, "git": Console.git, "cd": Console.cd, "mkdir": Console.mkdir,
     "apksigner": Console.paths, "cat": Console.paths, "curl": Console.paths, "grep": Console.paths,
-    "jq": Console.paths, "sha256sum": Console.paths, "stellar": Console.paths,
+    "cmp": Console.paths, "jq": Console.paths, "sha256sum": Console.paths, "stellar": Console.paths,
     "export": Console.nothing, "read": Console.nothing, "ssh-keygen": Console.nothing, "unset": Console.nothing,
+    "unzip": Console.nothing,                # las rutas que recibe son de dentro del archivo
 }
 
 

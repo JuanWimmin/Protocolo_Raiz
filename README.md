@@ -372,7 +372,9 @@ passkey.rp.name=RAIZ
 
 ### 4) Release de la app
 
-El APK de release solo sale de `.github/workflows/android-release.yml` (D-31), al empujar un tag `vX.Y.Z-beta.N`, `vX.Y.Z-rc.N` o `vX.Y.Z` (N de 1 a 19; un `-alpha.N` no compila APK). Comprueba que el tag lo firma una llave de `allowed_signers` (`scripts/verify-tag.sh`), corre los tests, firma el APK con la llave del entorno `release`, comprueba su huella y que no lleve claves privadas de Stellar ni tokens secretos de Mapbox, y crea un **Release en borrador** con el APK, su `.sha256`, el SBOM CycloneDX y la atestación de procedencia. Publicarlo es a mano.
+El APK de release solo sale de `.github/workflows/android-release.yml` (D-31), al empujar un tag `vX.Y.Z-beta.N`, `vX.Y.Z-rc.N` o `vX.Y.Z` (N de 1 a 19; un `-alpha.N` no compila APK). Comprueba que el tag lo firma una llave de `allowed_signers` (`scripts/verify-tag.sh`), corre los tests, firma el APK con la llave del entorno `release`, comprueba su huella, que no lleve claves privadas de Stellar ni tokens secretos de Mapbox y que hable con los contratos de `deployments.json`, y crea un **Release en borrador** con el APK, su `.sha256`, el SBOM CycloneDX, el manifiesto y las direcciones de los contratos, sus vectores y la atestación de procedencia. Publicarlo es a mano.
+
+- **Notas**: las escribe `scripts/release_notes.py` con [`docs/notas-0.5.0.md`](docs/notas-0.5.0.md), que tiene que estar en `main` antes del tag.
 
 - **Versión**: `versionName` es el tag sin la `v` (variable `RAIZ_VERSION_TAG`); `versionCode` = mayor × 1 000 000 + menor × 10 000 + parche × 100 + etapa (beta N: 20 + N; rc N: 60 + N; final: 99), así que beta < rc < final. Sin la variable el build es `0.5.0-dev`, por debajo de la primera beta.
 - **Firma**: un release solo se firma con `RAIZ_KEYSTORE_FILE` (ruta del keystore), `RAIZ_KEYSTORE_PASSWORD`, `RAIZ_KEY_ALIAS` y `RAIZ_KEY_PASSWORD`; sin ellas, `assembleRelease` falla, y nunca usa la clave debug. El debug y los tests no las necesitan.
@@ -388,7 +390,7 @@ base64 -w0 raiz-release.jks                                       # el valor de 
 
 En PKCS12 la llave lleva la contraseña del keystore: `RAIZ_KEY_PASSWORD` es la misma que `RAIZ_KEYSTORE_PASSWORD`.
 
-**La huella declarada**: la línea `SHA256:` de `keytool -list -v` se anota tal cual (mayúsculas y dos puntos) en [`android/signing-cert.sha256`](android/signing-cert.sha256), en `main` y por un pull request. Mientras ese archivo no declare ninguna, `android-release.yml` no compila y `verify-apk` falla.
+**La huella declarada**: la línea `SHA256:` de `keytool -list -v` se anota tal cual (mayúsculas y dos puntos) en [`android/signing-cert.sha256`](android/signing-cert.sha256), en `main` y por un pull request. Es la de la llave con la que se firma la 0.5.0; sin ninguna, `android-release.yml` no compila y `verify-apk` falla.
 
 **El entorno `release`** (Settings → Environments), limitado a los tags: en *Deployment branches and tags*, *Selected branches and tags* con una regla de tag `v*`.
 
@@ -405,7 +407,7 @@ En PKCS12 la llave lleva la contraseña del keystore: `RAIZ_KEY_PASSWORD` es la 
 
 **Cómo se comprueba un Release**: al publicarlo, [`verify-apk.yml`](.github/workflows/verify-apk.yml) hace ocho comprobaciones y deja una línea por cada una en el resumen de la ejecución: la procedencia (la atestación es de este repositorio, de `android-release.yml` y de ese tag), el tag firmado, el SHA-256 publicado, que no haya secretos, la firma (la huella declarada, autorizada en `assetlinks.json`), los lockfiles, el SBOM con el SDK de Stellar y una prueba de humo en un emulador, que guarda la captura y el registro. Una comprobación que no se pudo hacer cuenta como fallida. Un Release anterior a la 0.5.0 solo pasa la búsqueda de secretos, y el resumen dice por qué. Se lanza también a mano con el tag (Actions → verify-apk → *Run workflow*). Qué mira cada una y cómo repetirlas en local: [`docs/release.md`](docs/release.md#el-apk-android-release-y-verify-apk).
 
-**De 0.4.0 a 0.5.0** (D-30): la 0.4.0 se firmó con una clave debug y la 0.5.0 con la llave de release, así que Android no instala la 0.5.0 encima: hay que desinstalar la 0.4.0. Desinstalar borra lo que la app guarda en el teléfono, la wallet incluida: antes, apunta la frase semilla.
+**De 0.4.0 a 0.5.0** (D-30): la 0.4.0 se firmó con una clave debug y la 0.5.0 con la llave de release, así que Android no instala la 0.5.0 encima: hay que desinstalar la 0.4.0. Desinstalar borra lo que la app guarda en el teléfono, la wallet incluida. Una wallet de frase semilla se recupera con las 12 palabras que se apuntaron al crearla, porque la app no las vuelve a enseñar; una de passkey, con la misma passkey.
 
 ---
 
