@@ -3,7 +3,7 @@
   "notes": [
     "Manifiesto de claves de RAÍZ v2 para la CLI de TTL (tools/ttl, plan del SOW 2, 10.2). Dice qué entradas de los cinco contratos tiene que mantener vivas la CLI y cómo se enumeran. El formato está en tools/ttl/README.md.",
     "Las clases salen de contracts/key-classes.json, en su mismo orden y con su variante, sus argumentos, su durabilidad y su ciclo de vida; donde el Anexo D del plan difiere, manda key-classes.json. La instancia y el Wasm de cada contrato se enumeran siempre y no se declaran.",
-    "PENDIENTE-DESPLIEGUE-V2 es relleno: v2 aún no está desplegado. Tras el despliegue se copian aquí el id y el wasmHash de cada contrato, y el id del activo, desde deployments.json. Con relleno, check y plan se niegan a correr; con valores, exigen que coincidan con deployments.json y con la cadena.",
+    "El id y el wasmHash de cada contrato, y el id del activo, salen de deployments.json (npm run manifest:fill). check y plan exigen que coincidan con ese archivo y con la cadena. Antes de un despliegue llevan el relleno PENDIENTE-DESPLIEGUE-V2, y con él se niegan a correr.",
     "Proposal(n) se enumera con range ProposalCount y sin when: debe vivir siempre, también cerrada, como dice key-classes.json y decidió el E2 (contracts/governance/src/lib.rs, DataKey::class). list_active_proposals lee todas las propuestas del territorio: si una cerrada se archivara, esa lectura dejaría de ser pura.",
     "foreign: entradas de contratos que no son de RAÍZ y que RAÍZ necesita vivas. No cuentan como clases de RAÍZ. El saldo del Pool y el del adaptador en el contrato del activo son claves static de ese contrato; optional, porque un contrato sin saldo no tiene la entrada."
   ],

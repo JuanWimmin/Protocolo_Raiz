@@ -45,7 +45,7 @@
     <string name="become_merchant_location_no_wallet">No hay wallet activa.</string>
 
     <string name="become_merchant_success_title">¡Negocio registrado!</string>
-    <string name="become_merchant_success_message">Tu dirección ya es un comercio de RAÍZ. Cualquier pagador podrá escanear tu QR (Perfil → Mi QR) y pagarte en USDC.</string>
+    <string name="become_merchant_success_message">Tu dirección ya es un comercio de RAÍZ. Para poder cobrar, completa antes los pasos 1 y 2 de Inicio, si todavía los ves. Después, cualquier pagador podrá escanear tu QR (Perfil → Mi QR) y pagarte en USDC.</string>
     <!-- Citado tal cual en docs/evidencia_sow/d1/regresion_dispositivo.md. -->
     <string name="become_merchant_success_already_registered">Este comercio ya estaba registrado</string>
     <string name="become_merchant_success_view_tx">Ver transacción en Stellar Expert →</string>

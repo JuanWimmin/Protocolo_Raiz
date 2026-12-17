@@ -58,6 +58,13 @@ Son pruebas del 3 y el 4 de octubre de 2026, con la versión 0.4.0 de la app en 
 - La sesión SEP-10 dura 24 horas. El enlace a la página dura 10 minutos.
 - El pool de la conversión es pequeño. Cada depósito de 5 USDC empeora su precio unos 0,45 puntos. El script [`rebalance_anchor_pool.js`](../scripts/rebalance_anchor_pool.js) lo devuelve a su sitio.
 
+El 17 de diciembre de 2026 se repitió con una compilación de ensayo de la 0.5.0, en un Moto G04 y con frase semilla:
+
+- **El anchor de prueba se puede quedar sin fondos.** La cuenta con la que paga tenía 0,24 USDC. La app dijo "El anchor no completó el depósito (error)", que es la respuesta del anchor, y ofreció reintentar.
+- **Un tercero puede descompensar el pool.** Ese día tenía 252 295 USDC del anchor y 17 del fondo: por 5 del primero daba 0,0009 del segundo. Una sola cuenta del grifo no alcanza para corregirlo; hicieron falta tres, todas desechables.
+- Con el anchor y el pool repuestos, el mismo depósito llegó y se convirtió solo: 4,5 USDC del anchor pasaron a 4,5235868 del fondo ([transacción](https://stellar.expert/explorer/testnet/tx/20aa60c200bb9160403bb03483ac884e71e53d96582d78c636f7da79381f6d7b)).
+- La página del anchor se quedó en blanco una vez. El botón "Abrir de nuevo la web del anchor" la recuperó sin empezar otra vez.
+
 Lo que no se probó en el teléfono:
 
 - las dos reglas de precio, por debajo del 97 % y del 50 %;

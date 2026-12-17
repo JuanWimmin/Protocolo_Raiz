@@ -42,6 +42,7 @@ Todo es dinero de prueba.
 - La lista completa está en [Límites de RAÍZ v2](limits.md). Conviene leerla antes de probar la app.
 - Los comercios de La Candelaria son de muestra: cobran USDC de prueba y nadie puede moverlo.
 - El USDC de prueba tiene un tope diario para todos. Si se agota, hay que esperar al día siguiente.
+- "Depositar · anchor de prueba" usa un servicio de la Stellar Development Foundation, que a veces se queda sin USDC. Para probar los pagos bastan los 20 USDC del paso 3.
 - Una propuesta se vota durante tres días como mínimo.
 
 ---
@@ -88,4 +89,5 @@ All of it is test money.
 - The full list is in [Limits of RAÍZ v2](limits.en.md). Read it before you try the app.
 - The merchants of La Candelaria are samples: they receive test USDC and nobody can move it.
 - Test USDC has a daily cap for everyone. If it runs out, wait until the next day.
+- "Deposit · test anchor" uses a service run by the Stellar Development Foundation, which sometimes runs out of USDC. To try payments, the 20 USDC from step 3 are enough.
 - A proposal is voted on for at least three days.
