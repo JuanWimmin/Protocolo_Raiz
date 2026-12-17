@@ -16,15 +16,20 @@ import com.raiz.app.data.model.v2.PaymentQuote
 import com.raiz.app.data.model.v2.PaymentReceipt
 import com.raiz.app.data.model.v2.PaymentResult
 import com.raiz.app.data.receipts.ReceiptJournal
+import com.raiz.app.ui.cobros.amountInputToStroops
+import com.raiz.app.ui.cobros.sanitizeAmountInput
 import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 sealed interface PayUiState {
@@ -33,6 +38,8 @@ sealed interface PayUiState {
     /**
      * Antes de pagar. El aporte y el total que se muestran son los de [validQuote]: la simulación de
      * `pay_merchant` con este precio, este interruptor y este comercio. La pantalla no calcula nada.
+     *
+     * El precio viene de la orden de cobro del comercio o lo escribe quien paga. Es 0 mientras no lo haya.
      */
     data class Editing(
         val merchantName: String,
@@ -47,6 +54,8 @@ sealed interface PayUiState {
         val requireBiometric: Boolean = false,
         /** Si true, el monto vino pre-llenado desde un QR de orden de cobro. */
         val esOrdenDeCobro: Boolean = false,
+        /** Lo escrito en el campo del monto, que solo sale si no es una orden de cobro. */
+        val amountInput: String = "",
     ) : PayUiState {
         /** La simulación del estado actual; `null` mientras no la hay o si es de otro estado. */
         val validQuote: PaymentQuote?
@@ -79,6 +88,9 @@ sealed interface PayUiState {
     /** La transacción salió y no hay veredicto: puede entrar todavía. No se repite. */
     data class Pending(val txHash: String) : PayUiState
 
+    /** No se sabe si la transacción salió, y no hay hash con el que comprobarlo. No se invita a repetirla. */
+    data object OutcomeUnknown : PayUiState
+
     /**
      * El pago no se hizo o no se puede empezar. [text] es lo que se muestra: por defecto, el texto
      * del código. El `message` técnico del error no llega aquí; queda en el registro.
@@ -88,6 +100,9 @@ sealed interface PayUiState {
 
 /** La simulación de `pay_merchant` que da el aporte antes de autorizar. */
 sealed interface QuoteState {
+    /** Aún no hay un monto que simular. */
+    data object NoAmount : QuoteState
+
     data object Quoting : QuoteState
 
     data class Ready(val quote: PaymentQuote) : QuoteState
@@ -113,11 +128,8 @@ class PayViewModel @Inject constructor(
     // Dirección del comercio, vía nav arg `merchant_address`.
     private val merchantAddress: String = savedStateHandle.get<String>(ARG_MERCHANT).orEmpty()
 
-    // Monto pre-llenado desde el QR de orden de cobro (stroops).
-    // 0 = no vino monto en la URL → usar el default de 5 USDC.
+    // Monto del QR de orden de cobro (stroops). 0 = no vino en la ruta: lo escribe quien paga.
     private val prefilledPrice: Long = savedStateHandle.get<Long>(ARG_AMOUNT)?.takeIf { it > 0L } ?: 0L
-
-    private val price: Long = if (prefilledPrice > 0L) prefilledPrice else DEFAULT_PRICE
 
     private val _state = MutableStateFlow<PayUiState>(PayUiState.Loading)
     val state: StateFlow<PayUiState> = _state.asStateFlow()
@@ -149,9 +161,9 @@ class PayViewModel @Inject constructor(
                 merchantName = merchant.name,
                 merchantAddress = merchantAddress,
                 category = MerchantCategory.fromSymbol(merchant.category),
-                price = price,
+                price = prefilledPrice,
                 contribute = true,
-                quote = QuoteState.Quoting,
+                quote = QuoteState.NoAmount,
                 requireBiometric = wallet.requiresUnlock(),
                 esOrdenDeCobro = prefilledPrice > 0L,
             )
@@ -161,16 +173,22 @@ class PayViewModel @Inject constructor(
 
     /**
      * Simula `pay_merchant` con el estado actual (precio e interruptor) y la dirección del pagador,
-     * `G…` o `C…`. Una simulación anterior se cancela: su respuesta ya no es la de la pantalla.
+     * `G…` o `C…`. Una simulación anterior se cancela: su respuesta ya no es la de la pantalla. Sin monto
+     * no hay nada que simular. [waitMs] es lo que se espera antes, por si llega otro cambio.
      */
-    private fun quote() {
+    private fun quote(waitMs: Long = 0L) {
         val editing = _state.value as? PayUiState.Editing ?: return
         val payer = payer ?: return
         quoteJob?.cancel()
+        if (editing.price <= 0L) {
+            _state.value = editing.copy(quote = QuoteState.NoAmount)
+            return
+        }
         _state.value = editing.copy(quote = QuoteState.Quoting)
         val price = editing.price
         val contribute = editing.contribute
         quoteJob = viewModelScope.launch {
+            delay(waitMs)
             val result = pool.quotePayMerchant(payer.address, merchantAddress, price, contribute)
             if (result is RaizResult.Error) {
                 Log.w(TAG, "pago: la simulación de pay_merchant falló: ${result.code} (${result.message})")
@@ -187,6 +205,19 @@ class PayViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /**
+     * El monto que escribe quien paga, cuando el comercio no lo fijó en su QR. Se simula cuando deja de
+     * escribir, no en cada tecla. No cambia mientras se envía el pago.
+     */
+    fun updateAmount(text: String) {
+        val editing = _state.value as? PayUiState.Editing ?: return
+        if (editing.submitting || editing.esOrdenDeCobro) return
+        val amount = sanitizeAmountInput(text, editing.amountInput)
+        val price = amountInputToStroops(amount)
+        _state.value = editing.copy(amountInput = amount, price = price)
+        if (price != editing.price) quote(waitMs = TYPING_PAUSE_MS)
     }
 
     /** Cambia el interruptor del aporte y vuelve a simular. No mientras se envía el pago. */
@@ -209,6 +240,9 @@ class PayViewModel @Inject constructor(
      * para la wallet passkey (el Credential Manager necesita un Activity para pedir la passkey); sin
      * él, o sin el kit de su cuenta, el pago no sale y nunca se firma con otra clave. Una cuenta `G…`
      * lo ignora.
+     *
+     * Un pago que ya salió entra aunque la pantalla se cierre. Por eso ni la espera ni el recibo se
+     * cancelan con ella: si no, el pago no quedaría en el historial.
      */
     fun confirm(activity: Activity? = null) {
         val editing = _state.value as? PayUiState.Editing ?: return
@@ -218,25 +252,29 @@ class PayViewModel @Inject constructor(
         _state.value = editing.copy(submitting = true)
 
         viewModelScope.launch {
-            val result = when (payer) {
-                is Payer.Account -> pool.payMerchant(payer.signer, merchantAddress, quote.price, quote.contribute)
-                is Payer.SmartAccount -> {
-                    val kit = payer.caller(activity)?.takeIf { it.accountId == payer.address }
-                    if (kit == null) {
-                        Log.w(TAG, "pago con passkey: no hay kit para ${payer.address.abbreviated()} (Activity: ${activity != null})")
-                        _state.value = PayUiState.Error(RaizErrorCode.UNAUTHORIZED)
-                        return@launch
-                    }
-                    pool.payMerchant(kit, merchantAddress, quote.price, quote.contribute)
+            withContext(NonCancellable) { pay(payer, activity, quote, editing.merchantName) }
+        }
+    }
+
+    private suspend fun pay(payer: Payer, activity: Activity?, quote: PaymentQuote, merchantName: String) {
+        val result = when (payer) {
+            is Payer.Account -> pool.payMerchant(payer.signer, merchantAddress, quote.price, quote.contribute)
+            is Payer.SmartAccount -> {
+                val kit = payer.caller(activity)?.takeIf { it.accountId == payer.address }
+                if (kit == null) {
+                    Log.w(TAG, "pago con passkey: no hay kit para ${payer.address.abbreviated()} (Activity: ${activity != null})")
+                    _state.value = PayUiState.Error(RaizErrorCode.UNAUTHORIZED)
+                    return
                 }
+                pool.payMerchant(kit, merchantAddress, quote.price, quote.contribute)
             }
-            when (result) {
-                is RaizResult.Error -> {
-                    Log.w(TAG, "pago: no se completó: ${result.code} (${result.message})")
-                    _state.value = PayUiState.Error(result.code)
-                }
-                is RaizResult.Success -> settle(result.data, editing.merchantName)
+        }
+        when (result) {
+            is RaizResult.Error -> {
+                Log.w(TAG, "pago: no se completó: ${result.code} (${result.message})")
+                _state.value = if (result.code == RaizErrorCode.OUTCOME_UNKNOWN) PayUiState.OutcomeUnknown else PayUiState.Error(result.code)
             }
+            is RaizResult.Success -> settle(result.data, merchantName)
         }
     }
 
@@ -290,7 +328,7 @@ class PayViewModel @Inject constructor(
         const val ARG_MERCHANT = "merchant_address"
         const val ARG_AMOUNT = "amount_stroops"
 
-        /** Sin monto en la ruta: 5 USDC, como hasta ahora. */
-        const val DEFAULT_PRICE = 50_000_000L
+        /** Lo que se espera tras la última tecla del monto antes de simular el pago. */
+        const val TYPING_PAUSE_MS = 400L
     }
 }

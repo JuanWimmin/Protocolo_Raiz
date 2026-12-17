@@ -44,6 +44,10 @@ La red de pruebas de Stellar se borra entera varias veces al año. Con ella se v
 
 Después de un reinicio hay que desplegar los contratos otra vez y volver a dar de alta el territorio. También hace falta una versión nueva de la app, porque lleva dentro las direcciones de los contratos ([deployment.md](deployment.md)).
 
+## El historial de pagos vive en el teléfono
+
+El evento de un pago no lleva la dirección de quien paga, así que los pagos a comercios que enseña la app son los que ella misma guardó. Se pierden al desinstalarla. Si Android cierra la app mientras se envía un pago, ese pago puede entrar y no quedar en el historial. El saldo sí lo refleja.
+
 ## Otras listas
 
 Hay dos listas más. Los límites de los contratos, con su valor y su test, están en [contracts/limits.md](contracts/limits.md). Los del depósito con el anchor de prueba están en [sep10-sep24-limits.md](sep10-sep24-limits.md).

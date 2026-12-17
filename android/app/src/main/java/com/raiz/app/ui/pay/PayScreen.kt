@@ -1,6 +1,7 @@
 package com.raiz.app.ui.pay
 
 import android.app.Activity
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
@@ -28,6 +30,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -42,9 +46,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -67,15 +75,17 @@ import com.raiz.app.ui.util.busyLabel
 
 /**
  * Pantalla de pago, contra el Pool v2 (C2). El comercio llega por la ruta (`merchant_address`, y el
- * monto si viene del QR de una orden de cobro).
+ * monto si viene del QR de una orden de cobro; si no, lo escribe quien paga).
  *
  * Flujo:
- *   1. Comercio, interruptor del aporte (encendido por defecto) y desglose. El aporte y el total
- *      salen de la simulación de `pay_merchant` con el estado del interruptor: la pantalla no
+ *   1. Comercio, monto, interruptor del aporte (encendido por defecto) y desglose. El aporte y el
+ *      total salen de la simulación de `pay_merchant` con el estado del interruptor: la pantalla no
  *      calcula nada, y sin una simulación válida no se puede confirmar.
  *   2. "Confirmar pago": una cuenta G… firma por la puerta de C1; una wallet passkey, por el kit.
  *   3. El recibo del evento `payment_v2` de la transacción; o el pago hecho sin recibo, o pendiente
  *      (los dos con su enlace y sin invitar a pagar otra vez); o el error con su texto.
+ *
+ * Mientras se envía, el botón Atrás no cierra la pantalla: el pago entraría igual y nadie lo diría.
  */
 @Composable
 fun PayScreen(
@@ -90,8 +100,11 @@ fun PayScreen(
     // CreatePasskeyWalletScreen. En la rama de cuenta G… se ignora.
     val context = LocalContext.current
 
+    BackHandler(enabled = (state as? PayUiState.Editing)?.submitting == true) {}
+
     PayContent(
         state = state,
+        onAmountChange = viewModel::updateAmount,
         onToggleContribution = viewModel::toggleContribution,
         onRetryQuote = viewModel::retryQuote,
         onConfirm = { viewModel.confirm(context as? Activity) },
@@ -103,6 +116,7 @@ fun PayScreen(
 @Composable
 internal fun PayContent(
     state: PayUiState,
+    onAmountChange: (String) -> Unit,
     onToggleContribution: () -> Unit,
     onRetryQuote: () -> Unit,
     onConfirm: () -> Unit,
@@ -123,6 +137,7 @@ internal fun PayContent(
             }
             is PayUiState.Editing -> PayEditing(
                 state = s,
+                onAmountChange = onAmountChange,
                 onToggleContribution = onToggleContribution,
                 onRetryQuote = onRetryQuote,
                 onConfirm = onConfirm,
@@ -147,6 +162,13 @@ internal fun PayContent(
                 onDone = onDone,
                 contentPadding = padding,
             )
+            PayUiState.OutcomeUnknown -> PayUnconfirmed(
+                title = R.string.pay_unknown_title,
+                message = R.string.pay_unknown_message,
+                txHash = null,
+                onDone = onDone,
+                contentPadding = padding,
+            )
             is PayUiState.Error -> PayError(
                 text = s.text,
                 onDone = onDone,
@@ -159,6 +181,7 @@ internal fun PayContent(
 @Composable
 private fun PayEditing(
     state: PayUiState.Editing,
+    onAmountChange: (String) -> Unit,
     onToggleContribution: () -> Unit,
     onRetryQuote: () -> Unit,
     onConfirm: () -> Unit,
@@ -168,82 +191,124 @@ private fun PayEditing(
     // El aviso biométrico se abre desde onClick, fuera de la composición: sus textos se leen aquí.
     val biometricTitle = stringResource(R.string.pay_editing_biometric_title)
     val biometricSubtitle = stringResource(R.string.pay_editing_biometric_subtitle)
-    Column(
+    // Si no cabe (letra grande, pantalla pequeña), se desplaza; si cabe, el botón queda abajo.
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .padding(contentPadding)
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(contentPadding),
     ) {
-        Text(
-            text = stringResource(R.string.pay_editing_title),
-            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-            color = RaizBlack,
-        )
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight)
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.pay_editing_title),
+                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                color = RaizBlack,
+            )
 
-        MerchantCard(name = state.merchantName, address = state.merchantAddress, category = state.category)
+            MerchantCard(name = state.merchantName, address = state.merchantAddress, category = state.category)
 
-        // Banner amarillo cuando el monto viene fijo desde el QR del comerciante
-        if (state.esOrdenDeCobro) {
-            OrdenDeCobroBanner(amountStroops = state.price)
-        }
+            // Banner amarillo cuando el monto viene fijo desde el QR del comerciante; si no, se escribe.
+            if (state.esOrdenDeCobro) {
+                OrdenDeCobroBanner(amountStroops = state.price)
+            } else {
+                AmountField(value = state.amountInput, enabled = !state.submitting, onChange = onAmountChange)
+            }
 
-        ContributionToggle(
-            on = state.contribute,
-            enabled = !state.submitting,
-            onToggle = onToggleContribution,
-        )
+            ContributionToggle(
+                on = state.contribute,
+                enabled = !state.submitting,
+                onToggle = onToggleContribution,
+            )
 
-        Breakdown(state = state, onRetryQuote = onRetryQuote)
+            Breakdown(state = state, onRetryQuote = onRetryQuote)
 
-        Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.weight(1f))
 
-        Button(
-            onClick = {
-                if (state.requireBiometric) {
-                    biometricConfirm(
-                        activity = activity,
-                        title = biometricTitle,
-                        subtitle = biometricSubtitle,
-                        onSuccess = onConfirm,
+            if (state.submitting) {
+                Text(
+                    text = stringResource(R.string.pay_editing_submitting),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = RaizBlack.copy(alpha = 0.7f),
+                    // Un lector de pantalla lo dice en cuanto aparece.
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+            Button(
+                onClick = {
+                    if (state.requireBiometric) {
+                        biometricConfirm(
+                            activity = activity,
+                            title = biometricTitle,
+                            subtitle = biometricSubtitle,
+                            onSuccess = onConfirm,
+                        )
+                    } else {
+                        onConfirm()
+                    }
+                },
+                // Sin la simulación del estado actual del interruptor no se puede autorizar.
+                enabled = state.canConfirm,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .busyLabel(state.submitting, stringResource(R.string.pay_editing_confirm)),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = RaizGreen,
+                    contentColor = RaizWhite,
+                    disabledContainerColor = RaizGreen.copy(alpha = 0.5f),
+                    disabledContentColor = RaizWhite.copy(alpha = 0.5f),
+                ),
+                shape = RoundedCornerShape(16.dp),
+            ) {
+                if (state.submitting) {
+                    CircularProgressIndicator(
+                        color = RaizWhite,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.height(24.dp),
                     )
                 } else {
-                    onConfirm()
+                    Icon(
+                        imageVector = Icons.Outlined.Fingerprint,
+                        contentDescription = null,
+                        modifier = Modifier.padding(end = 12.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.pay_editing_confirm),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                 }
-            },
-            // Sin la simulación del estado actual del interruptor no se puede autorizar.
-            enabled = state.canConfirm,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .busyLabel(state.submitting, stringResource(R.string.pay_editing_confirm)),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = RaizGreen,
-                contentColor = RaizWhite,
-                disabledContainerColor = RaizGreen.copy(alpha = 0.5f),
-                disabledContentColor = RaizWhite.copy(alpha = 0.5f),
-            ),
-            shape = RoundedCornerShape(16.dp),
-        ) {
-            if (state.submitting) {
-                CircularProgressIndicator(
-                    color = RaizWhite,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.height(24.dp),
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Outlined.Fingerprint,
-                    contentDescription = null,
-                    modifier = Modifier.padding(end = 12.dp),
-                )
-                Text(
-                    text = stringResource(R.string.pay_editing_confirm),
-                    style = MaterialTheme.typography.labelLarge,
-                )
             }
         }
     }
+}
+
+/** El monto que escribe quien paga, cuando el comercio no lo fijó en su QR. */
+@Composable
+private fun AmountField(value: String, enabled: Boolean, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        enabled = enabled,
+        label = { Text(stringResource(R.string.pay_editing_amount_label)) },
+        suffix = { Text(stringResource(R.string.common_usdc_suffix), color = RaizBlack.copy(alpha = 0.6f)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = RaizWhite,
+            unfocusedContainerColor = RaizWhite,
+            disabledContainerColor = RaizWhite,
+            focusedBorderColor = RaizGreen,
+            focusedLabelColor = RaizGreen,
+            unfocusedBorderColor = RaizBlack.copy(alpha = 0.15f),
+        ),
+    )
 }
 
 @Composable
@@ -331,7 +396,7 @@ private fun Breakdown(state: PayUiState.Editing, onRetryQuote: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // "Al comercio" deja inequívoco que el comercio recibe el precio y el aporte es ADICIONAL.
-        BreakdownRow(stringResource(R.string.pay_editing_to_merchant), usdcText(state.price))
+        BreakdownRow(stringResource(R.string.pay_editing_to_merchant), if (state.price > 0L) usdcText(state.price) else NO_VALUE)
         BreakdownRow(
             label = stringResource(R.string.pay_editing_contribution_row),
             value = if (contribution != null) usdcText(contribution) else NO_VALUE,
@@ -343,6 +408,11 @@ private fun Breakdown(state: PayUiState.Editing, onRetryQuote: () -> Unit) {
             bold = true,
         )
         when (val quote = state.quote) {
+            QuoteState.NoAmount -> Text(
+                text = stringResource(R.string.pay_editing_no_amount),
+                style = MaterialTheme.typography.bodySmall,
+                color = RaizBlack.copy(alpha = 0.6f),
+            )
             QuoteState.Quoting -> Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(
                     color = RaizGreen,
@@ -550,14 +620,14 @@ private fun TransactionLink(txHash: String, onOpen: (String) -> Unit) {
 }
 
 /**
- * La transacción salió y no hay recibo: entró pero no se pudo leer, o la red aún no la confirma.
- * El pago está hecho o en camino; la pantalla lo dice, enlaza la transacción y no ofrece pagar.
+ * La transacción salió y no hay recibo: entró pero no se pudo leer, o la red aún no la confirma. O no
+ * se sabe si salió, y entonces tampoco hay [txHash] que enlazar. La pantalla lo dice y no ofrece pagar.
  */
 @Composable
 private fun PayUnconfirmed(
     @StringRes title: Int,
     @StringRes message: Int,
-    txHash: String,
+    txHash: String?,
     onDone: () -> Unit,
     contentPadding: PaddingValues,
 ) {
@@ -582,7 +652,7 @@ private fun PayUnconfirmed(
             color = RaizBlack.copy(alpha = 0.7f),
         )
         Spacer(modifier = Modifier.height(16.dp))
-        TransactionLink(txHash = txHash, onOpen = { StellarExpert.open(context, it) })
+        if (txHash != null) TransactionLink(txHash = txHash, onOpen = { StellarExpert.open(context, it) })
         Spacer(modifier = Modifier.height(24.dp))
         Button(
             onClick = onDone,

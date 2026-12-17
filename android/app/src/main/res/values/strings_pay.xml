@@ -8,6 +8,10 @@
     <string name="pay_editing_title">Pay</string>
     <!-- Aviso de que el monto viene fijado en el QR que generó el comercio. -->
     <string name="pay_editing_request_title">Payment request</string>
+    <!-- El campo del monto: sale cuando el comercio no lo fijó en su QR. -->
+    <string name="pay_editing_amount_label">Amount</string>
+    <!-- En el desglose, mientras no hay un monto que consultar. -->
+    <string name="pay_editing_no_amount">Enter the amount to see the contribution and the total.</string>
     <string name="pay_editing_contribution_toggle">Contribute to the territory</string>
     <!-- Estado del interruptor. El aporte lo calcula el contrato y sale en el desglose. -->
     <string name="pay_editing_contribution_on">On · it is added to what you pay</string>
@@ -21,6 +25,8 @@
     <string name="pay_editing_quote_required">The payment can be authorized once the contract returns the contribution.</string>
     <string name="pay_editing_quote_retry">Try again</string>
     <string name="pay_editing_confirm">Confirm payment</string>
+    <!-- Encima del botón mientras se envía. El botón Atrás no cierra la pantalla hasta que haya respuesta. -->
+    <string name="pay_editing_submitting">Sending the payment. It can take a minute: keep the app open.</string>
     <string name="pay_editing_biometric_title">Confirm payment</string>
     <string name="pay_editing_biometric_subtitle">Authorize with fingerprint, face or PIN</string>
 
@@ -46,6 +52,10 @@
     <!-- La transacción salió y la red aún no da su veredicto: puede entrar todavía. -->
     <string name="pay_pending_title">Payment sent</string>
     <string name="pay_pending_message">The network has not confirmed it yet. Do not pay again: check it on Stellar Expert in a few minutes.</string>
+
+    <!-- Con passkey, si se perdió la respuesta al enviar: no hay transacción que enlazar. -->
+    <string name="pay_unknown_title">We can\'t tell if the payment went through</string>
+    <string name="pay_unknown_message">The network did not answer when we sent it. Check whether your balance went down before paying again.</string>
 
     <!-- Pago no completado. El motivo sale de strings_errors.xml, salvo este. -->
     <string name="pay_error_title">Payment not completed</string>

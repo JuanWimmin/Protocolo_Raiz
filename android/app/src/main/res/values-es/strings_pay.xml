@@ -5,6 +5,8 @@
 
     <string name="pay_editing_title">Pagar</string>
     <string name="pay_editing_request_title">Orden de cobro</string>
+    <string name="pay_editing_amount_label">Monto</string>
+    <string name="pay_editing_no_amount">Escribe el monto para ver el aporte y el total.</string>
     <string name="pay_editing_contribution_toggle">Aportar al territorio</string>
     <string name="pay_editing_contribution_on">Encendido · se suma a lo que pagas</string>
     <string name="pay_editing_contribution_off">Apagado · sin aporte</string>
@@ -15,6 +17,7 @@
     <string name="pay_editing_quote_required">Se podrá autorizar el pago cuando el contrato devuelva el aporte.</string>
     <string name="pay_editing_quote_retry">Reintentar</string>
     <string name="pay_editing_confirm">Confirmar pago</string>
+    <string name="pay_editing_submitting">Enviando el pago. Puede tardar un minuto: no cierres la app.</string>
     <string name="pay_editing_biometric_title">Confirmar pago</string>
     <string name="pay_editing_biometric_subtitle">Autoriza con huella, rostro o PIN</string>
 
@@ -36,6 +39,9 @@
 
     <string name="pay_pending_title">Pago enviado</string>
     <string name="pay_pending_message">La red aún no lo confirma. No vuelvas a pagar: compruébalo en Stellar Expert en unos minutos.</string>
+
+    <string name="pay_unknown_title">No sabemos si el pago salió</string>
+    <string name="pay_unknown_message">La red no contestó al enviarlo. Mira si tu saldo bajó antes de volver a pagar.</string>
 
     <string name="pay_error_title">Pago no completado</string>
     <string name="pay_error_no_wallet">No hay wallet configurada para firmar pagos.</string>

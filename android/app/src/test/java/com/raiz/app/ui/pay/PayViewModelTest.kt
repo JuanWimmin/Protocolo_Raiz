@@ -104,10 +104,81 @@ class PayViewModelTest {
         viewModel(payer = Payer.SmartAccount(PAYER) { null })
         assertEquals(addressXdr(PAYER), argXdr(quotesSent().single().call, "payer"))
 
-        // Sin monto en la ruta, el de siempre (5 USDC) y sin aviso de orden de cobro.
-        val open = editingOf(viewModel(price = null))
-        assertEquals(50_000_000L, open.price)
+    }
+
+    @Test
+    fun withoutAnAmountInTheRouteThePayerTypesIt() {
+        PayFixtures.seed(fake)
+        fake.simulateReturns("pay_merchant", PayFixtures.amount(200_000L))
+        val vm = viewModel(price = null)
+
+        val open = editingOf(vm)
         assertFalse(open.esOrdenDeCobro)
+        assertEquals("", open.amountInput)
+        assertEquals(QuoteState.NoAmount, open.quote)
+        vm.toggleContribution()
+        vm.toggleContribution()
+        vm.confirm()
+        assertFalse(editingOf(vm).canConfirm)
+        assertTrue("sin monto no se simula ni se paga", quotesSent().isEmpty() && paymentsSent().isEmpty())
+
+        // Escribir "10,5" simula una vez, al dejar de escribir, y no en cada tecla.
+        listOf("1", "10", "10,", "10,5").forEach(vm::updateAmount)
+        assertEquals("10.5", editingOf(vm).amountInput)
+        assertEquals(QuoteState.Quoting, editingOf(vm).quote)
+        assertTrue(quotesSent().isEmpty())
+        main.waitForQuote()
+        assertEquals(1, quotesSent().size)
+        assertEquals(105_000_000L, editingOf(vm).price)
+        assertEquals(105_200_000L, editingOf(vm).total)
+        assertTrue(editingOf(vm).canConfirm)
+
+        // Un cambio que no cambia el monto no vuelve a simular; otro deja sin valor la simulación anterior.
+        vm.updateAmount("10.50")
+        assertTrue(editingOf(vm).canConfirm)
+        vm.updateAmount("1")
+        assertNull(editingOf(vm).total)
+        assertFalse(editingOf(vm).canConfirm)
+        main.waitForQuote()
+        assertEquals(10_000_000L, editingOf(vm).price)
+        assertEquals(10_200_000L, editingOf(vm).total)
+
+        // Borrarlo deja la pantalla como al abrirla.
+        vm.updateAmount("")
+        main.waitForQuote()
+        assertEquals(QuoteState.NoAmount, editingOf(vm).quote)
+        assertEquals(2, quotesSent().size)
+    }
+
+    @Test
+    fun theAmountOfAPaymentRequestCannotBeChangedNorAnyWhileSending() {
+        PayFixtures.seed(fake)
+        fake.simulateReturns("pay_merchant", PayFixtures.amount(840_000L))
+        val request = viewModel(price = 42_000_000L)
+        request.updateAmount("1")
+        assertEquals(42_000_000L, editingOf(request).price)
+        assertTrue(editingOf(request).canConfirm)
+
+        val gate = HeldGate(fake, holdQuotes = false)
+        val vm = viewModel(price = null, pool = PoolClient(gate, V2Fixtures.source))
+        vm.updateAmount("4.2")
+        main.waitForQuote()
+        vm.confirm()
+        vm.updateAmount("9")
+        assertEquals(42_000_000L, editingOf(vm).price)
+        assertEquals(1, gate.payments.size)
+    }
+
+    @Test
+    fun whenNobodyKnowsIfThePaymentLeftTheScreenSaysSoAndOffersNoNewPayment() {
+        PayFixtures.seed(fake)
+        fake.simulateReturns("pay_merchant", PayFixtures.amount(840_000L))
+        val kit = FakeSmartAccountCaller(PAYER) { SmartAccountSubmission.Unknown("se perdió la respuesta") }
+        val vm = viewModel(payer = Payer.SmartAccount(PAYER) { kit })
+        vm.confirm()
+        assertEquals(PayUiState.OutcomeUnknown, vm.state.value)
+        vm.confirm()
+        assertEquals(1, kit.calls.size)
     }
 
     @Test

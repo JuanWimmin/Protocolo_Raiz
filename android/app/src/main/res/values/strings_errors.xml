@@ -59,6 +59,8 @@
     <!-- Crear o importar la wallet: la frase no es BIP-39. -->
     <string name="error_seed_phrase_invalid">That phrase is not valid. Check that every word is spelled correctly and in the right order.</string>
     <string name="error_passkey_cancelled">You cancelled the passkey. You can try again whenever you want.</string>
+    <!-- Una operación con passkey cuya respuesta se perdió: puede haber salido. -->
+    <string name="error_outcome_unknown">We can\'t tell whether the operation went through. Check it before trying again.</string>
     <string name="error_passkey_unsupported">This phone does not support passkeys. Use a seed phrase instead.</string>
     <!-- Depósito: el challenge SEP-10 no es válido o el anchor publica direcciones sin TLS. -->
     <string name="error_anchor_untrusted">The anchor did not pass a security check: do not trust this server.</string>

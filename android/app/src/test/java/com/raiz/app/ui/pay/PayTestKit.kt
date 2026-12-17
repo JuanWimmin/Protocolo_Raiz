@@ -27,6 +27,9 @@ class MainDispatcherRule(private val dispatcher: TestDispatcher = UnconfinedTest
     override fun starting(description: Description) = Dispatchers.setMain(dispatcher)
 
     override fun finished(description: Description) = Dispatchers.resetMain()
+
+    /** Deja pasar la pausa con la que la pantalla espera a que se termine de escribir el monto. */
+    fun waitForQuote() = dispatcher.scheduler.advanceTimeBy(1_000L)
 }
 
 /** La wallet del teléfono, de mentira: el pagador que cargue el test y si pide desbloqueo. */

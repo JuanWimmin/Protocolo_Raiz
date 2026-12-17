@@ -138,6 +138,9 @@ enum class RaizErrorCode {
     /** Este teléfono no puede usar passkeys: Android 8 o un proveedor que no las admite. */
     PASSKEY_UNSUPPORTED,
 
+    /** Una operación con passkey que pudo salir, sin hash con el que comprobarlo. No se invita a repetirla. */
+    OUTCOME_UNKNOWN,
+
     /**
      * El anchor no pasó una comprobación de seguridad: el challenge SEP-10 no es válido (firma, dominio,
      * cuenta, vigencia…) o su `stellar.toml` publica direcciones sin TLS. No se firma ni se envía nada.
