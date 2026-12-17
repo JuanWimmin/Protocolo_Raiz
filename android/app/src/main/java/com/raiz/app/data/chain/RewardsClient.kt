@@ -37,6 +37,14 @@ class RewardsClient @Inject constructor(
             { REDEEM.call(it.contracts.rewards.id, ScWrite.address(signer.accountId), ScWrite.u64(rewardId)) },
         ) { confirmed, _ -> ScRead.u64(confirmed.value.returnValue, "redeem") }
 
+    /** Canjea un premio desde una wallet passkey (C5): el `payer` es el smart account de [account]. */
+    suspend fun redeem(account: SmartAccountCaller, rewardId: Long): RaizResult<TxOutcome<Long>> =
+        calls.submitThrough(
+            "rewards.redeem",
+            account,
+            { REDEEM.call(it.contracts.rewards.id, ScWrite.address(account.accountId), ScWrite.u64(rewardId)) },
+        ) { confirmed, _ -> ScRead.u64(confirmed.value.returnValue, "redeem") }
+
     companion object {
         private val BYTES32 = ScType.BytesN(32)
 

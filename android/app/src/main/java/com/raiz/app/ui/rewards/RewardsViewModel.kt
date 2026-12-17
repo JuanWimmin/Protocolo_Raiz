@@ -1,19 +1,22 @@
 package com.raiz.app.ui.rewards
 
+import android.app.Activity
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.raiz.app.R
+import com.raiz.app.data.chain.PoolClient
+import com.raiz.app.data.chain.RewardsClient
+import com.raiz.app.data.chain.TxOutcome
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
-import com.raiz.app.data.model.Reward
-import com.raiz.app.data.stellar.SorobanClient
-import com.raiz.app.data.stellar.WalletManager
+import com.raiz.app.data.model.v2.Reward
+import com.raiz.app.data.wallet.SignerWallet
+import com.raiz.app.data.wallet.authorize
 import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,144 +24,149 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/**
- * Nombres propios de los territorios sembrados en testnet (`scripts/seed_testnet.sh`), que titulan
- * las secciones de premios. Son datos de demostración, no textos de la interfaz: se muestran tal
- * cual en los dos idiomas (excepciones `const` en `android/i18n-exceptions.txt`).
- */
-private object RewardsTerritoryNames {
-    const val CENTRO_HISTORICO = "Centro Histórico"
-    const val BARRIO_NORTE = "Barrio Norte"
-    const val COSTA_VIEJA = "Costa Vieja"
-}
-
-/** Estado de un canje individual (id → estado). */
 sealed interface RedeemStatus {
     data object Submitting : RedeemStatus
-    data class Ok(val redemptionId: Long) : RedeemStatus
-
-    /** [text] es lo que se muestra: por defecto, el de [code]; el `message` técnico queda en el registro. */
+    data class Ok(val redemptionId: Long?, val txHash: String) : RedeemStatus
+    data class Pending(val txHash: String) : RedeemStatus
     data class Failed(val code: RaizErrorCode, val text: UiText = code.toUiText()) : RedeemStatus
 }
 
-/** [error] es lo que se muestra. */
+data class RewardSection(val territoryId: String, val territoryName: String?, val rewards: List<Reward>)
+
 data class RewardsUiState(
     val loading: Boolean = true,
     val error: UiText? = null,
-    /** Rewards agrupados por barrio para listar por sección. */
-    val rewardsByBarrio: List<Pair<String, List<Reward>>> = emptyList(),
-    /** Puntos del turista on-chain. -1 si aún no se cargó. */
-    val points: Long = -1L,
-    /** Estado de redeems en curso o resueltos. */
+    val sections: List<RewardSection> = emptyList(),
+    val points: Long? = null,
     val redeemState: Map<Long, RedeemStatus> = emptyMap(),
 )
 
 @HiltViewModel
 class RewardsViewModel @Inject constructor(
-    private val sorobanClient: SorobanClient,
-    private val walletManager: WalletManager,
+    private val rewards: RewardsClient,
+    private val pool: PoolClient,
+    private val wallet: SignerWallet,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(RewardsUiState())
     val state: StateFlow<RewardsUiState> = _state.asStateFlow()
 
+    private var loadJob: Job? = null
+
     init {
         loadAll()
     }
 
-    /** Carga rewards de los 3 barrios + puntos del turista en paralelo. */
-    fun loadAll() {
-        viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null) }
-            val accountId = walletManager.mockWallet().publicKey
+    fun loadAll() = load(quiet = false)
 
-            // Carga paralela de rewards por barrio.
-            val barrios = BARRIOS.entries.toList()
-            val deferred = barrios.map { (id, name) ->
-                async {
-                    name to sorobanClient.listRewards(id)
-                }
-            }
-            val results = deferred.awaitAll()
-            val combined = mutableListOf<Pair<String, List<Reward>>>()
-            results.forEach { (name, r) ->
-                when (r) {
-                    is RaizResult.Success -> if (r.data.isNotEmpty()) combined += name to r.data
-                    is RaizResult.Error -> Log.w(TAG, "listRewards($name): ${r.message}")
-                }
-            }
-
-            // Puntos del turista
-            val points = when (val r = sorobanClient.getPoints(accountId)) {
-                is RaizResult.Success -> r.data
-                is RaizResult.Error -> {
-                    Log.w(TAG, "getPoints: ${r.message}")
-                    0L
-                }
-            }
-            Log.i(TAG, "Rewards cargados: ${combined.sumOf { it.second.size }} en ${combined.size} barrios · puntos=$points")
-
-            _state.update {
-                it.copy(
-                    loading = false,
-                    rewardsByBarrio = combined,
-                    points = points,
-                )
-            }
+    /**
+     * Canjea [reward] con los puntos de la wallet (Rewards v2, `redeem`): la cuenta `G…` firma; una
+     * wallet passkey autoriza por su kit. Mientras se envía, o si ya entró o quedó pendiente, no se
+     * ofrece otra vez.
+     */
+    fun redeem(reward: Reward, activity: Activity? = null) {
+        when (_state.value.redeemState[reward.id]) {
+            RedeemStatus.Submitting, is RedeemStatus.Ok, is RedeemStatus.Pending -> return
+            is RedeemStatus.Failed, null -> Unit
         }
-    }
-
-    /** Canje firmado de un reward. Refresca tras OK. */
-    fun redeem(reward: Reward) {
+        setRedeem(reward.id, RedeemStatus.Submitting)
         viewModelScope.launch {
-            _state.update { it.copy(redeemState = it.redeemState + (reward.id to RedeemStatus.Submitting)) }
-
-            val keyPair = walletManager.currentKeyPair()
-            if (keyPair == null) {
-                _state.update {
-                    it.copy(
-                        redeemState = it.redeemState + (reward.id to RedeemStatus.Failed(
-                            RaizErrorCode.UNAUTHORIZED,
-                            UiText.Resource(R.string.rewards_card_error_no_wallet),
-                        )),
-                    )
-                }
+            val signer = wallet.signer()
+            if (signer == null) {
+                setRedeem(reward.id, RedeemStatus.Failed(RaizErrorCode.UNAUTHORIZED, UiText.Resource(R.string.rewards_card_error_no_wallet)))
                 return@launch
             }
-
-            Log.i(TAG, "Canjeando reward ${reward.id} (${reward.name})")
-            when (val r = sorobanClient.redeem(keyPair, reward.id)) {
-                is RaizResult.Success -> {
-                    Log.i(TAG, "Canje OK · redemption_id=${r.data}")
-                    _state.update {
-                        it.copy(redeemState = it.redeemState + (reward.id to RedeemStatus.Ok(r.data)))
-                    }
-                    // Refrescar puntos + stock
-                    loadAll()
+            val result = signer.authorize(
+                activity,
+                byAccount = { rewards.redeem(it, reward.id) },
+                bySmartAccount = { rewards.redeem(it, reward.id) },
+            )
+            val status = when (result) {
+                is RaizResult.Success -> when (val outcome = result.data) {
+                    is TxOutcome.Confirmed -> RedeemStatus.Ok(outcome.value, outcome.txHash)
+                    is TxOutcome.ConfirmedUnreadable -> RedeemStatus.Ok(null, outcome.txHash)
+                    is TxOutcome.Pending -> RedeemStatus.Pending(outcome.txHash)
                 }
-                // El texto de su código (strings_errors.xml): INSUFFICIENT_POINTS, OUT_OF_STOCK,
-                // NOT_FOUND y UNAUTHORIZED ya tenían el suyo; los demás también.
-                is RaizResult.Error -> {
-                    Log.e(TAG, "Canje falló: ${r.code} — ${r.message}")
-                    _state.update {
-                        it.copy(redeemState = it.redeemState + (reward.id to RedeemStatus.Failed(r.code)))
-                    }
-                }
+                is RaizResult.Error -> RedeemStatus.Failed(result.code)
             }
+            setRedeem(reward.id, status)
+            // Entró: los puntos y las unidades cambiaron.
+            if (status is RedeemStatus.Ok) load(quiet = true)
         }
     }
 
-    /** Limpia el feedback de un canje tras mostrarlo. */
-    fun dismissRedeem(rewardId: Long) {
-        _state.update { it.copy(redeemState = it.redeemState - rewardId) }
+    fun dismissRedeem(rewardId: Long) = _state.update { it.copy(redeemState = it.redeemState - rewardId) }
+
+    private fun setRedeem(rewardId: Long, status: RedeemStatus) =
+        _state.update { it.copy(redeemState = it.redeemState + (rewardId to status)) }
+
+    /** Lee los puntos de la wallet y los premios de cada territorio; [quiet]: sin la pantalla de carga. */
+    private fun load(quiet: Boolean) {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            if (!quiet) _state.update { it.copy(loading = true, error = null) }
+            val address = wallet.signer()?.address
+            val points = address?.let { readPoints(it) }
+            val territories = when (val listed = pool.listTerritories()) {
+                is RaizResult.Success -> listed.data
+                is RaizResult.Error -> {
+                    _state.update { it.copy(loading = false, error = listed.code.toUiText(), points = points) }
+                    return@launch
+                }
+            }
+            val sections = territories.mapNotNull { territoryId -> section(territoryId) }
+            _state.update { it.copy(loading = false, error = null, sections = sections, points = points) }
+        }
+    }
+
+    /** Los puntos de [address]; `null` si no se pudieron leer (no se muestran como cero). */
+    private suspend fun readPoints(address: String): Long? = when (val read = rewards.getPoints(address)) {
+        is RaizResult.Success -> read.data
+        is RaizResult.Error -> {
+            Log.w(TAG, "no se pudieron leer los puntos: ${read.code}")
+            null
+        }
+    }
+
+    /** Los premios de un territorio; `null` si no tiene o no se pudieron leer. */
+    private suspend fun section(territoryId: String): RewardSection? {
+        val listed = when (val read = rewards.listRewards(territoryId)) {
+            is RaizResult.Success -> read.data
+            is RaizResult.Error -> {
+                Log.w(TAG, "no se pudieron leer los premios de un territorio: ${read.code}")
+                return null
+            }
+        }
+        if (listed.isEmpty()) return null
+        val name = when (val territory = pool.getTerritory(territoryId)) {
+            is RaizResult.Success -> territory.data.name
+            is RaizResult.Error -> null
+        }
+        return RewardSection(territoryId, name, listed)
     }
 
     private companion object {
         const val TAG = "RAIZ"
-        val BARRIOS: LinkedHashMap<String, String> = linkedMapOf(
-            "ce47120000000000000000000000000000000000000000000000000000000001" to RewardsTerritoryNames.CENTRO_HISTORICO,
-            "bba17e0000000000000000000000000000000000000000000000000000000002" to RewardsTerritoryNames.BARRIO_NORTE,
-            "c057a9000000000000000000000000000000000000000000000000000000000a" to RewardsTerritoryNames.COSTA_VIEJA,
-        )
     }
+}
+
+// ── Reglas de la tarjeta de un premio (antes en el `Reward` de v1) ──────────────────────────────
+
+/** Sin unidades: el contrato lo lista igual (`list_rewards` incluye los agotados). */
+internal val Reward.outOfStock: Boolean get() = stock <= 0L
+
+/**
+ * Si se ofrece canjearlo con [points]. Con los puntos sin leer (`null`) se ofrece si hay unidades:
+ * decide el contrato (`InsufficientPoints`, 403, con su texto).
+ */
+internal fun Reward.canAffordWith(points: Long?): Boolean = !outOfStock && (points == null || points >= pointsCost)
+
+/** Puntos que faltan para este premio (≥ 0). */
+internal fun Reward.shortfallFrom(points: Long): Long = (pointsCost - points).coerceAtLeast(0L)
+
+/** Fracción 0..1 de la barra "tus puntos / costo"; vacía con los puntos sin leer. */
+internal fun Reward.progressFrom(points: Long?): Float = when {
+    points == null -> 0f
+    pointsCost <= 0L -> 1f
+    else -> (points.toFloat() / pointsCost).coerceIn(0f, 1f)
 }

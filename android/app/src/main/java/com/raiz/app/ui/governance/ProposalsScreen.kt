@@ -1,5 +1,6 @@
 package com.raiz.app.ui.governance
 
+import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,8 +20,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.HowToVote
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.Button
@@ -29,21 +33,20 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.material.icons.outlined.Refresh
-import android.app.Activity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,33 +54,34 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.raiz.app.R
-import com.raiz.app.data.model.Proposal
 import com.raiz.app.data.model.UserRole
 import com.raiz.app.ui.components.RaizBottomNav
 import com.raiz.app.ui.components.RaizDestination
 import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.resolve
+import com.raiz.app.ui.i18n.toQuantity
 import com.raiz.app.ui.i18n.usdcText
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizPurple
 import com.raiz.app.ui.theme.RaizWhite
 import com.raiz.app.ui.theme.RaizYellow
+import com.raiz.app.ui.util.StellarExpert
 
 /**
- * Pantalla exclusiva del rol RESIDENT — propuestas activas del barrio.
+ * Las propuestas del territorio de la wallet (C5, Governance v2).
  *
- * Muestra:
- *   - Lista de propuestas con estado de quórum (X/Y votos mínimos alcanzados).
- *   - Botones "A favor" / "En contra" por propuesta.
- *   - FAB "+" para crear una nueva propuesta.
- *   - Estado especial si el usuario no está registrado on-chain como residente.
- *
- * Pull-to-refresh para refrescar contra el contrato.
+ * Muestra, por propuesta, el monto, los votos y el quórum sobre su censo, y lo que se puede hacer:
+ * votar, nada (ya votó, su credencial es posterior a la propuesta o aún no se ve en la red),
+ * cerrar el recuento de una que cerró sin aprobarse o ejecutar una aprobada con el Treasury. A quien
+ * no tiene credencial le ofrece canjear su código de invitación. El botón "+" abre una propuesta
+ * nueva. Todo lo decide [ProposalsViewModel]: la lista y la tarjeta solo pintan su modelo.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,9 +97,9 @@ fun ProposalsScreen(
 ) {
     val state by viewModel.state.collectAsState()
     var selectedNav by remember { mutableStateOf(RaizDestination.Proposals) }
-    // El Activity es necesario para que el Credential Manager muestre el selector
-    // de passkey (WebAuthn) al votar. Se ignora en la rama clásica/demo.
+    // Una wallet passkey firma con su passkey: el Credential Manager necesita la Activity.
     val context = LocalContext.current
+    val activity = context as? Activity
 
     Scaffold(
         topBar = {
@@ -107,20 +111,16 @@ fun ProposalsScreen(
                             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                             color = RaizBlack,
                         )
-                        val barrioName = state.barrioName
-                            ?: stringResource(R.string.governance_proposals_default_territory)
-                        if (barrioName.isNotEmpty()) {
-                            Text(
-                                text = barrioName,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = RaizBlack.copy(alpha = 0.6f),
-                            )
-                        }
+                        Text(
+                            text = state.territoryName ?: stringResource(R.string.governance_proposals_default_territory),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = RaizBlack.copy(alpha = 0.6f),
+                        )
                     }
                 },
                 actions = {
-                    if (state.isRegisteredOnChain == true) {
-                        IconButton(onClick = viewModel::refresh) {
+                    if (state.isResident != false) {
+                        IconButton(onClick = viewModel::refresh, enabled = !state.loading) {
                             Icon(
                                 imageVector = Icons.Outlined.Refresh,
                                 contentDescription = stringResource(R.string.governance_proposals_refresh),
@@ -141,8 +141,8 @@ fun ProposalsScreen(
                 onSelect = { dest ->
                     selectedNav = dest
                     when (dest) {
-                        RaizDestination.Home    -> onNavigateHome()
-                        RaizDestination.Map     -> onNavigateMap()
+                        RaizDestination.Home -> onNavigateHome()
+                        RaizDestination.Map -> onNavigateMap()
                         RaizDestination.Profile -> onNavigateProfile()
                         else -> Unit
                     }
@@ -150,8 +150,7 @@ fun ProposalsScreen(
             )
         },
         floatingActionButton = {
-            // FAB "+" solo visible si el usuario está registrado on-chain.
-            if (state.isRegisteredOnChain == true) {
+            if (state.isResident == true) {
                 FloatingActionButton(
                     onClick = onCreateProposal,
                     containerColor = RaizPurple,
@@ -164,27 +163,23 @@ fun ProposalsScreen(
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
+        val error = state.error
         when {
-            // Cargando la verificación de registro.
-            state.isRegisteredOnChain == null -> LoadingBox(padding)
-
-            // No registrado on-chain como residente: puede canjear su código de invitación.
-            state.isRegisteredOnChain == false -> PendingRegistrationBox(
-                padding = padding,
+            state.isResident == null && error != null -> ErrorBox(error, Modifier.padding(padding))
+            state.isResident == null -> LoadingBox(Modifier.padding(padding))
+            state.isResident == false -> PendingRegistrationBox(
                 onRedeemInvite = onRedeemInvite,
+                modifier = Modifier.padding(padding),
             )
-
-            // Registrado — muestra propuestas.
             else -> ProposalsList(
+                state = state,
+                onVote = { id, support -> viewModel.vote(id, support, activity) },
+                onExecute = { id -> viewModel.execute(id, activity) },
+                onTally = { id -> viewModel.tally(id, activity) },
+                onOpenTx = { hash -> StellarExpert.open(context, StellarExpert.txUrl(hash)) },
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding),
-                state = state,
-                // Pasamos el Activity al ViewModel para que la rama passkey pueda
-                // invocar voteWithPasskey(activity, ...). En demo/clásico se ignora.
-                onVote = { proposalId, support ->
-                    viewModel.vote(proposalId, support, context as? Activity)
-                },
             )
         }
     }
@@ -194,27 +189,42 @@ fun ProposalsScreen(
 // Lista de propuestas
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** La lista: carga, error, vacía o las tarjetas de [state]. Sin estado propio. */
 @Composable
-private fun ProposalsList(
+internal fun ProposalsList(
     state: ProposalsUiState,
     onVote: (Long, Boolean) -> Unit,
+    onExecute: (Long) -> Unit,
+    onTally: (Long) -> Unit,
+    onOpenTx: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val error = state.error
     when {
-        state.loading -> LoadingBox(PaddingValues(0.dp))
-        state.error != null -> ErrorBox(state.error)
-        state.proposals.isEmpty() -> EmptyBox()
+        state.loading && state.cards.isEmpty() -> LoadingBox(modifier)
+        error != null && state.cards.isEmpty() -> ErrorBox(error, modifier)
+        state.cards.isEmpty() -> EmptyBox(modifier)
         else -> LazyColumn(
             modifier = modifier.padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(vertical = 12.dp),
         ) {
-            items(state.proposals, key = { it.id }) { proposal ->
+            if (error != null) {
+                item(key = "list_error") {
+                    Text(
+                        text = stringResource(R.string.governance_proposals_error, error.resolve()),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ERROR_RED,
+                    )
+                }
+            }
+            items(state.cards, key = { it.id }) { card ->
                 ProposalCard(
-                    proposal = proposal,
-                    residentCount = state.residentCount,
-                    voteStatus = state.voteState[proposal.id],
-                    onVote = { support -> onVote(proposal.id, support) },
+                    model = card,
+                    onVote = { support -> onVote(card.id, support) },
+                    onExecute = { onExecute(card.id) },
+                    onTally = { onTally(card.id) },
+                    onOpenTx = onOpenTx,
                 )
             }
         }
@@ -222,20 +232,18 @@ private fun ProposalsList(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Card de propuesta — con quórum
+// Tarjeta de una propuesta
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** La tarjeta de una propuesta: pinta [model] y avisa de los toques. Sin estado propio. */
 @Composable
-private fun ProposalCard(
-    proposal: Proposal,
-    residentCount: Int,
-    voteStatus: VoteStatus?,
+internal fun ProposalCard(
+    model: ProposalCardModel,
     onVote: (Boolean) -> Unit,
+    onExecute: () -> Unit,
+    onTally: () -> Unit,
+    onOpenTx: (String) -> Unit,
 ) {
-    val quorumReached = residentCount > 0 && proposal.reachedQuorum(residentCount)
-    // Mínimo de votos necesarios para alcanzar quórum (30%).
-    val quorumTarget = if (residentCount > 0) (residentCount * 30 + 99) / 100 else 0
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -244,36 +252,33 @@ private fun ProposalCard(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Descripción
         Text(
-            text = proposal.description,
+            text = model.description,
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
             color = RaizBlack,
         )
 
-        // Monto solicitado
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = stringResource(R.string.governance_card_requested, usdcText(proposal.amountStroops)),
+                text = stringResource(R.string.governance_card_requested, usdcText(model.amountStroops)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.6f),
             )
+            // Las flechas no se leen bien en voz alta: el lector de pantalla dice la frase.
+            val votes = stringResource(R.string.governance_card_votes_description, model.votesFor, model.votesAgainst)
             Text(
-                text = "${proposal.votesFor}↑ · ${proposal.votesAgainst}↓",
+                text = "${model.votesFor}↑ · ${model.votesAgainst}↓",
                 style = MaterialTheme.typography.bodyMedium,
                 color = RaizBlack.copy(alpha = 0.6f),
+                modifier = Modifier.clearAndSetSemantics { contentDescription = votes },
             )
         }
 
-        // Barra de votos a favor
         LinearProgressIndicator(
-            progress = {
-                if (proposal.totalVotes == 0) 0f
-                else proposal.votesFor.toFloat() / proposal.totalVotes
-            },
+            progress = { if (model.totalVotes == 0L) 0f else model.votesFor.toFloat() / model.totalVotes },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(6.dp)
@@ -282,133 +287,188 @@ private fun ProposalCard(
             trackColor = RaizBlack.copy(alpha = 0.08f),
         )
 
-        // Estado del quórum
-        QuorumRow(
-            totalVotes = proposal.totalVotes,
-            quorumTarget = quorumTarget,
-            quorumReached = quorumReached,
-        )
+        QuorumRow(model)
 
-        // Estado del voto en curso / completado / con error
-        VoteStatusRow(voteStatus = voteStatus)
+        val sending = model.sending
+        if (sending != null) {
+            SendingRow(sending)
+        }
+        model.notice?.let { NoticeRow(it, onOpenTx) }
 
-        // Botones de voto
-        val submitting = voteStatus is VoteStatus.Submitting
-        val voted = voteStatus is VoteStatus.Ok
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = { onVote(true) },
-                enabled = !submitting && !voted,
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = RaizGreen,
-                    contentColor = RaizWhite,
-                    disabledContainerColor = RaizGreen.copy(alpha = 0.4f),
-                    disabledContentColor = RaizWhite.copy(alpha = 0.7f),
-                ),
-                shape = RoundedCornerShape(10.dp),
-            ) {
-                if (!voted) {
-                    Icon(Icons.Outlined.ThumbUp, contentDescription = null)
-                    Spacer(modifier = Modifier.size(6.dp))
-                }
-                Text(
-                    stringResource(if (voted) R.string.governance_card_voted else R.string.governance_card_vote_for),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-            Button(
-                onClick = { onVote(false) },
-                enabled = !submitting && !voted,
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = RaizBlack,
-                    contentColor = RaizWhite,
-                    disabledContainerColor = RaizBlack.copy(alpha = 0.4f),
-                    disabledContentColor = RaizWhite.copy(alpha = 0.7f),
-                ),
-                shape = RoundedCornerShape(10.dp),
-            ) {
-                if (!voted) {
-                    Icon(Icons.Outlined.ThumbDown, contentDescription = null)
-                    Spacer(modifier = Modifier.size(6.dp))
-                }
-                Text(
-                    stringResource(if (voted) R.string.governance_card_voted else R.string.governance_card_vote_against),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
+        if (sending == null) {
+            CardButtons(model.action, onVote, onExecute, onTally)
         }
     }
 }
 
 @Composable
-private fun QuorumRow(totalVotes: Int, quorumTarget: Int, quorumReached: Boolean) {
+private fun QuorumRow(model: ProposalCardModel) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        val (icon, tint, text) = if (quorumReached) {
-            Triple(
-                Icons.Outlined.CheckCircle,
-                RaizGreen,
-                stringResource(R.string.governance_card_quorum_reached, totalVotes, quorumTarget),
-            )
-        } else {
-            Triple(
-                Icons.Outlined.Info,
-                RaizBlack.copy(alpha = 0.4f),
-                if (quorumTarget > 0) {
-                    stringResource(R.string.governance_card_quorum_progress, totalVotes, quorumTarget)
-                } else {
-                    pluralStringResource(R.plurals.governance_card_quorum_votes, totalVotes, totalVotes)
-                },
-            )
+        val total = model.totalVotes.toQuantity()
+        val target = model.quorumTarget.toQuantity()
+        val text = when {
+            model.quorumReached -> stringResource(R.string.governance_card_quorum_reached, total, target)
+            model.census > 0L -> stringResource(R.string.governance_card_quorum_progress, total, target)
+            else -> pluralStringResource(R.plurals.governance_card_quorum_votes, total, total)
         }
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+        Icon(
+            imageVector = if (model.quorumReached) Icons.Outlined.CheckCircle else Icons.Outlined.Info,
+            contentDescription = null,
+            tint = if (model.quorumReached) RaizGreen else RaizBlack.copy(alpha = 0.4f),
+            modifier = Modifier.size(16.dp),
+        )
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
-            color = if (quorumReached) RaizGreen else RaizBlack.copy(alpha = 0.55f),
+            color = if (model.quorumReached) RaizGreen else RaizBlack.copy(alpha = 0.55f),
         )
     }
 }
 
 @Composable
-private fun VoteStatusRow(voteStatus: VoteStatus?) {
-    when (voteStatus) {
-        VoteStatus.Submitting -> Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            CircularProgressIndicator(
-                color = RaizGreen,
-                strokeWidth = 2.dp,
-                modifier = Modifier.size(16.dp),
-            )
-            Text(
-                text = stringResource(R.string.governance_card_vote_sending),
-                style = MaterialTheme.typography.bodyMedium,
-                color = RaizBlack.copy(alpha = 0.7f),
-            )
-        }
-        VoteStatus.Ok -> Row(
+private fun SendingRow(text: UiText) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        CircularProgressIndicator(
+            color = RaizGreen,
+            strokeWidth = 2.dp,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            text = text.resolve(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = RaizBlack.copy(alpha = 0.7f),
+        )
+    }
+}
+
+/** El aviso de la tarjeta y, si hay transacción, su enlace al explorador. */
+@Composable
+private fun NoticeRow(notice: CardNotice, onOpenTx: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = RaizGreen, modifier = Modifier.size(16.dp))
+            if (notice.tone == NoticeTone.SUCCESS) {
+                Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = RaizGreen, modifier = Modifier.size(16.dp))
+            }
             Text(
-                text = stringResource(R.string.governance_card_vote_done),
+                text = notice.text.resolve(),
                 style = MaterialTheme.typography.bodyMedium,
-                color = RaizGreen,
+                color = when (notice.tone) {
+                    NoticeTone.SUCCESS -> RaizGreen
+                    NoticeTone.ERROR -> ERROR_RED
+                    NoticeTone.NEUTRAL -> RaizBlack.copy(alpha = 0.7f)
+                },
             )
         }
-        is VoteStatus.Failed -> Text(
-            text = voteStatus.text.resolve(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = Color(0xFFB00020),
+        val txHash = notice.txHash
+        if (txHash != null) {
+            TextButton(onClick = { onOpenTx(txHash) }) {
+                Icon(
+                    imageVector = Icons.Outlined.OpenInNew,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .padding(end = 6.dp)
+                        .size(16.dp),
+                    tint = RaizGreen,
+                )
+                Text(
+                    text = stringResource(R.string.governance_card_view_tx),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = RaizGreen,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardButtons(
+    action: CardAction,
+    onVote: (Boolean) -> Unit,
+    onExecute: () -> Unit,
+    onTally: () -> Unit,
+) {
+    when (action) {
+        CardAction.VOTE, CardAction.VOTED -> {
+            val voted = action == CardAction.VOTED
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { onVote(true) },
+                    enabled = !voted,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = RaizGreen,
+                        contentColor = RaizWhite,
+                        disabledContainerColor = RaizGreen.copy(alpha = 0.4f),
+                        disabledContentColor = RaizWhite.copy(alpha = 0.7f),
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                ) {
+                    if (!voted) {
+                        Icon(Icons.Outlined.ThumbUp, contentDescription = null)
+                        Spacer(modifier = Modifier.size(6.dp))
+                    }
+                    Text(
+                        stringResource(if (voted) R.string.governance_card_voted else R.string.governance_card_vote_for),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+                Button(
+                    onClick = { onVote(false) },
+                    enabled = !voted,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = RaizBlack,
+                        contentColor = RaizWhite,
+                        disabledContainerColor = RaizBlack.copy(alpha = 0.4f),
+                        disabledContentColor = RaizWhite.copy(alpha = 0.7f),
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                ) {
+                    if (!voted) {
+                        Icon(Icons.Outlined.ThumbDown, contentDescription = null)
+                        Spacer(modifier = Modifier.size(6.dp))
+                    }
+                    Text(
+                        stringResource(if (voted) R.string.governance_card_voted else R.string.governance_card_vote_against),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+        }
+        CardAction.EXECUTE -> WideButton(
+            text = stringResource(R.string.governance_card_execute),
+            color = RaizPurple,
+            onClick = onExecute,
         )
-        null -> Unit
+        CardAction.TALLY -> WideButton(
+            text = stringResource(R.string.governance_card_tally),
+            color = RaizBlack,
+            onClick = onTally,
+        )
+        CardAction.NONE -> Unit
+    }
+}
+
+@Composable
+private fun WideButton(text: String, color: Color, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = RaizWhite),
+        shape = RoundedCornerShape(10.dp),
+    ) {
+        Icon(Icons.Outlined.Gavel, contentDescription = null)
+        Spacer(modifier = Modifier.size(6.dp))
+        Text(text, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -416,12 +476,12 @@ private fun VoteStatusRow(voteStatus: VoteStatus?) {
 // Estados especiales
 // ─────────────────────────────────────────────────────────────────────────────
 
+private val ERROR_RED = Color(0xFFB00020)
+
 @Composable
-private fun LoadingBox(padding: PaddingValues) {
+private fun LoadingBox(modifier: Modifier = Modifier) {
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(padding),
+        modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
         CircularProgressIndicator(color = RaizGreen)
@@ -429,9 +489,9 @@ private fun LoadingBox(padding: PaddingValues) {
 }
 
 @Composable
-private fun EmptyBox() {
+private fun EmptyBox(modifier: Modifier = Modifier) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .padding(32.dp),
         contentAlignment = Alignment.Center,
@@ -461,9 +521,9 @@ private fun EmptyBox() {
 }
 
 @Composable
-private fun ErrorBox(error: UiText) {
+private fun ErrorBox(error: UiText, modifier: Modifier = Modifier) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .padding(32.dp),
         contentAlignment = Alignment.Center,
@@ -477,20 +537,17 @@ private fun ErrorBox(error: UiText) {
 }
 
 /**
- * Banner cuando el usuario no está registrado on-chain como residente.
- *
- * La credencial de residente se obtiene canjeando un código de invitación: el botón abre la
- * pantalla del canje (`ui/invite/`). El territorio sale de la invitación.
+ * Banner cuando la wallet no tiene credencial de residente: se obtiene canjeando un código de
+ * invitación, y el botón abre esa pantalla (`ui/invite/`). El territorio sale de la invitación.
  */
 @Composable
 private fun PendingRegistrationBox(
-    padding: PaddingValues,
     onRedeemInvite: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
-            .padding(padding)
             .padding(24.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -522,7 +579,6 @@ private fun PendingRegistrationBox(
 
             Spacer(modifier = Modifier.size(4.dp))
 
-            // Abre el canje del código de invitación, que emite la credencial.
             Button(
                 onClick = onRedeemInvite,
                 modifier = Modifier

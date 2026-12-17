@@ -7,8 +7,13 @@
     <string name="rewards_header_title">Your points</string>
     <!-- El número de puntos, con los separadores de miles del idioma. -->
     <string name="rewards_header_points">%1$,d</string>
+    <!-- Los puntos no se pudieron leer: una raya, nunca un 0. Igual en los dos idiomas. -->
+    <string name="rewards_header_points_unknown">—</string>
     <!-- Unidad al lado del número de puntos: igual en los dos idiomas. -->
     <string name="rewards_header_points_unit">pts</string>
+
+    <!-- Título de la sección de un territorio cuyo nombre no se pudo leer. %1$s: el principio de su identificador. -->
+    <string name="rewards_section_unnamed">Territory %1$s…</string>
 
     <!-- Tarjeta de un premio. %1$d: las unidades que quedan. -->
     <plurals name="rewards_card_stock">
@@ -34,6 +39,10 @@
         <item quantity="other">You need %1$d more pts</item>
     </plurals>
     <string name="rewards_card_redeem">Redeem</string>
+    <!-- El canje salió sin veredicto: no se invita a repetirlo. -->
+    <string name="rewards_card_pending">Redemption sent: the network hasn\'t confirmed it yet. Check it before trying again.</string>
+    <!-- Enlace a la transacción del canje, en el explorador de testnet. -->
+    <string name="rewards_card_view_tx">View transaction on Stellar Expert</string>
     <string name="rewards_card_error_no_wallet">No wallet set up to redeem.</string>
 
     <!-- No se pudieron leer los premios. %1$s: el texto del error (strings_errors.xml). -->

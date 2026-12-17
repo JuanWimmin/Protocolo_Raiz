@@ -1,5 +1,6 @@
 package com.raiz.app.ui.rewards
 
+import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.LocalCafe
+import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -29,6 +31,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -40,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -47,8 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.raiz.app.R
-import com.raiz.app.data.model.Reward
 import com.raiz.app.data.model.UserRole
+import com.raiz.app.data.model.v2.Reward
 import com.raiz.app.ui.components.RaizBottomNav
 import com.raiz.app.ui.components.RaizDestination
 import com.raiz.app.ui.i18n.UiText
@@ -60,13 +64,14 @@ import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizPurple
 import com.raiz.app.ui.theme.RaizWhite
 import com.raiz.app.ui.theme.RaizYellow
+import com.raiz.app.ui.util.StellarExpert
 
 /**
- * Pantalla de Premios — quinta de las 6 spec.
+ * Pantalla de Premios — quinta de las 6 spec (C5: Rewards v2).
  *
  * Estructura:
- *   - Header: ícono regalo + "Tus puntos" + valor en grande.
- *   - LazyColumn agrupada por barrio. Cada reward es una card con:
+ *   - Header: ícono regalo + "Tus puntos" (los de la wallet, `get_points`) + valor en grande.
+ *   - LazyColumn agrupada por territorio (`list_territories` y `list_rewards`). Cada reward es una card con:
  *       ícono según el nombre (heurística cafe/artesanía/genérico),
  *       nombre + barra de progreso (mis puntos / costo),
  *       costo en pts y stock,
@@ -90,6 +95,8 @@ fun RewardsScreen(
 ) {
     val state by viewModel.state.collectAsState()
     var selectedNav by remember { mutableStateOf(RaizDestination.Rewards) }
+    // Una wallet passkey canjea con su passkey: el Credential Manager necesita la Activity.
+    val context = LocalContext.current
 
     Scaffold(
         bottomBar = {
@@ -115,12 +122,13 @@ fun RewardsScreen(
         when {
             state.loading -> LoadingContent(padding)
             error != null -> ErrorContent(error, padding)
-            state.rewardsByBarrio.isEmpty() -> EmptyContent(padding)
+            state.sections.isEmpty() -> EmptyContent(padding)
             else -> RewardsList(
                 state = state,
                 contentPadding = padding,
-                onRedeem = viewModel::redeem,
+                onRedeem = { reward -> viewModel.redeem(reward, context as? Activity) },
                 onDismissFeedback = viewModel::dismissRedeem,
+                onOpenTx = { hash -> StellarExpert.open(context, StellarExpert.txUrl(hash)) },
             )
         }
     }
@@ -132,6 +140,7 @@ private fun RewardsList(
     contentPadding: PaddingValues,
     onRedeem: (Reward) -> Unit,
     onDismissFeedback: (Long) -> Unit,
+    onOpenTx: (String) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier
@@ -142,18 +151,19 @@ private fun RewardsList(
     ) {
         item("header") { Header(points = state.points) }
 
-        state.rewardsByBarrio.forEach { (barrioName, rewards) ->
-            item("section-$barrioName") {
+        state.sections.forEach { section ->
+            item(section.territoryId) {
                 Text(
-                    text = barrioName,
+                    text = section.territoryName
+                        ?: stringResource(R.string.rewards_section_unnamed, section.territoryId.take(8)),
                     style = MaterialTheme.typography.labelLarge,
                     color = RaizBlack,
                     modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
                 )
             }
             items(
-                items = rewards,
-                key = { "${barrioName}-${it.id}" },
+                items = section.rewards,
+                key = { it.id },
             ) { reward ->
                 RewardCard(
                     reward = reward,
@@ -161,6 +171,7 @@ private fun RewardsList(
                     feedback = state.redeemState[reward.id],
                     onRedeem = { onRedeem(reward) },
                     onDismissFeedback = { onDismissFeedback(reward.id) },
+                    onOpenTx = onOpenTx,
                 )
             }
         }
@@ -171,8 +182,9 @@ private fun RewardsList(
 // Header
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** [points]: `null` si no se pudieron leer (se muestra una raya, no un cero). */
 @Composable
-private fun Header(points: Long) {
+private fun Header(points: Long?) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -195,7 +207,11 @@ private fun Header(points: Long) {
                 color = RaizGrayLight,
             )
             Text(
-                text = stringResource(R.string.rewards_header_points, points.coerceAtLeast(0L)),
+                text = if (points != null) {
+                    stringResource(R.string.rewards_header_points, points)
+                } else {
+                    stringResource(R.string.rewards_header_points_unknown)
+                },
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize = 32.sp,
@@ -219,10 +235,11 @@ private fun Header(points: Long) {
 @Composable
 private fun RewardCard(
     reward: Reward,
-    userPoints: Long,
+    userPoints: Long?,
     feedback: RedeemStatus?,
     onRedeem: () -> Unit,
     onDismissFeedback: () -> Unit,
+    onOpenTx: (String) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -258,7 +275,7 @@ private fun RewardCard(
                     text = if (reward.outOfStock) {
                         stringResource(R.string.rewards_card_out_of_stock)
                     } else {
-                        pluralStringResource(R.plurals.rewards_card_stock, reward.stock, reward.stock)
+                        pluralStringResource(R.plurals.rewards_card_stock, reward.stock.toQuantity(), reward.stock)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (reward.outOfStock) {
@@ -304,31 +321,42 @@ private fun RewardCard(
                     color = RaizBlack.copy(alpha = 0.7f),
                 )
             }
-            is RedeemStatus.Ok -> Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(
-                    Icons.Outlined.CheckCircle,
-                    contentDescription = null,
-                    tint = RaizGreen,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.size(8.dp))
+            is RedeemStatus.Ok -> Column {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        Icons.Outlined.CheckCircle,
+                        contentDescription = null,
+                        tint = RaizGreen,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text(
+                        stringResource(R.string.rewards_card_redeemed),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = RaizGreen,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = stringResource(R.string.rewards_card_ok),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = RaizGreen,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .padding(8.dp),
+                    )
+                }
+                TransactionLink(feedback.txHash, onOpenTx)
+            }
+            is RedeemStatus.Pending -> Column {
                 Text(
-                    stringResource(R.string.rewards_card_redeemed),
+                    text = stringResource(R.string.rewards_card_pending),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = RaizGreen,
-                    modifier = Modifier.weight(1f),
+                    color = RaizBlack.copy(alpha = 0.7f),
                 )
-                Text(
-                    text = stringResource(R.string.rewards_card_ok),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = RaizGreen,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .padding(8.dp),
-                )
+                TransactionLink(feedback.txHash, onOpenTx)
             }
             is RedeemStatus.Failed -> Text(
                 text = feedback.text.resolve(),
@@ -338,9 +366,9 @@ private fun RewardCard(
             null -> Unit
         }
 
-        // Botón
+        // Botón: sin ofrecer otro canje mientras uno se envía, después de uno hecho o con uno pendiente.
         val canRedeem = reward.canAffordWith(userPoints) && feedback !is RedeemStatus.Submitting
-            && feedback !is RedeemStatus.Ok
+            && feedback !is RedeemStatus.Ok && feedback !is RedeemStatus.Pending
 
         Button(
             onClick = {
@@ -359,9 +387,10 @@ private fun RewardCard(
             Text(
                 text = when {
                     feedback is RedeemStatus.Ok -> stringResource(R.string.rewards_card_enjoy)
+                    feedback is RedeemStatus.Pending -> stringResource(R.string.rewards_card_redeeming)
                     feedback is RedeemStatus.Failed -> stringResource(R.string.rewards_card_retry)
                     reward.outOfStock -> stringResource(R.string.rewards_card_out_of_stock)
-                    !reward.canAffordWith(userPoints) -> {
+                    userPoints != null && !reward.canAffordWith(userPoints) -> {
                         val shortfall = reward.shortfallFrom(userPoints)
                         pluralStringResource(R.plurals.rewards_card_shortfall, shortfall.toQuantity(), shortfall)
                     }
@@ -370,6 +399,26 @@ private fun RewardCard(
                 style = MaterialTheme.typography.labelLarge,
             )
         }
+    }
+}
+
+/** El enlace a la transacción del canje en el explorador de testnet que ya usa la app. */
+@Composable
+private fun TransactionLink(txHash: String, onOpenTx: (String) -> Unit) {
+    TextButton(onClick = { onOpenTx(txHash) }) {
+        Icon(
+            imageVector = Icons.Outlined.OpenInNew,
+            contentDescription = null,
+            modifier = Modifier
+                .padding(end = 6.dp)
+                .size(16.dp),
+            tint = RaizGreen,
+        )
+        Text(
+            text = stringResource(R.string.rewards_card_view_tx),
+            style = MaterialTheme.typography.bodyMedium,
+            color = RaizGreen,
+        )
     }
 }
 
