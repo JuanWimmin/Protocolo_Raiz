@@ -146,23 +146,16 @@ class PasskeyWalletManager @Inject constructor(
     /**
      * Inicia sesión con una passkey existente (reconectar una smart wallet ya creada).
      *
-     * ## Flujo de dos caminos
+     * ## Flujo de dos caminos ([passkeySignInOptions])
      *
      * ### Caso 1 — credencial guardada en [SecureWalletStore]
-     * Si [SecureWalletStore.storedPasskeyCredentialId] tiene valor, se llama a
-     * `OZWalletOperations.connectWallet` con esa credencial y el `contractId` C...
-     * guardado. El OZKit intenta restaurar la sesión cacheada en el `AndroidStorageAdapter`
-     * sin pedir nueva aserción WebAuthn (`fresh = false`). Si la sesión expiró,
-     * `prompt = true` levanta el diálogo de passkey automáticamente y el usuario
-     * verifica su identidad con biometría / PIN del dispositivo.
+     * Se conecta a su contrato, sin pedir la passkey: se pide al firmar.
      *
-     * ### Caso 2 — sin credencial guardada (dispositivo nuevo o tras logout)
-     * `ConnectWalletOptions()` sin argumentos dispara el flujo **discoverable**:
-     * el SDK pasa una `allowList` vacía al proveedor WebAuthn, lo que hace que el
-     * SO muestre todas las passkeys disponibles del `rpId` (RAÍZ) para que el
-     * usuario elija la suya desde Google Password Manager o el gestor del dispositivo.
-     * Al autenticarse, el indexer de Soneso resuelve el `contractId` C... asociado
-     * al `credentialId` devuelto y se persiste para sesiones futuras.
+     * ### Caso 2 — sin credencial guardada (app recién instalada, otro teléfono o sesión cerrada)
+     * Se pide la passkey sin decir cuál: el SO enseña las de RAÍZ (su `rpId`) que haya en Google
+     * Password Manager o en el gestor del teléfono, y la persona elige la suya. De su `credentialId`
+     * la biblioteca saca la dirección C... y comprueba que el contrato existe; si no, la busca en el
+     * indexador. La wallet encontrada se guarda para las próximas veces.
      *
      * ### Caso especial — Ambiguous
      * Si el indexer encontró más de un smart account para el mismo `credentialId`
@@ -205,30 +198,9 @@ class PasskeyWalletManager @Inject constructor(
         return try {
             val kit = buildKit(activity)
 
-            // Construir las opciones según el estado del dispositivo.
-            val options = if (hasStoredCreds) {
-                // Caso 1 — credencial conocida.
-                // fresh=false: el OZKit intenta restaurar la sesión del AndroidStorageAdapter
-                // sin pedir nueva aserción (experiencia fluida para el usuario).
-                // prompt=true: si la sesión expiró, pide autenticación WebAuthn automáticamente.
-                OZWalletOperations.ConnectWalletOptions(
-                    credentialId = storedCredentialId!!,
-                    contractId   = storedContractId!!,
-                    fresh        = false,
-                    prompt       = true,
-                )
-            } else {
-                // Caso 2 — discoverable: sin credentialId ni contractId, el SDK
-                // pasa una allowList vacía al Credential Manager, lo que hace que
-                // el SO muestre TODAS las passkeys del rpId disponibles en el dispositivo
-                // (Google Password Manager, Samsung Pass, etc.). El usuario elige la suya
-                // y el indexer de Soneso resuelve el contractId C... asociado.
-                OZWalletOperations.ConnectWalletOptions()
-            }
-
             resolveConnectResult(
                 kit           = kit,
-                options       = options,
+                options       = passkeySignInOptions(storedCredentialId, storedContractId),
                 hasStoredCreds = hasStoredCreds,
             )
         } catch (e: CancellationException) {
