@@ -1,0 +1,245 @@
+{
+  "schema": "raiz-evidence-index/1",
+  "deliverables": [
+    {
+      "id": "E1",
+      "title": { "es": "Estado durable del relayer y residencia por código de invitación", "en": "Durable relayer state and residency by invitation code" },
+      "repo": "JuanWimmin/raiz-relayer",
+      "tag": "v0.4.0",
+      "commit": null,
+      "rows": [
+        {
+          "id": "E1.1",
+          "claim": { "es": "El tag firmado resuelve al SHA del commit", "en": "The signed tag resolves to the commit's SHA" },
+          "links": [],
+          "checks": [],
+          "pending": { "es": "falta firmar el tag; el código es el commit `aed197e`", "en": "the tag is still to be signed; the code is commit `aed197e`" }
+        },
+        {
+          "id": "E1.2",
+          "claim": { "es": "El CI del commit está en verde: tipos, tests y construcción de la imagen", "en": "CI is green on that commit: types, tests and image build" },
+          "links": [
+            { "text": { "es": "Run de `ci`", "en": "`ci` run" }, "to": "https://github.com/JuanWimmin/raiz-relayer/actions/runs/48396322478" }
+          ],
+          "checks": [
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "run", "--repo", "JuanWimmin/raiz-relayer", "--id", "48396322478", "--workflow", "ci.yml", "--commit", "aed197e02c4694351f30f71f8d2cb6e7bf2ac507", "--job", "typecheck + test", "--job", "docker build"],
+              "expect": { "es": "el run está en verde y es de ese commit", "en": "the run is green and belongs to that commit" }
+            }
+          ]
+        },
+        {
+          "id": "E1.3",
+          "claim": { "es": "Cada afirmación del modelo de amenazas tiene un test nombrado que pasa, incluidos los cuatro de durabilidad", "en": "Every threat-model claim has a named test that passes, including the four durability tests" },
+          "links": [],
+          "checks": [],
+          "pending": { "es": "el informe se adjunta al Release, que sale con el tag", "en": "the report is attached to the Release, which comes with the tag" }
+        },
+        {
+          "id": "E1.4",
+          "claim": { "es": "El arranque con Compose contra testnet está en verde", "en": "The Compose boot test against testnet is green" },
+          "links": [
+            { "text": { "es": "Run de `compose-boot`", "en": "`compose-boot` run" }, "to": "https://github.com/JuanWimmin/raiz-relayer/actions/runs/48396322452" },
+            { "text": { "es": "Archivo de Compose", "en": "Compose file" }, "to": "https://github.com/JuanWimmin/raiz-relayer/blob/aed197e02c4694351f30f71f8d2cb6e7bf2ac507/compose.yaml" },
+            { "text": { "es": "Interfaz de despliegue", "en": "Deployment interface" }, "to": "https://github.com/JuanWimmin/raiz-relayer/blob/aed197e02c4694351f30f71f8d2cb6e7bf2ac507/docs/deployment.md" }
+          ],
+          "checks": [
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "run", "--repo", "JuanWimmin/raiz-relayer", "--id", "48396322452", "--workflow", "compose-boot.yml", "--commit", "aed197e02c4694351f30f71f8d2cb6e7bf2ac507", "--job", "arranque con Compose (testnet, sin secretos)"],
+              "expect": { "es": "el run está en verde y es de ese commit", "en": "the run is green and belongs to that commit" }
+            }
+          ]
+        },
+        {
+          "id": "E1.5",
+          "claim": { "es": "La imagen de contenedor está publicada con su digest y su procedencia", "en": "The container image is published with its digest and provenance" },
+          "links": [],
+          "checks": [],
+          "pending": { "es": "la imagen la publica el workflow del tag", "en": "the tag's workflow publishes the image" }
+        },
+        {
+          "id": "E1.6",
+          "claim": { "es": "Una credencial emitida en testnet con un código canjeado", "en": "A credential issued on testnet with a redeemed code" },
+          "links": [],
+          "checks": [],
+          "pending": { "es": "la hace el workflow del tag, con la imagen publicada", "en": "the tag's workflow does it, using the published image" },
+          "complementary": true
+        },
+        {
+          "id": "E1.7",
+          "claim": { "es": "Licencia, avisos, política de seguridad y build reproducible en `main` de los dos repositorios", "en": "License, notices, security policy and reproducible build in `main` of both repositories" },
+          "links": [
+            { "text": { "es": "Relayer: LICENSE", "en": "Relayer: LICENSE" }, "to": "https://github.com/JuanWimmin/raiz-relayer/blob/main/LICENSE" },
+            { "text": { "es": "NOTICE", "en": "NOTICE" }, "to": "https://github.com/JuanWimmin/raiz-relayer/blob/main/NOTICE" },
+            { "text": { "es": "SECURITY.md", "en": "SECURITY.md" }, "to": "https://github.com/JuanWimmin/raiz-relayer/blob/main/SECURITY.md" },
+            { "text": { "es": "Build reproducible", "en": "Reproducible build" }, "to": "https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/build.md" },
+            { "text": { "es": "App y contratos: LICENSE", "en": "App and contracts: LICENSE" }, "to": "LICENSE" },
+            { "text": { "es": "NOTICE", "en": "NOTICE" }, "to": "NOTICE" },
+            { "text": { "es": "SECURITY.md", "en": "SECURITY.md" }, "to": "SECURITY.md" }
+          ],
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "E2",
+      "title": { "es": "Contratos v2", "en": "v2 contracts" },
+      "repo": "JuanWimmin/Protocolo_Raiz",
+      "tag": "v0.5.0-alpha.1",
+      "commit": null,
+      "rows": [
+        {
+          "id": "E2.1",
+          "claim": { "es": "El tag firmado resuelve al SHA del commit", "en": "The signed tag resolves to the commit's SHA" },
+          "links": [],
+          "checks": [],
+          "pending": { "es": "el tag se firma sobre el commit que trae el despliegue", "en": "the tag is signed on the commit that brings the deployment" }
+        },
+        {
+          "id": "E2.2",
+          "claim": { "es": "El manifiesto y `deployments.json` están en su ruta, con los IDs de los contratos v2", "en": "The manifest and `deployments.json` are at their path, with the v2 contract IDs" },
+          "links": [],
+          "checks": [],
+          "pending": { "es": "falta el despliegue de v2 en testnet", "en": "v2 is not deployed on testnet yet" }
+        },
+        {
+          "id": "E2.3",
+          "claim": { "es": "El CI está en verde: vectores del pago, atadura del aporte, revocación, actualización y TTL", "en": "CI is green: payment vectors, contribution binding, revocation, upgrade and TTL" },
+          "links": [],
+          "checks": [],
+          "pending": { "es": "se enlaza el run del commit del tag", "en": "the run on the tagged commit will be linked" }
+        },
+        {
+          "id": "E2.4",
+          "claim": { "es": "Dos pagos en testnet, sin aporte y con el 2 %: el comercio recibe P y el fondo recibe c, en los eventos y en los saldos", "en": "Two testnet payments, without a contribution and with 2%: the merchant receives P and the fund receives c, in the events and in the balances" },
+          "links": [],
+          "checks": [],
+          "pending": { "es": "los hace el despliegue de v2", "en": "the v2 deployment makes them" }
+        },
+        {
+          "id": "E2.5",
+          "claim": { "es": "Cada clave de almacenamiento está enumerada con su durabilidad y su ciclo de vida", "en": "Every storage key is listed with its durability and life cycle" },
+          "links": [
+            { "text": { "es": "Claves y TTL", "en": "Keys and TTL" }, "to": "docs/contracts/keys.md" },
+            { "text": { "es": "Clases que declara el código", "en": "Classes declared by the code" }, "to": "contracts/key-classes.json" }
+          ],
+          "checks": []
+        }
+      ]
+    },
+    {
+      "id": "E3",
+      "title": { "es": "App lista para territorio", "en": "Territory-ready app" },
+      "repo": "JuanWimmin/Protocolo_Raiz",
+      "tag": "v0.5.0-beta.1",
+      "commit": null,
+      "rows": [
+        {
+          "id": "E3.1",
+          "claim": { "es": "El tag firmado resuelve al SHA del commit", "en": "The signed tag resolves to the commit's SHA" },
+          "links": [],
+          "checks": [],
+          "pending": { "es": "falta el tag de la beta", "en": "the beta tag is still to come" }
+        },
+        {
+          "id": "E3.2",
+          "claim": { "es": "El Release pasa `verify-apk`: procedencia, tag firmado, SHA-256, sin secretos, lockfiles, SBOM, instalación y prueba de humo", "en": "The Release passes `verify-apk`: provenance, signed tag, SHA-256, no secrets, lockfiles, SBOM, install and smoke test" },
+          "links": [],
+          "checks": [],
+          "pending": { "es": "sale con el Release de la beta", "en": "comes with the beta Release" }
+        },
+        {
+          "id": "E3.3",
+          "claim": { "es": "El CI está en verde: frontera de privacidad, atadura del aporte y textos en español e inglés", "en": "CI is green: privacy boundary, contribution binding, and Spanish and English texts" },
+          "links": [],
+          "checks": [],
+          "pending": { "es": "se enlaza el run del commit del tag", "en": "the run on the tagged commit will be linked" }
+        },
+        {
+          "id": "E3.4",
+          "claim": { "es": "El script de la métrica da, desde la cadena, el mismo valor que el panel", "en": "The metric script gives, from the chain, the same value as the panel" },
+          "links": [],
+          "checks": [],
+          "pending": { "es": "se mide con v2 desplegado", "en": "measured once v2 is deployed" }
+        },
+        {
+          "id": "E3.5",
+          "claim": { "es": "Fixture sintético de La Candelaria y protocolo para incorporar un territorio", "en": "Synthetic La Candelaria fixture and the protocol to onboard a territory" },
+          "links": [
+            { "text": { "es": "Fixture", "en": "Fixture" }, "to": "fixtures/la-candelaria.testnet.json" },
+            { "text": { "es": "Protocolo de onboarding", "en": "Onboarding protocol (Spanish)" }, "to": "docs/onboarding-territorio.md" }
+          ],
+          "checks": []
+        },
+        {
+          "id": "E3.6",
+          "claim": { "es": "La app corre en un teléfono físico: modelo, versión de Android, guion, resultados y límites", "en": "The app runs on a physical phone: model, Android version, script, results and limits" },
+          "links": [],
+          "checks": [],
+          "pending": { "es": "se graba con la beta instalada", "en": "recorded with the beta installed" }
+        },
+        {
+          "id": "E3.7",
+          "claim": { "es": "Capturas de la invitación, el consentimiento, el control del aporte y el recibo", "en": "Screenshots of the invitation, the consent, the contribution control and the receipt" },
+          "links": [],
+          "checks": [],
+          "pending": { "es": "se toman con la beta instalada", "en": "taken with the beta installed" }
+        }
+      ]
+    },
+    {
+      "id": "E4",
+      "title": { "es": "Documentación, herramienta de TTL y versión candidata", "en": "Documentation, TTL tool and release candidate" },
+      "repo": "JuanWimmin/Protocolo_Raiz",
+      "tag": "v0.5.0-rc.1",
+      "commit": null,
+      "rows": [
+        {
+          "id": "E4.1",
+          "claim": { "es": "La documentación está en `main`", "en": "The documentation is in `main`" },
+          "links": [],
+          "checks": [],
+          "pending": { "es": "falta el índice de `docs/`", "en": "the `docs/` index is still to come" }
+        },
+        {
+          "id": "E4.2",
+          "claim": { "es": "El CI de la herramienta de TTL está en verde, incluidos los casos de fallo y la completitud del manifiesto", "en": "The TTL tool's CI is green, including the failure cases and the manifest completeness test" },
+          "links": [],
+          "checks": [],
+          "pending": { "es": "se enlaza el run del commit del tag", "en": "the run on the tagged commit will be linked" }
+        },
+        {
+          "id": "E4.3",
+          "claim": { "es": "Su ejecución en testnet tiene transacciones de extensión", "en": "Its testnet run has extension transactions" },
+          "links": [],
+          "checks": [],
+          "pending": { "es": "se ejecuta con v2 desplegado", "en": "runs once v2 is deployed" }
+        },
+        {
+          "id": "E4.4",
+          "claim": { "es": "La versión candidata, con su tag firmado y sus notas, pasa `verify-apk`", "en": "The release candidate, with its signed tag and notes, passes `verify-apk`" },
+          "links": [],
+          "checks": [],
+          "pending": { "es": "falta la versión candidata", "en": "the release candidate is still to come" }
+        },
+        {
+          "id": "E4.5",
+          "claim": { "es": "La versión candidata pasa la lista de punta a punta en un teléfono: pago, invitación, propuesta, voto y ejecución", "en": "The release candidate passes the end-to-end checklist on a phone: payment, invitation, proposal, vote and execution" },
+          "links": [],
+          "checks": [],
+          "pending": { "es": "falta la versión candidata", "en": "the release candidate is still to come" }
+        },
+        {
+          "id": "E4.6",
+          "claim": { "es": "Video de la lista, con subtítulos en español e inglés", "en": "Video of the checklist, with Spanish and English subtitles" },
+          "links": [],
+          "checks": [],
+          "pending": { "es": "se graba con la lista", "en": "recorded along with the checklist" },
+          "complementary": true
+        }
+      ]
+    }
+  ]
+}

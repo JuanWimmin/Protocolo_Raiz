@@ -1,0 +1,21 @@
+{
+  "name": "raiz-acceptance",
+  "version": "0.1.0",
+  "description": "Índice de evidencia del SOW 2 de RAÍZ: lo valida, genera EVIDENCE.md en español e inglés y vuelve a comprobar cada fila (E4, V1).",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.11.0 <25"
+  },
+  "scripts": {
+    "acceptance": "node src/cli.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}
