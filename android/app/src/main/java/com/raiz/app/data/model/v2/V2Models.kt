@@ -54,6 +54,13 @@ data class Merchant(
 /** Los comercios de un territorio. [truncated]: se llegó al tope de páginas y puede haber más. */
 data class MerchantListing(val merchants: List<Merchant>, val truncated: Boolean)
 
+/**
+ * La reserva del activo en el pool de Blend donde se presta el fondo ocioso: la de todos sus
+ * usuarios, no solo la de RAÍZ. [suppliedStroops] es lo depositado con su interés y [utilizationBps],
+ * la parte prestada, en puntos básicos.
+ */
+data class BlendReserve(val suppliedStroops: Long, val utilizationBps: Long)
+
 /** La configuración del Pool (`PoolConfig`). */
 data class PoolConfig(
     val admin: String,

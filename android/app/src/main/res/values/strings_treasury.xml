@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tesorería que rinde (ui/treasury): la posición de cada territorio en el Pool v2 (fondo líquido,
-     shares en el vault y su valor), solo de lectura. Claves: treasury_<parte>_<elemento>. Los
-     nombres de los territorios son datos: no están aquí. -->
+<!-- Tesorería que rinde (ui/treasury): el pool de Blend y la posición de cada territorio en el Pool
+     v2 (fondo líquido, shares en el vault y su valor), solo de lectura. Claves:
+     treasury_<parte>_<elemento>. Los nombres de los territorios son datos: no están aquí. -->
 <resources>
     <!-- Pantalla. -->
     <string name="treasury_yield_title">Treasury yield</string>
@@ -13,6 +13,20 @@
     <string name="treasury_yield_footer">Each territory\'s idle fund is lent in the Blend v2 USDC pool (TestnetV2) through RAÍZ\'s yield_adapter contract. The yield is VARIABLE (it depends on the pool\'s utilization) and is not guaranteed — liquidity is available on redemption, subject to the territory\'s liquid cushion.</string>
     <!-- Por qué la pantalla no ofrece depositar ni rescatar: en v2 lo firman el operador o el Treasury. -->
     <string name="treasury_read_only">Read-only: moving a territory\'s fund into the vault or redeeming it is signed by the operator or the treasury, not by this wallet.</string>
+
+    <!-- Tarjeta del pool de Blend (todo el pool, no solo RAÍZ). -->
+    <string name="treasury_pool_title">Blend v2 pool · USDC</string>
+    <string name="treasury_pool_subtitle">Each territory\'s idle fund is lent there</string>
+    <string name="treasury_pool_tvl_label">Blend pool TVL</string>
+    <string name="treasury_pool_utilization_label">Utilization</string>
+    <!-- %1$.1f: la utilización en tanto por ciento, con un decimal. -->
+    <string name="treasury_pool_utilization">%1$.1f%%</string>
+    <string name="treasury_pool_risk">Blend v2 (Stellar testnet) · variable yield, not guaranteed</string>
+    <!-- %1$.2f: el APY estimado en tanto por ciento, con dos decimales. -->
+    <string name="treasury_pool_apy">~%1$.2f%% APY</string>
+    <!-- El APY no se pudo leer. -->
+    <string name="treasury_pool_apy_unknown">Earns on-chain</string>
+    <string name="treasury_pool_apy_note">estimated · variable</string>
 
     <!-- Posición de cada territorio. -->
     <string name="treasury_position_section">Position by territory</string>
