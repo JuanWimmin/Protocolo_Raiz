@@ -15,7 +15,9 @@
 //!
 //! Con el mismo mecanismo, `key_classes` genera `contracts/key-classes.json`: el inventario de
 //! claves de los cinco contratos (7.2.7), para la CLI de TTL del E4. `keys_md` comprueba que la
-//! tabla de clases de `docs/contracts/keys.md` tiene una fila por cada una de esas clases.
+//! tabla de clases de `docs/contracts/keys.md` tiene una fila por cada una de esas clases, y
+//! `storage_keys` escribe `vectors/storage_keys.json`: una clave de ejemplo de cada clase, en
+//! XDR, contra la que la CLI de TTL prueba su codificador.
 
 mod governance;
 mod json;
@@ -24,6 +26,7 @@ mod keys_md;
 mod pool;
 mod rewards;
 mod stage;
+mod storage_keys;
 mod treasury;
 mod yield_adapter;
 
@@ -98,6 +101,11 @@ fn errors_json() {
 #[test]
 fn key_classes_json() {
     check("key-classes.json", key_classes::document());
+}
+
+#[test]
+fn storage_keys_json() {
+    check("vectors/storage_keys.json", storage_keys::document());
 }
 
 #[test]

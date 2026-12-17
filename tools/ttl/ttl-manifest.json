@@ -1,0 +1,227 @@
+{
+  "schema": "raiz-ttl-manifest/1",
+  "notes": [
+    "Manifiesto de claves de RAÍZ v2 para la CLI de TTL (tools/ttl, plan del SOW 2, 10.2). Dice qué entradas de los cinco contratos tiene que mantener vivas la CLI y cómo se enumeran. El formato está en tools/ttl/README.md.",
+    "Las clases salen de contracts/key-classes.json, en su mismo orden y con su variante, sus argumentos, su durabilidad y su ciclo de vida; donde el Anexo D del plan difiere, manda key-classes.json. La instancia y el Wasm de cada contrato se enumeran siempre y no se declaran.",
+    "PENDIENTE-DESPLIEGUE-V2 es relleno: v2 aún no está desplegado. Tras el despliegue se copian aquí el id y el wasmHash de cada contrato, y el id del activo, desde deployments.json. Con relleno, check y plan se niegan a correr; con valores, exigen que coincidan con deployments.json y con la cadena.",
+    "Proposal(n) se enumera con range ProposalCount y sin when: debe vivir siempre, también cerrada, como dice key-classes.json y decidió el E2 (contracts/governance/src/lib.rs, DataKey::class). list_active_proposals lee todas las propuestas del territorio: si una cerrada se archivara, esa lectura dejaría de ser pura.",
+    "foreign: entradas de contratos que no son de RAÍZ y que RAÍZ necesita vivas. No cuentan como clases de RAÍZ. El saldo del Pool y el del adaptador en el contrato del activo son claves static de ese contrato; optional, porque un contrato sin saldo no tiene la entrada."
+  ],
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "contracts": {
+    "pool": {
+      "id": "PENDIENTE-DESPLIEGUE-V2",
+      "wasmHash": "PENDIENTE-DESPLIEGUE-V2",
+      "config": {
+        "admin": "admin",
+        "operator": "operator",
+        "asset": "asset.contract",
+        "treasury": "contracts.treasury.id",
+        "rewards": "contracts.rewards.id",
+        "yield_adapter": "contracts.yield_adapter.id"
+      },
+      "classes": [
+        { "variant": "Admin", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        { "variant": "Operator", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        { "variant": "Asset", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        { "variant": "Treasury", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        { "variant": "Rewards", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        { "variant": "YieldAdapter", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        { "variant": "CushionBps", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        {
+          "variant": "Territory",
+          "args": ["BytesN<32>"],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir",
+          "enumerate": { "rule": "forEach", "source": { "contract": "pool", "variant": "AllTerritories" } }
+        },
+        {
+          "variant": "Merchant",
+          "args": ["Address"],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir",
+          "enumerate": { "rule": "forEach", "source": { "contract": "pool", "variant": "TerritoryMerchants" } }
+        },
+        {
+          "variant": "TerritoryMerchants",
+          "args": ["BytesN<32>"],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir",
+          "enumerate": { "rule": "forEach", "source": { "contract": "pool", "variant": "AllTerritories" } }
+        },
+        { "variant": "AllTerritories", "args": [], "durability": "persistent", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" }, "optional": true }
+      ]
+    },
+    "governance": {
+      "id": "PENDIENTE-DESPLIEGUE-V2",
+      "wasmHash": "PENDIENTE-DESPLIEGUE-V2",
+      "config": {
+        "admin": "admin",
+        "operator": "operator",
+        "treasury": "contracts.treasury.id"
+      },
+      "classes": [
+        { "variant": "Admin", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        { "variant": "Operator", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        { "variant": "Treasury", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        {
+          "variant": "TerritoryAdmin",
+          "args": ["BytesN<32>"],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir",
+          "enumerate": { "rule": "forEach", "source": { "contract": "pool", "variant": "AllTerritories" } },
+          "optional": true
+        },
+        {
+          "variant": "Credential",
+          "args": ["Address"],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir",
+          "enumerate": { "rule": "list", "list": "credentials" }
+        },
+        {
+          "variant": "Proposal",
+          "args": ["u64"],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir",
+          "enumerate": { "rule": "range", "counter": { "contract": "governance", "variant": "ProposalCount" } }
+        },
+        { "variant": "ProposalCount", "args": [], "durability": "persistent", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        {
+          "variant": "Census",
+          "args": ["BytesN<32>"],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir",
+          "enumerate": { "rule": "forEach", "source": { "contract": "pool", "variant": "AllTerritories" } },
+          "optional": true
+        },
+        {
+          "variant": "TerritoryProposals",
+          "args": ["BytesN<32>"],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir",
+          "enumerate": { "rule": "forEach", "source": { "contract": "pool", "variant": "AllTerritories" } },
+          "optional": true
+        },
+        { "variant": "Vote", "args": ["u64", "Address"], "durability": "persistent", "lifecycle": "puede-archivarse", "enumerate": null }
+      ]
+    },
+    "treasury": {
+      "id": "PENDIENTE-DESPLIEGUE-V2",
+      "wasmHash": "PENDIENTE-DESPLIEGUE-V2",
+      "config": {
+        "admin": "admin",
+        "pool": "contracts.pool.id",
+        "governance": "contracts.governance.id"
+      },
+      "classes": [
+        { "variant": "Admin", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        { "variant": "Pool", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        { "variant": "Governance", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        {
+          "variant": "Execution",
+          "args": ["u64"],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir",
+          "enumerate": { "rule": "range", "counter": { "contract": "treasury", "variant": "TotalExecutions" } }
+        },
+        {
+          "variant": "ExecutionCount",
+          "args": ["BytesN<32>"],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir",
+          "enumerate": { "rule": "forEach", "source": { "contract": "pool", "variant": "AllTerritories" } },
+          "optional": true
+        },
+        {
+          "variant": "TerritoryExecutions",
+          "args": ["BytesN<32>"],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir",
+          "enumerate": { "rule": "forEach", "source": { "contract": "pool", "variant": "AllTerritories" } },
+          "optional": true
+        },
+        { "variant": "TotalExecutions", "args": [], "durability": "persistent", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } }
+      ]
+    },
+    "rewards": {
+      "id": "PENDIENTE-DESPLIEGUE-V2",
+      "wasmHash": "PENDIENTE-DESPLIEGUE-V2",
+      "config": {
+        "admin": "admin",
+        "operator": "operator",
+        "pool": "contracts.pool.id"
+      },
+      "classes": [
+        { "variant": "Admin", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        { "variant": "Operator", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        { "variant": "Pool", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        { "variant": "Points", "args": ["Address"], "durability": "persistent", "lifecycle": "puede-archivarse", "enumerate": null },
+        {
+          "variant": "Reward",
+          "args": ["u64"],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir",
+          "enumerate": { "rule": "range", "counter": { "contract": "rewards", "variant": "RewardCount" } }
+        },
+        { "variant": "RewardCount", "args": [], "durability": "persistent", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        { "variant": "Redemption", "args": ["u64"], "durability": "persistent", "lifecycle": "puede-archivarse", "enumerate": null },
+        { "variant": "RedemptionCount", "args": [], "durability": "persistent", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        {
+          "variant": "TerritoryRewards",
+          "args": ["BytesN<32>"],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir",
+          "enumerate": { "rule": "forEach", "source": { "contract": "pool", "variant": "AllTerritories" } },
+          "optional": true
+        }
+      ]
+    },
+    "yield_adapter": {
+      "id": "PENDIENTE-DESPLIEGUE-V2",
+      "wasmHash": "PENDIENTE-DESPLIEGUE-V2",
+      "config": {
+        "admin": "admin",
+        "pool": "contracts.pool.id",
+        "blend_pool": "blendPool",
+        "asset": "asset.contract"
+      },
+      "classes": [
+        { "variant": "Admin", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        { "variant": "Pool", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        { "variant": "BlendPool", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        { "variant": "Asset", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        {
+          "variant": "Shares",
+          "args": ["BytesN<32>"],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir",
+          "enumerate": { "rule": "forEach", "source": { "contract": "pool", "variant": "AllTerritories" } },
+          "optional": true
+        },
+        { "variant": "TotalShares", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } }
+      ]
+    }
+  },
+  "foreign": {
+    "asset": {
+      "id": "PENDIENTE-DESPLIEGUE-V2",
+      "deployments": "asset.contract",
+      "executable": "stellar-asset",
+      "classes": [
+        {
+          "variant": "Balance",
+          "args": ["Address"],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir",
+          "enumerate": {
+            "rule": "static",
+            "keys": [[{ "deployments": "contracts.pool.id" }], [{ "deployments": "contracts.yield_adapter.id" }]]
+          },
+          "optional": true
+        }
+      ]
+    }
+  }
+}
