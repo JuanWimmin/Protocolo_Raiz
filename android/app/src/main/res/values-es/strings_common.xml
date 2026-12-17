@@ -13,10 +13,11 @@
     <string name="common_category_lodging">Hospedaje</string>
     <string name="common_category_other">Otro</string>
 
-    <!-- Cápsula del aporte en la animación de éxito: los textos que la app ya mostraba. -->
-    <string name="common_success_contribution_icon">Aporte al barrio</string>
-    <string name="common_success_contribution_amount">+%1$s al barrio</string>
-    <string name="common_success_contribution_message">Tu pago hace crecer el barrio</string>
+    <!-- Cápsula del aporte en la animación de éxito. -->
+    <string name="common_success_contribution_icon">Aporte al territorio</string>
+    <string name="common_success_contribution_amount">+%1$s al territorio</string>
+    <string name="common_success_contribution_message">Tu pago hace crecer el territorio</string>
+    <string name="common_territory_unnamed">Territorio %1$s…</string>
 
     <!-- B1 -->
     <string name="common_back">Atrás</string>

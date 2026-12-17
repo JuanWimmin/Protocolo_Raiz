@@ -4,11 +4,11 @@
     <string name="treasury_yield_title">Tesorería que rinde</string>
     <string name="treasury_yield_refresh">Refrescar</string>
     <string name="treasury_yield_error">No pudimos cargar el vault.\n%1$s</string>
-    <string name="treasury_yield_footer">El fondo ocioso de cada barrio se presta en el pool USDC de Blend v2 (TestnetV2) a través del contrato yield_adapter de RAÍZ. El rendimiento es VARIABLE (depende de la utilización del pool) y no está garantizado — liquidez disponible al rescatar, sujeta al colchón líquido del barrio.</string>
+    <string name="treasury_yield_footer">El fondo ocioso de cada territorio se presta en el pool USDC de Blend v2 (TestnetV2) a través del contrato yield_adapter de RAÍZ. El rendimiento es VARIABLE (depende de la utilización del pool) y no está garantizado — liquidez disponible al rescatar, sujeta al colchón líquido del territorio.</string>
     <string name="treasury_read_only">Solo lectura: mover el fondo de un territorio al vault o rescatarlo lo firman el operador o la tesorería, no esta wallet.</string>
 
     <string name="treasury_pool_title">Pool Blend v2 · USDC</string>
-    <string name="treasury_pool_subtitle">El fondo ocioso de cada barrio se presta ahí</string>
+    <string name="treasury_pool_subtitle">El fondo ocioso de cada territorio se presta ahí</string>
     <string name="treasury_pool_tvl_label">TVL del pool Blend</string>
     <string name="treasury_pool_utilization_label">Utilización</string>
     <string name="treasury_pool_utilization">%1$.1f%%</string>
@@ -17,7 +17,7 @@
     <string name="treasury_pool_apy_unknown">Rinde on-chain</string>
     <string name="treasury_pool_apy_note">estimado · variable</string>
 
-    <string name="treasury_position_section">Posición por barrio</string>
+    <string name="treasury_position_section">Posición por territorio</string>
     <string name="treasury_position_empty">Aún no hay territorios registrados.</string>
     <string name="treasury_position_unnamed">Territorio %1$s…</string>
     <string name="treasury_position_fund">Fondo líquido</string>

@@ -48,7 +48,7 @@ import kotlinx.coroutines.delay
  * - [submit]: la secuencia de `SorobanClient.sacTransfer` (copiada, sin cambiar la de v1): cuenta,
  *   `maxTime` con la hora de la red, simulación, ensamblado, una sola firma, diario, envío del mismo
  *   sobre y espera por hash hasta un veredicto.
- * - [events]: el barrido de `SorobanClient.executionEvents` (copiado): toda la retención del RPC,
+ * - [events]: el barrido de eventos de v1 (quitado de `SorobanClient` en C6): toda la retención del RPC,
  *   siguiendo el cursor hasta que deja de avanzar, con tope de páginas.
  * - [transaction] (C2): `getTransaction` del hash que devolvió el kit de smart accounts, con las
  *   mismas piezas que la espera de [submit]. El kit ya esperó el veredicto en su RPC; si este aún no
@@ -455,8 +455,7 @@ class SorobanContractInvoker internal constructor(
     }
 
     /**
-     * Reintenta fallos transitorios de red, con espera 1 s → 2 s (copia de
-     * `SorobanClient.withNetworkRetry`; aquí se mira toda la cadena de causas).
+     * Reintenta fallos transitorios de red, con espera 1 s → 2 s. Se mira toda la cadena de causas.
      */
     private suspend fun <T> withNetworkRetry(maxAttempts: Int = 3, block: suspend () -> T): T {
         var attempt = 0
@@ -480,7 +479,7 @@ class SorobanContractInvoker internal constructor(
         const val SIMULATION_SOURCE = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
         private const val SIMULATION_BASE_FEE = 100L
 
-        // Los mismos valores que `SorobanClient.sacTransfer` y `executionEvents` de v1.
+        // Los mismos valores que `SorobanClient.sacTransfer` y que el barrido de eventos de v1.
         const val TX_BASE_FEE = 500_000L
         const val TX_TIMEOUT_SEC = 45L
         const val SEND_ATTEMPTS = 3

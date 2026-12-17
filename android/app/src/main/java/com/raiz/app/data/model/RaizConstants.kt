@@ -12,8 +12,6 @@ object RaizConstants {
     const val USDC_STROOPS_PER_UNIT = 10_000_000L          // 1 USDC = 10^7 stroops
 
     const val POINTS_PER_STROOP_DIVISOR = 100_000L         // 1 punto por 0.01 USDC
-    const val PROTOCOL_FEE_BPS = 50                        // 0.5% fee del protocolo
-    const val QUORUM_PCT = 30                              // 30% para quórum
     const val BPS_DENOMINATOR = 10_000
 
     // Red Stellar
@@ -22,14 +20,6 @@ object RaizConstants {
 
     const val TESTNET_HORIZON_URL = "https://horizon-testnet.stellar.org"
     const val TESTNET_SOROBAN_RPC_URL = "https://soroban-testnet.stellar.org"
-
-    /**
-     * Pool USDC de Blend v2 "TestnetV2" (reserva USDC en índice 3). Fuente:
-     * `blend-capital/blend-utils` `testnet.contracts.json`. Fallback SOLO si
-     * `deployments.json` no trae la clave `blend_pool` — nunca la única
-     * fuente; [com.raiz.app.data.stellar.BlendClient] prioriza siempre el deployment.
-     */
-    const val BLEND_POOL_TESTNET = "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF"
 
     /**
      * Anchor de prueba del SDF (D3 del SOW: SEP-1/10/24, ver `data/anchor/AnchorClient.kt`).
@@ -52,9 +42,6 @@ fun Long.toUsdc(): Double = this / RaizConstants.USDC_STROOPS_PER_UNIT.toDouble(
 
 /** USDC (Double) -> stroops (Long). */
 fun Double.toStroops(): Long = (this * RaizConstants.USDC_STROOPS_PER_UNIT).toLong()
-
-/** Puntos ganados por un tip dado (en stroops). 1 punto por cada 0.01 USDC. */
-fun pointsForTip(tipStroops: Long): Long = tipStroops / RaizConstants.POINTS_PER_STROOP_DIVISOR
 
 /** Formatea stroops como string USDC legible: 42_840_000 -> "4.284 USDC". */
 fun Long.formatUsdc(): String {

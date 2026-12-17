@@ -450,7 +450,7 @@ private fun PayPaid(
             RaizSuccessAnimation(
                 titulo = stringResource(R.string.pay_success_title),
                 subtitulo = stringResource(R.string.pay_success_subtitle, usdcText(state.total), merchant),
-                tipBarrioUsdc = if (receipt.contribution > 0L) usdcText(receipt.contribution) else null,
+                contributionUsdc = if (receipt.contribution > 0L) usdcText(receipt.contribution) else null,
             )
 
             Spacer(modifier = Modifier.height(16.dp))

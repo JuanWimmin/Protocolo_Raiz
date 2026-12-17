@@ -50,8 +50,9 @@ interface SignerWallet {
 
     /**
      * El territorio (hexadecimal de 64) que confirmó el relayer cuando [address] canjeó su código de
-     * invitación en este teléfono (`ui/invite/`), o `null` si no lo canjeó aquí. Solo sirve mientras
-     * la credencial no se ve en la red: si se ve, manda la de la red.
+     * invitación en este teléfono (`ui/invite/`), si fue hace una hora o menos; `null` si no lo canjeó
+     * aquí o ya pasó esa hora. Solo sirve mientras la credencial no se ve en la red: si se ve, manda
+     * la de la red, y pasada la hora, también.
      */
     fun redeemedTerritory(address: String): String?
 }
@@ -105,7 +106,7 @@ class DeviceSignerWallet internal constructor(
         accountId = wallets::currentAccountId,
         seedSigner = { wallets.currentKeyPair()?.let(::KeyPairSigner) },
         kit = passkeys::smartAccountCaller,
-        redeemed = wallets::residentTerritory,
+        redeemed = wallets::recentResidentTerritory,
     )
 
     override suspend fun signer(): WalletSigner? {

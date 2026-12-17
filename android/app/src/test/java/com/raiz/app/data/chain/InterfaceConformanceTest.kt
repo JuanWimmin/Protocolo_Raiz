@@ -152,7 +152,7 @@ class InterfaceConformanceTest {
             }
         }
         assertEquals(V2Fixtures.exported("governance").unions["ProposalStatus"], GovernanceClient.PROPOSAL_STATUS.cases)
-        val events = mapOf("pool" to PoolClient.EVENTS, "treasury" to TreasuryClient.EVENTS)
+        val events = mapOf("pool" to PoolClient.EVENTS, "governance" to GovernanceClient.EVENTS, "treasury" to TreasuryClient.EVENTS)
         for ((contract, list) in events) {
             for (spec in list) {
                 val event = V2Fixtures.exported(contract).events[spec.name]

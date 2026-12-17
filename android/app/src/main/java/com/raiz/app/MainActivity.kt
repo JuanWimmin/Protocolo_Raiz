@@ -246,7 +246,7 @@ private fun RaizApp(
      * Navega tras un login exitoso (passkey sign-in o importar semilla).
      *
      * Resuelve el rol del usuario CONSULTANDO LA BLOCKCHAIN con [RoleResolver]:
-     *   - Residente si tiene ResidentToken en Governance.
+     *   - Residente si tiene su credencial en Governance.
      *   - Comerciante si está registrado en Pool.
      *   - Turista por defecto.
      *

@@ -168,3 +168,13 @@ data class ExecutionV2Event(
     val amount: Long,
     val recipient: String,
 )
+
+/**
+ * El evento `proposal_tallied` de Governance: alguien cerró el recuento de la propuesta y quedó en
+ * [status]. Una aprobada pudo ejecutarse después: cómo está ahora lo dice `get_proposal`.
+ */
+data class ProposalTalliedEvent(
+    val territoryId: String,
+    val proposalId: Long,
+    val status: ProposalStatus,
+)

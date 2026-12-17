@@ -163,6 +163,14 @@ class WalletManager @Inject constructor(
      */
     fun saveResidentTerritory(address: String, territoryId: String) = store.saveResidentTerritory(address, territoryId)
 
+    /**
+     * El territorio canjeado por [address] hace una hora o menos, o null: lo que vale como respaldo de
+     * su residencia mientras la red no muestra la credencial. Lo usan el rol de la wallet y la
+     * gobernanza, por `SignerWallet.redeemedTerritory`. Delega en
+     * [SecureWalletStore.recentResidentTerritory].
+     */
+    fun recentResidentTerritory(address: String): String? = store.recentResidentTerritory(address)
+
     /** El territorio de la credencial de [address] guardado al canjear, o null si no canjeó. */
     fun residentTerritory(address: String): String? = store.residentTerritory(address)
 

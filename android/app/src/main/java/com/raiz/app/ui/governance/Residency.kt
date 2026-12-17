@@ -13,8 +13,9 @@ internal sealed interface Residency {
     data class OnChain(val credential: Credential) : Residency
 
     /**
-     * La red aún no muestra la credencial, pero la wallet canjeó su código en este teléfono: vale el
-     * territorio que confirmó el relayer. No vota ni crea con él: solo enseña lo que hay.
+     * La red aún no muestra la credencial, pero la wallet canjeó su código en este teléfono hace una
+     * hora o menos (`SignerWallet.redeemedTerritory`): vale el territorio que confirmó el relayer. No
+     * vota ni crea con él: solo enseña lo que hay. Pasada la hora manda la red (C6).
      */
     data class Redeemed(val territoryId: String) : Residency
 
@@ -27,8 +28,8 @@ internal sealed interface Residency {
 
 /**
  * La residencia de [address]: su credencial en Governance v2 (`get_credential`); si no se ve, el
- * territorio que canjeó en este teléfono, y si tampoco, ninguna. Si la red y el canje no coinciden,
- * manda la red.
+ * territorio que canjeó en este teléfono en la última hora, y si tampoco, ninguna. Si la red y el canje
+ * no coinciden, manda la red.
  */
 internal suspend fun resolveResidency(governance: GovernanceClient, wallet: SignerWallet, address: String): Residency =
     when (val read = governance.getCredential(address)) {

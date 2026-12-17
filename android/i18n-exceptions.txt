@@ -38,7 +38,6 @@ text [a-z][a-z0-9]*(_[a-z0-9]+)+
 
 # Datos de la red, no texto: direcciones de Stellar, identificadores en hexadecimal y URL.
 text [GC][A-Z2-7]{55}
-text [0-9a-f]{64}
 text https?://\S*
 
 # B1
@@ -72,13 +71,6 @@ const DepositViewModel\.FUND_USDC_CODE
 const DepositViewModel\.JOURNAL_NOT_SAVED
 
 # B4
-# Nombres propios de los tres territorios sembrados en testnet (scripts/seed_testnet.sh), que el
-# panel de transparencia lista en su selector: son datos y se muestran tal cual en los dos idiomas.
-# Un objeto por archivo: la pista C los cambia por los territorios de v2.
-const DashboardTerritoryNames\.CENTRO_HISTORICO
-const DashboardTerritoryNames\.BARRIO_NORTE
-const DashboardTerritoryNames\.COSTA_VIEJA
-
 # Prefijos de las claves de las filas de propuestas y de ejecuciones del panel en su lista perezosa
 # (`items(key = …)`, que la excepción `call item` no cubre): separan las dos listas; no se muestran.
 const DashboardListKeys\.PROPOSAL
@@ -95,13 +87,6 @@ const ImportWalletPlaceholder\.BIP39_WORDS
 const WelcomeTags\.SCREEN
 
 # B2
-# Nombres propios de los territorios sembrados en testnet (scripts/seed_testnet.sh) que muestra el
-# mapa: son datos y se muestran tal cual en los dos idiomas. Un objeto por archivo: la pista C los
-# cambia por los territorios de v2 (C7 ya quitó los del perfil, Inicio y los sellos del passport,
-# que ahora salen del Pool de v2 y del diario de recibos).
-const MapTerritoryNames\.CENTRO_HISTORICO
-const MapTerritoryNames\.BARRIO_NORTE
-const MapTerritoryNames\.COSTA_VIEJA
 
 # Datos de muestra del preview de PassportCard en Android Studio: no llegan a la app.
 const PassportPreviewData\.ACCOUNT_TAG

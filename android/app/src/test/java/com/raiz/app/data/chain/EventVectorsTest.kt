@@ -8,6 +8,7 @@ import com.raiz.app.data.chain.V2Fixtures.arr
 import com.raiz.app.data.chain.V2Fixtures.obj
 import com.raiz.app.data.chain.V2Fixtures.scVal
 import com.raiz.app.data.chain.V2Fixtures.str
+import com.raiz.app.data.model.v2.ProposalStatus
 import com.soneso.stellar.sdk.StrKey
 import com.soneso.stellar.sdk.scval.Scv
 import com.soneso.stellar.sdk.xdr.ContractEventBodyXdr
@@ -28,8 +29,8 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 
 /**
- * Test 2 del encargo: los decodificadores de `payment_v2` y `execution_v2` leen el XDR de los
- * vectores y dan los valores que el vector declara; y rechazan cada variación.
+ * Test 2 del encargo: los decodificadores de `payment_v2`, `execution_v2` y `proposal_tallied` (C6) leen
+ * el XDR de los vectores y dan los valores que el vector declara; y rechazan cada variación.
  */
 class EventVectorsTest {
     private val payments = V2Fixtures.json("vectors/payment_v2.json")
@@ -90,6 +91,17 @@ class EventVectorsTest {
         assertEquals(values.getValue("proposal_id"), execution.proposalId.toString())
         assertEquals(values.getValue("amount"), execution.amount.toString())
         assertEquals(values.getValue("recipient"), execution.recipient)
+    }
+
+    @Test
+    fun theTalliedVectorDecodesToItsDeclaredValues() {
+        val vector = eventVector("proposal_tallied")
+        val tallied = GovernanceClient.decodeTalliedEvent(eventOf(vector), GOVERNANCE)
+        val values = declared(vector)
+        assertEquals(values.getValue("territory"), tallied.territoryId)
+        assertEquals(values.getValue("proposal_id"), tallied.proposalId.toString())
+        assertEquals("Passed", values.getValue("status"))
+        assertEquals(ProposalStatus.PASSED, tallied.status)
     }
 
     /**
@@ -164,6 +176,27 @@ class EventVectorsTest {
         )
         for ((label, event) in variations) {
             assertThrows(label, ScParseException::class.java) { TreasuryClient.decodeExecutionEvent(event, TREASURY) }
+        }
+    }
+
+    @Test
+    fun aTalliedEventWithAnotherShapeIsRejected() {
+        val good = eventOf(eventVector("proposal_tallied"))
+        GovernanceClient.decodeTalliedEvent(good, GOVERNANCE)
+        val variations = mapOf(
+            "otro nombre" to good.copy(topics = listOf(Scv.toSymbol("proposal_created")) + good.topics.drop(1)),
+            "un tema de más" to good.copy(topics = good.topics + Scv.toSymbol("x")),
+            "un tema de menos" to good.copy(topics = good.topics.dropLast(1)),
+            "territorio de 31 bytes" to good.copy(topics = listOf(good.topics[0], Scv.toBytes(ByteArray(31)))),
+            "un campo de más" to withData(good) { it["votes_for"] = Scv.toUint32(1u) },
+            "un campo de menos" to withData(good) { it.remove("status") },
+            "id u32" to withData(good) { it["proposal_id"] = Scv.toUint32(0u) },
+            "estado desconocido" to withData(good) { it["status"] = Scv.toVec(listOf(Scv.toSymbol("Approved"))) },
+            "estado símbolo suelto" to withData(good) { it["status"] = Scv.toSymbol("Passed") },
+            "otro contrato" to good.copy(contractId = TREASURY),
+        )
+        for ((label, event) in variations) {
+            assertThrows(label, ScParseException::class.java) { GovernanceClient.decodeTalliedEvent(event, GOVERNANCE) }
         }
     }
 }

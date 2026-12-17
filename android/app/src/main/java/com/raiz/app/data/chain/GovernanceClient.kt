@@ -5,6 +5,7 @@ import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.v2.Credential
 import com.raiz.app.data.model.v2.Proposal
 import com.raiz.app.data.model.v2.ProposalStatus
+import com.raiz.app.data.model.v2.ProposalTalliedEvent
 import com.raiz.app.data.stellar.TxJournal
 import com.soneso.stellar.sdk.xdr.SCValXdr
 import javax.inject.Inject
@@ -35,6 +36,29 @@ class GovernanceClient @Inject constructor(
             "governance.list_active_proposals",
             { LIST_ACTIVE_PROPOSALS.call(it.contracts.governance.id, ScWrite.bytes32(territoryId)) },
         ) { value -> ScRead.vec(value, "list_active_proposals").map(::decodeProposal) }
+
+    /**
+     * Los eventos `proposal_tallied` del territorio, desde [fromLedger] (o desde el inicio de la
+     * retención). Es la única forma de llegar a una propuesta que otra persona cerró: en cuanto deja
+     * de estar `Active` sale de [listActiveProposals], y el contrato no tiene otra lista.
+     */
+    suspend fun talliedProposals(territoryId: String, fromLedger: Long? = null): RaizResult<EventSweep<ProposalTalliedEvent>> =
+        calls.events(
+            "governance.proposal_tallied",
+            {
+                EventQuery(
+                    contractId = it.contracts.governance.id,
+                    topics = listOf(ScWrite.symbol(PROPOSAL_TALLIED.prefix), ScWrite.bytes32(territoryId)),
+                    startLedger = fromLedger,
+                )
+            },
+        ) { event, deployments ->
+            val tallied = decodeTalliedEvent(event, deployments.contracts.governance.id)
+            if (tallied.territoryId != territoryId.lowercase()) {
+                throw ScParseException("proposal_tallied de otro territorio: ${tallied.territoryId}")
+            }
+            tallied
+        }
 
     /** Crea una propuesta; quien firma es el `proposer`. Confirmada, devuelve el id de la propuesta. */
     suspend fun createProposal(
@@ -196,6 +220,14 @@ class GovernanceClient @Inject constructor(
         val PROPOSAL_STATUS = UnionSpec("ProposalStatus", listOf("Active", "Passed", "Rejected", "Executed"))
         val UNIONS = listOf(PROPOSAL_STATUS)
 
+        val PROPOSAL_TALLIED = EventSpec(
+            name = "ProposalTallied",
+            prefix = "proposal_tallied",
+            topics = listOf(Param("territory", BYTES32)),
+            data = listOf(Param("proposal_id", ScType.U64), Param("status", ScType.Udt("ProposalStatus"))),
+        )
+        val EVENTS = listOf(PROPOSAL_TALLIED)
+
         internal fun decodeCredential(value: SCValXdr): Credential {
             val f = CREDENTIAL.read(value)
             return Credential(
@@ -226,6 +258,16 @@ class GovernanceClient @Inject constructor(
                 votesAgainst = ScRead.u32(f["votes_against"], f.label("votes_against")),
                 createdAt = ScRead.u64(f["created_at"], f.label("created_at")),
                 closesAt = ScRead.u64(f["closes_at"], f.label("closes_at")),
+                status = decodeStatus(f["status"]),
+            )
+        }
+
+        /** Un `proposal_tallied` emitido por [governanceId], con su forma exacta. */
+        internal fun decodeTalliedEvent(event: ContractEvent, governanceId: String): ProposalTalliedEvent {
+            val f = PROPOSAL_TALLIED.read(event, governanceId)
+            return ProposalTalliedEvent(
+                territoryId = ScRead.bytes32(f["territory"], f.label("territory")),
+                proposalId = ScRead.u64(f["proposal_id"], f.label("proposal_id")),
                 status = decodeStatus(f["status"]),
             )
         }
