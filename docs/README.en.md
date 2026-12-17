@@ -37,6 +37,7 @@ These documents describe version 2.
 | [ttl.md](ttl.md) | How the contracts are kept alive, who pays and how much it costs |
 | [deployment.md](deployment.md) | From the commit to the deployment of the contracts, the relayer and the app, and how to check it |
 | [release.md](release.md) | How a tag is signed and how a Release is published |
+| [notas-0.5.0.md](notas-0.5.0.md#in-english) (Spanish and English) | The notes of app 0.5.0: what is new, how to install it and a quick test |
 | [raiz_mapbox_setup.md](raiz_mapbox_setup.md) | How to get the Mapbox token needed to see the map in the app |
 
 Each tool has its document next to the code or in this folder:

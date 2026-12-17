@@ -35,6 +35,7 @@ Estos documentos describen la versión 2.
 | [ttl.md](ttl.md) | Cómo se mantienen vivos los contratos, quién lo paga y cuánto cuesta |
 | [deployment.md](deployment.md) | Del commit al despliegue de los contratos, el relayer y la app, y cómo comprobarlo |
 | [release.md](release.md) | Cómo se firma un tag y cómo se publica un Release |
+| [notas-0.5.0.md](notas-0.5.0.md) | Las notas de la app 0.5.0, en español y en inglés: qué trae, cómo se instala y una prueba rápida |
 | [raiz_mapbox_setup.md](raiz_mapbox_setup.md) | Cómo conseguir el token de Mapbox que hace falta para ver el mapa de la app |
 
 Cada herramienta tiene su documento junto al código o en esta carpeta:
