@@ -117,7 +117,7 @@ Los índices que las sostienen son una sola entrada que crece con cada alta: `Al
 
 Lo dice el código; los eventos y las entradas son públicos.
 
-- **`redeem` (Rewards) lleva la dirección del pagador.** También la guarda el canje (`Redemption.payer`).
+- **El canje guarda la dirección del pagador** (`Redemption.payer`, en Rewards). El evento `redeem` no la lleva, pero sí el número del canje, y con ese número cualquiera lee el canje con `get_redemption`.
 - **Los puntos quedan bajo la dirección del pagador.** `accrue_points` escribe `Points(payer)` en cada pago con aporte, también cuando suma 0 puntos. Cualquiera lo lee con `get_points`. El Pool, en cambio, no guarda quién pagó (`ct_rem_01_the_pool_keeps_no_record_of_who_paid`).
 - **El voto es público.** `vote_cast` lleva la dirección del residente y el sentido de su voto, y `credential_issued` y `credential_revoked` llevan la dirección del residente.
 

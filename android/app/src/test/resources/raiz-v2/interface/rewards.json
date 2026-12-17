@@ -393,11 +393,6 @@
             "location": "topic_list"
           },
           {
-            "name": "payer",
-            "type": "address",
-            "location": "data"
-          },
-          {
             "name": "reward_id",
             "type": "u64",
             "location": "data"

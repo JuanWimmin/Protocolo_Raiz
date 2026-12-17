@@ -103,8 +103,8 @@ pub struct RewardsConfig {
 // ─────────────────────────────────────────────────────────────────────────────
 // Eventos
 // ─────────────────────────────────────────────────────────────────────────────
-// Viajan en cadena igual que en v1: el nombre y el territorio como temas, y los datos en
-// una lista, en el orden de los campos.
+// Viajan en cadena con la forma de v1: el nombre y el territorio como temas, y los datos en
+// una lista, en el orden de los campos. `redeem` ya no lleva al pagador (D-21).
 
 /// Un pagador canjeó puntos por un premio.
 #[contractevent(topics = ["redeem"], data_format = "vec")]
@@ -112,7 +112,6 @@ pub struct RewardsConfig {
 pub struct RewardRedeemed {
     #[topic]
     pub territory: BytesN<32>,
-    pub payer: Address,
     pub reward_id: u64,
     pub redemption_id: u64,
 }
@@ -308,7 +307,7 @@ impl RewardsContract {
         let red_id: u64 = raiz_common::get_entry(&env, &DataKey::RedemptionCount).unwrap_or(0);
         let redemption = Redemption {
             id: red_id,
-            payer: payer.clone(),
+            payer,
             reward_id,
             redeemed_at: env.ledger().timestamp(),
             claimed: false,
@@ -322,7 +321,6 @@ impl RewardsContract {
 
         RewardRedeemed {
             territory: reward.territory_id,
-            payer,
             reward_id,
             redemption_id: red_id,
         }

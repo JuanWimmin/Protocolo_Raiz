@@ -523,9 +523,10 @@ fn test_claim_redemption_by_artisan() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 #[test]
-fn ct_evt_10_redeem_and_claim_travel_as_in_v1() {
-    // Los eventos se emiten con `#[contractevent]`, pero en cadena son los de v1: el nombre
-    // y el territorio como temas, y los datos en una lista.
+fn ct_evt_10_redeem_and_claim_travel_as_in_v1_without_the_payer() {
+    // Los eventos se emiten con `#[contractevent]`, pero en cadena tienen la forma de v1: el
+    // nombre y el territorio como temas, y los datos en una lista. `redeem` ya no lleva al
+    // pagador: ningún evento de los contratos de RAÍZ lo lleva (D-21).
     let env = Env::default();
     env.mock_all_auths();
     let ctx = setup(&env);
@@ -546,9 +547,11 @@ fn ct_evt_10_redeem_and_claim_travel_as_in_v1() {
         std::vec![wire_event(
             &env,
             (symbol_short!("redeem"), territory.clone()),
-            (payer.clone(), reward_id, redemption_id),
+            (reward_id, redemption_id),
         )]
     );
+    // Quien tiene el número del canje sí puede leer de quién es.
+    assert_eq!(ctx.client.get_redemption(&redemption_id).payer, payer);
 
     ctx.client.claim_redemption(&artisan, &redemption_id);
     assert_eq!(
