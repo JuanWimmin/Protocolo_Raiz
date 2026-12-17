@@ -373,9 +373,17 @@
         {
           "id": "E4.2",
           "claim": { "es": "El CI de la herramienta de TTL está en verde, incluidos los casos de fallo y la completitud del manifiesto", "en": "The TTL tool's CI is green, including the failure cases and the manifest completeness test" },
-          "links": [],
-          "checks": [],
-          "pending": { "es": "se enlaza el run del commit del tag", "en": "the run on the tagged commit will be linked" }
+          "links": [
+            { "text": { "es": "Run de `ttl`, en el commit de la beta", "en": "`ttl` run, on the beta's commit" }, "to": "https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50037830034" },
+            { "text": { "es": "La herramienta y sus pruebas", "en": "The tool and its tests (Spanish)" }, "to": "tools/ttl/README.md" }
+          ],
+          "checks": [
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "run", "--repo", "JuanWimmin/Protocolo_Raiz", "--id", "50037830034", "--workflow", "ttl.yml", "--commit", "57d41a824d27ee029e9e4aececcc35aafb2a140a", "--job", "ttl"],
+              "expect": { "es": "el run está en verde y es de ese commit", "en": "the run is green and belongs to that commit" }
+            }
+          ]
         },
         {
           "id": "E4.3",
