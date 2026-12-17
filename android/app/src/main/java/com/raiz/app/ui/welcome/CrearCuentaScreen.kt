@@ -29,12 +29,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.raiz.app.R
+import com.raiz.app.ui.components.quietButton
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizPurple
@@ -162,7 +161,7 @@ private fun AuthMethodCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .background(RaizWhite)
-            .pointerInput(Unit) { detectTapGestures(onTap = { onClick() }) }
+            .quietButton(onClick)
             .padding(18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -2,7 +2,6 @@ package com.raiz.app.ui.welcome
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -37,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.raiz.app.R
+import com.raiz.app.ui.components.quietButton
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizWhite
@@ -148,9 +147,7 @@ fun WelcomeScreen(
                 text = stringResource(R.string.welcome_start_transparency),
                 style = MaterialTheme.typography.labelLarge,
                 color = RaizGreen,
-                modifier = Modifier.pointerInput(Unit) {
-                    detectTapGestures(onTap = { onSeeDashboard() })
-                },
+                modifier = Modifier.quietButton(onSeeDashboard),
             )
 
             Spacer(modifier = Modifier.height(8.dp))
