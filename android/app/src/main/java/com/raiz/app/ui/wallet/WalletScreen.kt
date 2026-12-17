@@ -56,7 +56,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.raiz.app.ui.util.StellarExpert
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
-import com.raiz.app.BuildConfig
 import com.raiz.app.R
 import com.raiz.app.data.model.PassportData
 import com.raiz.app.data.model.UserRole
@@ -66,6 +65,7 @@ import com.raiz.app.ui.components.PassportCard
 import com.raiz.app.ui.components.RaizBottomNav
 import com.raiz.app.ui.components.RaizDestination
 import com.raiz.app.ui.components.StatBox
+import com.raiz.app.ui.i18n.NO_VALUE
 import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.resolve
 import com.raiz.app.ui.i18n.usdcText
@@ -244,7 +244,7 @@ private fun parsearQrRaizPay(raw: String): Pair<String, Long>? {
 }
 
 @Composable
-private fun WalletReady(
+internal fun WalletReady(
     state: WalletUiState.Ready,
     onScanAndPay: () -> Unit,
     onTransparencyTap: () -> Unit,
@@ -258,10 +258,6 @@ private fun WalletReady(
     val wallet = state.wallet
     val poolBalanceLabel = state.poolBalanceLabel
     val passport = state.passport
-    // Aporte al territorio: la suma de los aportes de los recibos del diario (pagos hechos desde
-    // este teléfono). Si aún no cargó, mostramos 0 — sin valores fantasma.
-    val contributionStroops = passport?.contributionStroops ?: 0L
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -376,13 +372,13 @@ private fun WalletReady(
             ) {
                 StatBox(
                     label = stringResource(R.string.common_points),
-                    value = wallet.points.toString(),
+                    value = wallet.points?.toString() ?: NO_VALUE,
                     accent = RaizPurple,
                     modifier = Modifier.weight(1f),
                 )
                 StatBox(
                     label = stringResource(R.string.common_territory_contribution),
-                    value = usdcText(contributionStroops),
+                    value = state.contributionStroops?.let { usdcText(it) } ?: NO_VALUE,
                     accent = RaizGreen,
                     modifier = Modifier.weight(1f),
                 )
@@ -448,8 +444,8 @@ private fun AccountSetupBanner(
     onNavigateDeposit: () -> Unit,
 ) {
     // Paso 3 (D3): el CTA es el depósito SEP-24 con el anchor de prueba para TODAS las
-    // wallets; el faucet del relayer es una contingencia que aquí solo se ve en builds
-    // debug. Se dibuja aparte en vez de reusar el layout genérico.
+    // wallets, y debajo va el USDC de prueba del relayer. Se dibuja aparte en vez de
+    // reusar el layout genérico.
     if (step == AccountSetupStep.REQUEST_USDC) {
         AccountSetupStepRequestUsdc(
             inProgress = inProgress,
@@ -533,9 +529,9 @@ private fun AccountSetupBanner(
  * Para TODAS las wallets (semilla y passkey) el camino es el depósito SEP-24 con el anchor
  * de prueba del SDF, que termina en USDC del fondo listo para pagar.
  *
- * El faucet del relayer ("USDC demo (Blend) · relayer") queda como contingencia: aquí solo
- * se ofrece en builds DEBUG. En release se llega a él únicamente desde la pantalla
- * Depositar, y solo si el anchor no responde.
+ * Debajo, el USDC de prueba del relayer ("USDC demo (Blend) · relayer"), que llega en un toque. También
+ * en la app publicada: es el camino de la prueba rápida de las notas de la versión y de la lista de
+ * punta a punta.
  */
 @Composable
 private fun AccountSetupStepRequestUsdc(
@@ -571,40 +567,37 @@ private fun AccountSetupStepRequestUsdc(
         ) {
             Text(stringResource(R.string.wallet_setup_usdc_deposit), style = MaterialTheme.typography.labelLarge)
         }
-        // Contingencia de desarrollo: el faucet del relayer solo se ofrece aquí en builds debug.
-        if (BuildConfig.DEBUG) {
-            if (error != null) {
-                Text(
-                    text = error.resolve(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = androidx.compose.ui.graphics.Color(0xFFB00020),
-                )
-            }
-            if (!relayerConfigured) {
-                Text(
-                    text = stringResource(R.string.common_relayer_missing),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = androidx.compose.ui.graphics.Color(0xFFB00020),
-                )
-            }
-            TextButton(
-                onClick = onRequestUsdc,
-                enabled = !inProgress && relayerConfigured,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                if (inProgress) {
-                    CircularProgressIndicator(color = RaizGreen, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                } else {
-                    Text(stringResource(R.string.wallet_setup_usdc_faucet), color = RaizBlack.copy(alpha = 0.7f))
-                }
-            }
+        if (error != null) {
+            Text(
+                text = error.resolve(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = androidx.compose.ui.graphics.Color(0xFFB00020),
+            )
+        }
+        if (!relayerConfigured) {
+            Text(
+                text = stringResource(R.string.common_relayer_missing),
+                style = MaterialTheme.typography.bodyMedium,
+                color = androidx.compose.ui.graphics.Color(0xFFB00020),
+            )
+        }
+        TextButton(
+            onClick = onRequestUsdc,
+            enabled = !inProgress && relayerConfigured,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             if (inProgress) {
-                Text(
-                    text = stringResource(R.string.common_verifying_territory),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = RaizBlack.copy(alpha = 0.6f),
-                )
+                CircularProgressIndicator(color = RaizGreen, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+            } else {
+                Text(stringResource(R.string.wallet_setup_usdc_faucet), color = RaizBlack.copy(alpha = 0.7f))
             }
+        }
+        if (inProgress) {
+            Text(
+                text = stringResource(R.string.common_verifying_territory),
+                style = MaterialTheme.typography.bodyMedium,
+                color = RaizBlack.copy(alpha = 0.6f),
+            )
         }
     }
 }

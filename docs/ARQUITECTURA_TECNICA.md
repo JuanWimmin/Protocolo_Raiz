@@ -428,22 +428,23 @@ crea `Redemption`, emite `redeem`. El artesano luego hace `claim_redemption`.
 
 ### 6.4 Onboarding on-chain de wallet nueva (3 pasos)
 
-`WalletViewModel.refreshSetupStep()` detecta el paso pendiente y muestra un
-banner. Cada acción re-chequea tras 1.5 s:
+`WalletViewModel` lee la cuenta en Horizon cada pocos segundos
+(`HorizonStream.accountFlow`) y `setupStep()` saca de esa lectura el paso que
+muestra el banner. Si no se puede leer, no cambia nada: un fallo de red no es
+"no existe" ni "saldo 0".
 
 ```
-accountExists?  ── no ──▶ FUND_XLM            → friendbot fondea XLM (testnet)
+¿existe la cuenta? ─ no ─▶ FUND_XLM           → friendbot fondea XLM (testnet)
    │ sí
-hasUsdcTrustline? ─ no ─▶ ACTIVATE_TRUSTLINE  → ChangeTrust USDC firmado por el user
+¿tiene trustline? ── no ─▶ ACTIVATE_TRUSTLINE → ChangeTrust USDC firmado por el user
    │ sí
-getUsdcBalance==0? ─ sí ▶ REQUEST_USDC        → "Consigue USDC": depósito SEP-24 con el
+¿saldo 0? ────────── sí ─▶ REQUEST_USDC       → "Consigue USDC": depósito SEP-24 con el
    │ no                                         anchor de prueba, o faucet "USDC demo
    ▼ DONE (banner oculto)                       (Blend)" de 20 USDC vía raiz-relayer
 ```
 
-Implementado en `HorizonStream` (`accountExists`, `fundWithFriendbot`,
-`enableUsdcTrustline`, `getUsdcBalance`) y `WalletViewModel`. El paso 3 tiene dos
-caminos:
+Implementado en `HorizonStream` (`accountSnapshot`, `fundWithFriendbot`,
+`enableUsdcTrustline`) y `WalletViewModel`. El paso 3 tiene dos caminos:
 
 - **Depósito SEP-24 (primario, D3):** pantalla "Depositar" (`ui/deposit/`) →
   `AnchorClient` (SEP-1 `stellar.toml` → SEP-10 challenge firmado con la wallet →
@@ -459,7 +460,8 @@ caminos:
   lo envía al smart account con `transfer` del SAC (`SorobanClient.sacTransfer`).
   El cierre es reanudable: mira los saldos on-chain y resuelve por hash la
   transacción que hubiera quedado en vuelo (`DepositPlan`).
-- **Faucet demo (contingencia):** `RelayerClient.faucet` → `POST /v1/faucet` del
+- **Faucet demo (secundario):** el botón "USDC demo (Blend) · relayer", también en
+  el APK publicado. `RelayerClient.faucet` → `POST /v1/faucet` del
   relayer, que envía 20 USDC de Blend firmando server-side (`payment` clásico a
   cuentas `G…`, `transfer` del SAC a smart accounts `C…`). Ya no existe
   `sendUsdcFromAdmin` en la app.
@@ -492,7 +494,7 @@ ViewModels usan directamente los servicios singleton de `data/`.
 | Clase | Responsabilidad |
 |---|---|
 | `SorobanClient` | Fachada de los contratos RAÍZ que la app invoca directamente (Pool, Governance, Treasury, Rewards; el `yield_adapter` se alcanza a través del Pool y de `BlendClient`). Lecturas con `signer=null` (simulación), escrituras firmadas por el usuario. Cachea un `ContractClient` por contrato (cada uno cuesta 2 round-trips al construirse). Incluye `executionEvents` (eventos `execution` del Treasury vía `getEvents`, D2). |
-| `HorizonStream` | Balances de cualquier asset clásico (polling + `distinctUntilChanged`), historial de pagos, trustlines, friendbot y cotización/envío de path payments (D3; aritmética en `SwapMath`). El faucet ya no vive aquí: es `RelayerClient.faucet`. |
+| `HorizonStream` | La cuenta clásica en una lectura (`accountSnapshot`) o cada pocos segundos (`accountFlow`), historial de pagos, trustlines, friendbot y cotización/envío de path payments (D3; aritmética en `SwapMath`). El faucet ya no vive aquí: es `RelayerClient.faucet`. |
 | `RelayerClient` (`data/relayer/`) | Cliente HTTP (Ktor) de `raiz-relayer`: `registerMerchant`, `redeemInvite` (canje del código de invitación por la credencial de residente), `faucet`, `vaultDeposit` / `vaultRedeem`, `health`. Las operaciones de admin se firman en el servidor (D1). |
 | `AnchorClient` (`data/anchor/`) | SEP-1 (`stellar.toml`) + SEP-10 (JWT solo en memoria) + SEP-24 (depósito interactivo y polling) contra el anchor de prueba del SDF (D3). |
 | `ExecutionHashStore` (`data/local/`) | Hash real de cada ejecución por `proposal_id`: caché local (`SharedPreferences`) + archivo versionado `assets/execution_hashes.json` (D2). |

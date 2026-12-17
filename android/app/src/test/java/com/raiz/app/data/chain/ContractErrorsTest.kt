@@ -140,8 +140,18 @@ class ContractErrorsTest {
     fun tokenNumbersAreNotConfusedWithRaizOnes() {
         // El 10 del token no es un error del Pool, y el 104 del Pool no es del token.
         assertEquals(UNKNOWN, code(ChainFailure.Contract(POOL, 10L, "d")))
-        assertEquals(UNKNOWN, code(ChainFailure.Contract(null, 10L, "d")))
         assertEquals(UNKNOWN, code(ChainFailure.Contract(ASSET, 104L, "d")))
+    }
+
+    @Test
+    fun withoutAContractANumberOfTheTokenIsTheTokens() {
+        // El texto entero que da el RPC de testnet al simular un pago sin línea de confianza (17-dic-2026). El kit de las
+        // wallets passkey no pasa nada más, y no dice quién lanzó el error.
+        val failure = HostErrors.fromText("HostError: Error(Contract, #13)") as ChainFailure.Contract
+        assertNull(failure.contractId)
+        assertEquals(NO_TRUSTLINE, code(failure))
+        assertTrue("TrustlineMissingError" in ContractErrors.describe(failure, ASSET))
+        assertEquals("ningún número es de los dos", emptySet<Long>(), ContractErrors.TOKEN.keys intersect ContractErrors.RAIZ.keys)
     }
 
     @Test

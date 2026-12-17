@@ -129,9 +129,9 @@ class PasskeyWalletManager @Inject constructor(
             RaizResult.Success(
                 WalletState(
                     publicKey          = result.contractId,  // C... del smart account
-                    usdcBalanceStroops = 0L,
+                    usdcBalanceStroops = null,
                     xlmBalanceStroops  = 0L,
-                    points             = 0L,
+                    points             = null,
                     authMethod         = WalletAuthMethod.PASSKEY,
                 ),
             )
@@ -201,16 +201,15 @@ class PasskeyWalletManager @Inject constructor(
 
     /**
      * Construye un [WalletState] de retorno con el `contractId` C... del smart account.
-     * Los balances (USDC, XLM) y puntos se rellenan a cero — el ViewModel los actualiza
-     * en segundo plano vía Horizon SSE y el contrato Rewards.
+     * El saldo y los puntos los lee el ViewModel en segundo plano.
      */
     private fun successState(contractId: String): RaizResult<WalletState> =
         RaizResult.Success(
             WalletState(
                 publicKey          = contractId,   // C... del smart account (no un G...)
-                usdcBalanceStroops = 0L,
+                usdcBalanceStroops = null,
                 xlmBalanceStroops  = 0L,
-                points             = 0L,
+                points             = null,
                 authMethod         = WalletAuthMethod.PASSKEY,
             ),
         )

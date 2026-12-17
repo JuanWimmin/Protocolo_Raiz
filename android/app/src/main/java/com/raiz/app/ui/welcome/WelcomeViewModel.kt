@@ -44,9 +44,14 @@ class WelcomeViewModel @Inject constructor(
     private val _state = MutableStateFlow(WelcomeUiState())
     val state: StateFlow<WelcomeUiState> = _state.asStateFlow()
 
-    /** Llamado al entrar a CreateWalletScreen — genera 12 palabras BIP-39. */
+    /** Llamado al entrar a CreateWalletScreen — genera 12 palabras BIP-39, si aún no las hay. */
     fun generateNewSeed() {
-        if (_state.value.generatedWords.isNotEmpty()) return  // ya generadas
+        if (_state.value.generatedWords.isEmpty()) regenerateSeed()
+    }
+
+    /** El botón "Regenerar": otras 12 palabras en lugar de las que hay. */
+    fun regenerateSeed() {
+        if (_state.value.generating || _state.value.saving) return
         _state.update { it.copy(generating = true, error = null) }
         viewModelScope.launch {
             when (val r = walletManager.generateSeedPhrase()) {

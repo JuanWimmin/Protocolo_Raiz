@@ -26,11 +26,15 @@ La grabación y los datos del teléfono los saca [`scripts/device-evidence.ps1`]
 | 4 | Mapa, La Candelaria, un cuadro verde, "Pagar aquí". Escribir 5, con "Aportar al territorio" encendido, y "Confirmar pago" | Antes de confirmar, "Total a pagar" es 5,1 USDC. El recibo dice Precio 5, Aporte 0,1 e Interruptor "Encendido" |
 | 5 | Lo mismo con "Aportar al territorio" apagado | "Total a pagar" es 5 USDC. El recibo no lleva aporte y dice "Apagado" |
 | 6 | Perfil, Configuración, "Tengo un código de invitación", escribir el código y "Canjear código" | "¡Ya eres residente!" y "La credencial ya figura en la red." |
-| 7 | "Ver propuestas", "Crear propuesta". Monto 0,05, la dirección de un comercio de muestra y **3 días**, porque el formulario propone 7. "Publicar propuesta" | "¡Propuesta publicada!", con su número |
-| 8 | "A favor" en esa propuesta | "Tu voto quedó on-chain" |
+| 7 | "Ver propuestas" y el botón "+". Una descripción, monto 0,05, de beneficiario un comercio de muestra (abajo está su dirección) y **3 días**, porque el formulario propone 7. "Publicar propuesta" | Bajo el monto, "La propuesta pedirá 0,05 USDC". Al publicar, "¡Propuesta publicada!", con su número |
+| 8 | "A favor" en esa propuesta | "Tu voto quedó on-chain" y "Quórum alcanzado" |
 | 9 | Tres días después, "Ejecutar con la tesorería" | "Ejecutada: la tesorería pagó al beneficiario." En Transparencia sale la ejecución, con el enlace a su transacción |
 
 El monto del paso 7 cabe en lo que aportó el paso 4. Los comercios de muestra pueden cobrar, pero nadie puede mover lo que reciben: es USDC de prueba que se queda ahí.
+
+La app enseña los comercios por su nombre, así que la dirección del beneficiario se copia de aquí. La de Café de muestra Uno es `GB4GD6OUXEO753CZBLVZWL3T36YES5ZITGNUCN4J5Z5IAN54WKE4VUTM`. Las demás están en [el fixture de La Candelaria](../fixtures/la-candelaria.testnet.json).
+
+El quórum es el 30 % de los residentes que había al crear la propuesta, redondeado hacia arriba. Con tres o menos basta el voto del paso 8. Con más hacen falta otros votos, de personas que ya fueran residentes antes de crearla. Sin "Quórum alcanzado", el paso 9 no se puede hacer.
 
 ## Resultados
 

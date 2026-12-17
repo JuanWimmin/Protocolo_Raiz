@@ -1615,7 +1615,7 @@ class DepositViewModel @Inject constructor(
             savedStateHandle[KEY_FAUCET_KEY] = attemptKey
             savedStateHandle[KEY_FAUCET_TARGET] = target
 
-            Log.i(TAG, "Faucet de contingencia vía relayer → $target attempt=${attemptKey.take(8)}")
+            Log.i(TAG, "Faucet de contingencia vía relayer → ${target.abbreviated()} attempt=${attemptKey.take(8)}")
             when (val result = relayerClient.faucet(target, idempotencyKey = attemptKey)) {
                 is RaizResult.Success -> {
                     Log.i(

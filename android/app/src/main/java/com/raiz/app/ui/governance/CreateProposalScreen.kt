@@ -58,12 +58,14 @@ import com.raiz.app.R
 import com.raiz.app.data.model.RaizConstants
 import com.raiz.app.ui.i18n.resolve
 import com.raiz.app.ui.i18n.usdcNumber
+import com.raiz.app.ui.i18n.usdcText
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizPurple
 import com.raiz.app.ui.theme.RaizWhite
 import com.raiz.app.ui.util.StellarExpert
 import com.raiz.app.ui.util.busyLabel
+import kotlin.math.roundToInt
 
 /** El monto de ejemplo del placeholder ("Ej: 50.00"): 50 USDC, en stroops. */
 private const val AMOUNT_PLACEHOLDER_STROOPS = 50 * RaizConstants.USDC_STROOPS_PER_UNIT
@@ -208,8 +210,8 @@ internal fun CreateProposalContent(
                         Text(stringResource(R.string.governance_create_amount_error), color = Color(0xFFB00020))
                     } else if (state.amountValid) {
                         Text(
-                            stringResource(R.string.governance_create_amount_stroops, state.amountStroops),
-                            color = RaizBlack.copy(alpha = 0.4f),
+                            stringResource(R.string.governance_create_amount_read, usdcText(state.amountStroops)),
+                            color = RaizBlack.copy(alpha = 0.7f),
                         )
                     }
                 },
@@ -253,7 +255,7 @@ internal fun CreateProposalContent(
                 )
                 Slider(
                     value = state.durationDays.toFloat(),
-                    onValueChange = { onDuration(it.toInt()) },
+                    onValueChange = { onDuration(it.roundToInt()) }, // el punto del 4 llega como 3.9999998
                     valueRange = MIN_DURATION_DAYS.toFloat()..MAX_DURATION_DAYS.toFloat(),
                     steps = 10, // 3,4,5,6,7,8,9,10,11,12,13,14 = 12 valores, 10 pasos
                     modifier = Modifier

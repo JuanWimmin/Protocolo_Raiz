@@ -65,9 +65,9 @@ class WalletManager @Inject constructor(
      */
     fun currentWallet(): WalletState = WalletState(
         publicKey = currentAccountId() ?: PLACEHOLDER_ACCOUNT,
-        usdcBalanceStroops = 0L,
+        usdcBalanceStroops = null,
         xlmBalanceStroops = 100_000_000_000L,
-        points = 0L,
+        points = null,
         authMethod = when {
             store.hasStoredPasskeyWallet() && !store.hasStoredWallet() -> WalletAuthMethod.PASSKEY
             else -> WalletAuthMethod.SEED_PHRASE
@@ -112,9 +112,9 @@ class WalletManager @Inject constructor(
             store.save(phrase, accountId)
             WalletState(
                 publicKey = accountId,
-                usdcBalanceStroops = 0L,
+                usdcBalanceStroops = null,
                 xlmBalanceStroops = 0L,
-                points = 0L,
+                points = null,
                 authMethod = WalletAuthMethod.SEED_PHRASE,
             )
         }.fold(

@@ -60,6 +60,7 @@ import com.raiz.app.R
 import com.raiz.app.data.model.MerchantCategory
 import com.raiz.app.data.model.v2.PaymentReceipt
 import com.raiz.app.ui.components.RaizSuccessAnimation
+import com.raiz.app.ui.i18n.NO_VALUE
 import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.resolve
 import com.raiz.app.ui.i18n.textRes
@@ -705,9 +706,6 @@ private fun PayError(
         }
     }
 }
-
-/** Un monto que aún no se conoce: sin simulación válida no hay aporte ni total que mostrar. */
-private const val NO_VALUE = "—"
 
 /** Una dirección de Stellar abreviada, como en las demás pantallas: `GABC1234…XYZ789`. */
 private fun shortAddress(address: String): String =

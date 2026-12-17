@@ -70,6 +70,6 @@ class LogAddressesTest {
 
     private companion object {
         val INTERPOLATION = Regex("""\$(?:[A-Za-z_]\w*|\{[^}]*\})""")
-        val ADDRESS = Regex("""(?:^\$\{?|\.)(?:accountId|owner|contractId|from|to|account|destination|address|publicKey|merchantAddress|primaryContract)\}?$""")
+        val ADDRESS = Regex("""(?:^\$\{?|\.)(?:accountId|owner|contractId|from|to|account|destination|target|address|publicKey|merchantAddress|primaryContract)\}?$""")
     }
 }

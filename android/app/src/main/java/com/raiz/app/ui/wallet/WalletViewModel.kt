@@ -10,8 +10,10 @@ import com.raiz.app.data.model.RaizConstants
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.WalletState
 import com.raiz.app.data.model.abbreviated
+import com.raiz.app.data.receipts.PassportStats
 import com.raiz.app.data.receipts.PayerOverview
 import com.raiz.app.data.relayer.RelayerClient
+import com.raiz.app.data.stellar.ClassicAccountSnapshot
 import com.raiz.app.data.stellar.DeploymentsLoader
 import com.raiz.app.data.stellar.DepositAccountManager
 import com.raiz.app.data.stellar.HorizonStream
@@ -43,12 +45,22 @@ enum class AccountSetupStep {
     DONE,               // Lista para usar.
 }
 
+/** El paso que le falta a una cuenta clásica leída en Horizon; `null`: no existe en la red. */
+internal fun setupStep(account: ClassicAccountSnapshot?): AccountSetupStep = when {
+    account == null -> AccountSetupStep.FUND_XLM
+    account.fundUsdcStroops == null -> AccountSetupStep.ACTIVATE_TRUSTLINE
+    account.fundUsdcStroops == 0L -> AccountSetupStep.REQUEST_USDC
+    else -> AccountSetupStep.DONE
+}
+
 sealed interface WalletUiState {
     data object Loading : WalletUiState
     data class Ready(
         val wallet: WalletState,
         /** Estado del pool del territorio: conectando, su saldo, sin territorio o sin red. */
         val poolBalanceLabel: UiText,
+        /** Aporte al territorio: la suma de los recibos del diario de este teléfono; `null` = aún no se leyó. */
+        val contributionStroops: Long? = null,
         val passport: PassportData? = null,
         val setupStep: AccountSetupStep = AccountSetupStep.DONE,
         val setupInProgress: Boolean = false,
@@ -67,7 +79,7 @@ sealed interface WalletUiState {
         /**
          * Saldo del USDC del anchor de prueba (D3, SEP-24), NUNCA sumado al
          * BalanceCard: es un asset distinto al USDC (Blend) que usa el fondo
-         * del barrio. Solo se observa para wallets G… (en passkey ese saldo
+         * del barrio. Solo lo tienen las wallets G… (en passkey ese saldo
          * vive en la cuenta de depósito: ver [depositInTransit]).
          */
         val anchorUsdcBalanceStroops: Long = 0L,
@@ -79,7 +91,37 @@ sealed interface WalletUiState {
          * dos activos distintos y no se suman.
          */
         val depositInTransit: Boolean = false,
-    ) : WalletUiState
+    ) : WalletUiState {
+        /** Con lo que se leyó de la cuenta. Con una acción del alta en marcha, el paso no cambia hasta que termina. */
+        fun withAccount(balanceStroops: Long, anchorBalanceStroops: Long, step: AccountSetupStep): Ready {
+            val shown = if (setupInProgress) setupStep else step
+            return copy(
+                wallet = wallet.copy(usdcBalanceStroops = balanceStroops),
+                anchorUsdcBalanceStroops = anchorBalanceStroops,
+                setupStep = shown,
+                setupError = setupError.takeIf { shown == setupStep },
+            )
+        }
+
+        /** Con lo que dice el diario del teléfono. El aporte se sabe sin red; el pasaporte no, porque enseña los puntos. */
+        fun withPassport(accountId: String, stats: PassportStats): Ready {
+            val points = wallet.points ?: return copy(contributionStroops = stats.contributionStroops)
+            val level = PassportLevel.fromPoints(points)
+            return copy(
+                contributionStroops = stats.contributionStroops,
+                passport = PassportData(
+                    // Solo la seña de la cuenta: PassportCard le antepone "Viajer@" en el idioma de la app.
+                    accountTag = accountId.takeLast(4),
+                    level = level,
+                    points = points,
+                    pointsToNextLevel = level.ptsToNext(points),
+                    contributionStroops = stats.contributionStroops,
+                    merchantsPaid = stats.merchantsPaid,
+                    territories = stats.territories,
+                ),
+            )
+        }
+    }
     data class Error(val message: UiText) : WalletUiState
 }
 
@@ -99,8 +141,7 @@ class WalletViewModel @Inject constructor(
 
     private val _state = MutableStateFlow<WalletUiState>(
         WalletUiState.Ready(
-            // Arranca con `points = 0` hasta que Rewards v2 responda.
-            wallet = walletManager.currentWallet().copy(points = 0L),
+            wallet = walletManager.currentWallet(),
             poolBalanceLabel = UiText.Resource(R.string.wallet_pool_connecting),
             relayerConfigured = relayerClient.isConfigured(),
         ),
@@ -108,11 +149,9 @@ class WalletViewModel @Inject constructor(
     val state: StateFlow<WalletUiState> = _state.asStateFlow()
 
     init {
-        observeUsdcBalance()
-        observeAnchorBalance()
+        observeAccount()
         loadPoolLine()
         loadPassport()
-        refreshSetupStep()
         refreshDepositInTransit()
         // Auto-refresco periódico — un solo loop para no duplicar coroutines.
         viewModelScope.launch {
@@ -124,52 +163,47 @@ class WalletViewModel @Inject constructor(
     }
 
     /**
-     * Detecta el siguiente paso de onboarding del wallet activo:
-     *   FUND_XLM → ACTIVATE_TRUSTLINE → REQUEST_USDC → DONE
-     * Re-llamar tras cada acción (fondear/activar/pedir) para avanzar el banner.
+     * El saldo y el paso del alta que falta, que salen de la misma lectura. Una wallet clásica (`G…`) se lee en Horizon cada pocos
+     * segundos. Una passkey (`C…`), que Horizon no conoce, se lee al abrir y en cada [refresh].
      */
-    private fun refreshSetupStep() {
+    private fun observeAccount() {
         viewModelScope.launch {
             val accountId = walletManager.currentAccountId() ?: return@launch
+            if (walletManager.isPasskeyWallet()) readAccount() else horizonStream.accountFlow(accountId).collect(::showAccount)
+        }
+    }
 
-            // Las wallets passkey son SMART ACCOUNTS (C...): el relayer de Soneso ya
-            // las despliega y fondea con XLM al crearlas. No necesitan friendbot ni
-            // trustline clásica (su USDC vive vía SAC del contrato, no en la cuenta).
-            // El único paso pendiente es tener saldo USDC > 0; lo verificamos via SAC.
-            if (walletManager.isPasskeyWallet()) {
-                Log.i(TAG, "Wallet passkey (smart account): verificando saldo USDC via SAC…")
-                val step = when (val r = sorobanClient.usdcBalanceOfContract(accountId)) {
-                    is RaizResult.Success -> {
-                        Log.i(TAG, "Balance SAC del smart account ${accountId.abbreviated()}: ${r.data} stroops")
-                        if (r.data > 0L) AccountSetupStep.DONE else AccountSetupStep.REQUEST_USDC
-                    }
-                    is RaizResult.Error -> {
-                        // Si la lectura SAC falla (red, contrato no inicializado), asumimos
-                        // sin saldo para que el banner aparezca y el usuario pueda pedir USDC.
-                        Log.w(TAG, "usdcBalanceOfContract para passkey falló: ${r.message} → REQUEST_USDC")
-                        AccountSetupStep.REQUEST_USDC
-                    }
-                }
-                _state.update { current ->
-                    if (current is WalletUiState.Ready)
-                        current.copy(setupStep = step, setupError = if (step == current.setupStep) current.setupError else null)
-                    else current
-                }
-                return@launch
+    /** Lee la cuenta ahora. Si no se puede, queda lo que ya se veía. */
+    private suspend fun readAccount() {
+        val accountId = walletManager.currentAccountId() ?: return
+        if (walletManager.isPasskeyWallet()) {
+            // Las wallets passkey son smart accounts: el servicio de Soneso ya las crea con XLM y no necesitan friendbot ni
+            // trustline. Lo único que les puede faltar es el USDC, que guarda su SAC.
+            when (val read = sorobanClient.usdcBalanceOfContract(accountId)) {
+                is RaizResult.Success -> show(
+                    balanceStroops = read.data,
+                    anchorBalanceStroops = 0L,
+                    step = if (read.data > 0L) AccountSetupStep.DONE else AccountSetupStep.REQUEST_USDC,
+                )
+                is RaizResult.Error -> Log.w(TAG, "saldo de la wallet passkey sin leer: ${read.code} — ${read.message}")
             }
+        } else {
+            when (val read = horizonStream.accountSnapshot(accountId, RaizConstants.ANCHOR_USDC_ISSUER)) {
+                is RaizResult.Success -> showAccount(read.data)
+                is RaizResult.Error -> Unit // ya está en el registro
+            }
+        }
+    }
 
-            // Rama clásica (G...): Horizon para existencia, trustline y saldo.
-            val step = when {
-                !horizonStream.accountExists(accountId) -> AccountSetupStep.FUND_XLM
-                !horizonStream.hasUsdcTrustline(accountId) -> AccountSetupStep.ACTIVATE_TRUSTLINE
-                horizonStream.getUsdcBalance(accountId) == 0L -> AccountSetupStep.REQUEST_USDC
-                else -> AccountSetupStep.DONE
-            }
-            Log.i(TAG, "Setup step para ${accountId.abbreviated()}: $step")
-            _state.update { current ->
-                if (current is WalletUiState.Ready) current.copy(setupStep = step, setupError = if (step == current.setupStep) current.setupError else null)
-                else current
-            }
+    private fun showAccount(account: ClassicAccountSnapshot?) = show(
+        balanceStroops = account?.fundUsdcStroops ?: 0L,
+        anchorBalanceStroops = account?.anchorUsdcStroops ?: 0L,
+        step = setupStep(account),
+    )
+
+    private fun show(balanceStroops: Long, anchorBalanceStroops: Long, step: AccountSetupStep) {
+        _state.update { current ->
+            if (current is WalletUiState.Ready) current.withAccount(balanceStroops, anchorBalanceStroops, step) else current
         }
     }
 
@@ -279,12 +313,7 @@ class WalletViewModel @Inject constructor(
                 // Pequeña espera para que Horizon/Soroban procese antes del re-check.
                 viewModelScope.launch {
                     kotlinx.coroutines.delay(1500L)
-                    // Bug 3: para passkey, el saldo vive en el SAC — no hay SSE,
-                    // por lo que observeUsdcBalance() no se auto-actualiza. Releemos
-                    // explícitamente para que el BalanceCard refleje el nuevo saldo
-                    // sin requerir reiniciar la app.
-                    if (walletManager.isPasskeyWallet()) refreshPasskeyBalance()
-                    refreshSetupStep()
+                    readAccount()
                 }
             }
             is RaizResult.Error -> {
@@ -307,76 +336,6 @@ class WalletViewModel @Inject constructor(
     }
 
     /**
-     * Bug 3 — Re-lectura del saldo USDC del smart account (C...) vía SAC.
-     *
-     * Solo tiene efecto en wallets passkey. Los smart accounts no tienen
-     * trustline clásica ni aparecen en Horizon accounts API, así que Horizon
-     * SSE nunca los actualiza. Tras el faucet leemos el saldo directamente del
-     * Stellar Asset Contract y lo propagamos al WalletState.
-     */
-    private suspend fun refreshPasskeyBalance() {
-        val accountId = walletManager.currentAccountId() ?: return
-        when (val r = sorobanClient.usdcBalanceOfContract(accountId)) {
-            is RaizResult.Success -> {
-                Log.i(TAG, "Saldo SAC post-faucet: ${r.data} stroops")
-                _state.update { current ->
-                    if (current is WalletUiState.Ready)
-                        current.copy(wallet = current.wallet.copy(usdcBalanceStroops = r.data))
-                    else current
-                }
-            }
-            is RaizResult.Error ->
-                Log.w(TAG, "refreshPasskeyBalance: ${r.message}")
-        }
-    }
-
-    /**
-     * Carga el balance USDC y lo refleja en el WalletState.
-     *
-     * Rama passkey (C...): una lectura directa al SAC (Stellar Asset Contract)
-     * porque Horizon no conoce el balance de contratos Soroban. Los smart accounts
-     * no tienen trustline clásica — su saldo vive en el storage del SAC.
-     *
-     * Rama clásica (G...): Horizon SSE via [HorizonStream.usdcBalanceFlow] para
-     * actualizaciones en tiempo real.
-     */
-    private fun observeUsdcBalance() {
-        viewModelScope.launch {
-            val accountId = walletManager.currentAccountId() ?: return@launch
-
-            if (walletManager.isPasskeyWallet()) {
-                // Los smart accounts C... no aparecen en la Horizon accounts API;
-                // consultamos SAC.balance(id=C...) una sola vez al iniciar.
-                Log.i(TAG, "Balance SAC para smart account ${accountId.abbreviated()}")
-                when (val r = sorobanClient.usdcBalanceOfContract(accountId)) {
-                    is RaizResult.Success -> {
-                        Log.i(TAG, "Balance SAC: ${r.data} stroops")
-                        _state.update { current ->
-                            if (current is WalletUiState.Ready)
-                                current.copy(wallet = current.wallet.copy(usdcBalanceStroops = r.data))
-                            else current
-                        }
-                    }
-                    is RaizResult.Error ->
-                        Log.w(TAG, "usdcBalanceOfContract falló: ${r.message}")
-                }
-                return@launch
-            }
-
-            // Rama clásica: SSE de Horizon para actualizaciones en tiempo real.
-            Log.i(TAG, "Suscribiéndome al balance USDC de ${accountId.abbreviated()}")
-            horizonStream.usdcBalanceFlow(accountId).collect { stroops ->
-                Log.i(TAG, "Balance USDC actualizado: $stroops stroops")
-                _state.update { current ->
-                    if (current is WalletUiState.Ready) {
-                        current.copy(wallet = current.wallet.copy(usdcBalanceStroops = stroops))
-                    } else current
-                }
-            }
-        }
-    }
-
-    /**
      * Wallet passkey: ¿quedó un depósito a medio camino en su cuenta de depósito?
      *
      * Primero responde con lo que el teléfono ya sabe (sin red) y después lo contrasta con la
@@ -384,7 +343,7 @@ class WalletViewModel @Inject constructor(
      * de depósito. Cubre los casos en que la pantalla Depositar no estaba delante cuando llegó
      * el dinero: el usuario salió a mitad, el proceso murió en la web del anchor o el bloqueo
      * biométrico devolvió la app a Inicio. No aplica a wallets de semilla (ahí el USDC del
-     * anchor está en su propia cuenta: ver [observeAnchorBalance]).
+     * anchor está en su propia cuenta: ver [observeAccount]).
      */
     private fun refreshDepositInTransit() {
         if (!walletManager.isPasskeyWallet()) return
@@ -411,30 +370,6 @@ class WalletViewModel @Inject constructor(
             if (current is WalletUiState.Ready && current.depositInTransit != inTransit) {
                 current.copy(depositInTransit = inTransit)
             } else current
-        }
-    }
-
-    /**
-     * D3: observa el saldo del USDC del anchor de prueba (SEP-24), SOLO para
-     * wallets G…. En passkey (C…) ese saldo vive en la cuenta de depósito y lo
-     * cubre [refreshDepositInTransit]. Nunca se mezcla con
-     * [observeUsdcBalance] (ese es el USDC de Blend que usa el fondo).
-     */
-    private fun observeAnchorBalance() {
-        if (walletManager.isPasskeyWallet()) return
-        viewModelScope.launch {
-            val accountId = walletManager.currentAccountId() ?: return@launch
-            horizonStream.assetBalanceFlow(
-                accountId,
-                RaizConstants.ANCHOR_USDC_CODE,
-                RaizConstants.ANCHOR_USDC_ISSUER,
-            ).collect { stroops ->
-                _state.update { current ->
-                    if (current is WalletUiState.Ready) {
-                        current.copy(anchorUsdcBalanceStroops = stroops)
-                    } else current
-                }
-            }
         }
     }
 
@@ -468,40 +403,22 @@ class WalletViewModel @Inject constructor(
      * 2. Aporte total, comercios pagados y territorios: del diario de recibos del teléfono, así que
      *    solo cuentan los pagos hechos desde este teléfono. Ni eventos por pagador ni barrios fijos.
      *
-     * Actualiza tanto `wallet.points` como `passport`.
+     * Si los puntos no se pueden leer, valen los que ya se veían; si no se leyeron nunca, no se enseñan: un 0 parecería un dato.
      */
     private fun loadPassport() {
         viewModelScope.launch {
             val accountId = walletManager.currentAccountId() ?: return@launch
-            val points = when (val r = payerOverview.points(accountId)) {
-                is RaizResult.Success -> r.data
-                is RaizResult.Error -> {
-                    Log.w(TAG, "puntos v2 en passport: ${r.code} — ${r.message}")
-                    0L
+            when (val read = payerOverview.points(accountId)) {
+                // Los puntos se enseñan ya, aunque el resto se demore.
+                is RaizResult.Success -> _state.update { current ->
+                    if (current is WalletUiState.Ready) current.copy(wallet = current.wallet.copy(points = read.data)) else current
                 }
-            }
-            // Propaga al WalletState inmediatamente para que el StatBox "Puntos" se actualice
-            // aunque el resto se demore.
-            _state.update { current ->
-                if (current is WalletUiState.Ready) {
-                    current.copy(wallet = current.wallet.copy(points = points))
-                } else current
+                is RaizResult.Error -> Log.w(TAG, "puntos v2 en passport: ${read.code} — ${read.message}")
             }
             val stats = payerOverview.passport(accountId)
-            val level = PassportLevel.fromPoints(points)
-            val passport = PassportData(
-                // Solo la seña de la cuenta: PassportCard le antepone "Viajer@" en el idioma de la app.
-                accountTag = accountId.takeLast(4),
-                level = level,
-                points = points,
-                pointsToNextLevel = level.ptsToNext(points),
-                contributionStroops = stats.contributionStroops,
-                merchantsPaid = stats.merchantsPaid,
-                territories = stats.territories,
-            )
-            Log.i(TAG, "Passport: pts=$points · aporte=${stats.contributionStroops} stroops · comercios=${stats.merchantsPaid} · territorios=${stats.territories.size}")
+            Log.i(TAG, "Passport: aporte=${stats.contributionStroops} stroops · comercios=${stats.merchantsPaid} · territorios=${stats.territories.size}")
             _state.update { current ->
-                if (current is WalletUiState.Ready) current.copy(passport = passport) else current
+                if (current is WalletUiState.Ready) current.withPassport(accountId, stats) else current
             }
         }
     }
@@ -513,16 +430,7 @@ class WalletViewModel @Inject constructor(
     fun refresh() {
         loadPassport()
         loadPoolLine()
-        // El alta on-chain puede avanzar fuera del banner (Depositar → Convertir deja USDC del
-        // fondo en la cuenta): mientras haya un paso pendiente se re-evalúa al volver.
-        val ready = _state.value as? WalletUiState.Ready
-        if (ready != null && ready.setupStep != AccountSetupStep.DONE && !ready.setupInProgress) {
-            refreshSetupStep()
-        }
-        // El saldo SAC de los smart accounts passkey no tiene SSE — se refresca manualmente.
-        if (walletManager.isPasskeyWallet()) {
-            viewModelScope.launch { refreshPasskeyBalance() }
-        }
+        viewModelScope.launch { readAccount() }
         // Passkey: ¿sigue habiendo un depósito a medio camino en la cuenta de depósito?
         refreshDepositInTransit()
     }

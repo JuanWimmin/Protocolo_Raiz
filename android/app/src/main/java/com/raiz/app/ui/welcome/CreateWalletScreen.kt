@@ -95,7 +95,14 @@ fun CreateWalletScreen(
                     color = RaizBlack,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = { viewModel.generateNewSeed() }) {
+                IconButton(
+                    onClick = {
+                        // Lo que se apuntó era la frase de antes.
+                        confirmed = false
+                        viewModel.regenerateSeed()
+                    },
+                    enabled = !state.generating && !state.saving,
+                ) {
                     Icon(
                         Icons.Outlined.Refresh,
                         contentDescription = stringResource(R.string.welcome_seed_regenerate),
