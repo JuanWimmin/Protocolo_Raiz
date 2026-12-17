@@ -23,7 +23,7 @@ flowchart TB
     subgraph ajenos["Servicios que RAÍZ no controla"]
         rpc["RPC de Soroban"]
         horizon["Horizon"]
-        passkeys["Relayer e indexador<br/>de wallets passkey"]
+        passkeys["Relayer de<br/>wallets passkey"]
         anchor["Anchor de prueba<br/>testanchor.stellar.org"]
     end
 
@@ -66,7 +66,7 @@ flowchart TB
 | Rewards | Da puntos por los aportes y lleva los premios y sus canjes | [`contracts/rewards`](../contracts/rewards/src/lib.rs) |
 | `yield_adapter` | Deposita en Blend la parte del fondo que el operador invierte, y lleva la cuenta de cada territorio | [`contracts/yield_adapter`](../contracts/yield_adapter/src/lib.rs) |
 | RPC de Soroban y Horizon | Las dos puertas a la red. Por el RPC pasan los contratos y sus eventos; por Horizon, las cuentas clásicas y la conversión del depósito | Los de la Stellar Development Foundation para testnet |
-| Relayer e indexador de wallets passkey | Envían y pagan las transacciones de una wallet passkey, y la encuentran al volver a entrar con la misma passkey | Servicios públicos; sus direcciones, en [`PasskeyWalletManager.kt`](../android/app/src/main/java/com/raiz/app/data/stellar/PasskeyWalletManager.kt) |
+| Relayer de wallets passkey | Envía y paga las transacciones de una wallet passkey | Un servicio público; su dirección, en [`PasskeyWalletManager.kt`](../android/app/src/main/java/com/raiz/app/data/stellar/PasskeyWalletManager.kt) |
 | Anchor de prueba | Entrega USDC de prueba a cambio de un depósito simulado | [Qué hace y qué no](sep10-sep24-limits.md) |
 | Mapbox | Da el mapa y la búsqueda de direcciones. Ve la zona que se mira y el texto que se busca | [Cómo se configura](raiz_mapbox_setup.md) |
 | Landing | Página estática. Su panel pide al relayer cuántos pagos llevan aporte | [`landing/`](../landing), [metric.md](metric.md) |
@@ -97,7 +97,7 @@ Tres consecuencias que conviene tener claras:
 - Quien emite las credenciales decide quién vota. Donde no hay admin de territorio, es la cuenta del operador.
 - El fondo solo sale por una propuesta aprobada: la cuenta del operador no puede pagar de él. Pero quien controle esa cuenta puede emitir credenciales a direcciones suyas y aprobar con ellas una propuesta. Qué se puede hacer entonces está en [Un relayer comprometido](contracts/roles.md#un-relayer-comprometido).
 
-El detalle, función por función y con sus tests, está en [contracts/roles.md](contracts/roles.md). Las llaves del operador están en [el manual de operación del relayer](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/operations.md#llaves-del-operador-y-sus-propósitos).
+Qué puede hacer quien ataque cada pieza, y qué test comprueba que no puede hacer más, está en el [modelo de amenazas](threat-model.md). El detalle, función por función y con sus tests, está en [contracts/roles.md](contracts/roles.md). Las llaves del operador están en [el manual de operación del relayer](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/operations.md#llaves-del-operador-y-sus-propósitos).
 
 ### Dos tipos de wallet
 
@@ -108,20 +108,20 @@ Para los contratos son iguales: los dos tipos pagan, proponen y votan. Cambia el
 
 ## Dónde queda cada dato
 
-Lo que está en la cadena es público y no se borra. Esta tabla recoge lo que más importa a quien usa RAÍZ; el detalle del relayer está en [su inventario de datos](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/data-inventory.md).
+Lo que está en la cadena es público y no se borra. Esta tabla recoge lo que más importa a quien usa RAÍZ. El [inventario de datos](data-inventory.md) lo cuenta entero: para qué es cada dato, quién lo ve, cuánto dura y cómo se borra.
 
 | Dato | En la cadena | En el relayer | En el teléfono |
 |---|---|---|---|
 | Un pago | El comercio, el territorio, el precio y el aporte, en el evento `payment_v2`. Ese evento no dice quién pagó, pero sí lo dicen la transacción y los eventos del contrato del activo | El evento y el hash de la transacción, sin quién pagó | El recibo. Guarda hasta 200 por wallet |
 | Un comercio | Su dirección, su nombre si lo dio, la categoría, la celda del mapa y el hash del consentimiento | Su dirección, el territorio y el hash del consentimiento, en un registro que no se borra. El nombre y la celda, solo en la transacción firmada, que se borra 24 horas después de terminar | Nada. La posición sin redondear tampoco sale hacia el relayer ni hacia la cadena |
-| Una credencial | La dirección del residente, el territorio y la fecha | La invitación con la que se pidió y la dirección que la usó. No se borra | El territorio |
+| Una credencial | La dirección del residente, el territorio y la fecha | La invitación con la que se pidió y la dirección que la usó. No se borra | El territorio y la hora del canje |
 | Un código de invitación | No llega | Solo su hash | No se guarda |
 | Propuestas y votos | Todo, también qué votó cada dirección | No los guarda | No los guarda |
 | Puntos y canjes de premios | Los puntos de cada pagador y sus canjes, con su dirección | No los guarda | No los guarda |
 | Las claves | No llegan | La de la cuenta del operador, como secreto del servidor | La frase semilla, cifrada con una clave del Android Keystore. De una wallet passkey, solo el identificador de la credencial y la dirección |
 | La IP | No llega | Un seudónimo que cambia cada día. La IP no se guarda | No aplica |
 
-Cerrar la sesión de la app borra del teléfono la wallet, los recibos y el territorio. No borra la cuenta puente que usa una wallet passkey para depositar, porque podría tener dinero en camino. Desinstalar la app borra todo lo que guardó.
+Cerrar la sesión de la app borra del teléfono la wallet, los recibos y el territorio. Lo demás se queda: entre otras cosas, la cuenta puente que usa una wallet passkey para depositar, porque podría tener dinero en camino. Desinstalar la app borra todo lo que guardó. La lista, archivo por archivo, está en el [inventario](data-inventory.md#el-teléfono).
 
 ## Los flujos que importan
 

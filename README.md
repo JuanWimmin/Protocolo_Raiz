@@ -218,6 +218,8 @@ En PKCS12 la llave lleva la contraseña del keystore: `RAIZ_KEY_PASSWORD` es la 
 - **Bloqueo opcional** con huella, rostro o PIN: al abrir la app y antes de confirmar un pago.
 - **La clave del admin** de los contratos está fuera de línea: nunca en CI ni en el relayer. Quien la tenga puede cambiar el código de los contratos.
 - **Quién puede hacer qué**, función por función, y qué pasa si alguien toma el relayer: [docs/contracts/roles.md](docs/contracts/roles.md).
+- **Quién puede atacar y hasta dónde llega**, con el test de cada promesa: [docs/threat-model.md](docs/threat-model.md).
+- **Qué datos se guardan**, dónde, cuánto duran y cómo se borran: [docs/data-inventory.md](docs/data-inventory.md).
 
 Lo que RAÍZ **no** hace ni garantiza está en [docs/limits.md](docs/limits.md) ([in English](docs/limits.en.md)). Para reportar una vulnerabilidad: [SECURITY.md](SECURITY.md).
 

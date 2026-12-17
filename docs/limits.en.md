@@ -28,7 +28,7 @@ The linked documents are in Spanish.
 |---|---|---|
 | 2 | There is no function to change the admin either. What the admin can do, function by function | [contracts/roles.md](contracts/roles.md#lo-que-puede-el-admin) |
 | 3 | The operator account also registers territories and rewards, deregisters merchants and moves funds between the Pool and the yield adapter. It does not issue credentials in a territory that has its own admin | [contracts/roles.md](contracts/roles.md#un-relayer-comprometido) |
-| 4 | Points and reward redemptions are also stored on chain under the payer's address | [contracts/limits.md](contracts/limits.md#privacidad-más-allá-del-evento-de-pago) |
+| 4 | Points and reward redemptions are also stored on chain under the payer's address | [data-inventory.md](data-inventory.md#lo-que-es-público-para-siempre), [contracts/limits.md](contracts/limits.md#privacidad-más-allá-del-evento-de-pago) |
 | 5 | The contract accepts a deregistration signed by the merchant, but the app does not offer it: today merchants ask whoever operates the territory | [architecture.md](architecture.md#registro-y-baja-de-comercio), [consent/README.md](consent/README.md) |
 | 6 | The app rounds the position before it sends it to the relayer | [consent/README.md](consent/README.md) |
 | 7 | Whoever hands out the codes checks who gets them. RAÍZ does not | [architecture.md](architecture.md#invitación-y-credencial) |

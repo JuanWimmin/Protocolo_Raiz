@@ -1,27 +1,18 @@
-# Comprueba la documentación (plan del SOW 2, 10.3; E4, K1). No usa secretos ni la red.
+# Comprueba la documentación (plan del SOW 2, 10.3; E4, K1 y K2). No usa secretos.
 #
-#   docs   scripts/check_docs.py sobre docs/ y los README de tools/: los enlaces internos llevan a un
-#          archivo y a un ancla que existen, y los comandos citados existen en el repo. Los documentos
-#          históricos y los comandos del relayer quedan fuera; qué se comprueba y cómo se marca está
-#          en la cabecera del script.
+#   docs      scripts/check_docs.py sobre docs/ y los README de tools/: los enlaces internos llevan a un
+#             archivo y a un ancla que existen, los comandos citados existen en el repo y los tests
+#             citados existen con ese nombre. Los documentos históricos y los comandos del relayer quedan
+#             fuera; qué se comprueba y cómo se marca está en la cabecera del script. No usa la red.
+#   relayer   scripts/pin_relayer_docs.py --check: lo que docs/ copia del relayer es lo que dice su
+#             repositorio, que es público, en el commit fijado. Lo clona de GitHub y solo lee sus archivos.
 #
-# En un pull request corre si cambia algo que los documentos citan por su nombre: ellos mismos, los
-# README, los scripts, tools/ o los workflows. Un PR que solo mueve un archivo de android/ o de
-# contracts/ no lo lanza, y puede romper un enlace: por eso en main corre siempre. Con ese filtro,
-# "docs" no sirve como check requerido: un PR que no toque esas rutas lo esperaría para siempre.
+# Corren en todos los pull request, sin filtro de rutas: los documentos nombran archivos y tests de
+# contracts/, android/ y tools/, y basta con renombrar uno para que un documento quede mal.
 name: docs
 
 on:
   pull_request:
-    paths:
-      - "docs/**"
-      - "**/README*.md"
-      - "EVIDENCE*.md"
-      - "CONTRIBUTING.md"
-      - "scripts/**"
-      - "contracts/scripts/**"
-      - "tools/**"
-      - ".github/workflows/**"
   push:
     branches: [main]
   workflow_dispatch:
@@ -34,7 +25,7 @@ concurrency:
 
 jobs:
   docs:
-    name: enlaces y comandos
+    name: enlaces, comandos y tests citados
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -47,5 +38,24 @@ jobs:
       - name: Autoprueba (detecta cada tipo de fallo)
         run: python3 -I scripts/check_docs.py --self-test
 
-      - name: Enlaces y comandos de la documentación
+      - name: Enlaces, comandos y tests citados
         run: python3 -I scripts/check_docs.py --summary "${GITHUB_STEP_SUMMARY}"
+
+  relayer:
+    name: copias del relayer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Autoprueba (detecta cada tipo de fallo)
+        run: python3 -I scripts/pin_relayer_docs.py --self-test
+
+      - name: Lo copiado es lo que dice el relayer en ese commit
+        run: |
+          git clone --quiet --no-checkout https://github.com/JuanWimmin/raiz-relayer "${RUNNER_TEMP}/raiz-relayer"
+          python3 -I scripts/pin_relayer_docs.py --relayer "${RUNNER_TEMP}/raiz-relayer" --check

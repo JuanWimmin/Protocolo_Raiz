@@ -26,7 +26,7 @@ Los quince límites son los de la sección 13 del plan del SOW 2, con sus mismas
 |---|---|---|
 | 2 | Tampoco hay una función para cambiar al admin. Lo que puede hacer, función por función | [contracts/roles.md](contracts/roles.md#lo-que-puede-el-admin) |
 | 3 | La cuenta del operador también registra territorios y premios, da de baja comercios y mueve fondos entre el Pool y el adaptador. No emite credenciales donde el territorio tiene admin propio | [contracts/roles.md](contracts/roles.md#un-relayer-comprometido) |
-| 4 | Los puntos y los canjes de premios también quedan en la cadena con la dirección del pagador | [contracts/limits.md](contracts/limits.md#privacidad-más-allá-del-evento-de-pago) |
+| 4 | Los puntos y los canjes de premios también quedan en la cadena con la dirección del pagador | [data-inventory.md](data-inventory.md#lo-que-es-público-para-siempre), [contracts/limits.md](contracts/limits.md#privacidad-más-allá-del-evento-de-pago) |
 | 5 | El contrato acepta la baja firmada por el comercio, pero la app no la ofrece: hoy se le pide a quien opera el territorio | [architecture.md](architecture.md#registro-y-baja-de-comercio), [consent/README.md](consent/README.md) |
 | 6 | La app redondea la posición antes de mandarla al relayer | [consent/README.md](consent/README.md) |
 | 7 | Quien reparte los códigos comprueba a quién se los da. RAÍZ no lo comprueba | [architecture.md](architecture.md#invitación-y-credencial) |
