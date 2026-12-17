@@ -103,9 +103,10 @@ describe("el fixture de La Candelaria", () => {
     expect(new Set(cells).size).toBe(cells.length);
   });
 
-  it("el aviso dice que los comercios de muestra no pueden cobrar y a quién se le paga en una prueba", () => {
-    expect(fixture.notice).toMatch(/cobrar/);
-    expect(fixture.notice).toMatch(/app/);
+  it("el aviso dice que los comercios son de muestra, que cobran USDC de prueba y que nadie puede moverlo", () => {
+    expect(fixture.notice).toMatch(/de muestra/);
+    expect(fixture.notice).toMatch(/cobrar el USDC de prueba/);
+    expect(fixture.notice).toMatch(/Nadie puede mover/);
     expect(fixture.territory.polygonNote.length).toBeGreaterThan(0);
   });
 

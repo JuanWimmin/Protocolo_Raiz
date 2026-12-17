@@ -79,11 +79,13 @@ Un archivo `fixtures/<slug>.<red>.json` con el esquema `raiz-territory-fixture/1
 - `merchants`: cada uno con su dirección `G…`, un nombre de 2 a 40 caracteres, una categoría `Symbol` (`^[A-Za-z0-9_]{1,32}$`; la app de hoy rotula `cafe`, `restaurante`, `artesania`, `tienda`, `cultura`, `hospedaje` y `otro`, en [`MerchantCategory`](../android/app/src/main/java/com/raiz/app/data/model/Merchant.kt)) y su celda (`latE3`, `lngE3`). La celda tiene que caer dentro del polígono con cualquier regla de redondeo: se comprueba el cuadrado de ±1 milésima alrededor del punto. Es más estricto de lo que hace falta: la app redondea a la milésima más cercana ([la regla](consent/README.md#la-celda-de-la-ubicación)), así que la posición real está, como mucho, a media milésima del punto en cada eje. No puede haber dos direcciones iguales ni dos comercios en la misma celda.
 - `notice`: qué son esos datos y qué no se puede hacer con ellos.
 
-Los comercios del fixture de la demo son **de muestra**: sus direcciones salen de pares de llaves generados en memoria y descartados, y nadie tiene su clave secreta. Se ven en el mapa y en la cadena, pero ninguno puede crear la trustline ni cobrar. Un pago de prueba se le hace a un comercio que su dueño registró desde la app. Una dirección así se genera, sin guardar la clave secreta, con:
+Los comercios del fixture de la demo son **de muestra**. Sus cuentas pueden cobrar el USDC de prueba del despliegue, así que cualquiera puede pagarles desde el mapa de la app. Nadie puede mover lo que reciben: la clave de cada cuenta se descartó y quedó con peso 0 en la cadena. En un territorio de verdad, la dirección de cada comercio es la de su propia wallet.
+
+Las cuentas de muestra se crean así, y hay que repetirlo después de cada reinicio de testnet, que las borra:
 
 ```sh
 cd tools/seed && npm ci --ignore-scripts
-node --input-type=module -e 'import { Keypair } from "@stellar/stellar-sdk"; console.log(Keypair.random().publicKey());'
+npm run sample-accounts -- --count 9
 ```
 
 El registro de comercios del relayer tiene, por defecto, un cupo de 10 al día (UTC) por IP y de 20 al día en total, compartido con los registros que llegan desde la app ([límites y cupos del relayer](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/api.md#límites-y-cupos)). Una siembra tiene que caber en una pasada: por eso un fixture lleva como mucho 10 comercios, y el de la demo, nueve. Si ese día el cupo ya se gastó en parte, la siembra para con `429` y al día siguiente sigue donde se quedó (paso 3.4).
