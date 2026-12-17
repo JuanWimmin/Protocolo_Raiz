@@ -1,0 +1,16 @@
+# Huella SHA-256 del certificado de la llave de release de la app (D-30, plan del SOW 2, 9.2).
+#
+# Va en una sola línea, tal como la da `keytool -list -v -keystore raiz-release.jks -alias raiz-release`
+# en su línea "SHA256:": 32 pares hexadecimales en mayúsculas separados por dos puntos, sin "SHA256:"
+# delante. Las líneas que empiezan por # son comentarios.
+#
+# La usan dos workflows:
+#   - android-release.yml no compila si la variable RAIZ_SIGNING_SHA256 del entorno `release` no es
+#     esta huella;
+#   - verify-apk.yml (comprobación 5) exige que el APK publicado lo firme solo esta llave y que
+#     https://raizapp.xyz/.well-known/assetlinks.json la autorice para com.raiz.app, junto a la
+#     huella anterior.
+#
+# La llave aún no existe, así que este archivo no declara ninguna huella todavía: mientras tanto
+# android-release.yml no compila y la comprobación 5 falla. La anota aquí, por un pull request, el
+# dueño del proyecto cuando cree la llave (README.md, "Release de la app").

@@ -112,7 +112,8 @@ Con un despliegue de esquema 2, el relayer solo registra un comercio si el `cons
 está en su variable `CONSENT_HASHES`: hashes de 64 caracteres hexadecimales, separados por comas o espacios.
 Con la lista vacía, el registro de comercios está apagado (`404 NOT_FOUND`); con un hash que no está
 en ella, `422 CONSENT_NOT_ALLOWED`. La app muestra un texto propio en cada caso. El detalle está en
-`docs/deployment.md` y `docs/api.md` del repo `raiz-relayer`.
+[la guía de despliegue](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/deployment.md#la-lista-de-consentimientos-consent_hashes)
+y en [la API](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/api.md) del relayer.
 
 Lo que hace el operador:
 

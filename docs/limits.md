@@ -1,0 +1,41 @@
+# Límites de RAÍZ v2
+
+Lo que RAÍZ no hace, no garantiza o no protege. Conviene leerlo antes de probar la app, de revisar la entrega o de montar un territorio. En inglés: [limits.en.md](limits.en.md).
+
+Los quince límites son los de la sección 13 del plan del SOW 2, con sus mismas palabras. Ese plan no está en el repositorio: donde el texto dice "este plan", habla de él.
+
+1. Solo testnet, sin auditoría de seguridad, no apto para dinero real.
+2. Quien tenga la clave del admin puede cambiar el código de los cinco contratos. No hay retardo ni segunda firma.
+3. La cuenta del operador registra comercios y emite y revoca credenciales. Quien emite las credenciales decide quién vota en las propuestas futuras.
+4. El pago no es privado. El evento de RAÍZ no lleva al pagador, pero el sobre de la transacción y los eventos del token sí.
+5. El consentimiento del comercio lo afirma el operador; no lo prueba una firma del comercio. El comercio puede darse de baja por sí mismo; lo ya publicado en cadena no se borra.
+6. Las coordenadas son una celda de una milésima de grado, unos 111 m de lado en latitud. El nombre, si se da, es público.
+7. El código de invitación es al portador y no prueba control de la dirección.
+8. La IP se seudonimiza, no se anonimiza.
+9. Mantener vivos los contratos cuesta alquiler, sobre todo por su Wasm. Los números de este plan son de testnet el 8-dic-2026; en otra red hay que medirlos.
+10. Si nadie paga ese alquiler, las entradas se archivan y la siguiente transacción que las toque paga su restauración.
+11. Una sola instancia del relayer por cuenta firmante. `node:sqlite` está en "release candidate" en Node 24.
+12. El índice de eventos puede tener huecos si el relayer estuvo caído más que la retención del RPC; se reportan.
+13. No se afirma reproducibilidad bit a bit de la imagen del relayer ni del APK. De los Wasm, solo si el job `verify-build` lo comprueba.
+14. La 0.5.0 no actualiza encima de la 0.4.0: hay que desinstalar, y las wallets locales de la 0.4.0 se pierden si no se exportaron.
+15. La métrica es de testnet, con pagos de prueba. No mide comportamiento de visitantes reales.
+
+## Dónde se explica cada uno
+
+| Límite | Qué más conviene saber | Dónde |
+|---|---|---|
+| 2 | Tampoco hay una función para cambiar al admin. Lo que puede hacer, función por función | [contracts/roles.md](contracts/roles.md#lo-que-puede-el-admin) |
+| 3 | La cuenta del operador también registra territorios y premios, da de baja comercios y mueve fondos entre el Pool y el adaptador. No emite credenciales donde el territorio tiene admin propio | [contracts/roles.md](contracts/roles.md#un-relayer-comprometido) |
+| 4 | Los puntos y los canjes de premios también quedan en la cadena con la dirección del pagador | [contracts/limits.md](contracts/limits.md#privacidad-más-allá-del-evento-de-pago) |
+| 5 | El contrato acepta la baja firmada por el comercio, pero la app no la ofrece: hoy se le pide a quien opera el territorio | [architecture.md](architecture.md#registro-y-baja-de-comercio), [consent/README.md](consent/README.md) |
+| 6 | La app redondea la posición antes de mandarla al relayer | [consent/README.md](consent/README.md) |
+| 7 | Quien reparte los códigos comprueba a quién se los da. RAÍZ no lo comprueba | [architecture.md](architecture.md#invitación-y-credencial) |
+| 8 | Mientras existe la sal del día, dos días, quien tenga la base del relayer puede deshacer el seudónimo | [Inventario de datos del relayer](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/data-inventory.md#la-ip-del-cliente) |
+| 9 y 10 | Lo medido, con sus transacciones, y quién paga | [ttl.md](ttl.md) |
+| 11 | Dos relayers con la misma cuenta se pisan las transacciones | [Despliegue del relayer](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/deployment.md#base-de-datos-sqlite) |
+| 12 | El RPC de testnet conserva unos 7 días. Un hueco no se rellena | [Operación del relayer](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/operations.md#huecos) |
+| 13 | `verify-build` recompila los Wasm en cada PR y, con un despliegue publicado, los compara con los desplegados | [deployment.md](deployment.md#los-contratos) |
+| 14 | La app no tiene una opción de exportar. Una wallet de frase semilla se recupera con las 12 palabras que se anotaron al crearla | [deployment.md](deployment.md#la-app) |
+| 15 | Cuenta pagos, no personas | [metric.md](metric.md#límites) |
+
+Hay dos listas más. Los límites de los contratos, con su valor y su test, están en [contracts/limits.md](contracts/limits.md). Los del depósito con el anchor de prueba están en [sep10-sep24-limits.md](sep10-sep24-limits.md).

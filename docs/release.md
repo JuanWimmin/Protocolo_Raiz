@@ -3,8 +3,8 @@
 > **Solo testnet, sin auditoría de seguridad, no apto para dinero real.**
 
 Cómo se firma y se publica una versión del monorepo, qué comprueba el workflow
-[`release`](../.github/workflows/release.yml) y cómo la comprueba quien la recibe, sin fiarse de
-GitHub. Plan del SOW 2: D-02 (tags firmados con una llave SSH, `allowed_signers` en el repositorio,
+[`release`](../.github/workflows/release.yml), qué comprueba [`verify-apk`](../.github/workflows/verify-apk.yml)
+en el APK de la app y cómo la comprueba quien la recibe, sin fiarse de GitHub. Plan del SOW 2: D-02 (tags firmados con una llave SSH, `allowed_signers` en el repositorio,
 releases inmutables) y D-49 (una sola línea de versiones para contratos y app).
 
 | Tag | Qué es | Qué tiene que decir su commit | Qué hace `release` |
@@ -84,6 +84,62 @@ porque el objeto firmado se llama de otra manera.
 
 Antes de publicar el borrador, quien lo publica mira que el run de `contracts` sobre el commit
 etiquetado esté en verde (plan, 7.5): el workflow `release` no lo comprueba.
+
+## El APK: `android-release` y `verify-apk`
+
+Una beta, una candidata o la final las compila
+[`android-release`](../.github/workflows/android-release.yml), al empujar su tag: comprueba el tag
+con `scripts/verify-tag.sh`, exige que la variable `RAIZ_SIGNING_SHA256` del entorno `release` sea la
+huella declarada en [`android/signing-cert.sha256`](../android/signing-cert.sha256), firma el APK y
+deja el Release en borrador con el APK, su `.sha256`, el SBOM y la atestación de procedencia (la llave
+y el entorno: README.md, "Release de la app"). Al publicarlo una persona,
+[`verify-apk`](../.github/workflows/verify-apk.yml) hace ocho comprobaciones y deja en el resumen de la
+ejecución una línea por cada una, con su resultado y lo que miró:
+
+| # | Comprobación | Con qué |
+|---|---|---|
+| 1 | Procedencia | `gh attestation verify` con `--signer-workflow` en `android-release.yml`, `--source-ref refs/tags/<tag>`, `--source-digest <commit>` y sin runners propios; y `scripts/verify_release.py provenance` mira en la atestación el repositorio, el workflow con el tag, el commit, el runner y que su sujeto sea el SHA-256 del APK |
+| 2 | Tag firmado | `scripts/verify-tag.sh` contra `origin/main`, como arriba |
+| 3 | SHA-256 | el del APK descargado es el de su `.sha256` publicado, que nombra ese APK |
+| 4 | Sin secretos | `scripts/verify_apk_no_secrets.py`, solo si su autoprueba pasa: ninguna clave privada de Stellar válida y ningún token secreto de Mapbox (`sk.`); el público (`pk.`) puede estar |
+| 5 | Firma | `apksigner verify --print-certs`: un solo firmante, con la huella de `android/signing-cert.sha256` del commit del tag, y `https://raizapp.xyz/.well-known/assetlinks.json` la autoriza para `com.raiz.app`. Sin huella declarada, falla |
+| 6 | Lockfiles | en el commit del tag, la orden que regenera los lockfiles (`android/build.gradle.kts`) no cambia ninguno |
+| 7 | SBOM | el `.cdx.json` adjunto es CycloneDX y lista `com.soneso.stellar:stellar-sdk` con la versión que pide `android/gradle/libs.versions.toml` |
+| 8 | Humo | en un emulador Android 14 (API 34, imagen `google_apis` x86_64, con aceleración KVM): `adb install`, abrir la app desde el lanzador, llegar a la pantalla de bienvenida (su marca `raiz-welcome`, que no depende del idioma), seguir viva 10 s después y ningún cierre en el registro. La captura y el registro quedan en el artefacto `humo`, también si falla |
+
+La lógica está en `scripts/verify_release.py` y `scripts/smoke_emulator.sh`, con sus tests en
+`scripts/tests/`: el workflow solo descarga lo que se mira. Una comprobación que no se pudo hacer
+(una descarga que falla, un emulador que no arranca) no pasa: el resumen lo dice y la ejecución falla.
+
+- **Un Release anterior a la 0.5.0** (`v0.4.0` y los de antes) no tiene atestación, ni SBOM, ni tag
+  firmado: solo se buscan secretos, como antes de la 0.5.0, y el resumen dice por qué no tocan las
+  otras siete.
+- **Un Release sin APK** (el alpha de los contratos) no tiene nada que comprobar: el resumen lo dice
+  y la ejecución no falla.
+- **A mano**: Actions → `verify-apk` → *Run workflow*, con el tag; sin tag, el último Release
+  publicado que trae APK. También corre, sobre ese último, al cambiar en `main` lo que comprueba.
+- **En un pull request que toca la verificación** (el workflow, sus scripts y tests,
+  `android/signing-cert.sha256` o la pantalla de bienvenida), compila un APK de release firmado con
+  una llave de usar y tirar, creada en el job, y le pasa las comprobaciones que no necesitan un
+  Release (4, 6, 7 y 8), con el mismo código.
+
+**Comprobarlo uno mismo.** Desde la raíz del clon, con el Release descargado junto a él:
+
+```bash
+gh release download v0.5.0-beta.1 --repo <dueño>/Protocolo_Raiz --dir ../release-v0.5.0-beta.1
+d=../release-v0.5.0-beta.1
+(cd "$d" && sha256sum --check raiz-0.5.0-beta.1.apk.sha256)
+gh attestation verify "$d/raiz-0.5.0-beta.1.apk" --repo <dueño>/Protocolo_Raiz \
+  --signer-workflow <dueño>/Protocolo_Raiz/.github/workflows/android-release.yml \
+  --source-ref refs/tags/v0.5.0-beta.1 --deny-self-hosted-runners
+python3 -I scripts/verify_apk_no_secrets.py "$d/raiz-0.5.0-beta.1.apk"
+apksigner verify --print-certs "$d/raiz-0.5.0-beta.1.apk"   # su SHA-256, la de android/signing-cert.sha256
+```
+
+`apksigner` está en las build-tools del SDK de Android. La prueba de humo se repite en un emulador
+arrancado sin la app instalada (sin wallet, la app abre en la bienvenida): `bash
+scripts/smoke_emulator.sh <APK> <carpeta>` deja en la carpeta la captura, el volcado de la interfaz y
+el registro, y dice si pasa. Borra el registro del dispositivo: no es para un teléfono de uso diario.
 
 ## Comprobar una versión sin GitHub
 

@@ -1,0 +1,70 @@
+# Documentación de RAÍZ
+
+En inglés: [README.en.md](README.en.md).
+
+RAÍZ cobra pagos a comercios en la red de pruebas de Stellar. Quien paga puede añadir un aporte del 2 % para el fondo del territorio, y los residentes que tienen una credencial deciden en qué se gasta.
+
+**Solo testnet, sin auditoría de seguridad, no apto para dinero real.**
+
+El proyecto son dos repositorios. En este están los contratos, la app y las herramientas. El relayer, el servicio que firma por quien opera, está en [raiz-relayer](https://github.com/JuanWimmin/raiz-relayer) y tiene su propia documentación.
+
+## Por dónde empezar
+
+- **Si revisas la entrega:** lee [architecture.md](architecture.md) para saber qué hay y [limits.md](limits.md) para saber qué no se afirma. Después, [EVIDENCE.md](../EVIDENCE.md) dice qué se comprueba, dónde está y con qué orden.
+- **Si quieres montar un territorio:** lee [limits.md](limits.md) antes de decidir y sigue [onboarding-territorio.md](onboarding-territorio.md). Para desplegar tus propios contratos y tu relayer, [deployment.md](deployment.md).
+- **Si operas un despliegue:** [contracts/roles.md](contracts/roles.md) tiene los procedimientos del admin; [ttl.md](ttl.md), cómo mantener vivos los contratos; y el [manual del relayer](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/operations.md), lo demás.
+- **Si vas a cambiar el código:** empieza por [CONTRIBUTING.md](../CONTRIBUTING.md) y [architecture.md](architecture.md). Para los contratos, [contracts/README.md](contracts/README.md). Para compilar la app, [el README](../README.md#3-app-android).
+
+## Lo vigente
+
+Estos documentos describen la versión 2.
+
+| Documento | Qué es |
+|---|---|
+| [architecture.md](architecture.md) | Las piezas, quién firma qué, dónde queda cada dato y los flujos principales |
+| [limits.md](limits.md) y [limits.en.md](limits.en.md) | Lo que RAÍZ no hace, no garantiza o no protege, en español y en inglés |
+| [contracts/README.md](contracts/README.md) | Los cinco contratos: qué hace cada uno, cómo se llaman entre sí y cómo se compilan |
+| [contracts/reference.md](contracts/reference.md) | Cada función, evento y error de los contratos |
+| [contracts/keys.md](contracts/keys.md) | Qué guarda cada contrato y cuánto vive |
+| [contracts/roles.md](contracts/roles.md) | Qué pueden el admin y el operador, cómo se cambia al operador y cómo se actualiza un contrato |
+| [contracts/limits.md](contracts/limits.md) | Los límites de los contratos, con su valor y su test |
+| [onboarding-territorio.md](onboarding-territorio.md) | Los pasos para poner un territorio, con sus comercios y sus residentes |
+| [consent/README.md](consent/README.md) | El consentimiento que acepta un comercio y cómo se publica una versión nueva |
+| [metric.md](metric.md) | Qué proporción de los pagos lleva aporte, cómo se mide y cómo se vuelve a calcular |
+| [sep10-sep24-limits.md](sep10-sep24-limits.md) | El depósito con el anchor de prueba: qué hace la app, qué no y qué faltaría para producción |
+| [ttl.md](ttl.md) | Cómo se mantienen vivos los contratos, quién lo paga y cuánto cuesta |
+| [deployment.md](deployment.md) | Del commit al despliegue de los contratos, el relayer y la app, y cómo comprobarlo |
+| [release.md](release.md) | Cómo se firma un tag y cómo se publica un Release |
+| [raiz_mapbox_setup.md](raiz_mapbox_setup.md) | Cómo conseguir el token de Mapbox que hace falta para ver el mapa de la app |
+
+Cada herramienta tiene su documento junto al código o en esta carpeta:
+
+| Herramienta | Qué hace | Documento |
+|---|---|---|
+| `tools/evidence` | Despliega los contratos y comprueba la evidencia del despliegue | [tools/evidence/README.md](../tools/evidence/README.md) |
+| `tools/ttl` | Alarga la vida de lo que guardan los contratos | [tools/ttl/README.md](../tools/ttl/README.md) |
+| `tools/acceptance` | Hace el índice de evidencia y lo comprueba | [tools/acceptance/README.md](../tools/acceptance/README.md) |
+| `tools/seed` | Da de alta un territorio con sus comercios | [onboarding-territorio.md](onboarding-territorio.md) |
+| `tools/metric` | Calcula la métrica del aporte desde la cadena | [metric.md](metric.md) |
+
+Los enlaces y los comandos de estos documentos se comprueban en cada pull request que los toca, con [`scripts/check_docs.py`](../scripts/check_docs.py).
+
+## Lo histórico
+
+Se conserva como registro. Describe la versión 1 o planes anteriores, **no se actualiza y no sirve para entender la versión 2**.
+
+| Documento | Qué es |
+|---|---|
+| [ARQUITECTURA_TECNICA.md](ARQUITECTURA_TECNICA.md) | La arquitectura de la versión 1 |
+| [raiz_v2_spec_contratos.md](raiz_v2_spec_contratos.md) y [RaizModels.kt](RaizModels.kt) | La especificación de los contratos de la versión 1 y sus modelos en Kotlin. El "v2" del nombre es anterior a la versión 2 de hoy |
+| [evidencia_sow/](evidencia_sow/README.md) | La evidencia del primer SOW, con sus capturas y sus videos |
+| [PLAN_CLAUDE_CODE_SOW.md](PLAN_CLAUDE_CODE_SOW.md) | El plan de trabajo del primer SOW |
+| [ESTADO_PROYECTO_2026-07-31.md](ESTADO_PROYECTO_2026-07-31.md) y [REVISION_2026-08-27.md](REVISION_2026-08-27.md) | Dos revisiones de la versión 1 |
+| [NuevaPropuesta/](NuevaPropuesta) | Propuestas de julio y agosto de 2026 para lo que vendría después |
+| [raiz_prompt_claude_code.md](raiz_prompt_claude_code.md) | El encargo con el que empezó el proyecto, en un hackathon |
+| [pre_vistas/](pre_vistas) y [passport_design_reference.png](passport_design_reference.png) | Bocetos de las pantallas |
+| [presentacion/](presentacion) | Presentaciones del proyecto |
+
+## Si un documento cita "el plan"
+
+Los números como 9.4 o D-24 son del plan de trabajo del SOW 2, que no está en el repositorio. No hace falta para entender estos documentos.

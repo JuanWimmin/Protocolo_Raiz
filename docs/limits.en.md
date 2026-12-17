@@ -1,0 +1,43 @@
+# RAÍZ v2 limits
+
+What RAÍZ does not do, does not guarantee or does not protect. Read it before you try the app, review the delivery or set up a territory. In Spanish: [limits.md](limits.md).
+
+The fifteen limits are those of section 13 of the SOW 2 plan, translated one by one. That plan is not in the repository: where the text says "this plan", it means that document. If the two languages differ, the Spanish text rules.
+
+1. Testnet only, no security audit, not suitable for real money.
+2. Whoever holds the admin key can change the code of the five contracts. There is no delay and no second signature.
+3. The operator account registers merchants, and issues and revokes credentials. Whoever issues the credentials decides who votes on future proposals.
+4. Payments are not private. The RAÍZ event does not carry the payer, but the transaction envelope and the token events do.
+5. The merchant's consent is asserted by the operator; no signature by the merchant proves it. Merchants can deregister themselves; what is already published on chain is not erased.
+6. Coordinates are a cell of one thousandth of a degree, about 111 m on a side in latitude. The name, if given, is public.
+7. The invitation code is a bearer code and does not prove control of the address.
+8. IP addresses are pseudonymized, not anonymized.
+9. Keeping the contracts alive costs rent, mostly because of their Wasm. The figures in this plan are from testnet on 8 December 2026; on another network they have to be measured.
+10. If nobody pays that rent, the entries are archived, and the next transaction that touches them pays for restoring them.
+11. Only one relayer instance per signing account. `node:sqlite` is a "release candidate" in Node 24.
+12. The event index can have gaps if the relayer was down for longer than the RPC keeps events; gaps are reported.
+13. We do not claim bit-for-bit reproducibility of the relayer image or of the APK. For the Wasm files, only if the `verify-build` job checks it.
+14. Version 0.5.0 does not update over 0.4.0: you have to uninstall, and the local wallets of 0.4.0 are lost if they were not exported.
+15. The metric is from testnet, with test payments. It does not measure the behavior of real visitors.
+
+## Where each one is explained
+
+The linked documents are in Spanish.
+
+| Limit | What else to know | Where |
+|---|---|---|
+| 2 | There is no function to change the admin either. What the admin can do, function by function | [contracts/roles.md](contracts/roles.md#lo-que-puede-el-admin) |
+| 3 | The operator account also registers territories and rewards, deregisters merchants and moves funds between the Pool and the yield adapter. It does not issue credentials in a territory that has its own admin | [contracts/roles.md](contracts/roles.md#un-relayer-comprometido) |
+| 4 | Points and reward redemptions are also stored on chain under the payer's address | [contracts/limits.md](contracts/limits.md#privacidad-más-allá-del-evento-de-pago) |
+| 5 | The contract accepts a deregistration signed by the merchant, but the app does not offer it: today merchants ask whoever operates the territory | [architecture.md](architecture.md#registro-y-baja-de-comercio), [consent/README.md](consent/README.md) |
+| 6 | The app rounds the position before it sends it to the relayer | [consent/README.md](consent/README.md) |
+| 7 | Whoever hands out the codes checks who gets them. RAÍZ does not | [architecture.md](architecture.md#invitación-y-credencial) |
+| 8 | While the salt of the day exists, two days, whoever has the relayer database can undo the pseudonym | [Relayer data inventory](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/data-inventory.md#la-ip-del-cliente) |
+| 9 and 10 | What was measured, with its transactions, and who pays | [ttl.md](ttl.md) |
+| 11 | Two relayers on the same account break each other's transactions | [Relayer deployment](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/deployment.md#base-de-datos-sqlite) |
+| 12 | The testnet RPC keeps about 7 days of events. A gap is never filled | [Relayer operations](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/operations.md#huecos) |
+| 13 | `verify-build` rebuilds the Wasm files on every pull request and, once a deployment is published, compares them with the deployed ones | [deployment.md](deployment.md#los-contratos) |
+| 14 | The app has no export option. A seed phrase wallet is recovered with the 12 words written down when it was created | [deployment.md](deployment.md#la-app) |
+| 15 | It counts payments, not people | [metric.md](metric.md#límites) |
+
+There are two more lists. The limits of the contracts, each with its value and its test, are in [contracts/limits.md](contracts/limits.md). The limits of the deposit with the test anchor are in [sep10-sep24-limits.md](sep10-sep24-limits.md).
