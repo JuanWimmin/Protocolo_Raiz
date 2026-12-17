@@ -107,7 +107,11 @@ describe("el cliente del relayer", () => {
   }
 
   it("pide GET /v1/metrics/contribution con fromLedger y toLedger", async () => {
-    const body = JSON.stringify({ fromLedger: 10, toLedger: 20, total: 3, contributing: 2, complete: true, ratio: 0.66 });
+    // Los campos de `GET /v1/metrics/contribution` en docs/api.md del relayer 0.5.0.
+    const body = JSON.stringify({
+      ok: true, contractId: "CCLFMQ4G…", fromLedger: 10, toLedger: 20, total: 3, contributeOn: 2, ratio: 0.6666666666666666, noData: false,
+      complete: true, incompleteReasons: [], source: { startLedger: 5, lastLedger: 30, updatedAt: 1796799796 }, gaps: [], gapCount: 0,
+    });
     const fetchImpl = fakeFetch(200, body);
     const answer = await createRelayerClient("https://relayer.example", fetchImpl).contribution(10, 20);
     expect(fetchImpl.urls).toEqual(["https://relayer.example/v1/metrics/contribution?fromLedger=10&toLedger=20"]);
@@ -120,9 +124,9 @@ describe("el cliente del relayer", () => {
   });
 
   it("una respuesta con otra forma es un error del relayer", async () => {
-    const client = createRelayerClient("https://relayer.example", fakeFetch(200, JSON.stringify({ fromLedger: 10, toLedger: 20, total: "3", contributing: 2, complete: true })));
+    const client = createRelayerClient("https://relayer.example", fakeFetch(200, JSON.stringify({ fromLedger: 10, toLedger: 20, total: "3", contributeOn: 2, complete: true })));
     await expect(client.contribution(10, 20)).rejects.toBeInstanceOf(MetricError);
-    const noComplete = createRelayerClient("https://relayer.example", fakeFetch(200, JSON.stringify({ fromLedger: 10, toLedger: 20, total: 3, contributing: 2 })));
+    const noComplete = createRelayerClient("https://relayer.example", fakeFetch(200, JSON.stringify({ fromLedger: 10, toLedger: 20, total: 3, contributeOn: 2 })));
     await expect(noComplete.contribution(10, 20)).rejects.toMatchObject({ code: "RELAYER" });
   });
 

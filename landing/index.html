@@ -523,6 +523,9 @@
     .exec-note { font-size: .74rem; color: rgba(250,250,247,.7); margin: 14px 0 0; line-height: 1.5; }
     .exec-note code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
     @media (max-width: 560px) { .exec-row { grid-template-columns: auto 1fr; } .exec-row .exec-link { grid-column: 2; } }
+    .exec-note a { color: var(--amarillo); }
+    .aporte-cifra { margin: 14px 0 0; font-size: 2rem; font-weight: 700; line-height: 1.15; color: var(--crema); }
+    .aporte-detalle { margin: 6px 0 0; font-size: .92rem; line-height: 1.5; color: rgba(250,250,247,.9); }
 
     .demo-ctas { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 36px; }
     .btn--crema-borde { background: transparent; color: var(--crema); border-color: var(--crema); }
@@ -1186,6 +1189,23 @@
           </p>
         </div>
 
+        <!-- La métrica del aporte (SOW 2, 9.5). La cuenta el relayer de v2 con los eventos payment_v2 de la cadena.
+             Sale solo cuando METRICA.desde tiene un ledger (al final del script). -->
+        <div class="reveal exec-block" data-aporte hidden>
+          <div class="exec-head">
+            <span class="exec-title">El aporte, medido · contratos v2</span>
+            <span class="exec-tag" data-aporte-tag aria-live="polite">leyendo el relayer</span>
+          </div>
+          <p class="aporte-cifra" data-aporte-cifra>Sin lectura</p>
+          <p class="aporte-detalle" data-aporte-detalle>El número se lee del relayer al abrir esta página.</p>
+          <p class="exec-note">
+            Cuenta los pagos que se hicieron con el aporte encendido, aunque el 2&nbsp;% de un precio muy pequeño redondee a 0.
+            Son pagos, no personas: ningún evento de RAÍZ dice quién paga. La
+            <a href="https://github.com/JuanWimmin/Protocolo_Raiz/blob/main/docs/metric.md" target="_blank" rel="noopener">definición completa</a>
+            y el script para recalcularlo desde la cadena, sin pasar por el relayer, están en el repositorio.
+          </p>
+        </div>
+
         <div class="demo-ctas">
           <a class="btn btn--purpura" href="verificar-residente.html">Verificar residente</a>
           <a class="btn btn--crema-borde" href="https://drive.google.com/drive/folders/1vd_3RpL_2eZphFwEavG5rx7ZF3PYScdp?usp=sharing" target="_blank" rel="noopener">Enlace a entrevistas&nbsp;↗</a>
@@ -1688,9 +1708,85 @@
         });
       }
 
+      // (4) La métrica del aporte (SOW 2, 9.5), del relayer de v2. `desde` es el primer ledger del
+      //     rango (el del despliegue de v2 o el primero que lee el índice, si es posterior); con 0, el
+      //     panel no sale. `hasta` es el último; con 0, hasta donde llegue el índice. Al archivar la
+      //     métrica en evidence/e3/metric/, los dos pasan a ser los de metric.json.
+      var METRICA = { relayer: 'https://raiz-relayer-v2.fly.dev', desde: 0, hasta: 0 };
+
+      /* metrica:inicio — sin DOM ni red; lo prueba tools/metric/test/landing.test.ts */
+      var TRAMO_MAXIMO = 1000000; // el tope de ledgers por consulta del relayer, con los dos extremos
+      function tramoAporte(desde, hasta, leidoHasta) {
+        if (!(desde > 0)) return null;
+        if (hasta > 0) return hasta < desde ? null : { desde: desde, hasta: hasta };
+        if (typeof leidoHasta !== 'number' || leidoHasta < desde) return null;
+        return { desde: Math.max(desde, leidoHasta - TRAMO_MAXIMO + 1), hasta: leidoHasta };
+      }
+      function textoAporte(r) {
+        function entero(x) { return typeof x === 'number' && isFinite(x) && x >= 0 && Math.floor(x) === x; }
+        if (!r || r.ok !== true || !entero(r.total) || !entero(r.contributeOn) || r.contributeOn > r.total ||
+            !entero(r.fromLedger) || !entero(r.toLedger) || typeof r.complete !== 'boolean') return null;
+        function n(x) { return x.toLocaleString('es', { maximumFractionDigits: 1 }); }
+        var rango = 'Ledgers ' + n(r.fromLedger) + ' a ' + n(r.toLedger);
+        if (!r.complete) {
+          // Con el índice incompleto los conteos no son la métrica: no se enseñan.
+          var porque = {
+            no_source: 'todavía no ha empezado a leer los pagos',
+            starts_after_from: 'empezó a leer después del primer ledger',
+            not_read_through: 'aún no ha leído hasta el último ledger',
+            gaps: 'hay ledgers que no pudo leer'
+          };
+          var motivos = (r.incompleteReasons || []).map(function (m) { return porque[m]; }).filter(Boolean);
+          return {
+            cifra: 'Sin métrica por ahora',
+            detalle: rango + '. El índice del relayer no tiene este tramo completo' + (motivos.length ? ': ' + motivos.join('; ') : '') + '.',
+            etiqueta: 'índice incompleto', vivo: false
+          };
+        }
+        if (r.total === 0) {
+          return { cifra: 'Sin datos', detalle: 'No hubo pagos en este tramo. ' + rango + ', índice completo.', etiqueta: 'en vivo', vivo: true };
+        }
+        // Hacia abajo: 999 de 1000 es 99,9 %, nunca 100 %.
+        var porcentaje = Math.floor(r.contributeOn * 1000 / r.total) / 10;
+        return {
+          cifra: n(porcentaje) + ' %',
+          detalle: n(r.contributeOn) + ' de ' + n(r.total) + (r.total === 1 ? ' pago' : ' pagos') + ' con el aporte encendido. ' + rango + ', índice completo.',
+          etiqueta: 'en vivo', vivo: true
+        };
+      }
+      /* metrica:fin */
+
+      function leerAporte() {
+        var bloque = document.querySelector('[data-aporte]');
+        if (!bloque || !(METRICA.desde > 0)) return;
+        bloque.hidden = false;
+        var tag = bloque.querySelector('[data-aporte-tag]');
+        function pintar(t) {
+          bloque.querySelector('[data-aporte-cifra]').textContent = t.cifra;
+          bloque.querySelector('[data-aporte-detalle]').textContent = t.detalle;
+          tag.textContent = t.etiqueta;
+          tag.classList.toggle('vivo', t.vivo);
+        }
+        function json(ruta) {
+          return fetch(METRICA.relayer + ruta).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+        }
+        conTimeout(json('/v1/health').then(function (h) {
+          var tramo = tramoAporte(METRICA.desde, METRICA.hasta, h && h.events && h.events.throughLedger);
+          if (!tramo) throw new Error('el índice aún no llega al tramo');
+          return json('/v1/metrics/contribution?fromLedger=' + tramo.desde + '&toLedger=' + tramo.hasta);
+        }), 15000).then(function (r) {
+          var t = textoAporte(r);
+          if (!t) throw new Error('respuesta inesperada');
+          pintar(t);
+        }).catch(function () {
+          pintar({ cifra: 'Sin lectura', detalle: 'El relayer no respondió. Vuelve a cargar la página en un momento, o recalcúlalo con el script del repositorio.', etiqueta: 'sin conexión', vivo: false });
+        });
+      }
+
       // Arranque diferido: nada de esto bloquea el primer render.
       window.addEventListener('load', function () {
         setTimeout(latidoLedger, 400);
+        setTimeout(leerAporte, 900);
         setInterval(latidoLedger, 20000);
         setTimeout(leerFondo, 1500);
         // reintento único si a los 30s seguimos en snapshot (RPC flaky en ráfaga)

@@ -43,11 +43,27 @@ node src/cli.ts compare --relayer-url https://<relayer> --dir ../../evidence/e3/
 
 - `collect` lee el rango con `getEvents`, filtrando por el ID del Pool y por el tema `payment_v2`. Pagina hasta agotarlo: la primera página se pide por ledger y las siguientes por cursor. Cada llamada recorre como mucho 10.000 ledgers, y una página vacía no significa que se acabó. Después aplica la definición y archiva.
 - `verify` no usa la red. Recalcula la métrica desde las páginas archivadas y falla si no coincide con `metric.json`. Si la carpeta no existe, está vacía o solo tiene `.gitkeep`, todavía no hay métrica archivada: lo dice y sale con 0.
-- `compare` comprueba primero el archivo como `verify`. Después pide al relayer `GET /v1/metrics/contribution?fromLedger=A&toLedger=B`, que responde `{ fromLedger, toLedger, total, contributing, complete }`, y falla en tres casos: si los conteos difieren, si el relayer responde por otro rango o si dice que su índice no está completo (`complete: false`).
+- `compare` comprueba primero el archivo como `verify`. Después pide al relayer `GET /v1/metrics/contribution?fromLedger=A&toLedger=B`, que responde, entre otros, `{ fromLedger, toLedger, total, contributeOn, complete }`, y falla en tres casos: si los conteos difieren, si el relayer responde por otro rango o si dice que su índice no está completo (`complete: false`).
 - Con `--deployments`, `verify` y `compare` exigen además que la métrica archivada sea del Pool (`contracts.pool.id`) y de la red (`networkPassphrase`) de ese `deployments.json`. Sin esa opción solo comprueban que el archivo se sostiene por sí mismo, aunque sea de otro Pool o de otra red. Si todavía no hay métrica archivada, `deployments.json` no se lee.
-- El job `metric` llama siempre a `verify` y a `compare` con `--deployments`.
+- El workflow `metric` llama siempre a `verify` y a `compare` con `--deployments`.
 
 Códigos de salida: 0 si todo está bien; 1 si la métrica no se pudo calcular, no se sostiene o no coincide; 2 si los argumentos están mal puestos.
+
+### En CI
+
+El workflow `metric` tiene dos jobs:
+
+- **`metric`**, en cada pull request y en cada push a `main`, sin red: los tests de la herramienta y `verify` de lo archivado.
+- **`testnet`**, solo a mano (Actions → metric → Run workflow), con el rango declarado en `from_ledger` y `to_ledger`. Corre `collect`, `verify` y `compare`, y falla si el relayer no da los mismos conteos o si su índice no cubre el rango. Deja la métrica y sus páginas crudas como artefacto `metric`; ese contenido es el que se archiva en `evidence/e3/metric/` con un pull request.
+
+## El panel
+
+La landing (`landing/index.html`, "El aporte, medido") lee `GET /v1/metrics/contribution` del relayer al abrirse. Enseña la proporción, los dos conteos, el rango y si el índice está completo.
+
+- El rango sale de `METRICA`, al final del script de la página: `desde` es el primer ledger y `hasta`, el último. Con `desde: 0`, el panel no sale ni pide nada; con `hasta: 0`, llega hasta donde haya leído el índice.
+- Cuando hay una métrica archivada, el panel tiene que declarar el rango de `metric.json`. Lo exige un test, para que el número de la página sea el que el script recalcula.
+- Si el índice no cubre el rango, el panel no enseña los conteos: dice que no hay métrica y por qué.
+- El porcentaje se corta a un decimal hacia abajo: 999 de 1000 es 99,9 %, no 100 %.
 
 ### Qué queda archivado
 
