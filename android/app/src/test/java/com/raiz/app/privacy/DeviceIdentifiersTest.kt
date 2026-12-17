@@ -380,7 +380,7 @@ class DeviceIdentifiersTest {
         val OK = """{"ok":true,"txHash":"${"cd".repeat(32)}","ledger":1,"amountStroops":"200000000","method":"payment"}"""
         val HEALTH = """
             {"ok":true,"network":"testnet","protocolVersion":23,"admin":"${V2Fixtures.ADMIN}","contracts":{},
-             "faucet":{"enabled":true,"amountStroops":"200000000","adminUsdcStroops":"0","remainingToday":1},
+             "faucet":{"enabled":true,"amountStroops":"200000000","signerAssetStroops":"0","remainingToday":1},
              "limits":{},"vaultEndpoints":true,"version":"0.5.0","uptimeSeconds":1}
         """.trimIndent()
 
