@@ -90,7 +90,11 @@ NOT_APPLICABLE_WHY = {
 TAG_FORM = re.compile(r"v([0-9]+)\.([0-9]+)\.([0-9]+)(?:-(alpha|beta|rc)\.[0-9]+)?")
 SLSA_PROVENANCE = "https://slsa.dev/provenance/v1"
 KEYTOOL_FINGERPRINT = re.compile(r"(?:[0-9A-F]{2}:){31}[0-9A-F]{2}")
-SIGNER_DIGEST = re.compile(r"^Signer (#\d+|\(.*\)) certificate SHA-256 digest: ([0-9a-fA-F]{64})\s*$", re.M)
+# Una línea por firmante. Hasta las build-tools 35, "Signer #1 certificate…"; las 37 ponen delante el esquema de
+# firma y dos puntos: "V2 Signer: certificate…", "V2 Signer #1: certificate…". Con rotación de llave, las dos
+# añaden los SDK entre paréntesis. "Source Stamp Signer" no firma el APK: no cuenta.
+SIGNER_DIGEST = re.compile(r"^(?:V[\d.]+ )?Signer(?: #\d+)?:?(?: \(.*\))? certificate SHA-256 digest: "
+                           r"([0-9a-fA-F]{64})\s*$", re.M)
 SHA256_LINE = re.compile(r"([0-9a-fA-F]{64})(?:\s+\*?(\S.*))?")
 
 
@@ -278,16 +282,27 @@ def read_declared(text):
     return lines[0], None
 
 
+def only_signer(certs_text):
+    """La huella (64 cifras en minúsculas) del único firmante que enseña `apksigner verify --print-certs`.
+    Devuelve (huella, None); (None, None) si no hay ninguna que se sepa leer, o (None, motivo)."""
+    signers = SIGNER_DIGEST.findall(certs_text or "")
+    if not signers:
+        return None, None
+    if len(signers) != 1:
+        return None, f"el APK tiene {len(signers)} firmantes y tiene que tener uno: la llave de release"
+    return signers[0].lower(), None
+
+
 def check_fingerprint(certs_exit, certs_text, declared_text, assetlinks_text, assetlinks_url, package):
     """Un solo firmante, con la huella declarada en el repositorio, y el dominio la autoriza."""
     if certs_exit != 0:
         return FAIL, f"apksigner no da por buena la firma del APK: {last_line(certs_text)}"
-    signers = SIGNER_DIGEST.findall(certs_text or "")
-    if not signers:
-        return COULD_NOT, "apksigner no dio ningún certificado"
-    if len(signers) != 1:
-        return FAIL, f"el APK tiene {len(signers)} firmantes y tiene que tener uno: la llave de release"
-    got = colon_hex(signers[0][1].lower())
+    signer, error = only_signer(certs_text)
+    if error:
+        return FAIL, error
+    if signer is None:
+        return COULD_NOT, "apksigner no dio ningún certificado que se sepa leer"
+    got = colon_hex(signer)
     declared, error = read_declared(declared_text)
     if error:
         return FAIL, error
@@ -555,6 +570,9 @@ def main(argv=None) -> int:
     p = sub.add_parser("declared", help="imprime la huella de android/signing-cert.sha256")
     p.add_argument("file")
 
+    p = sub.add_parser("signer", help="imprime la huella del único firmante de un APK")
+    p.add_argument("file", help="salida de apksigner verify --print-certs")
+
     p = sub.add_parser("summary", help="el resumen de las ocho")
     p.add_argument("--dir", required=True)
     p.add_argument("--mode", default="")
@@ -563,7 +581,7 @@ def main(argv=None) -> int:
     p.add_argument("--summary", default="", help="archivo al que añadirlo (p. ej. $GITHUB_STEP_SUMMARY)")
 
     for name, parser in sub.choices.items():
-        if name not in ("mode", "declared", "summary"):
+        if name not in ("mode", "declared", "signer", "summary"):
             parser.add_argument("--out", default="", help="carpeta donde guardar el resultado")
 
     args = ap.parse_args(argv)
@@ -581,6 +599,13 @@ def main(argv=None) -> int:
             print(error, file=sys.stderr)
             return 1
         print(declared)
+        return 0
+    if args.command == "signer":
+        signer, error = only_signer(read_text(args.file))
+        if signer is None:
+            print(error or "apksigner no dio ningún certificado que se sepa leer", file=sys.stderr)
+            return 1
+        print(signer)
         return 0
     if args.command == "summary":
         markdown, code = build_summary(load_results(args.dir), args.mode, args.tag, args.tests)

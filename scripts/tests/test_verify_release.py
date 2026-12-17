@@ -294,6 +294,22 @@ def certs(*digests):
     return "\n".join(lines) + "\n"
 
 
+def printed(digest, *signers):
+    """Lo que escribe `apksigner verify --print-certs`, con el rótulo de cada firmante tal como sale."""
+    return "".join(f"{signer} certificate DN: CN=RAIZ\n{signer} certificate SHA-256 digest: {d}\n"
+                   f"{signer} certificate SHA-1 digest: {'0' * 40}\n"
+                   for signer, d in zip(signers, [digest, "cd" * 32, "ef" * 32]))
+
+
+# Los rótulos que dan de verdad las dos herramientas con el mismo APK: hasta las build-tools 35, y las 37.
+ONE_SIGNER = ["Signer #1", "V1 Signer:", "V2 Signer:", "V3.0 Signer:"]
+TWO_SIGNERS = [("Signer #1", "Signer #2"), ("V2 Signer #1:", "V2 Signer #2:")]
+ROTATED = [("Signer (minSdkVersion=33, maxSdkVersion=2147483647)", "Signer (minSdkVersion=24, maxSdkVersion=32)"),
+           ("V3.1 Signer: (minSdkVersion=33, maxSdkVersion=2147483647)",
+            "V3.0 Signer: (minSdkVersion=24, maxSdkVersion=32)")]
+STAMPED = [("Signer #1", "Source Stamp Signer"), ("V3.0 Signer:", "Source Stamp Signer:")]
+
+
 def assetlinks(*fingerprints, package="com.raiz.app"):
     return json.dumps([{
         "relation": ["delegate_permission/common.handle_all_urls", "delegate_permission/common.get_login_creds"],
@@ -346,6 +362,40 @@ class FingerprintTest(unittest.TestCase):
         status, detail = self.check(certs_text=certs(NEW_HEX, "cd" * 32))
         self.assertEqual(status, vr.FAIL)
         self.assertIn("2 firmantes", detail)
+
+    def test_reads_what_every_apksigner_prints(self):
+        for label in ONE_SIGNER:
+            status, detail = self.check(certs_text=printed(NEW_HEX, label))
+            self.assertEqual(status, vr.OK, f"{label}: {detail}")
+            self.assertEqual(self.check(certs_text=printed("ab" * 32, label))[0], vr.FAIL, label)
+        for labels in TWO_SIGNERS + ROTATED:
+            status, detail = self.check(certs_text=printed(NEW_HEX, *labels))
+            self.assertEqual(status, vr.FAIL, labels)
+            self.assertIn("2 firmantes", detail)
+
+    def test_the_source_stamp_is_not_a_signer(self):
+        for labels in STAMPED:
+            self.assertEqual(self.check(certs_text=printed(NEW_HEX, *labels))[0], vr.OK, labels)
+            self.assertEqual(self.check(certs_text=printed(NEW_HEX, labels[1]))[0], vr.COULD_NOT, labels)
+
+    def test_an_unknown_format_could_not_be_done(self):
+        # Si apksigner vuelve a cambiar, esto no puede dar por bueno lo que no sabe leer.
+        self.assertEqual(self.check(certs_text=f"Firmante: certificate SHA-256 digest: {NEW_HEX}\n")[0], vr.COULD_NOT)
+
+    def test_signer_prints_the_only_fingerprint(self):
+        # Lo usa android-release.yml para comparar la firma del APK con la llave del entorno.
+        self.assertEqual(vr.only_signer(printed(NEW_HEX, "V2 Signer:")), (NEW_HEX, None))
+        self.assertEqual(vr.only_signer(printed(NEW_HEX.upper(), "Signer #1")), (NEW_HEX, None))
+        for text in ("", printed(NEW_HEX, "V2 Signer #1:", "V2 Signer #2:"), printed(NEW_HEX, "Source Stamp Signer:")):
+            self.assertIsNone(vr.only_signer(text)[0], text)
+        with tempfile.TemporaryDirectory() as folder:
+            for text, code, out in ((printed(NEW_HEX, "V2 Signer:"), 0, NEW_HEX), ("DOES NOT VERIFY\n", 1, "")):
+                file = Path(folder, "certificados.txt")
+                file.write_text(text, encoding="utf-8")
+                stdout, stderr = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                    self.assertEqual(vr.main(["signer", str(file)]), code)
+                self.assertEqual(stdout.getvalue().strip(), out)
 
     def test_bad_signature_fails(self):
         self.assertEqual(self.check(certs_text="DOES NOT VERIFY\nERROR: ...", exit_code=1)[0], vr.FAIL)

@@ -220,13 +220,15 @@ jobs:
         run: |
           apk=app/build/outputs/apk/release/app-release.apk
           build_tools="$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-          certs="$("${build_tools}/apksigner" verify --print-certs "${apk}")"
-          printf '%s\n' "${certs}"
+          # La salida de apksigner cambia entre versiones: la lee verify_release.py, como en verify-apk.yml.
+          "${build_tools}/apksigner" verify --print-certs "${apk}" | tee "${RUNNER_TEMP}/certificados.txt"
           want="$(printf '%s' "${RAIZ_SIGNING_SHA256//:/}" | tr '[:upper:]' '[:lower:]')"
-          signers="$(printf '%s\n' "${certs}" | grep -c '^Signer #[0-9]* certificate SHA-256 digest: ' || true)"
-          got="$(printf '%s\n' "${certs}" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
-          if [ "${signers}" != 1 ] || [ "${got}" != "${want}" ]; then
-            echo "::error::El APK no lo firma solo la llave de RAIZ_SIGNING_SHA256: ${signers} firmantes, el primero ${got:-ninguno}"
+          if ! got="$(python3 -I ../scripts/verify_release.py signer "${RUNNER_TEMP}/certificados.txt" 2> "${RUNNER_TEMP}/firmante.txt")"; then
+            echo "::error::$(cat "${RUNNER_TEMP}/firmante.txt")"
+            exit 1
+          fi
+          if [ "${got}" != "${want}" ]; then
+            echo "::error::El APK no lo firma la llave de RAIZ_SIGNING_SHA256, sino ${got}"
             exit 1
           fi
           version="${GITHUB_REF_NAME#v}"
