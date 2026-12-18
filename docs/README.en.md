@@ -42,6 +42,7 @@ These documents describe version 2.
 | [release.md](release.md) | How a tag is signed and how a Release is published |
 | [checklist-rc.md](checklist-rc.md) | The full walk through the app on a phone, step by step, with the transaction of each one |
 | [notas-0.5.0.md](notas-0.5.0.md#in-english) (Spanish and English) | The notes of app 0.5.0: what is new, how to install it and a quick test |
+| [notas-0.5.1.md](notas-0.5.1.md#in-english) (Spanish and English) | The notes of app 0.5.1, which fixes the location in merchant registration |
 | [raiz_mapbox_setup.md](raiz_mapbox_setup.md) | How to get the Mapbox token needed to see the map in the app |
 
 Each tool has its document next to the code or in this folder:

@@ -28,18 +28,19 @@
     <string name="become_merchant_info_next">Siguiente: Elegir ubicación</string>
 
     <string name="become_merchant_location_step">Paso 3 de 3 · Ubicación del negocio</string>
-    <string name="become_merchant_location_intro">Toca el mapa o busca la dirección. Solo se envía el cuadrado de unos 111 m que la contiene, nunca el punto exacto.</string>
+    <string name="become_merchant_location_intro">Busca la dirección, o mueve el mapa hasta tu negocio y tócalo. Solo se envía el cuadrado de unos 111 m que lo contiene, nunca el punto exacto.</string>
     <string name="become_merchant_location_address_label">Dirección del negocio</string>
     <string name="become_merchant_location_address_placeholder">Ej: Calle del Cuartel 36, Cartagena</string>
     <string name="become_merchant_location_search">Buscar dirección</string>
-    <string name="become_merchant_location_map_hint">Toca el mapa para fijar la ubicación</string>
+    <string name="become_merchant_location_map_hint">Mueve el mapa hasta tu negocio y tócalo</string>
+    <string name="become_merchant_location_move_map_first">El mapa abre en Cartagena. Muévelo hasta tu negocio antes de tocarlo, o busca su dirección.</string>
     <string name="become_merchant_location_pinned">Ubicación fijada</string>
     <string name="become_merchant_location_cell">Celda que se envía: latitud %1$s, longitud %2$s</string>
     <string name="become_merchant_location_cell_notice">Este cuadrado quedará público en la cadena para siempre, con la dirección de tu wallet, tu territorio y tu categoría.</string>
     <string name="become_merchant_location_verifying">Registrando en la cadena… puede tardar hasta 1 minuto</string>
     <string name="become_merchant_location_submit">Registrarme como comerciante</string>
-    <string name="become_merchant_location_geocoding_failed">No se pudo geocodificar (HTTP %1$d). Toca el mapa.</string>
-    <string name="become_merchant_location_address_not_found">No se encontró esa dirección. Toca el mapa para fijar la ubicación.</string>
+    <string name="become_merchant_location_geocoding_failed">No se pudo geocodificar (HTTP %1$d). Mueve el mapa hasta tu negocio y tócalo.</string>
+    <string name="become_merchant_location_address_not_found">No se encontró esa dirección. Mueve el mapa hasta tu negocio y tócalo.</string>
     <string name="become_merchant_location_geocoding_network_error">Error de red al buscar la dirección.</string>
     <string name="become_merchant_location_relayer_missing">Relayer no configurado (raiz.relayer.url en local.properties)</string>
     <string name="become_merchant_location_no_wallet">No hay wallet activa.</string>

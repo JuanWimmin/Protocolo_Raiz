@@ -97,7 +97,8 @@ import java.text.NumberFormat
  *   Paso 2 (INFO):     nombre (opcional y público), categoría y territorio de v2.
  *   Paso 3 (LOCATION): la ubicación, tocando el mapa o buscando una dirección. El ViewModel la
  *                      redondea a la milésima de grado al elegirla (`GeoCell`) y el mapa dibuja la
- *                      celda que se envía, no el punto.
+ *                      celda que se envía, no el punto. Un toque sin haber movido el mapa desde donde
+ *                      abre (`OpeningView`) no elige nada.
  */
 @Composable
 fun BecomeMerchantScreen(
@@ -713,13 +714,13 @@ private fun StepLocation(
 @Composable
 private fun LocationMap(
     cell: GeoPointE3?,
-    onMapTapped: (latitude: Double, longitude: Double) -> Unit,
+    onMapTapped: (latitude: Double, longitude: Double, atOpeningView: Boolean) -> Unit,
 ) {
-    // El mapa abre en la celda elegida o, si aún no hay, en el centro de la ciudad de la demo.
+    // El mapa abre en la celda elegida o, si aún no hay, donde dice OpeningView.
     val viewportState = rememberMapViewportState {
         setCameraOptions {
-            center(cell?.let(::cellCenter) ?: Point.fromLngLat(DEFAULT_LONGITUDE, DEFAULT_LATITUDE))
-            zoom(15.0)
+            center(cell?.let(::cellCenter) ?: Point.fromLngLat(OpeningView.LONGITUDE, OpeningView.LATITUDE))
+            zoom(OpeningView.ZOOM)
             pitch(0.0)
             bearing(0.0)
         }
@@ -730,10 +731,13 @@ private fun LocationMap(
         mapViewportState = viewportState,
     ) {
         // El listener de tap se registra una vez. El punto tocado pasa al ViewModel, que lo
-        // redondea a la celda en el acto y no lo guarda.
+        // redondea a la celda en el acto y no lo guarda. Con él va si la cámara sigue donde abrió
+        // el mapa: entonces el ViewModel no acepta el toque.
         MapEffect(Unit) { mapView ->
             mapView.gestures.addOnMapClickListener { tappedPoint ->
-                onMapTapped(tappedPoint.latitude(), tappedPoint.longitude())
+                val camera = mapView.mapboxMap.cameraState
+                val atOpeningView = OpeningView.isAt(camera.center.latitude(), camera.center.longitude(), camera.zoom)
+                onMapTapped(tappedPoint.latitude(), tappedPoint.longitude(), atOpeningView)
                 true // consume el evento: evita acciones secundarias del SDK
             }
         }
@@ -772,10 +776,6 @@ private fun cellRing(cell: GeoPointE3): List<Point> = GeoCell.corners(cell).map 
 
 /** Rojo de los mensajes de error, el de antes de C4. */
 private val ErrorRed = Color(0xFFB00020)
-
-/** El centro del mapa antes de elegir: Centro Histórico de Cartagena, como el primer territorio de la demo de v1. */
-private const val DEFAULT_LATITUDE = 10.4215
-private const val DEFAULT_LONGITUDE = -75.5478
 
 @Composable
 private fun Header(onBack: () -> Unit) {

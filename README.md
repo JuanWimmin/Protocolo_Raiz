@@ -174,7 +174,7 @@ passkey.rp.name=RAIZ
 
 El APK de release solo sale de `.github/workflows/android-release.yml` (D-31), al empujar un tag `vX.Y.Z-beta.N`, `vX.Y.Z-rc.N` o `vX.Y.Z` (N de 1 a 19; un `-alpha.N` no compila APK). Comprueba que el tag lo firma una llave de `allowed_signers` (`scripts/verify-tag.sh`), corre los tests, firma el APK con la llave del entorno `release`, comprueba su huella, que no lleve claves privadas de Stellar ni tokens secretos de Mapbox y que hable con los contratos de `deployments.json`, y crea un **Release en borrador** con el APK, su `.sha256`, el SBOM CycloneDX, el manifiesto y las direcciones de los contratos, sus vectores y la atestación de procedencia. Publicarlo es a mano.
 
-- **Notas**: las escribe `scripts/release_notes.py` con [`docs/notas-0.5.0.md`](docs/notas-0.5.0.md), que tiene que estar en `main` antes del tag.
+- **Notas**: las escribe `scripts/release_notes.py` con el archivo de notas de la versión del tag, que tiene que estar en `main` antes del tag: para la 0.5.1, [`docs/notas-0.5.1.md`](docs/notas-0.5.1.md).
 
 - **Versión**: `versionName` es el tag sin la `v` (variable `RAIZ_VERSION_TAG`); `versionCode` = mayor × 1 000 000 + menor × 10 000 + parche × 100 + etapa (beta N: 20 + N; rc N: 60 + N; final: 99), así que beta < rc < final. Sin la variable el build es `0.5.0-dev`, por debajo de la primera beta.
 - **Firma**: un release solo se firma con `RAIZ_KEYSTORE_FILE` (ruta del keystore), `RAIZ_KEYSTORE_PASSWORD`, `RAIZ_KEY_ALIAS` y `RAIZ_KEY_PASSWORD`; sin ellas, `assembleRelease` falla, y nunca usa la clave debug. El debug y los tests no las necesitan.

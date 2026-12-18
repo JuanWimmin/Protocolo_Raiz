@@ -88,7 +88,7 @@ class BecomeMerchantViewModelTest {
         assertEquals(OnboardingStep.CONSENT, h.state.step)
         // Con todo lo demás listo, sin la aceptación no sale ninguna petición.
         h.vm.updateName("Café Luna")
-        h.vm.onMapTapped(10.421537, -75.547812)
+        h.vm.onMapTapped(10.421537, -75.547812, atOpeningView = false)
         assertFalse(h.state.canSubmit)
         h.submit()
         assertTrue(h.requests.isEmpty())
@@ -161,7 +161,7 @@ class BecomeMerchantViewModelTest {
         assertEquals(TerritoriesState.NoDeployment, h.state.territories)
         assertEquals(OnboardingStep.INFO, h.state.step)
         assertFalse(h.state.canGoNext)
-        h.vm.onMapTapped(10.421537, -75.547812)
+        h.vm.onMapTapped(10.421537, -75.547812, atOpeningView = false)
         assertFalse(h.state.canSubmit)
         h.submit()
         assertTrue(h.requests.isEmpty())
@@ -205,11 +205,32 @@ class BecomeMerchantViewModelTest {
         val h = RegistrationHarness(this)
         h.throughInfo()
         assertFalse("sin ubicación no se registra", h.state.canSubmit)
-        h.vm.onMapTapped(10.421537, -75.547812)
+        h.vm.onMapTapped(10.421537, -75.547812, atOpeningView = false)
         assertEquals(GeoPointE3(10_422, -75_548), h.state.cell)
         assertTrue(h.state.canSubmit)
-        h.vm.onMapTapped(Double.NaN, 0.0)
+        h.vm.onMapTapped(Double.NaN, 0.0, atOpeningView = false)
         assertEquals("una posición imposible no cambia la celda", GeoPointE3(10_422, -75_548), h.state.cell)
+    }
+
+    @Test
+    fun unToqueConElMapaComoAbrioNoEligeCelda() = runTest {
+        val h = RegistrationHarness(this)
+        h.throughInfo()
+        // Sin haber movido el mapa (abre en Cartagena), el toque no elige celda y el error dice qué hacer.
+        h.vm.onMapTapped(10.421537, -75.547812, atOpeningView = true)
+        assertNull(h.state.cell)
+        assertEquals(UiText.Resource(R.string.become_merchant_location_move_map_first), h.state.error)
+        assertFalse(h.state.canSubmit)
+        h.submit()
+        assertTrue("no sale ninguna petición", h.registrations.isEmpty())
+        // Con el mapa movido, el mismo toque vale y el error se va.
+        h.vm.onMapTapped(10.421537, -75.547812, atOpeningView = false)
+        assertEquals(GeoPointE3(10_422, -75_548), h.state.cell)
+        assertNull(h.state.error)
+        assertTrue(h.state.canSubmit)
+        // Un toque así tampoco cambia una celda ya elegida.
+        h.vm.onMapTapped(4.597123, -74.072456, atOpeningView = true)
+        assertEquals(GeoPointE3(10_422, -75_548), h.state.cell)
     }
 
     @Test
@@ -250,7 +271,7 @@ class BecomeMerchantViewModelTest {
         h.vm.selectCategory(MerchantCategory.ARTESANIA)
         h.vm.selectTerritory(OTHER_TERRITORY)
         h.vm.goToLocationStep()
-        h.vm.onMapTapped(10.421537, -75.547812)
+        h.vm.onMapTapped(10.421537, -75.547812, atOpeningView = false)
         h.submit()
 
         val sent = h.registrations.single()
@@ -299,7 +320,7 @@ class BecomeMerchantViewModelTest {
             val h = RegistrationHarness(this)
             h.reply = { reply }
             h.throughInfo(name = "Café Luna")
-            h.vm.onMapTapped(10.421537, -75.547812)
+            h.vm.onMapTapped(10.421537, -75.547812, atOpeningView = false)
             h.submit()
             assertEquals(reply.second, code.toUiText(), h.state.error)
             assertFalse(h.state.success)
@@ -313,7 +334,7 @@ class BecomeMerchantViewModelTest {
         val h = RegistrationHarness(this)
         h.reply = { errorReply(HttpStatusCode.Conflict, "MERCHANT_EXISTS") }
         h.throughInfo()
-        h.vm.onMapTapped(10.421537, -75.547812)
+        h.vm.onMapTapped(10.421537, -75.547812, atOpeningView = false)
         h.submit()
         assertTrue(h.state.success)
         assertNull(h.state.txHash)
@@ -326,11 +347,11 @@ class BecomeMerchantViewModelTest {
         val h = RegistrationHarness(this)
         h.reply = { errorReply(HttpStatusCode.ServiceUnavailable, "TX_TIMEOUT") }
         h.throughInfo(name = "Café Luna")
-        h.vm.onMapTapped(10.421537, -75.547812)
+        h.vm.onMapTapped(10.421537, -75.547812, atOpeningView = false)
         h.submit()
         h.submit()
         // Otra celda es otro cuerpo: llave nueva (con la misma, el relayer respondería IDEMPOTENCY_MISMATCH).
-        h.vm.onMapTapped(10.43, -75.54)
+        h.vm.onMapTapped(10.43, -75.54, atOpeningView = false)
         h.submit()
         h.reply = { RegistrationHarness.OK_REPLY }
         h.submit()
@@ -347,14 +368,14 @@ class BecomeMerchantViewModelTest {
     fun sinWalletOSinRelayerNoSeEnvia() = runTest {
         val noWallet = RegistrationHarness(this, account = null)
         noWallet.throughInfo()
-        noWallet.vm.onMapTapped(10.421537, -75.547812)
+        noWallet.vm.onMapTapped(10.421537, -75.547812, atOpeningView = false)
         noWallet.submit()
         assertEquals(UiText.Resource(R.string.become_merchant_location_no_wallet), noWallet.state.error)
         assertTrue(noWallet.requests.isEmpty())
 
         val noRelayer = RegistrationHarness(this, relayerUrl = "")
         noRelayer.throughInfo()
-        noRelayer.vm.onMapTapped(10.421537, -75.547812)
+        noRelayer.vm.onMapTapped(10.421537, -75.547812, atOpeningView = false)
         assertFalse(noRelayer.state.relayerConfigured)
         assertFalse(noRelayer.state.canSubmit)
         noRelayer.submit()
