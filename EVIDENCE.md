@@ -241,15 +241,15 @@ Resultado esperado: las transacciones del guion están en testnet y tuvieron éx
 
 ## E4 · Documentación, herramienta de TTL y versión candidata
 
-Repositorio [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_Raiz) · versión `v0.5.0-rc.1` (todavía sin publicar)
+Repositorio [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_Raiz) · versión [`v0.5.0-rc.1`](https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.5.0-rc.1) · commit [`6ae61b64c083825932f052b756cd07ff38c16605`](https://github.com/JuanWimmin/Protocolo_Raiz/commit/6ae61b64c083825932f052b756cd07ff38c16605)
 
 | | Qué se comprueba | Dónde está | Cómo se comprueba |
 |---|---|---|---|
 | E4.1 | La documentación está en `main` | [Índice de la documentación](docs/README.md)<br>[Índice en inglés](docs/README.en.md)<br>[Arquitectura, con diagrama](docs/architecture.md)<br>[Referencia de los contratos](docs/contracts/reference.md)<br>[API del relayer](docs/relayer-api.md)<br>[Modelo de amenazas](docs/threat-model.md)<br>[Inventario de datos](docs/data-inventory.md)<br>[Límites de SEP-10 y SEP-24](docs/sep10-sep24-limits.md)<br>[Despliegue y reproducibilidad](docs/deployment.md)<br>[Cómo se incorpora un territorio](docs/onboarding-territorio.md)<br>[Límites](docs/limits.md)<br>[Límites, en inglés](docs/limits.en.md) | Automática |
 | E4.2 | El CI de la herramienta de TTL está en verde, incluidos los casos de fallo y la completitud del manifiesto | [Run de `ttl`, en el commit de la beta](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50037830034)<br>[La herramienta y sus pruebas](tools/ttl/README.md) | Automática |
 | E4.3 | Su ejecución en testnet tiene transacciones de extensión | [Informe: plan, envío y huellas](evidence/e4/ttl/REPORT.md)<br>[La transacción: 24 entradas hasta 120 días](https://stellar.expert/explorer/testnet/tx/c84c3533a1810a7dc1cc6c04994a653c6c94e4e08e00eca78e32924f720664c3)<br>[Manifiesto de claves](tools/ttl/ttl-manifest.json)<br>[La orden, paso a paso](tools/ttl/README.md)<br>[Run de `ttl-testnet`](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50013691625) | Automática |
-| E4.4 | La versión candidata, con su tag firmado y sus notas, pasa `verify-apk` |  | **Pendiente**: falta la versión candidata |
-| E4.5 | La versión candidata pasa la lista de punta a punta en un teléfono: pago, invitación, propuesta, voto y ejecución |  | **Pendiente**: falta la versión candidata |
+| E4.4 | La versión candidata, con su tag firmado y sus notas, pasa `verify-apk` | [Release `v0.5.0-rc.1`](https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.5.0-rc.1)<br>[Run de `android-release`: construyó, firmó y atestiguó el APK](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50122311552)<br>[Run de `verify-apk` sobre el Release](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50385199958) | Automática |
+| E4.5 | La versión candidata pasa la lista de punta a punta en un teléfono: pago, invitación, propuesta, voto y ejecución | [La lista, con la transacción de cada paso](docs/checklist-rc.md)<br>[El teléfono, los resultados y las capturas](evidence/e4/device/README.md) | **Pendiente**: los pasos 1 a 8 están hechos; falta el 9, ejecutar la propuesta, porque la votación dura tres días |
 | E4.6 | Video de la lista, con subtítulos en español e inglés *(complementaria)* |  | **Pendiente**: se graba con la lista |
 
 <details>
@@ -286,6 +286,30 @@ node src/cli.ts tx c84c3533a1810a7dc1cc6c04994a653c6c94e4e08e00eca78e32924f72066
 ```
 
 Resultado esperado: la transacción está en testnet y tuvo éxito
+
+**E4.4**, desde `Protocolo_Raiz`:
+
+```bash
+bash scripts/verify-tag.sh v0.5.0-rc.1
+```
+
+Resultado esperado: lo firma una llave de `allowed_signers` y apunta a ese commit de `main` (`6ae61b64c083825932f052b756cd07ff38c16605`)
+
+**E4.4**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts release --repo JuanWimmin/Protocolo_Raiz --tag v0.5.0-rc.1
+```
+
+Resultado esperado: el Release está publicado, es inmutable y sus adjuntos tienen los SHA-256 que publica
+
+**E4.4**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts run --repo JuanWimmin/Protocolo_Raiz --id 50385199958 --workflow verify-apk.yml --commit 6ae61b64c083825932f052b756cd07ff38c16605 --job 'Tests de los verificadores' --job 'Procedencia, tag, SHA-256, secretos, firma y SBOM' --job 'Humo en emulador' --job Lockfiles --job Resumen
+```
+
+Resultado esperado: las comprobaciones de `verify-apk` están en verde sobre ese commit
 
 </details>
 

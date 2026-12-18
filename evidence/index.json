@@ -342,7 +342,7 @@
       "title": { "es": "Documentación, herramienta de TTL y versión candidata", "en": "Documentation, TTL tool and release candidate" },
       "repo": "JuanWimmin/Protocolo_Raiz",
       "tag": "v0.5.0-rc.1",
-      "commit": null,
+      "commit": "6ae61b64c083825932f052b756cd07ff38c16605",
       "rows": [
         {
           "id": "E4.1",
@@ -412,16 +412,46 @@
         {
           "id": "E4.4",
           "claim": { "es": "La versión candidata, con su tag firmado y sus notas, pasa `verify-apk`", "en": "The release candidate, with its signed tag and notes, passes `verify-apk`" },
-          "links": [],
-          "checks": [],
-          "pending": { "es": "falta la versión candidata", "en": "the release candidate is still to come" }
+          "links": [
+            { "text": { "es": "Release `v0.5.0-rc.1`", "en": "Release `v0.5.0-rc.1`" }, "to": "https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.5.0-rc.1" },
+            { "text": { "es": "Run de `android-release`: construyó, firmó y atestiguó el APK", "en": "`android-release` run: it built, signed and attested the APK" }, "to": "https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50122311552" },
+            { "text": { "es": "Run de `verify-apk` sobre el Release", "en": "`verify-apk` run on the Release" }, "to": "https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50385199958" }
+          ],
+          "checks": [
+            {
+              "in": "Protocolo_Raiz",
+              "run": ["bash", "scripts/verify-tag.sh", "v0.5.0-rc.1"],
+              "output": "6ae61b64c083825932f052b756cd07ff38c16605",
+              "expect": { "es": "lo firma una llave de `allowed_signers` y apunta a ese commit de `main`", "en": "a key in `allowed_signers` signs it, and it points to that commit on `main`" }
+            },
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "release", "--repo", "JuanWimmin/Protocolo_Raiz", "--tag", "v0.5.0-rc.1"],
+              "expect": { "es": "el Release está publicado, es inmutable y sus adjuntos tienen los SHA-256 que publica", "en": "the Release is published and immutable, and its files match the SHA-256 sums it publishes" }
+            },
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "run", "--repo", "JuanWimmin/Protocolo_Raiz", "--id", "50385199958", "--workflow", "verify-apk.yml", "--commit", "6ae61b64c083825932f052b756cd07ff38c16605", "--job", "Tests de los verificadores", "--job", "Procedencia, tag, SHA-256, secretos, firma y SBOM", "--job", "Humo en emulador", "--job", "Lockfiles", "--job", "Resumen"],
+              "expect": { "es": "las comprobaciones de `verify-apk` están en verde sobre ese commit", "en": "the `verify-apk` checks are green on that commit" }
+            }
+          ]
         },
         {
           "id": "E4.5",
           "claim": { "es": "La versión candidata pasa la lista de punta a punta en un teléfono: pago, invitación, propuesta, voto y ejecución", "en": "The release candidate passes the end-to-end checklist on a phone: payment, invitation, proposal, vote and execution" },
-          "links": [],
-          "checks": [],
-          "pending": { "es": "falta la versión candidata", "en": "the release candidate is still to come" }
+          "links": [
+            { "text": { "es": "La lista, con la transacción de cada paso", "en": "The checklist, with the transaction of each step (Spanish)" }, "to": "docs/checklist-rc.md" },
+            { "text": { "es": "El teléfono, los resultados y las capturas", "en": "The phone, the results and the screenshots (Spanish)" }, "to": "evidence/e4/device/README.md" }
+          ],
+          "checks": [
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "tx", "7ff9b91ee7bc543f1186e0e89fe909fa11fce4e7c62475ac08df465517e4dfa2", "9f2b26073e9c33053c0a6ee4b80b1d38066ad0d1c14c929fbc55c1e5021b56dc", "9e3d0eb04c8df6a75a78750b3b8b0f7257bb608875decc7662ed1ff818c0b3df", "b77e9039f7bd50f6f4d6cc3e3efda54157da742c651e9a35eae3a97c34c884e9", "be867bcff5de568dd03e6e3983edc8658fc5f54e14d5ef8df610d0405354d009", "eba7f5d263a9e9c90908db9946078a4684bcf53d601138da93f3a37329eb57c4", "e82eade3f669d03c813cbcf2452a6f3b2a8cd84a071eb693cd7f74245bbbb3af", "56cd9a2a7e6358da27a346b43b5680058084a13962de9acc4994eb2dbfab727e"],
+              "expect": { "es": "las transacciones de los pasos están en testnet y tuvieron éxito", "en": "the transactions of the steps are on testnet and succeeded" }
+            }
+          ],
+          "person": { "es": "lo que se ve en el teléfono solo lo puede mirar alguien", "en": "only a person can look at what the phone shows" },
+          "pending": { "es": "los pasos 1 a 8 están hechos; falta el 9, ejecutar la propuesta, porque la votación dura tres días", "en": "steps 1 to 8 are done; step 9, executing the proposal, is still to come, because voting lasts three days" }
         },
         {
           "id": "E4.6",
