@@ -98,9 +98,9 @@ Una beta, una candidata o la final las compila
    huella, que no lleve secretos y que los contratos con los que habla sean los del `deployments.json`
    del commit.
 4. Escribe las notas del Release con [`scripts/release_notes.py`](../scripts/release_notes.py): el
-   rótulo, el texto de las notas de la versión, como [`docs/notas-0.5.1.md`](notas-0.5.1.md) (qué trae, cómo se instala, la prueba
-   rápida y los límites, en español y en inglés), el SHA-256 de cada adjunto, con qué se compiló y cómo
-   se comprueba.
+   rótulo, el texto de las notas de la versión, como [`docs/notas-0.5.1.md`](notas-0.5.1.md)
+   (qué trae, cómo se instala, la prueba rápida y los límites, en español y en inglés), el SHA-256 de
+   cada adjunto, con qué se compiló y cómo se comprueba.
 5. Deja el Release **en borrador** con la atestación de procedencia del APK y estos adjuntos: el APK, su
    `.sha256`, el SBOM, `manifest.json`, `deployments.json` y `vectors.tar`, los vectores de los
    contratos.

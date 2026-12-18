@@ -777,7 +777,6 @@ private fun cellRing(cell: GeoPointE3): List<Point> = GeoCell.corners(cell).map 
 /** Rojo de los mensajes de error, el de antes de C4. */
 private val ErrorRed = Color(0xFFB00020)
 
-
 @Composable
 private fun Header(onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {

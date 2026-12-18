@@ -44,14 +44,14 @@ Todo es dinero de prueba.
 1. Abre la app. La primera pantalla dice "Solo testnet, sin auditoría, no apta para dinero real."
 2. Toca "Crear cuenta" y "Con frase semilla". Apunta las 12 palabras, toca "Ya las guardé en un lugar seguro" y sigue. Cuando pregunte cómo usarás RAÍZ, elige "Soy pagador".
 3. En Inicio, sigue los tres pasos: "Fondear con friendbot", "Activar trustline" y "USDC demo (Blend) · relayer". Llegan 20 USDC de prueba.
-4. Abre el mapa. Si Android pide tu ubicación, puedes decir que no. Elige La Candelaria, toca un cuadro verde y "Pagar aquí". Escribe 1. Con "Aportar al territorio" encendido, "Total a pagar" es 1,02 USDC.
+4. Abre el mapa. Si Android pide tu ubicación, puedes decir que no. Elige La Candelaria (si el mapa abre lejos y no ves cuadros, acércalo hasta Bogotá; el porqué está en los límites conocidos), toca un cuadro verde y "Pagar aquí". Escribe 1. Con "Aportar al territorio" encendido, "Total a pagar" es 1,02 USDC.
 5. Toca "Confirmar pago". El recibo separa lo que recibió el comercio y el aporte, y enlaza la transacción en Stellar Expert.
 
 Para ver el cambio de esta versión:
 
 1. En Perfil, abre Configuración y toca "Registrarme como comerciante". Acepta el consentimiento, elige un territorio y sigue hasta la ubicación.
 2. Toca el mapa sin moverlo. No se fija nada, y la app dice "El mapa abre en Cartagena. Muévelo hasta tu negocio antes de tocarlo, o busca su dirección."
-3. Mueve el mapa, o busca una dirección, y toca otra vez: ahora sí se fija el cuadro. No hace falta terminar el registro, que deja tu cuenta como comercio, en público y para siempre.
+3. Mueve el mapa y tócalo, o busca una dirección: ahora sí se fija el cuadro. No hace falta terminar el registro, que publica tu cuenta como comercio en la cadena, y eso no se borra.
 
 ## Límites conocidos
 
@@ -60,7 +60,7 @@ Para ver el cambio de esta versión:
 - El USDC de prueba tiene un tope diario para todos. Si se agota, hay que esperar al día siguiente.
 - "Depositar · anchor de prueba" usa un servicio de la Stellar Development Foundation, que a veces se queda sin USDC. Para probar los pagos bastan los 20 USDC del paso 3.
 - Una propuesta se vota durante tres días como mínimo.
-- El registro solo rechaza el toque con el mapa tal como abre. Si lo mueves un poco y tocas en Cartagena, lo acepta.
+- El registro solo rechaza el toque con el mapa tal como abre. Si lo mueves o lo acercas un poco y tocas en Cartagena, lo acepta.
 - El comercio de La Candelaria que quedó en Cartagena sigue registrado hasta que lo dé de baja quien opera el territorio o el propio comercio. Mientras siga, al elegir La Candelaria el mapa se abre lejos, con Cartagena y Bogotá a la vista: acércalo hasta Bogotá para ver los cuadros.
 
 ---
@@ -109,14 +109,14 @@ All of it is test money.
 1. Open the app. The first screen says "Testnet only, unaudited, not fit for real money."
 2. Tap "Create account" and "With a seed phrase". Write down the 12 words, tap "I've saved them somewhere safe" and continue. When it asks how you will use RAÍZ, choose the payer option.
 3. On the home screen, follow the three steps: "Fund with friendbot", "Activate trustline" and "Demo USDC (Blend) · relayer". You get 20 test USDC.
-4. Open the map. If Android asks for your location, you can say no. Choose La Candelaria, tap a green square and "Pay here". Enter 1. With "Contribute to the territory" on, "Total to pay" is 1.02 USDC.
+4. Open the map. If Android asks for your location, you can say no. Choose La Candelaria (if the map opens far out and you see no squares, zoom in on Bogotá; the known limits explain why), tap a green square and "Pay here". Enter 1. With "Contribute to the territory" on, "Total to pay" is 1.02 USDC.
 5. Tap "Confirm payment". The receipt shows separately what the merchant received and the contribution, and links to the transaction on Stellar Expert.
 
 To see the change in this version:
 
 1. In Profile, open Settings and tap "Register as a merchant". Accept the consent, choose a territory and continue to the location.
 2. Tap the map without moving it. Nothing is set, and the app says "The map opens in Cartagena. Move it to your business before tapping, or search for its address."
-3. Move the map, or search for an address, and tap again: now the square is set. You do not need to finish the registration, which makes your account a merchant, publicly and for good.
+3. Move the map and tap it, or search for an address: now the square is set. You do not need to finish the registration, which publishes your account as a merchant on the chain, and that cannot be erased.
 
 ### Known limits
 
@@ -125,5 +125,5 @@ To see the change in this version:
 - Test USDC has a daily cap for everyone. If it runs out, wait until the next day.
 - "Deposit · test anchor" uses a service run by the Stellar Development Foundation, which sometimes runs out of USDC. To try payments, the 20 USDC from step 3 are enough.
 - A proposal is voted on for at least three days.
-- Registration only rejects the tap with the map as it opens. If you move it a little and tap in Cartagena, it accepts it.
+- Registration only rejects the tap with the map as it opens. If you move or zoom it a little and tap in Cartagena, it accepts it.
 - The La Candelaria merchant that ended up in Cartagena stays registered until whoever operates the territory, or the merchant itself, removes it. Until then, choosing La Candelaria opens the map far out, with Cartagena and Bogotá in view: zoom in on Bogotá to see the squares.
