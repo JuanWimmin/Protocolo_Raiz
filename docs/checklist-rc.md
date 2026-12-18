@@ -38,18 +38,18 @@ El quórum es el 30 % de los residentes que había al crear la propuesta, redond
 
 ## Resultados
 
-Cada fila se completa cuando se hace el paso.
+Los pasos 1 a 8 se hicieron el 18 de diciembre en un Motorola moto g04 con Android 14. Las capturas, los datos del teléfono y lo que no se probó están en [`evidence/e4/device`](../evidence/e4/device/README.md). La votación dura al menos tres días: el paso 9 se completa cuando cierre.
 
 | # | Versión de la app | Fecha (UTC) | Transacción |
 |---|---|---|---|
-| 1 | pendiente | pendiente | no tiene |
-| 2 | pendiente | pendiente | no tiene |
-| 3 | pendiente | pendiente | pendiente (son tres: cuenta, línea de confianza y saldo) |
-| 4 | pendiente | pendiente | pendiente |
-| 5 | pendiente | pendiente | pendiente |
-| 6 | pendiente | pendiente | pendiente |
-| 7 | pendiente | pendiente | pendiente |
-| 8 | pendiente | pendiente | pendiente |
+| 1 | 0.5.0-rc.1 | 2026-12-18 20:57 | no tiene |
+| 2 | 0.5.0-rc.1 | 2026-12-18 20:57 | no tiene |
+| 3 | 0.5.0-rc.1 | 2026-12-18 20:58 | cuenta [`7ff9b91e…e4dfa2`](https://stellar.expert/explorer/testnet/tx/7ff9b91ee7bc543f1186e0e89fe909fa11fce4e7c62475ac08df465517e4dfa2), línea de confianza [`9f2b2607…1b56dc`](https://stellar.expert/explorer/testnet/tx/9f2b26073e9c33053c0a6ee4b80b1d38066ad0d1c14c929fbc55c1e5021b56dc), saldo [`9e3d0eb0…c0b3df`](https://stellar.expert/explorer/testnet/tx/9e3d0eb04c8df6a75a78750b3b8b0f7257bb608875decc7662ed1ff818c0b3df) |
+| 4 | 0.5.0-rc.1 | 2026-12-18 21:08 | [`b77e9039…c884e9`](https://stellar.expert/explorer/testnet/tx/b77e9039f7bd50f6f4d6cc3e3efda54157da742c651e9a35eae3a97c34c884e9) |
+| 5 | 0.5.0-rc.1 | 2026-12-18 21:10 | [`be867bcf…54d009`](https://stellar.expert/explorer/testnet/tx/be867bcff5de568dd03e6e3983edc8658fc5f54e14d5ef8df610d0405354d009) |
+| 6 | 0.5.0-rc.1 | 2026-12-18 21:11 | [`eba7f5d2…eb57c4`](https://stellar.expert/explorer/testnet/tx/eba7f5d263a9e9c90908db9946078a4684bcf53d601138da93f3a37329eb57c4) |
+| 7 | 0.5.0-rc.1 | 2026-12-18 21:12 | [`e82eade3…bbb3af`](https://stellar.expert/explorer/testnet/tx/e82eade3f669d03c813cbcf2452a6f3b2a8cd84a071eb693cd7f74245bbbb3af) |
+| 8 | 0.5.0-rc.1 | 2026-12-18 21:12 | [`56cd9a2a…ab727e`](https://stellar.expert/explorer/testnet/tx/56cd9a2a7e6358da27a346b43b5680058084a13962de9acc4994eb2dbfab727e) |
 | 9 | pendiente | pendiente | pendiente |
 
 La app enlaza la transacción de cada pago, propuesta, voto y ejecución en Stellar Expert. Las del paso 3 salen en la página de la cuenta, y la del paso 6, en la del contrato Governance, porque la firma quien opera el relayer.

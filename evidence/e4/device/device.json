@@ -1,0 +1,24 @@
+{
+    "schema":  "raiz-device-evidence/1",
+    "capturedAt":  "2026-12-18T20:52:18Z",
+    "device":  {
+                   "manufacturer":  "motorola",
+                   "model":  "moto g04",
+                   "android":  "14",
+                   "sdk":  34,
+                   "securityPatch":  "2026-04-05",
+                   "build":  "ULAS34.89-208-4"
+               },
+    "app":  {
+                "package":  "com.raiz.app",
+                "versionName":  "0.5.0-rc.1",
+                "versionCode":  50061,
+                "debuggable":  false,
+                "apkSha256":  "d503bd29ca6ccfa96929ff203fd75260b6c9e47d900f06911833bae8e9aa93d6",
+                "signingCertSha256":  "BE:90:E9:B9:39:09:5D:EA:66:58:DD:AB:E7:46:50:7C:FA:42:02:33:81:A5:8E:2C:77:25:A9:5F:7F:6F:0B:65",
+                "releaseApk":  "raiz-0.5.0-rc.1.apk"
+            },
+    "recordings":  [
+
+                   ]
+}

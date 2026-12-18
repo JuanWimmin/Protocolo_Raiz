@@ -241,15 +241,15 @@ Expected result: the script's transactions are on testnet and succeeded
 
 ## E4 · Documentation, TTL tool and release candidate
 
-Repository [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_Raiz) · version `v0.5.0-rc.1` (not published yet)
+Repository [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_Raiz) · version [`v0.5.0-rc.1`](https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.5.0-rc.1) · commit [`6ae61b64c083825932f052b756cd07ff38c16605`](https://github.com/JuanWimmin/Protocolo_Raiz/commit/6ae61b64c083825932f052b756cd07ff38c16605)
 
 | | What is checked | Where it is | How it is checked |
 |---|---|---|---|
 | E4.1 | The documentation is in `main` | [Documentation index (Spanish)](docs/README.md)<br>[Documentation index](docs/README.en.md)<br>[Architecture, with a diagram (Spanish)](docs/architecture.md)<br>[Contract reference (Spanish)](docs/contracts/reference.md)<br>[Relayer API (Spanish)](docs/relayer-api.md)<br>[Threat model (Spanish)](docs/threat-model.md)<br>[Data inventory (Spanish)](docs/data-inventory.md)<br>[SEP-10 and SEP-24 limits (Spanish)](docs/sep10-sep24-limits.md)<br>[Deployment and reproducibility (Spanish)](docs/deployment.md)<br>[How to onboard a territory (Spanish)](docs/onboarding-territorio.md)<br>[Limits (Spanish)](docs/limits.md)<br>[Limits](docs/limits.en.md) | Automatic |
 | E4.2 | The TTL tool's CI is green, including the failure cases and the manifest completeness test | [`ttl` run, on the beta's commit](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50037830034)<br>[The tool and its tests (Spanish)](tools/ttl/README.md) | Automatic |
 | E4.3 | Its testnet run has extension transactions | [Report: plan, submission and footprints (Spanish)](evidence/e4/ttl/REPORT.md)<br>[The transaction: 24 entries up to 120 days](https://stellar.expert/explorer/testnet/tx/c84c3533a1810a7dc1cc6c04994a653c6c94e4e08e00eca78e32924f720664c3)<br>[Key manifest](tools/ttl/ttl-manifest.json)<br>[The command, step by step (Spanish)](tools/ttl/README.md)<br>[`ttl-testnet` run](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50013691625) | Automatic |
-| E4.4 | The release candidate, with its signed tag and notes, passes `verify-apk` |  | **Pending**: the release candidate is still to come |
-| E4.5 | The release candidate passes the end-to-end checklist on a phone: payment, invitation, proposal, vote and execution |  | **Pending**: the release candidate is still to come |
+| E4.4 | The release candidate, with its signed tag and notes, passes `verify-apk` | [Release `v0.5.0-rc.1`](https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.5.0-rc.1)<br>[`android-release` run: it built, signed and attested the APK](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50122311552)<br>[`verify-apk` run on the Release](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50385199958) | Automatic |
+| E4.5 | The release candidate passes the end-to-end checklist on a phone: payment, invitation, proposal, vote and execution | [The checklist, with the transaction of each step (Spanish)](docs/checklist-rc.md)<br>[The phone, the results and the screenshots (Spanish)](evidence/e4/device/README.md) | **Pending**: steps 1 to 8 are done; step 9, executing the proposal, is still to come, because voting lasts three days |
 | E4.6 | Video of the checklist, with Spanish and English subtitles *(complementary)* |  | **Pending**: recorded along with the checklist |
 
 <details>
@@ -286,6 +286,30 @@ node src/cli.ts tx c84c3533a1810a7dc1cc6c04994a653c6c94e4e08e00eca78e32924f72066
 ```
 
 Expected result: the transaction is on testnet and succeeded
+
+**E4.4**, from `Protocolo_Raiz`:
+
+```bash
+bash scripts/verify-tag.sh v0.5.0-rc.1
+```
+
+Expected result: a key in `allowed_signers` signs it, and it points to that commit on `main` (`6ae61b64c083825932f052b756cd07ff38c16605`)
+
+**E4.4**, from `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts release --repo JuanWimmin/Protocolo_Raiz --tag v0.5.0-rc.1
+```
+
+Expected result: the Release is published and immutable, and its files match the SHA-256 sums it publishes
+
+**E4.4**, from `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts run --repo JuanWimmin/Protocolo_Raiz --id 50385199958 --workflow verify-apk.yml --commit 6ae61b64c083825932f052b756cd07ff38c16605 --job 'Tests de los verificadores' --job 'Procedencia, tag, SHA-256, secretos, firma y SBOM' --job 'Humo en emulador' --job Lockfiles --job Resumen
+```
+
+Expected result: the `verify-apk` checks are green on that commit
 
 </details>
 
