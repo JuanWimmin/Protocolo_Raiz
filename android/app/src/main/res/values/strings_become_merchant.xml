@@ -43,14 +43,16 @@
 
     <!-- Paso 3: ubicación del negocio. -->
     <string name="become_merchant_location_step">Step 3 of 3 · Business location</string>
-    <string name="become_merchant_location_intro">Tap the map or search for the address. Only the square of about 111 m that contains it is sent, never the exact point.</string>
+    <string name="become_merchant_location_intro">Search for the address, or move the map to your business and tap it. Only the square of about 111 m that contains it is sent, never the exact point.</string>
     <string name="become_merchant_location_address_label">Business address</string>
     <!-- La dirección del ejemplo es un lugar real: queda igual. -->
     <string name="become_merchant_location_address_placeholder">E.g. Calle del Cuartel 36, Cartagena</string>
     <!-- Descripción del botón de buscar, para lectores de pantalla. -->
     <string name="become_merchant_location_search">Search address</string>
     <!-- Sobre el mapa, mientras no hay celda elegida. -->
-    <string name="become_merchant_location_map_hint">Tap the map to set the location</string>
+    <string name="become_merchant_location_map_hint">Move the map to your business and tap it</string>
+    <!-- Tras tocar el mapa sin haberlo movido: abre en Cartagena, y ese toque no fija la ubicación. -->
+    <string name="become_merchant_location_move_map_first">The map opens in Cartagena. Move it to your business before tapping, or search for its address.</string>
     <!-- Descripción del icono junto a la celda elegida, para lectores de pantalla. -->
     <string name="become_merchant_location_pinned">Location set</string>
     <!-- %1$s y %2$s: la latitud y la longitud de la celda, en grados con tres decimales. -->
@@ -59,8 +61,8 @@
     <string name="become_merchant_location_verifying">Registering on the blockchain… it may take up to 1 minute</string>
     <string name="become_merchant_location_submit">Register as a merchant</string>
     <!-- Errores de la búsqueda de la dirección. %1$d: el código HTTP de la geocodificación de Mapbox. -->
-    <string name="become_merchant_location_geocoding_failed">Geocoding failed (HTTP %1$d). Tap the map.</string>
-    <string name="become_merchant_location_address_not_found">Address not found. Tap the map to set the location.</string>
+    <string name="become_merchant_location_geocoding_failed">Geocoding failed (HTTP %1$d). Move the map to your business and tap it.</string>
+    <string name="become_merchant_location_address_not_found">Address not found. Move the map to your business and tap it.</string>
     <string name="become_merchant_location_geocoding_network_error">Network error while searching for the address.</string>
     <!-- Falta raiz.relayer.url en local.properties: aviso y error para quien compila la app. -->
     <string name="become_merchant_location_relayer_missing">Relayer not configured (raiz.relayer.url in local.properties)</string>

@@ -289,8 +289,18 @@ class BecomeMerchantViewModel internal constructor(
 
     // ── Paso 3: ubicación ───────────────────────────────────────────────────────────────────
 
-    /** El punto tocado en el mapa: se queda su celda y el punto se descarta aquí mismo. */
-    fun onMapTapped(latitude: Double, longitude: Double) {
+    /**
+     * El punto tocado en el mapa: se queda su celda y el punto se descarta aquí mismo.
+     *
+     * Con [atOpeningView] (la cámara sigue donde abrió el mapa, [OpeningView]) el toque no elige nada:
+     * quien toca sin haber movido el mapa casi nunca tiene el negocio ahí, y el error le dice que lo
+     * mueva o que busque la dirección.
+     */
+    fun onMapTapped(latitude: Double, longitude: Double, atOpeningView: Boolean) {
+        if (atOpeningView) {
+            _state.update { it.copy(error = UiText.Resource(R.string.become_merchant_location_move_map_first)) }
+            return
+        }
         val cell = GeoCell.fromDegrees(latitude, longitude) ?: return
         _state.update { it.copy(cell = cell, error = null) }
     }

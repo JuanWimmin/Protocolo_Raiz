@@ -40,6 +40,7 @@ Estos documentos describen la versión 2.
 | [release.md](release.md) | Cómo se firma un tag y cómo se publica un Release |
 | [checklist-rc.md](checklist-rc.md) | El recorrido completo de la app en un teléfono, paso a paso, con la transacción de cada uno |
 | [notas-0.5.0.md](notas-0.5.0.md) | Las notas de la app 0.5.0, en español y en inglés: qué trae, cómo se instala y una prueba rápida |
+| [notas-0.5.1.md](notas-0.5.1.md) | Las notas de la app 0.5.1, que corrige la ubicación en el registro de comercios, en español y en inglés |
 | [raiz_mapbox_setup.md](raiz_mapbox_setup.md) | Cómo conseguir el token de Mapbox que hace falta para ver el mapa de la app |
 
 Cada herramienta tiene su documento junto al código o en esta carpeta:

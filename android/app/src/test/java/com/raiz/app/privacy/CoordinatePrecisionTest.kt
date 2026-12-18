@@ -70,7 +70,7 @@ class CoordinatePrecisionTest {
         for (case in battery) {
             val h = RegistrationHarness(this)
             h.throughInfo()
-            h.vm.onMapTapped(case.latitude, case.longitude)
+            h.vm.onMapTapped(case.latitude, case.longitude, atOpeningView = false)
             h.submit()
             check(h, case)
         }

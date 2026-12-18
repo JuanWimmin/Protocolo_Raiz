@@ -36,7 +36,7 @@ class EmptyNameTest {
         for (typed in listOf("", "   ", "  ", "\t\n")) {
             val h = RegistrationHarness(this)
             h.throughInfo(name = typed)
-            h.vm.onMapTapped(10.421537, -75.547812)
+            h.vm.onMapTapped(10.421537, -75.547812, atOpeningView = false)
             h.submit()
             val body = h.registrations.singleOrNull() ?: throw AssertionError("\"$typed\": no salió el registro")
             assertFalse("\"$typed\": el cuerpo lleva name: ${body.body}", "name" in body.json)
@@ -49,7 +49,7 @@ class EmptyNameTest {
         // Control: la clave sí sale cuando hay nombre, así que la ausencia de arriba no es ciega.
         val h = RegistrationHarness(this)
         h.throughInfo(name = "  Café Luna ")
-        h.vm.onMapTapped(10.421537, -75.547812)
+        h.vm.onMapTapped(10.421537, -75.547812, atOpeningView = false)
         h.submit()
         assertEquals("Café Luna", h.registrations.single().json.getValue("name").jsonPrimitive.content)
     }

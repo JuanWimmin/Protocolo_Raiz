@@ -10,7 +10,7 @@ releases inmutables) y D-49 (una sola línea de versiones para contratos y app).
 | Tag | Qué es | Qué tiene que decir su commit | Qué hace `release` |
 |---|---|---|---|
 | `v0.5.0-alpha.1` (E2) | El despliegue de los contratos en testnet | La `release` de `deployments.json` y de `manifest.json` es el tag | Comprueba el tag, la evidencia y los Wasm, y deja un Release en borrador |
-| `v0.5.0-beta.1` (E3), `v0.5.0-rc.1` (E4), `v0.5.0` | La app | Trae el despliegue de v2 (`manifest.json` y `deployments.json`) y las notas de la versión, `docs/notas-0.5.0.md`. La app toma del tag su `versionName` y su `versionCode` al compilar (plan, 9.2) | Solo comprueba el tag: el APK y su Release son de `android-release.yml` |
+| `v0.5.0-beta.1` (E3), `v0.5.0-rc.1` (E4), `v0.5.0`, `v0.5.1` | La app | Trae el despliegue de v2 (`manifest.json` y `deployments.json`) y las notas de la versión: `docs/notas-0.5.0.md`, que comparten la beta, la candidata y la final de la 0.5.0, y `docs/notas-0.5.1.md`. La app toma del tag su `versionName` y su `versionCode` al compilar (plan, 9.2) | Solo comprueba el tag: el APK y su Release son de `android-release.yml` |
 
 Hace falta `git` 2.34 o posterior con `ssh-keygen`. Los ejemplos usan `v0.5.0-alpha.1` y
 `<dueño>/Protocolo_Raiz` por el repositorio en GitHub.
@@ -98,7 +98,7 @@ Una beta, una candidata o la final las compila
    huella, que no lleve secretos y que los contratos con los que habla sean los del `deployments.json`
    del commit.
 4. Escribe las notas del Release con [`scripts/release_notes.py`](../scripts/release_notes.py): el
-   rótulo, el texto de [`docs/notas-0.5.0.md`](notas-0.5.0.md) (qué trae, cómo se instala, la prueba
+   rótulo, el texto de las notas de la versión, como [`docs/notas-0.5.1.md`](notas-0.5.1.md) (qué trae, cómo se instala, la prueba
    rápida y los límites, en español y en inglés), el SHA-256 de cada adjunto, con qué se compiló y cómo
    se comprueba.
 5. Deja el Release **en borrador** con la atestación de procedencia del APK y estos adjuntos: el APK, su
