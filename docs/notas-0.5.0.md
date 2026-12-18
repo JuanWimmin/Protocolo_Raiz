@@ -15,9 +15,9 @@ La 0.5.0 es la primera versión de la app para los contratos v2 de RAÍZ, desple
 - **En español y en inglés**, según el idioma del teléfono.
 - **Ya no hay modo demo.**
 
-## Cambios desde la 0.5.0-beta.1
+## Cambios desde la candidata y la beta
 
-La app avisa de que cerrar la sesión borra el historial de pagos. Lo demás es igual. Se instala encima de la beta y conserva la wallet.
+Desde la 0.5.0-rc.1 solo cambia el número de versión. Desde la 0.5.0-beta.1, además, la app avisa de que cerrar la sesión borra el historial de pagos. Se instala encima de cualquiera de las dos y conserva la wallet.
 
 ## Lista de punta a punta
 
@@ -70,9 +70,9 @@ Todo es dinero de prueba.
 - **In Spanish and English**, following the language of the phone.
 - **The demo mode is gone.**
 
-### Changes since 0.5.0-beta.1
+### Changes since the candidate and the beta
 
-The app now says that signing out deletes the payment history. Everything else is the same. It installs on top of the beta and keeps the wallet.
+Since 0.5.0-rc.1, only the version number changes. Since 0.5.0-beta.1, the app also says that signing out deletes the payment history. It installs on top of either one and keeps the wallet.
 
 ### End-to-end checklist
 
