@@ -147,7 +147,7 @@ monto reutiliza la `idempotency-key` → no se mueve el fondo dos veces. Captúr
 | 1a paso 3 (repetir → 429) | No alcanzable desde la UI (el banner desaparece al completarse); el 429 con `Retry-After` está verificado por HTTP contra Fly (`deploy_fly.md`) | — |
 | 1b faucet semilla (pasos 1–3) | **OK**: friendbot (13 s) y trustline (8 s) firmados por el usuario; faucet vía relayer → banner fuera → **20 USDC** (`payment`) | `d1_faucet_seed_00..03.png`, `d1_faucet_seed_03_espera.png` |
 | 2 volverse comercio (1–2) | **OK**: "¡Negocio registrado!" con "Ver transacción en Stellar Expert →"; on-chain en `list_merchants(Centro)` | `d1_comercio_00..02.png`, `d1_comercio_02_espera.png` |
-| 2 paso 3 (mapa) | Parcial: el mapa se centra en la ubicación del dispositivo (Bogotá) y muestra "0 comercios" para ese viewport; el dashboard de Centro sí cuenta **6 comercios** tras la incidencia 2 | `d1_comercio_03.png`, `d1_dashboard_00.png` |
+| 2 paso 3 (mapa) | Parcial: el mapa se abre en una zona sin comercios y muestra "0 comercios"; el dashboard de Centro sí cuenta **6 comercios** tras la incidencia 2 | `d1_comercio_03.png` (con el mapa tapado el 26-dic-2026), `d1_dashboard_00.png` |
 | 2 paso 4 (repetir) | **OK idempotente**: "¡Negocio registrado!" + "Este comercio ya estaba registrado", sin enlace a tx; el relayer registró **una sola** tx (409 `MERCHANT_EXISTS` en el preflight) | `d1_comercio_04.png` |
 | 3 verificar residente (1) | **OK**: "Verificando con el barrio…" → lista de propuestas del Centro (#3, 3↑·0↓, quórum alcanzado) | `d1_residente_00..02.png` |
 | 3 paso 2 (repetir) | Verificado por HTTP: `POST /v1/mint-resident` para la misma `G…` → `409 ALREADY_RESIDENT` (la app lo trata como éxito) | — |
@@ -179,8 +179,8 @@ monto reutiliza la `idempotency-key` → no se mueve el fondo dos veces. Captúr
    (H2): las lecturas de la app deberían tolerar `readWrite` de restauración (simular y parsear sin
    exigir firmante) o los contratos extender TTL on-touch; y hay que renovar el TTL antes de que
    venza (script reutilizable en `raiz-relayer`… pendiente de versionar).
-2. Mapa centrado en la ubicación del dispositivo: con el tester en Bogotá el viewport no incluye
-   los comercios (Cartagena/Centro), de ahí "0 comercios" aunque `list_merchants` devuelva 6.
+2. El mapa no se abre en el barrio activo: la zona que enseña no incluye los comercios
+   (Cartagena/Centro), de ahí "0 comercios" aunque `list_merchants` devuelva 6.
    Cosmético; pendiente de WP6 (centrar en el barrio activo).
 3. `curl` de Windows (schannel) falla intermitentemente el handshake TLS con Fly (`HTTP 000`);
    la app (Ktor CIO) y Node no lo sufren. Solo afecta a scripts de smoke locales.
