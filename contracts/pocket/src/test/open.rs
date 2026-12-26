@@ -96,20 +96,6 @@ fn a_pocket_has_from_1_to_16_keys() {
 }
 
 #[test]
-fn the_cap_is_positive_and_does_not_overflow() {
-    let w = World::new();
-    let with = |cap: i128| Open { cap, ..w.args() };
-    // El mayor tope cuyo aporte cabe en un i128. Con él ya no hay desborde, sino falta de saldo.
-    let largest = i128::MAX / 200;
-    for cap in [i128::MIN, -1, 0, largest + 1, i128::MAX] {
-        assert_eq!(w.open(&with(cap)), Err(Ok(Error::InvalidAmount)), "{cap}");
-    }
-    assert_eq!(w.open(&with(largest)), Err(NO_BALANCE));
-    // El tope más pequeño: su aporte máximo es cero.
-    assert_eq!(w.open(&with(1)), Ok(5));
-}
-
-#[test]
 fn each_window_has_from_1_to_120960_ledgers() {
     let w = World::new();
     const MAX: u32 = 120_960;

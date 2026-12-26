@@ -27,5 +27,8 @@ pool = { path = "../pool" }
 rewards = { path = "../rewards" }
 # Firma como el teléfono, con las llaves públicas de los vectores. Es la versión que ya usa el SDK.
 p256 = { version = "0.13.2", default-features = false, features = ["ecdsa"] }
+# Secuencias al azar, siempre con la misma semilla. La 1.6 es la última que usa el rand que ya
+# está aquí: las siguientes traen un getrandom que en Windows no compila sin dlltool.
+proptest = { version = "~1.6.0", default-features = false, features = ["std"] }
 # Para leer contracts/vectors/pocket/envelope-v1.json.
 serde_json = "1"
