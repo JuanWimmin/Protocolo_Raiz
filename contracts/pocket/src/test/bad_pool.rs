@@ -1,5 +1,5 @@
-//! Un Pool que no paga lo que dice el sobre. `pocket` solo le autoriza las dos transferencias del
-//! cobro, así que no puede mover nada más de los fondos de los bolsillos.
+//! Un Pool que no paga lo que dice el sobre. No puede mover más: `pocket` solo le autoriza las dos
+//! transferencias del cobro. Y si mueve menos, el cobro se deshace, diga lo que diga.
 
 use super::world::{Failure, World, ABORTED};
 use crate::{pool_client::PoolConfig, Error};
@@ -12,6 +12,8 @@ use soroban_sdk::{
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Trick {
     PaysAsV2,
+    PaysNothing,
+    SkipsThePrice,
     SkipsTheContribution,
     ChargesOneMore,
     ChargesTwice,
@@ -71,9 +73,11 @@ impl BadPool {
         let contribution = price / 50;
         match trick {
             Trick::PaysAsV2 => pay(&merchant, price),
+            Trick::PaysNothing => return contribution,
+            Trick::SkipsThePrice => {}
             Trick::SkipsTheContribution => {
                 pay(&merchant, price);
-                return 0;
+                return contribution;
             }
             Trick::ChargesOneMore => pay(&merchant, price + 1),
             Trick::ChargesTwice => {
@@ -122,8 +126,16 @@ fn a_pool_cannot_move_anything_but_the_two_transfers() {
     }
 }
 
+/// Los tres devuelven el aporte correcto. Si bastara con eso, el comercio no cobraría, su llave
+/// quedaría gastada y el dinero seguiría en `pocket` sin ser de nadie.
 #[test]
-fn a_pool_that_returns_another_contribution_is_rejected() {
-    let mismatch = Err(Ok(Error::ContributionMismatch));
-    assert_eq!(redeem_through(Trick::SkipsTheContribution), mismatch);
+fn a_pool_that_moves_less_is_rejected() {
+    for trick in [
+        Trick::PaysNothing,
+        Trick::SkipsThePrice,
+        Trick::SkipsTheContribution,
+    ] {
+        let mismatch = Err(Ok(Error::PaymentMismatch));
+        assert_eq!(redeem_through(trick), mismatch, "{trick:?}");
+    }
 }

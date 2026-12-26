@@ -130,6 +130,19 @@ fn unverified_merchant_reverts_key_unused() {
     assert_eq!(w.redeem(&envelope), Ok(2));
 }
 
+/// El operador registra por error el propio contrato, y el Pool lo acepta. Pagarse a sí mismo no
+/// mueve nada: ese dinero se quedaría aquí sin ser de ningún bolsillo.
+#[test]
+fn pocket_is_never_its_own_merchant() {
+    let w = World::opened();
+    w.verify(&w.pocket);
+    let envelope = w.sign(0, &w.pocket, 100, true);
+    let before = w.client().status(&envelope.pocket_id);
+
+    assert_eq!(w.redeem(&envelope), Err(Ok(Error::PaymentMismatch)));
+    assert_eq!(w.client().status(&envelope.pocket_id), before);
+}
+
 /// [TM-PKT-15] Un RPC guarda unos 7 días de historial. A los 30 días del último plazo, y con el
 /// bolsillo reembolsado, `status` sigue diciendo qué sobre cobró cada llave.
 #[test]

@@ -21,7 +21,7 @@ Los nombres y números de error están también en `contracts/vectors/errors.jso
   - **firma `x`**: la dirección que se pasa en el argumento `x` tiene que autorizar la llamada (`require_auth`).
   - **cualquiera**: sin firma.
 - **Falta de firma.** No es un error del contrato. El host aborta con `Error(Auth, InvalidAction)`; así lo comprueban los tests CT-UPG-01 a 05 (`contracts/upgrade/tests/upgrade/main.rs`).
-- **Errores.** Llegan como `Error(Contract, #n)`. Cada contrato numera en su centena: Pool 1xx, Governance 2xx, Treasury 3xx, Rewards 4xx y adaptador 5xx (`ct_err_01_error_numbers_are_in_the_*_series` de cada contrato). `pocket`, 6xx.
+- **Errores.** Llegan como `Error(Contract, #n)`. Cada contrato numera en su centena: Pool 1xx, Governance 2xx, Treasury 3xx, Rewards 4xx y adaptador 5xx (`ct_err_01_error_numbers_are_in_the_*_series` de cada contrato). `pocket`, 6xx (`error_numbers_are_in_the_600_series`).
   - Un error de otro contrato, en una llamada cruzada, llega con el número del contrato que lo dio, y la transacción entera se deshace. Lo comprueban `ct_err_02_an_error_from_the_pool_arrives_with_the_number_of_the_pool` (Treasury) y `test_redeem_from_vault_rejects_cross_territory_raid_through_pool` (el 502 del adaptador a través del Pool).
 - **Montos.** `i128` en stroops del activo, su unidad mínima. Con USDC, 7 decimales: 10 000 000 stroops son 1 USDC.
 - **Tiempos.** Segundos de la hora del ledger (`env.ledger().timestamp()`).
@@ -51,7 +51,7 @@ Eventos comunes:
 
 | Tema 0 | Temas siguientes | Datos | Lo publica |
 |---|---|---|---|
-| `upgraded` | — | `wasm_hash: BytesN<32>` | `upgrade`, en los cinco |
+| `upgraded` | — | `wasm_hash: BytesN<32>` | `upgrade`, en los cinco y en `pocket` |
 | `operator_set` | — | `operator: Address` | `set_operator`, en el Pool, Governance y Rewards |
 
 ## Pool

@@ -92,8 +92,8 @@ pub enum Error {
     RedeemExpired = 610,
     RefundTooEarly = 611,
     AlreadyRefunded = 612,
-    /// El Pool devolvió otro aporte.
-    ContributionMismatch = 613,
+    /// El Pool no movió justo el monto y su aporte.
+    PaymentMismatch = 613,
 }
 
 /// Admin y referencias que fijó el constructor, y el aporte.
@@ -307,15 +307,14 @@ fn pay(
     if contribution > 0 {
         transfers.push_back(transfer(&pool, contribution));
     }
+    // Eso le pone un máximo, no un mínimo: que haya pagado lo dice el saldo, no lo que devuelva. Se
+    // lee antes de autorizar porque la autorización solo vale para la llamada que va detrás.
+    let token = token::Client::new(env, asset);
+    let before = token.balance(&payer);
     env.authorize_as_current_contract(transfers);
-    let paid = pool_client::PoolClient::new(env, &pool).pay_merchant(
-        &payer,
-        merchant,
-        &amount,
-        &contribute,
-    );
-    if paid != contribution {
-        return Err(Error::ContributionMismatch);
+    pool_client::PoolClient::new(env, &pool).pay_merchant(&payer, merchant, &amount, &contribute);
+    if before - token.balance(&payer) != amount + contribution {
+        return Err(Error::PaymentMismatch);
     }
     Ok(())
 }

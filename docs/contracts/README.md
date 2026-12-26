@@ -38,7 +38,7 @@ Quién llama a quién, en el código:
 | Treasury | Pool | `get_vault_shares`, `redeem_from_vault`, `withdraw_to` | Rescatar lo invertido del territorio y pagar del fondo |
 | Pool | Contrato del activo | `transfer` | Mover el dinero |
 | `pocket` | Pool | `config`, `pay_merchant` | Saber cuál es el activo, al desplegarse, y pagar cada sobre |
-| `pocket` | Contrato del activo | `transfer` | Bloquear los fondos y reembolsar lo que sobra |
+| `pocket` | Contrato del activo | `transfer`, `balance` | Bloquear los fondos, comprobar que en cada cobro sale justo lo del sobre y reembolsar lo que sobra |
 
 Al depositar, el dinero pasa del adaptador a Blend con un `transfer` que llama Blend, no el adaptador: el adaptador solo lo autoriza.
 
