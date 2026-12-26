@@ -194,7 +194,7 @@ jobs:
           echo "${RUNNER_TEMP}/stellar-cli" >> "${GITHUB_PATH}"
           "${RUNNER_TEMP}/stellar-cli/stellar" --version
 
-      - name: Compilar los cinco Wasm en la imagen fijada
+      - name: Compilar los Wasm en la imagen fijada
         env:
           COPY: ${{ matrix.copy }}
         # Como root: en Linux, stellar-cli 30.0.1 lanza el contenedor con el uid de quien la
@@ -246,11 +246,13 @@ jobs:
             echo "::error::las dos compilaciones del mismo commit en la misma imagen dan bytes distintos"
             exit 1
           fi
-          count="$(wc -l < a.sha256)"
-          if [ "${count}" -ne 5 ]; then
-            echo "::error::se esperaban 5 Wasm y hay ${count}"
-            exit 1
-          fi
+          # build-wasm.sh ya exigió uno por contrato. Aquí, que los cinco de v2 llegaron enteros.
+          for name in pool governance treasury rewards yield_adapter; do
+            if [ ! -s "wasm-a/${name}.wasm" ]; then
+              echo "::error::falta ${name}.wasm"
+              exit 1
+            fi
+          done
           cat a.sha256
 
       - name: Son los del manifiesto

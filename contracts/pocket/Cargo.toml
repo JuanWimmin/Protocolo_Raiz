@@ -1,0 +1,27 @@
+[package]
+name = "pocket"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "RAÍZ · Contrato Pocket — pago diferido con sobres de un solo uso"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[features]
+# Solo para los tests de actualización: el mismo contrato con `version()` = 2. Nunca entra en el
+# Wasm que se despliega.
+upgrade-fixture = []
+
+[dependencies]
+soroban-sdk = { workspace = true }
+raiz-common = { path = "../raiz-common" }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+raiz-common = { path = "../raiz-common", features = ["testutils"] }
+pool = { path = "../pool" }
+# Para leer contracts/vectors/pocket/envelope-v1.json.
+serde_json = "1"

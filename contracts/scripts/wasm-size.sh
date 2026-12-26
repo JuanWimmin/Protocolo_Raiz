@@ -3,8 +3,9 @@
 #
 # Uso:  wasm-size.sh <directorio con los .wasm> [<archivo de presupuesto>]
 #
-# Escribe en la salida estándar una tabla Markdown con una fila por contrato: tamaño, tamaño
-# del Wasm de v1, límite (v1 más un 15 %, redondeado hacia abajo), margen y SHA-256.
+# Escribe en la salida estándar una tabla Markdown con una fila por contrato: tamaño, base,
+# límite (la base más un 15 %, redondeado hacia abajo), margen y SHA-256. El presupuesto dice
+# de dónde sale cada base.
 #
 # Códigos de salida:
 #   0  todos los Wasm caben en su límite
@@ -43,7 +44,7 @@ while IFS= read -r line || [ -n "$line" ]; do
 
   read -r name base extra <<<"$line" || true
   if [ -n "${extra:-}" ] || ! [[ "${name:-}" =~ ^[a-z][a-z0-9_]*$ ]] || ! [[ "${base:-}" =~ ^[1-9][0-9]{0,8}$ ]]; then
-    fail 2 "línea del presupuesto mal escrita: «$line» (se espera «<crate> <bytes del Wasm de v1>»)"
+    fail 2 "línea del presupuesto mal escrita: «$line» (se espera «<crate> <bytes de su base>»)"
   fi
   case "$names" in
     *" $name "*) fail 2 "el presupuesto nombra dos veces a «$name»" ;;
@@ -79,9 +80,9 @@ done
 
 echo "### Tamaño de los Wasm"
 echo
-echo "Límite de cada contrato: el Wasm de v1 más un $MARGIN_PERCENT %, redondeado hacia abajo. Tamaños en bytes."
+echo "Límite de cada contrato: su base más un $MARGIN_PERCENT %, redondeado hacia abajo. La base es el Wasm de v1 o, en \`pocket\`, que no tiene v1, su tamaño al escribirlo. Tamaños en bytes."
 echo
-echo "| Contrato | Bytes | Wasm de v1 | Límite | Margen | SHA-256 |"
+echo "| Contrato | Bytes | Base | Límite | Margen | SHA-256 |"
 echo "|---|---:|---:|---:|---:|---|"
 printf '%s' "$rows"
 
