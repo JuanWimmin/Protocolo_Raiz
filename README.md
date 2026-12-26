@@ -248,7 +248,7 @@ Antes de mainnet hacen falta, como mínimo:
 Protocolo_Raiz/
 ├── contracts/        # los cinco contratos, la biblioteca raiz-common y los vectores de prueba
 ├── android/          # la app
-├── tools/            # evidence (desplegar y verificar), ttl, metric, seed y acceptance
+├── tools/            # evidence (desplegar y verificar), ttl, metric, seed, acceptance y pocket-vectors
 ├── scripts/          # firma de versiones, revisión del APK, evidencia del teléfono; y los scripts de v1
 ├── docs/             # documentación; docs/README.md es el índice
 ├── evidence/         # la evidencia del SOW 2, de la que sale EVIDENCE.md

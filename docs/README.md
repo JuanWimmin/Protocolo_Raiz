@@ -30,6 +30,7 @@ Estos documentos describen la versión 2.
 | [contracts/keys.md](contracts/keys.md) | Qué guarda cada contrato y cuánto vive |
 | [contracts/roles.md](contracts/roles.md) | Qué pueden el admin y el operador, cómo se cambia al operador y cómo se actualiza un contrato |
 | [contracts/limits.md](contracts/limits.md) | Los límites de los contratos, con su valor y su test |
+| [protocol/pocket-envelope-v1.md](protocol/pocket-envelope-v1.md) | La especificación del pago diferido, en construcción: qué se firma, qué hace el contrato `pocket` y qué comprueba el comercio sin señal |
 | [relayer-api.md](relayer-api.md) | Las rutas del relayer, con sus errores y sus cupos. Es una copia, fijada a un commit de su repositorio |
 | [onboarding-territorio.md](onboarding-territorio.md) | Los pasos para poner un territorio, con sus comercios y sus residentes |
 | [consent/README.md](consent/README.md) | El consentimiento que acepta un comercio y cómo se publica una versión nueva |
@@ -52,6 +53,7 @@ Cada herramienta tiene su documento junto al código o en esta carpeta:
 | `tools/acceptance` | Hace el índice de evidencia y lo comprueba | [tools/acceptance/README.md](../tools/acceptance/README.md) |
 | `tools/seed` | Da de alta un territorio con sus comercios | [onboarding-territorio.md](onboarding-territorio.md) |
 | `tools/metric` | Calcula la métrica del aporte desde la cadena | [metric.md](metric.md) |
+| `tools/pocket-vectors` | Genera los vectores de prueba del pago diferido y los comprueba | [protocol/pocket-envelope-v1.md](protocol/pocket-envelope-v1.md#11-vectores) |
 
 Los enlaces, los comandos y los tests que citan estos documentos se comprueban en cada pull request, con [`scripts/check_docs.py`](../scripts/check_docs.py).
 

@@ -1,0 +1,25 @@
+{
+  "name": "raiz-pocket-vectors",
+  "version": "0.1.0",
+  "description": "Vectores del pago diferido v1 de RAÍZ: los genera y comprueba que el archivo publicado es el que sale de este código (SOW 3, D1).",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.11.0 <25"
+  },
+  "scripts": {
+    "vectors": "node src/cli.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@noble/curves": "2.4.0",
+    "@stellar/stellar-sdk": "17.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}

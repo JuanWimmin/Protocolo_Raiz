@@ -21,7 +21,7 @@ Una red de pagos a comercios sobre **Stellar**. Quien paga puede añadir un **ap
 ```
 contracts/      5 contratos y raiz-common (biblioteca) en un workspace de Cargo; vectors/, key-classes.json
 android/        la app: Kotlin, Compose, Hilt. data/ habla con la red; ui/ son las pantallas
-tools/          evidence (despliegue), ttl, metric, seed y acceptance (índice de evidencia). Node 24
+tools/          evidence (despliegue), ttl, metric, seed, acceptance (índice de evidencia) y pocket-vectors. Node 24
 scripts/        verificadores (APK, tag, documentos, textos) y evidencia del teléfono. deploy_testnet.sh y seed_testnet.sh son de la v1
 docs/           la documentación. docs/contracts/ es la referencia de los contratos
 evidence/       la evidencia por entregable; de index.json salen EVIDENCE.md y EVIDENCE.en.md

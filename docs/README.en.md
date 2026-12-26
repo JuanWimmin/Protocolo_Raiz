@@ -32,6 +32,7 @@ These documents describe version 2.
 | [contracts/keys.md](contracts/keys.md) | What each contract stores and for how long |
 | [contracts/roles.md](contracts/roles.md) | What the admin and the operator can do, how to change the operator and how to upgrade a contract |
 | [contracts/limits.md](contracts/limits.md) | The limits of the contracts, each with its value and its test |
+| [protocol/pocket-envelope-v1.md](protocol/pocket-envelope-v1.md) | The specification of deferred payments, under construction: what is signed, what the `pocket` contract does and what a merchant checks without signal |
 | [relayer-api.md](relayer-api.md) | The routes of the relayer, with their errors and quotas. It is a copy, pinned to a commit of its repository |
 | [onboarding-territorio.md](onboarding-territorio.md) | The steps to set up a territory, with its merchants and residents |
 | [consent/README.md](consent/README.md) | The consent a merchant accepts and how a new version is published |
@@ -54,6 +55,7 @@ Each tool has its document next to the code or in this folder:
 | `tools/acceptance` | Builds the evidence index and checks it | [tools/acceptance/README.md](../tools/acceptance/README.md) |
 | `tools/seed` | Registers a territory with its merchants | [onboarding-territorio.md](onboarding-territorio.md) |
 | `tools/metric` | Computes the contribution metric from the chain | [metric.md](metric.md) |
+| `tools/pocket-vectors` | Generates the test vectors of deferred payments and checks them | [protocol/pocket-envelope-v1.md](protocol/pocket-envelope-v1.md#11-vectores) |
 
 The links, the commands and the tests that these documents cite are checked on every pull request, with [`scripts/check_docs.py`](../scripts/check_docs.py).
 

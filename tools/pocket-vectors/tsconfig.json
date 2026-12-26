@@ -1,0 +1,24 @@
+{
+  // Solo comprueba tipos: Node 24 ejecuta los .ts quitando los tipos, sin compilar.
+  // Por eso la sintaxis tiene que ser borrable (sin enum, namespace con código ni
+  // propiedades en el constructor) y los imports relativos llevan la extensión .ts.
+  "compilerOptions": {
+    "target": "es2024",
+    "lib": ["es2024"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "types": ["node"],
+    "skipLibCheck": true
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts"]
+}
