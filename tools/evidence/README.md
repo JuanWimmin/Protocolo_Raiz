@@ -1,9 +1,12 @@
 # tools/evidence
 
-Despliegue de v2 con manifiesto y evidencia que se comprueba sin red (plan del SOW 2, 7.3).
+Despliegues con manifiesto y evidencia que se comprueba sin red: el de los cinco contratos de v2
+(plan del SOW 2, 7.3) y el de `pocket`, el contrato del pago diferido, que tiene
+[su propio apartado](#deploy-pocket-y-verify-pocket-el-pago-diferido).
+
 Node 24 (`.nvmrc`) y una sola dependencia de ejecución, `@stellar/stellar-sdk`. Se ejecuta con el
 borrado de tipos de Node (`node src/cli.ts`), sin compilar; `tsc` solo hace el typecheck. Solo
-trabaja con testnet: `deploy` no despliega en otra red y `verify` no acepta la evidencia de otra.
+trabaja con testnet: no despliega en otra red ni acepta la evidencia de otra.
 
 ```bash
 cd tools/evidence
@@ -11,6 +14,7 @@ npm ci --ignore-scripts
 npm run typecheck
 npm test
 npm run verify -- --check
+npm run verify-pocket -- --check
 ```
 
 Las rutas relativas de las opciones se resuelven desde la raíz del repositorio, no desde la
@@ -201,6 +205,53 @@ En CI lo corre `.github/workflows/deploy-testnet.yml`, que compila con
 despliegue falla o se cancela (también cuando agota su `timeout-minutes`: GitHub lo cancela), sube
 la carpeta de salida entera, con la parcial, como artefacto `salida-parcial`: sirve para ver qué
 pasó, no es evidencia válida y no va a ningún PR.
+
+## `deploy-pocket` y `verify-pocket`: el pago diferido
+
+```bash
+node src/cli.ts deploy-pocket --wasm-dir <dir> --release <vX.Y.Z> --commit <sha> \
+  --build-image <imagen@sha256:…> --cli-version <X.Y.Z> --build-command <orden> --out <dir> \
+  [--v2-manifest manifest.json] [--rpc-url …] [--network testnet] [--network-passphrase …] \
+  [--friendbot-url …] [--blend-faucet-url …]
+node src/cli.ts verify-pocket [--dir evidence/s3/d1] [--deployment deployments.pocket.json] \
+  [--v2-manifest manifest.json] [--check]
+```
+
+`deploy-pocket` despliega `pocket` contra el Pool que dice el `manifest.json` de v2, sin cambiar nada
+de v2, y hace la vuelta entera de un bolsillo:
+
+1. un pagador lo abre con dos sobres de hasta 20 USDC;
+2. una tercera cuenta cobra uno a favor de un comercio de la siembra de v2;
+3. cuando pasa el plazo, 72 ledgers después (unos 6 minutos), esa misma cuenta pide el reembolso.
+
+Tras cada paso llama a `status` en su propia transacción, para que lo que devuelve quede en la red. No
+necesita ninguna clave: crea en memoria las tres cuentas y las llaves P-256 del bolsillo, y no las
+guarda. Se detiene y escribe como `deploy`. Además, simula cada llamada y no la firma si no devolvería
+lo que tiene que devolver, y si contesta un nodo del RPC que va por detrás, repite la lectura.
+
+`verify-pocket` comprueba cada transacción con las mismas reglas que `verify`, y cada llamada con la
+tabla de `src/pocket/calls.ts`: quién la firma, los argumentos, lo que devuelve, los eventos y los
+saldos que mueve. El despliegue usa esa misma tabla, así que por sí sola no probaría nada: los tests la
+comparan con `contracts/vectors/pocket/contract-v1.json`, que escribe el contrato al ejecutarse. También
+comprueba la firma P-256 del sobre, que el cobro entró en plazo y el reembolso después, y que
+`deployments.pocket.json` dice lo mismo que la evidencia. Lo que no puede saber sin red está al final
+de `REPORT.md`.
+
+En CI lo corre `.github/workflows/deploy-pocket.yml`, sin secretos. Para ensayarlo basta con el Wasm
+compilado en local, porque el SHA-256 solo se compara con el de la imagen fijada en CI:
+
+```bash
+# Desde la raíz del repositorio.
+(cd contracts && stellar contract build --locked --package pocket --out-dir target/wasm)
+node tools/evidence/src/cli.ts deploy-pocket \
+  --wasm-dir contracts/target/wasm \
+  --release v0.0.0-ensayo.1 \
+  --commit "$(git rev-parse HEAD)" \
+  --build-image "$(bash contracts/scripts/build-wasm.sh --print-image)" \
+  --cli-version "$(bash contracts/scripts/build-wasm.sh --print-cli-version)" \
+  --build-command "$(bash contracts/scripts/build-wasm.sh --print-command)" \
+  --out "$HOME/ensayo-pocket"
+```
 
 ## Protección del entorno `testnet` (la configura el dueño del repositorio)
 

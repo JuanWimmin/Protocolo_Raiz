@@ -193,6 +193,29 @@ export function symbolMap(val: xdr.ScVal): Array<[string, xdr.ScVal]> | null {
   return out;
 }
 
+/**
+ * Un valor para leerlo: direcciones y textos, tal cual; bytes, en hexadecimal; los enteros de más de 32
+ * bits, como texto; un struct, como objeto, y una variante sin datos, como su nombre.
+ */
+export function decoded(val: xdr.ScVal): unknown {
+  switch (val.type) {
+    case "scvAddress":
+      return addressOf(val);
+    case "scvBytes":
+      return toHex(val.bytes.value);
+    case "scvVec": {
+      const items = val.vec ?? [];
+      return items.length === 1 && items[0]!.type === "scvSymbol" ? symbolOf(items[0]!) : items.map(decoded);
+    }
+    case "scvMap":
+      return Object.fromEntries((val.map ?? []).map((entry) => [String(decoded(entry.key)), decoded(entry.val)]));
+    default: {
+      const native: unknown = scValToNative(val);
+      return typeof native === "bigint" ? native.toString() : native;
+    }
+  }
+}
+
 /** Longitud de una dirección M… (muxed). */
 const MUXED_LENGTH = 69;
 
@@ -740,7 +763,7 @@ export function entryAmount(entry: xdr.LedgerEntry): bigint | null {
 }
 
 /** El saldo de la entrada; null si es una entrada `Balance` sin un campo amount i128. */
-function amountOf(data: xdr.LedgerEntryData): bigint | null {
+export function amountOf(data: xdr.LedgerEntryData): bigint | null {
   if (data.type === "account") return BigInt(data.account.balance.toString());
   if (data.type === "trustline") return BigInt(data.trustLine.balance.toString());
   if (data.type === "contractData") {

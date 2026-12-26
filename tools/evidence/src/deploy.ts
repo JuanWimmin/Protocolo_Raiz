@@ -5,38 +5,10 @@
 // uso y hace los dos pagos. Escribe la evidencia en una carpeta temporal y solo la mueve a su sitio
 // cuando `verify` la da por buena. Ninguna clave privada se escribe: ni la del operador (llega como
 // Keypair) ni las de las cuentas de un solo uso (viven en memoria).
-import { randomBytes } from "node:crypto";
-import { constants as fsConstants, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, rmdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import {
-  Account,
-  Address,
-  Asset,
-  FeeBumpTransaction,
-  Networks,
-  Operation,
-  SorobanDataBuilder,
-  StrKey,
-  TransactionBuilder,
-  nativeToScVal,
-  rpc,
-  xdr,
-  type Keypair,
-  type Transaction,
-} from "@stellar/stellar-sdk";
-import {
-  addressOf,
-  applied,
-  baseAccount,
-  bytesOf,
-  decodeTx,
-  i128Of,
-  metaParts,
-  resultCode,
-  symbolMap,
-  type DecodedTx,
-  type MetaParts,
-} from "./chain.ts";
+import { Address, Asset, Operation, SorobanDataBuilder, TransactionBuilder, nativeToScVal, xdr, type Keypair } from "@stellar/stellar-sdk";
+import { addressOf, i128Of, symbolMap } from "./chain.ts";
 import {
   BLEND_TESTNET_PROVENANCE,
   CONTRACT_NAMES,
@@ -49,7 +21,6 @@ import {
   SEED_MERCHANTS,
   SEED_MERCHANT_CATEGORY,
   SEED_TERRITORY,
-  TESTNET_DEFAULTS,
   TTL_MEASUREMENT_STEPS,
   TX_NAMES,
   expectedContribution,
@@ -60,67 +31,50 @@ import { consentHash, contractSalt, deriveContractId, sha256, territoryId, toHex
 import { checkInterface } from "./interface.ts";
 import { writeCanonicalJson } from "./jsonfile.ts";
 import { constructorArgs } from "./links.ts";
-import { SubmitError, snippet, type Network, type RawSimulation, type TxOutcome } from "./network.ts";
+import { snippet, type Network } from "./network.ts";
 import {
   ASSET_CODE_PATTERN,
-  CLI_VERSION_PATTERN,
-  COMMIT_PATTERN,
-  NETWORK_NAME_PATTERN,
-  PINNED_IMAGE_PATTERN,
-  RELEASE_PATTERN,
   isAccount,
   isContract,
-  type BuildRecord,
   type ChargedFee,
   type ConstructorArg,
   type Deployments,
-  type EvidenceFile,
   type Fees,
   type Manifest,
   type MerchantRecord,
   type PaymentRecord,
-  type TransactionRecord,
   type TtlAfterDeploy,
   type TtlSimulation,
 } from "./schema.ts";
+import {
+  DeployStop,
+  INCLUSION_FEE,
+  Session,
+  TX_TIMEOUT_SECONDS,
+  codeKey,
+  contractDataKey,
+  moveIntoPlace,
+  networkProblems,
+  releaseProblems,
+  takenProblems,
+  wasmProblems,
+  type BuiltRelease,
+  type DeployIo,
+  type Sent,
+} from "./session.ts";
 import { verify } from "./verify.ts";
 
-/** Comisión de inclusión por operación (stroops); la de recursos sale de la simulación. */
-const INCLUSION_FEE = "10000";
-/** Las transacciones caducan a los 120 s: una que no entra no puede entrar más tarde. */
-const TX_TIMEOUT_SECONDS = 120;
+export { DeployStop, parseFaucetResponse, type DeployIo } from "./session.ts";
 
-export interface DeployOptions {
+export interface DeployOptions extends BuiltRelease {
   readonly network: string;
   readonly networkPassphrase: string;
   readonly wasmDir: string;
   readonly keyClassesPath: string;
   readonly outDir: string;
   readonly admin: string;
-  readonly release: string;
-  readonly commit: string;
-  readonly build: BuildRecord;
   readonly asset: { readonly contract: string; readonly code: string; readonly issuer: string };
   readonly blendPool: string;
-}
-
-export interface DeployIo {
-  readonly out: (line: string) => void;
-}
-
-/** El despliegue se detuvo en un paso, por un motivo. */
-export class DeployStop extends Error {
-  readonly step: string;
-  readonly reason: string;
-  /** Carpeta con lo escrito hasta el fallo (no es evidencia válida). */
-  partialDir: string | null = null;
-
-  constructor(step: string, reason: string) {
-    super(`${step}: ${reason}`);
-    this.name = "DeployStop";
-    this.step = step;
-    this.reason = reason;
-  }
 }
 
 export interface DeployResult {
@@ -130,7 +84,8 @@ export interface DeployResult {
   readonly manifest: Manifest;
 }
 
-const WASM_MAGIC = Buffer.from([0x00, 0x61, 0x73, 0x6d]);
+/** Dónde queda la evidencia, dentro de `outDir`. */
+const EVIDENCE = "evidence/e2";
 
 /** Comprueba las entradas sin tocar la red. Devuelve una frase por problema (sin repetir valores dudosos). */
 export function checkInputs(o: DeployOptions, operator: string): string[] {
@@ -138,29 +93,10 @@ export function checkInputs(o: DeployOptions, operator: string): string[] {
   // Solo testnet (plan 7.3): el nombre, que elige los enlaces del explorador, y la passphrase, que
   // elige la red de verdad. Un valor solo se repite si tiene la forma de un nombre de red o es una
   // passphrase conocida.
-  if (o.network !== TESTNET_DEFAULTS.network) {
-    p.push(
-      NETWORK_NAME_PATTERN.test(o.network)
-        ? `--network es ${o.network} y esta herramienta solo despliega en testnet`
-        : "--network no es testnet y esta herramienta solo despliega en testnet",
-    );
-  }
-  if (o.networkPassphrase !== Networks.TESTNET) {
-    p.push(
-      (Object.values(Networks) as string[]).includes(o.networkPassphrase)
-        ? `--network-passphrase es "${o.networkPassphrase}" y la de testnet es "${Networks.TESTNET}"`
-        : `--network-passphrase no es la de testnet ("${Networks.TESTNET}")`,
-    );
-  }
+  p.push(...networkProblems(o.network, o.networkPassphrase));
   if (!isAccount(o.admin)) p.push("--admin no es una dirección de cuenta (G…) válida");
   else if (o.admin === operator) p.push("--admin es la misma cuenta que el operador (OPERATOR_SECRET); tienen que ser distintas");
-  if (!RELEASE_PATTERN.test(o.release)) p.push("--release tiene que ser vX.Y.Z, con sufijo opcional (v0.5.0-alpha.1)");
-  if (!COMMIT_PATTERN.test(o.commit)) p.push("--commit tiene que ser un commit completo (40 caracteres hexadecimales en minúsculas)");
-  if (!PINNED_IMAGE_PATTERN.test(o.build.image)) p.push("--build-image tiene que estar fijada por digest (<imagen>@sha256:<64 hex>)");
-  if (!CLI_VERSION_PATTERN.test(o.build.cliVersion)) p.push("--cli-version tiene que ser X.Y.Z");
-  if (!o.build.command.split(/\s+/).join(" ").includes(`--image ${o.build.image}`)) {
-    p.push("--build-command tiene que compilar con la imagen de --build-image (… --image <imagen> …)");
-  }
+  p.push(...releaseProblems(o));
   const contractOk = isContract(o.asset.contract);
   const codeOk = ASSET_CODE_PATTERN.test(o.asset.code);
   const issuerOk = isAccount(o.asset.issuer);
@@ -188,50 +124,10 @@ export function checkInputs(o: DeployOptions, operator: string): string[] {
   if (!existsSync(o.wasmDir) || !statSync(o.wasmDir).isDirectory()) {
     p.push(`--wasm-dir: no existe el directorio ${o.wasmDir}`);
   } else {
-    for (const name of CONTRACT_NAMES) {
-      const path = join(o.wasmDir, `${name}.wasm`);
-      if (!existsSync(path)) {
-        p.push(`--wasm-dir: falta ${name}.wasm`);
-        continue;
-      }
-      const head = readFileSync(path).subarray(0, 4);
-      if (!head.equals(WASM_MAGIC)) p.push(`--wasm-dir: ${name}.wasm no es un módulo Wasm`);
-    }
+    p.push(...wasmProblems(o.wasmDir, CONTRACT_NAMES));
   }
-  for (const target of ["manifest.json", "deployments.json", join("evidence", "e2")]) {
-    if (existsSync(join(o.outDir, target))) p.push(`--out: ya existe ${target.split("\\").join("/")} en ${o.outDir}; no se sobrescribe`);
-  }
+  p.push(...takenProblems(o.outDir, ["manifest.json", "deployments.json", EVIDENCE]));
   return p;
-}
-
-/**
- * Lee la respuesta del faucet de Blend antes de firmarla: tiene que ser un sobre de transacción
- * (no un fee bump) para esta passphrase, su origen no puede ser el pagador (pagaría la comisión y
- * gastaría su secuencia) y toda operación cuyo origen sea el pagador tiene que ser un `changeTrust`.
- * Una dirección M… (muxed) del pagador es el pagador. Si no, se detiene sin firmar nada.
- */
-export function parseFaucetResponse(text: string, payer: string, networkPassphrase: string): Transaction {
-  const step = TX_NAMES.faucet;
-  const raw = text.trim().replace(/^"([\s\S]*)"$/, "$1").trim();
-  let parsed: Transaction | FeeBumpTransaction;
-  try {
-    parsed = TransactionBuilder.fromXdr(raw, networkPassphrase);
-  } catch {
-    throw new DeployStop(step, `el faucet no devolvió un sobre de transacción ("${snippet(raw, 60)}"); no se firma nada`);
-  }
-  if (parsed instanceof FeeBumpTransaction) throw new DeployStop(step, "el faucet devolvió un fee bump; no se firma nada");
-  const tx = parsed;
-  if (tx.operations.length === 0) throw new DeployStop(step, "el faucet devolvió una transacción sin operaciones; no se firma nada");
-  if (baseAccount(tx.source) === payer) {
-    throw new DeployStop(step, `el origen de la transacción del faucet es el pagador (${tx.source}): pagaría la comisión y gastaría su secuencia; no se firma nada`);
-  }
-  tx.operations.forEach((op, i) => {
-    const source = op.source ?? tx.source;
-    if (baseAccount(source) === payer && op.type !== "changeTrust") {
-      throw new DeployStop(step, `la operación ${i} de la transacción del faucet (${op.type}) tiene como origen al pagador (${source}) y solo se aceptan changeTrust; no se firma nada`);
-    }
-  });
-  return tx;
 }
 
 // Argumentos de las tres funciones del Pool que llama el despliegue, con los tipos de la sección 4
@@ -268,167 +164,16 @@ export function payMerchantArgs(payer: string, merchant: string, price: bigint, 
   return [new Address(payer).toScVal(), new Address(merchant).toScVal(), nativeToScVal(price, { type: "i128" }), xdr.ScVal.scvBool(contribute)];
 }
 
-interface Sent {
-  readonly hash: string;
-  readonly outcome: TxOutcome;
-  readonly decoded: DecodedTx;
-  readonly parts: MetaParts;
-  readonly record: TransactionRecord;
-}
-
-class Recorder {
-  readonly records: TransactionRecord[] = [];
-  private readonly dir: string;
-
-  constructor(dir: string) {
-    this.dir = dir;
-  }
-
-  write(name: string, outcome: TxOutcome): TransactionRecord {
-    const file = `${String(this.records.length + 1).padStart(2, "0")}-${name}.json`;
-    const evidence: EvidenceFile = {
-      name,
-      hash: outcome.hash,
-      ledger: outcome.ledger,
-      createdAt: outcome.createdAt,
-      envelopeXdr: outcome.envelopeXdr,
-      resultXdr: outcome.resultXdr,
-      resultMetaXdr: outcome.resultMetaXdr,
-    };
-    writeCanonicalJson(join(this.dir, file), evidence);
-    const record = { file, name, hash: outcome.hash };
-    this.records.push(record);
-    return record;
-  }
-}
-
-const accountKey = (g: string): xdr.LedgerKey =>
-  xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId: xdr.PublicKey.publicKeyTypeEd25519(StrKey.decodeEd25519PublicKey(g)) }));
-
-const codeKey = (hashHex: string): xdr.LedgerKey =>
-  xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: Buffer.from(hashHex, "hex") }));
-
-const instanceKey = (id: string): xdr.LedgerKey =>
-  xdr.LedgerKey.contractData(
-    new xdr.LedgerKeyContractData({
-      contract: new Address(id).toScAddress(),
-      key: xdr.ScVal.scvLedgerKeyContractInstance(),
-      durability: xdr.ContractDataDurability.persistent,
-    }),
-  );
-
 const addr = (a: string): xdr.ScVal => new Address(a).toScVal();
 
-class Deployment {
+class Deployment extends Session {
   private readonly o: DeployOptions;
   private readonly operator: Keypair;
-  private readonly network: Network;
-  private readonly io: DeployIo;
-  private recorder: Recorder | null = null;
-  private random: () => Keypair;
 
   constructor(o: DeployOptions, operator: Keypair, network: Network, io: DeployIo, random: () => Keypair) {
+    super(network, o.networkPassphrase, io, random);
     this.o = o;
     this.operator = operator;
-    this.network = network;
-    this.io = io;
-    this.random = random;
-  }
-
-  private async phase<T>(step: string, body: () => Promise<T>): Promise<T> {
-    try {
-      return await body();
-    } catch (error) {
-      if (error instanceof DeployStop) throw error;
-      throw new DeployStop(step, (error as Error).message);
-    }
-  }
-
-  private async accountExists(g: string): Promise<boolean> {
-    const read = await this.network.getLedgerEntries([accountKey(g)]);
-    return read.entries.length > 0;
-  }
-
-  private async loadAccount(g: string, step: string): Promise<Account> {
-    const read = await this.network.getLedgerEntries([accountKey(g)]);
-    const entry = read.entries[0];
-    if (entry === undefined || entry.data.type !== "account") throw new DeployStop(step, `la cuenta ${g} no existe en la red`);
-    return new Account(g, entry.data.account.seqNum.toString());
-  }
-
-  /** Construye, simula y ensambla una transacción de Soroban con una operación. */
-  private async prepare(step: string, source: string, op: xdr.Operation): Promise<{ tx: Transaction; sim: RawSimulation }> {
-    const account = await this.loadAccount(source, step);
-    const draft = new TransactionBuilder(account, { fee: INCLUSION_FEE, networkPassphrase: this.o.networkPassphrase })
-      .addOperation(op)
-      .setTimeout(TX_TIMEOUT_SECONDS)
-      .build();
-    const sim = await this.network.simulate(draft);
-    if (sim.error !== undefined) throw new DeployStop(step, `la simulación falló: ${snippet(sim.error, 400)}`);
-    if (sim.restorePreamble !== undefined) throw new DeployStop(step, "la simulación pide restaurar entradas archivadas; no se hace a ciegas");
-    for (const raw of sim.results?.[0]?.auth ?? []) {
-      const entry = xdr.SorobanAuthorizationEntry.fromXdr(raw, "base64");
-      if (entry.credentials.type !== "sorobanCredentialsSourceAccount") {
-        const who =
-          entry.credentials.type === "sorobanCredentialsAddress"
-            ? Address.fromScAddress(entry.credentials.address.address).toString()
-            : entry.credentials.type;
-        throw new DeployStop(step, `la llamada pide la autorización de ${who}, que no es la cuenta que firma la transacción (la sección 4 no la pide)`);
-      }
-    }
-    return { tx: rpc.assembleTransaction(draft, sim).build(), sim };
-  }
-
-  /**
-   * Envía, espera, comprueba que lo que devuelve la red es la transacción que se firmó y que se
-   * aplicó, y escribe su archivo de evidencia. Si algo no cuadra, se detiene en este paso sin
-   * escribir nada de esta transacción.
-   */
-  private async send(step: string, tx: Transaction): Promise<Sent> {
-    const signed = toHex(tx.hash());
-    let outcome: TxOutcome;
-    try {
-      outcome = await this.network.submit(tx);
-    } catch (error) {
-      if (error instanceof SubmitError) throw new DeployStop(step, error.message);
-      throw error;
-    }
-    if (outcome.hash !== signed) {
-      throw new DeployStop(step, `la red devolvió la transacción ${outcome.hash} y la que se firmó es ${signed}; no se escribe su evidencia`);
-    }
-    let decoded: DecodedTx;
-    try {
-      decoded = decodeTx(outcome.envelopeXdr, outcome.resultXdr, outcome.resultMetaXdr, this.o.networkPassphrase);
-    } catch (error) {
-      throw new DeployStop(step, `la red devolvió la transacción ${outcome.hash} en una forma que no se puede leer: ${(error as Error).message}`);
-    }
-    if (decoded.hash !== signed) {
-      throw new DeployStop(step, `la red devolvió un sobre con hash ${decoded.hash} y la transacción que se firmó es ${signed}; no se escribe su evidencia`);
-    }
-    if (outcome.status !== "SUCCESS" || !applied(decoded.result)) {
-      throw new DeployStop(step, `la transacción ${outcome.hash} falló en el ledger ${outcome.ledger}: ${resultCode(decoded.result)}`);
-    }
-    const record = this.recorder!.write(step, outcome);
-    this.io.out(`  ${record.file}  ${outcome.hash}  ledger ${outcome.ledger}`);
-    return { hash: outcome.hash, outcome, decoded, parts: metaParts(decoded.meta), record };
-  }
-
-  private async simulateRead(step: string, contract: string, fn: string): Promise<xdr.ScVal> {
-    const op = Operation.invokeContractFunction({ contract, function: fn, args: [] });
-    const { sim } = await this.prepare(step, this.operator.publicKey(), op);
-    const raw = sim.results?.[0]?.xdr;
-    if (raw === undefined) throw new DeployStop(step, `la simulación de ${fn} no devolvió valor`);
-    return xdr.ScVal.fromXdr(raw, "base64");
-  }
-
-  private async liveUntil(keys: readonly xdr.LedgerKey[], step: string): Promise<{ latestLedger: number; values: number[] }> {
-    const read = await this.network.getLedgerEntries(keys);
-    const values = keys.map((key) => {
-      const found = read.entries.find((e) => e.key.toXdr("base64") === key.toXdr("base64"));
-      if (found === undefined || found.liveUntilLedgerSeq === null) throw new DeployStop(step, "no se pudo leer el TTL de una entrada recién creada");
-      return found.liveUntilLedgerSeq;
-    });
-    return { latestLedger: read.latestLedger, values };
   }
 
   async run(): Promise<DeployResult> {
@@ -451,18 +196,7 @@ class Deployment {
     const keyClassesSha256 = toHex(sha256(readFileSync(o.keyClassesPath)));
     this.io.out(`entradas e interfaz de la sección 4: bien (release ${o.release}, commit ${o.commit})`);
 
-    mkdirSync(o.outDir, { recursive: true });
-    const partial = join(o.outDir, `.deploy-parcial-${randomBytes(4).toString("hex")}`);
-    const evidenceDir = join(partial, "evidence", "e2");
-    mkdirSync(evidenceDir, { recursive: true });
-    this.recorder = new Recorder(evidenceDir);
-    try {
-      return await this.steps(wasms, wasmHashes, keyClassesSha256, partial, evidenceDir);
-    } catch (error) {
-      const stop = error instanceof DeployStop ? error : new DeployStop("despliegue", (error as Error).message);
-      stop.partialDir = partial;
-      throw stop;
-    }
+    return this.inPartialDir(o.outDir, EVIDENCE, (partial, evidenceDir) => this.steps(wasms, wasmHashes, keyClassesSha256, partial, evidenceDir));
   }
 
   private async steps(
@@ -514,11 +248,7 @@ class Deployment {
     for (const name of CONTRACT_NAMES) {
       const step = TX_NAMES.upload(name);
       await this.phase(step, async () => {
-        const { tx } = await this.prepare(step, deployer.publicKey(), Operation.uploadContractWasm({ wasm: wasms[name] }));
-        tx.sign(deployer);
-        const sent = await this.send(step, tx);
-        const ret = sent.parts.returnValue === null ? null : bytesOf(sent.parts.returnValue);
-        if (ret === null || toHex(ret) !== wasmHashes[name]) throw new DeployStop(step, `la subida no devolvió el hash del Wasm local (${wasmHashes[name]})`);
+        const sent = await this.upload(step, deployer, wasms[name], wasmHashes[name]);
         uploadTx[name] = sent.hash;
         charged.push(chargedOf(step, sent));
       });
@@ -563,17 +293,8 @@ class Deployment {
     for (const name of CONTRACT_NAMES) {
       const step = TX_NAMES.deploy(name);
       await this.phase(step, async () => {
-        const op = Operation.createCustomContract({
-          address: new Address(deployer.publicKey()),
-          wasmHash: Buffer.from(wasmHashes[name], "hex"),
-          salt: salts[name],
-          constructorArgs: ctorArgs[name].map((a) => addr(a.value)),
-        });
-        const { tx } = await this.prepare(step, deployer.publicKey(), op);
-        tx.sign(deployer);
-        const sent = await this.send(step, tx);
-        const ret = sent.parts.returnValue === null ? null : addressOf(sent.parts.returnValue);
-        if (ret !== ids[name]) throw new DeployStop(step, `el despliegue creó ${ret ?? "otro contrato"} y el ID calculado es ${ids[name]}`);
+        const args = ctorArgs[name].map((a) => addr(a.value));
+        const sent = await this.create(step, deployer, wasmHashes[name], salts[name], args, ids[name]);
         deployTx[name] = sent.hash;
         charged.push(chargedOf(step, sent));
       });
@@ -582,10 +303,10 @@ class Deployment {
     // Paso 5: comprobar la cadena. Cada instancia ejecuta el Wasm local y config() enlaza lo esperado.
     await this.phase("comprobación en cadena", async () => {
       const step = "comprobación en cadena";
-      const keys = CONTRACT_NAMES.map((name) => instanceKey(ids[name]));
+      const keys = CONTRACT_NAMES.map((name) => contractDataKey(ids[name]));
       const read = await this.network.getLedgerEntries(keys);
       for (const name of CONTRACT_NAMES) {
-        const key = instanceKey(ids[name]).toXdr("base64");
+        const key = contractDataKey(ids[name]).toXdr("base64");
         const entry = read.entries.find((e) => e.key.toXdr("base64") === key);
         if (entry === undefined || entry.data.type !== "contractData" || entry.data.contractData.val.type !== "scvContractInstance") {
           throw new DeployStop(step, `${name}: no se encuentra la instancia de ${ids[name]}`);
@@ -597,7 +318,7 @@ class Deployment {
         }
       }
       for (const name of CONTRACT_NAMES) {
-        const config = symbolMap(await this.simulateRead(step, ids[name], "config"));
+        const config = symbolMap(await this.simulateRead(step, operator, ids[name], "config"));
         if (config === null) throw new DeployStop(step, `${name}.config() no devuelve un mapa`);
         for (const arg of ctorArgs[name]) {
           const field = config.find(([k]) => k === arg.name);
@@ -612,7 +333,7 @@ class Deployment {
 
     // Medida (c): TTL de instancia y código justo después del despliegue.
     const ttlAfter = await this.phase("TTL tras el despliegue", async () => {
-      const keys = CONTRACT_NAMES.flatMap((name) => [instanceKey(ids[name]), codeKey(wasmHashes[name])]);
+      const keys = CONTRACT_NAMES.flatMap((name) => [contractDataKey(ids[name]), codeKey(wasmHashes[name])]);
       const { latestLedger, values } = await this.liveUntil(keys, "TTL tras el despliegue");
       const contracts: TtlAfterDeploy[] = CONTRACT_NAMES.map((name, i) => {
         const numbers = {
@@ -684,26 +405,7 @@ class Deployment {
     const payer = this.random();
     const onContribution = expectedContribution(PAYMENT_PRICE, true);
     const needed = 2n * PAYMENT_PRICE + onContribution;
-    const faucetTx = await this.phase(TX_NAMES.faucet, async () => {
-      await this.network.friendbot(payer.publicKey());
-      const text = await this.network.faucet(payer.publicKey());
-      const tx = parseFaucetResponse(text, payer.publicKey(), passphrase);
-      tx.sign(payer);
-      const hash = (await this.send(TX_NAMES.faucet, tx)).hash;
-      const key = xdr.LedgerKey.trustline(
-        new xdr.LedgerKeyTrustLine({
-          accountId: xdr.PublicKey.publicKeyTypeEd25519(StrKey.decodeEd25519PublicKey(payer.publicKey())),
-          asset: asset.toTrustLineXDRObject(),
-        }),
-      );
-      const read = await this.network.getLedgerEntries([key]);
-      const entry = read.entries[0];
-      const balance = entry !== undefined && entry.data.type === "trustline" ? entry.data.trustLine.balance : 0n;
-      if (balance < needed) {
-        throw new DeployStop(TX_NAMES.faucet, `el pagador tiene ${balance} unidades de ${o.asset.code} y los dos pagos necesitan ${needed}`);
-      }
-      return hash;
-    });
+    const faucetTx = await this.phase(TX_NAMES.faucet, () => this.fundPayer(payer, asset, needed));
 
     // Paso 8: los dos pagos. Primero el comercio A con el aporte encendido; luego el B, apagado.
     const payments: PaymentRecord[] = [];
@@ -775,7 +477,7 @@ class Deployment {
         },
         payer: { address: payer.publicKey(), faucetTx },
         payments,
-        transactions: this.recorder!.records,
+        transactions: this.records,
         fees,
         keyClassesSha256,
       };
@@ -805,59 +507,15 @@ class Deployment {
         const why = result.status === "failed" ? result.problems.map((p) => `${p.file}: ${p.message}`).join("; ") : result.message;
         throw new DeployStop("verificación", `verify no da por buena la evidencia: ${why}`);
       }
-      const finalEvidence = join(o.outDir, "evidence", "e2");
-      moveIntoPlace(partial, evidenceDir, o.outDir, finalEvidence);
-      rmSync(partial, { recursive: true, force: true });
+      moveIntoPlace(partial, o.outDir, EVIDENCE, ["deployments.json", "manifest.json"]);
       this.io.out(`evidencia verificada y escrita en ${o.outDir}`);
       return {
         manifestPath: join(o.outDir, "manifest.json"),
         deploymentsPath: join(o.outDir, "deployments.json"),
-        evidenceDir: finalEvidence,
+        evidenceDir: join(o.outDir, ...EVIDENCE.split("/")),
         manifest,
       };
     });
-  }
-}
-
-/**
- * Mueve la evidencia verificada a `--out` sin sobrescribir nada y sin dejarla a medias: comprueba
- * otra vez que los tres destinos están libres, mueve primero `evidence/e2` y luego copia
- * `deployments.json` y `manifest.json` sin sobrescribir (COPYFILE_EXCL). Si un paso falla, deshace
- * los anteriores: en `--out` no queda nada de este despliegue y todo sigue en la carpeta parcial.
- */
-function moveIntoPlace(partial: string, evidenceDir: string, outDir: string, finalEvidence: string): void {
-  const step = "escritura";
-  const taken = ["manifest.json", "deployments.json", "evidence/e2"].filter((target) => existsSync(join(outDir, ...target.split("/"))));
-  if (taken.length > 0) {
-    throw new DeployStop(step, `ya existe ${taken.join(" y ")} en ${outDir}; no se sobrescribe nada y la evidencia verificada queda en ${partial}`);
-  }
-  const done: Array<() => void> = [];
-  const undo = () => {
-    for (const back of done.reverse()) {
-      try {
-        back();
-      } catch {
-        // Lo que no se pueda deshacer queda a la vista en --out; la carpeta parcial conserva el original.
-      }
-    }
-  };
-  try {
-    const parent = join(outDir, "evidence");
-    if (!existsSync(parent)) {
-      mkdirSync(parent, { recursive: true });
-      // Solo si sigue vacía: lo que haya puesto otro se queda.
-      done.push(() => rmdirSync(parent));
-    }
-    renameSync(evidenceDir, finalEvidence);
-    done.push(() => renameSync(finalEvidence, evidenceDir));
-    for (const file of ["deployments.json", "manifest.json"]) {
-      copyFileSync(join(partial, file), join(outDir, file), fsConstants.COPYFILE_EXCL);
-      done.push(() => rmSync(join(outDir, file)));
-    }
-  } catch (error) {
-    undo();
-    const why = (error as NodeJS.ErrnoException).code ?? (error as Error).message;
-    throw new DeployStop(step, `no se pudo mover la evidencia a ${outDir} (${why}); se deshizo lo movido y la evidencia verificada queda en ${partial}`);
   }
 }
 

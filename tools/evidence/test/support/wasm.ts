@@ -3,15 +3,20 @@
 // SHA-256 de los bytes; la red falsa no ejecuta nada.
 import { xdr } from "@stellar/stellar-sdk";
 import type { ContractName } from "../../src/constants.ts";
+import type { ArgSpec } from "../../src/interface.ts";
+import { POCKET_FUNCTIONS } from "../../src/pocket/calls.ts";
 
-export type TypeName = "Address" | "BytesN<32>" | "String" | "Symbol" | "i32" | "i128" | "bool" | "u32" | `udt:${string}`;
+export type TypeName = "Address" | `BytesN<${number}>` | `Vec<BytesN<${number}>>` | "String" | "Symbol" | "i32" | "i128" | "bool" | "u32" | `udt:${string}`;
 
 function typeDef(name: TypeName): xdr.ScSpecTypeDef {
+  const [, vec, size] = /^(Vec<)?BytesN<(\d+)>/.exec(name) ?? [];
+  if (size !== undefined) {
+    const bytes = xdr.ScSpecTypeDef.scSpecTypeBytesN(new xdr.ScSpecTypeBytesN({ n: Number(size) }));
+    return vec === undefined ? bytes : xdr.ScSpecTypeDef.scSpecTypeVec(new xdr.ScSpecTypeVec({ elementType: bytes }));
+  }
   switch (name) {
     case "Address":
       return xdr.ScSpecTypeDef.scSpecTypeAddress();
-    case "BytesN<32>":
-      return xdr.ScSpecTypeDef.scSpecTypeBytesN(new xdr.ScSpecTypeBytesN({ n: 32 }));
     case "String":
       return xdr.ScSpecTypeDef.scSpecTypeString();
     case "Symbol":
@@ -166,6 +171,12 @@ export const POOL_SPEC_85F6688: readonly FunctionSpec[] = [
   },
   config,
 ];
+
+/** Un Wasm con esas funciones: por defecto, las de `pocket` que usa `deploy-pocket`. */
+export function pocketWasm(functions: Readonly<Record<string, readonly ArgSpec[]>> = POCKET_FUNCTIONS): Uint8Array {
+  const specs = Object.entries(functions).map(([name, args]) => ({ name, inputs: args.map((arg) => [arg.name, arg.type as TypeName] as const) }));
+  return wasmWithSpec(specs, "pocket");
+}
 
 /** Los cinco Wasm con la interfaz de la sección 4. */
 export function section4Wasms(marker = "v2"): Record<ContractName, Uint8Array> {

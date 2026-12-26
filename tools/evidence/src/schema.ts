@@ -199,7 +199,7 @@ const I32_MAX = 2_147_483_647;
 export const isAccount = (value: string): boolean => StrKey.isValidEd25519PublicKey(value);
 export const isContract = (value: string): boolean => StrKey.isValidContract(value);
 
-class Checker {
+export class Checker {
   readonly problems: Problem[] = [];
   private readonly file: string;
 
@@ -302,7 +302,8 @@ class Checker {
   }
 }
 
-function done<T>(checker: Checker, value: T): { value: T | undefined; problems: Problem[] } {
+/** El valor leído, si no hubo ningún problema. */
+export function done<T>(checker: Checker, value: T): { value: T | undefined; problems: Problem[] } {
   return { value: checker.problems.length === 0 ? value : undefined, problems: checker.problems };
 }
 
@@ -391,6 +392,29 @@ const MANIFEST_KEYS = [
   "fees",
   "keyClassesSha256",
 ] as const;
+
+/** La imagen, la CLI y la orden con que se compiló: igual en todos los manifiestos. */
+export function parseBuild(c: Checker, raw: unknown): BuildRecord {
+  const build = c.object(raw, "build", ["image", "cliVersion", "command"]);
+  return {
+    image: c.string(build?.["image"], "build.image", PINNED_IMAGE_PATTERN, "una imagen fijada por digest (…@sha256:…)") ?? "",
+    cliVersion: c.string(build?.["cliVersion"], "build.cliVersion", CLI_VERSION_PATTERN, "una versión X.Y.Z") ?? "",
+    command: c.string(build?.["command"], "build.command") ?? "",
+  };
+}
+
+/** Las transacciones de la evidencia, en orden: igual en todos los manifiestos. */
+export function parseTransactions(c: Checker, raw: unknown): TransactionRecord[] {
+  return (c.array(raw, "transactions") ?? []).map((item, i) => {
+    const p = `transactions[${i}]`;
+    const t = c.object(item, p, ["file", "name", "hash"]);
+    return {
+      file: c.string(t?.["file"], `${p}.file`, EVIDENCE_FILE_PATTERN, "un nombre NN-<nombre>.json") ?? "",
+      name: c.string(t?.["name"], `${p}.name`, /^[a-z0-9_-]+$/, "un nombre de paso") ?? "",
+      hash: c.hex32(t?.["hash"], `${p}.hash`) ?? "",
+    };
+  });
+}
 
 function parseContract(c: Checker, raw: unknown, path: string): ContractRecord {
   const o = c.object(raw, path, ["salt", "wasmSha256", "wasmSize", "id", "uploadTx", "deployTx", "constructorArgs"]);
@@ -491,7 +515,6 @@ export function parseManifest(file: string, raw: unknown): { value: Manifest | u
   const o = c.object(raw, "", MANIFEST_KEYS);
   if (o === undefined) return done(c, undefined as unknown as Manifest);
 
-  const build = c.object(o["build"], "build", ["image", "cliVersion", "command"]);
   const asset = c.object(o["asset"], "asset", ["contract", "code", "issuer", "networkPassphrase", "provenance"]);
   const provenanceRaw = asset?.["provenance"];
   if (asset !== undefined && provenanceRaw === null) c.fail("asset.provenance", "tiene que decir de dónde salen las direcciones de Blend (solo hay despliegues en testnet)");
@@ -506,7 +529,6 @@ export function parseManifest(file: string, raw: unknown): { value: Manifest | u
   const merchants = (seed === undefined ? undefined : c.array(seed["merchants"], "seed.merchants")) ?? [];
   const payer = c.object(o["payer"], "payer", ["address", "faucetTx"]);
   const payments = c.array(o["payments"], "payments") ?? [];
-  const transactions = c.array(o["transactions"], "transactions") ?? [];
 
   const value: Manifest = {
     schema: c.literal(o["schema"], "schema", MANIFEST_SCHEMA) ?? MANIFEST_SCHEMA,
@@ -514,11 +536,7 @@ export function parseManifest(file: string, raw: unknown): { value: Manifest | u
     networkPassphrase: c.string(o["networkPassphrase"], "networkPassphrase") ?? "",
     release: c.string(o["release"], "release", RELEASE_PATTERN, "una release vX.Y.Z") ?? "",
     commit: c.string(o["commit"], "commit", COMMIT_PATTERN, "un commit de 40 caracteres hexadecimales") ?? "",
-    build: {
-      image: c.string(build?.["image"], "build.image", PINNED_IMAGE_PATTERN, "una imagen fijada por digest (…@sha256:…)") ?? "",
-      cliVersion: c.string(build?.["cliVersion"], "build.cliVersion", CLI_VERSION_PATTERN, "una versión X.Y.Z") ?? "",
-      command: c.string(build?.["command"], "build.command") ?? "",
-    },
+    build: parseBuild(c, o["build"]),
     deployer: c.account(o["deployer"], "deployer") ?? "",
     admin: c.account(o["admin"], "admin") ?? "",
     operator: c.account(o["operator"], "operator") ?? "",
@@ -590,15 +608,7 @@ export function parseManifest(file: string, raw: unknown): { value: Manifest | u
         contribution: c.string(pay?.["contribution"], `${p}.contribution`, SIGNED_STROOPS_PATTERN, "un entero escrito como texto") ?? "",
       };
     }),
-    transactions: transactions.map((raw, i) => {
-      const p = `transactions[${i}]`;
-      const t = c.object(raw, p, ["file", "name", "hash"]);
-      return {
-        file: c.string(t?.["file"], `${p}.file`, EVIDENCE_FILE_PATTERN, "un nombre NN-<nombre>.json") ?? "",
-        name: c.string(t?.["name"], `${p}.name`, /^[a-z0-9_-]+$/, "un nombre de paso") ?? "",
-        hash: c.hex32(t?.["hash"], `${p}.hash`) ?? "",
-      };
-    }),
+    transactions: parseTransactions(c, o["transactions"]),
     fees: parseFees(c, o["fees"]),
     keyClassesSha256: c.hex32(o["keyClassesSha256"], "keyClassesSha256") ?? "",
   };

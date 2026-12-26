@@ -20,6 +20,7 @@ import { chargedText, ttlSimulationText } from "../src/fees.ts";
 import { writeCanonicalJson } from "../src/jsonfile.ts";
 import type { Manifest } from "../src/schema.ts";
 import { NOTHING_TO_VERIFY, verify, type VerifyResult } from "../src/verify.ts";
+import { editFile, editMetaFile, eventWire, readJsonFile, text, type Json, type Wire } from "./support/edit.ts";
 import { paymentV2Event } from "./support/fake-network.ts";
 import { cleanTemps, copyOut, makeScenario, runScenario, tempDir, type Scenario } from "./support/scenario.ts";
 
@@ -73,34 +74,15 @@ function expectProblem(result: VerifyResult, fragment: string): void {
   expect(all.some((m) => m.includes(fragment)), `ningún problema contiene "${fragment}":\n${all.join("\n")}`).toBe(true);
 }
 
-type Json = Record<string, unknown>;
-
 function evidencePath(dir: string, file: string): string {
   return join(dir, "evidence", "e2", file);
 }
 
-function readEvidence(dir: string, file: string): Json {
-  return JSON.parse(readFileSync(evidencePath(dir, file), "utf8")) as Json;
-}
+const readEvidence = (dir: string, file: string): Json => readJsonFile(evidencePath(dir, file));
 
-function editEvidence(dir: string, file: string, edit: (ev: Json) => void): void {
-  const path = evidencePath(dir, file);
-  const ev = JSON.parse(readFileSync(path, "utf8")) as Json;
-  edit(ev);
-  writeCanonicalJson(path, ev);
-}
+const editEvidence = (dir: string, file: string, edit: (ev: Json) => void): void => editFile(evidencePath(dir, file), edit);
 
-// Los objetos "wire" del SDK: uniones como { type, <brazo> } o { v, <brazo> }.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Wire = any;
-
-function editMeta(dir: string, file: string, edit: (meta: Wire) => void): void {
-  editEvidence(dir, file, (ev) => {
-    const wire = xdr.TransactionMeta.fromXdr(ev["resultMetaXdr"] as string, "base64").toXdrObject() as Wire;
-    edit(wire);
-    ev["resultMetaXdr"] = xdr.TransactionMeta.fromXdrObject(wire).toXdr("base64");
-  });
-}
+const editMeta = (dir: string, file: string, edit: (meta: Wire) => void): void => editMetaFile(evidencePath(dir, file), edit);
 
 function loadTx(dir: string, file: string): Transaction {
   return TransactionBuilder.fromXdr(readEvidence(dir, file)["envelopeXdr"] as string, manifest.networkPassphrase) as Transaction;
@@ -141,37 +123,17 @@ function rewriteEnvelope(dir: string, file: string, edit: (env: Wire) => void, s
   return tx;
 }
 
-function editManifest(dir: string, edit: (m: Json) => void): void {
-  const path = join(dir, "manifest.json");
-  const m = JSON.parse(readFileSync(path, "utf8")) as Json;
-  edit(m);
-  writeCanonicalJson(path, m);
-}
+const editManifest = (dir: string, edit: (m: Json) => void): void => editFile(join(dir, "manifest.json"), edit);
 
 function editJson(path: string, edit: (value: Json) => Json): void {
   writeCanonicalJson(path, edit(JSON.parse(readFileSync(path, "utf8")) as Json));
 }
-
-/** Un texto XDR decodificado llega como XdrString (o bytes) en los objetos "wire". */
-const text = (x: unknown): string => (x instanceof Uint8Array ? Buffer.from(x).toString("utf8") : String(x));
 
 function paymentEvent(meta: Wire): Wire {
   const events = meta.v4.operations[0].events as Wire[];
   const found = events.find((e) => text(e.body.v0.topics[0].sym) === "payment_v2");
   if (found === undefined) throw new Error("no hay evento payment_v2 en los metadatos");
   return found;
-}
-
-/** Un evento de contrato en forma "wire". */
-function eventWire(contract: string, topics: xdr.ScVal[], data: xdr.ScVal, type = xdr.ContractEventType.contract): Wire {
-  const sc = new Address(contract).toScAddress();
-  if (sc.type !== "scAddressTypeContract") throw new Error(`${contract} no es un contrato`);
-  return new xdr.ContractEvent({
-    ext: xdr.ExtensionPoint.v0(),
-    contractId: sc.contractId,
-    type,
-    body: xdr.ContractEventBody.v0(new xdr.ContractEventV0({ topics, data })),
-  }).toXdrObject();
 }
 
 /** La misma transacción con otra operación; conserva las firmas del original (que ya no valen). */

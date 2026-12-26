@@ -44,6 +44,8 @@ export interface ScenarioInput {
   readonly fake?: Partial<Omit<FakeOptions, "wasms" | "asset">>;
   readonly wasms?: Record<ContractName, Uint8Array>;
   readonly operator?: Keypair;
+  /** La red, si no basta con la de los cinco contratos de v2. */
+  readonly makeNetwork?: (options: FakeOptions) => FakeNetwork;
 }
 
 export function makeScenario(input: ScenarioInput = {}): Scenario {
@@ -73,7 +75,8 @@ export function makeScenario(input: ScenarioInput = {}): Scenario {
     asset,
     blendPool: BLEND_TESTNET_PROVENANCE.blendPool,
   };
-  const fake = new FakeNetwork({ wasms: input.wasms ?? wasms, asset, ...input.fake });
+  const fakeOptions = { wasms, asset, ...input.fake };
+  const fake = input.makeNetwork?.(fakeOptions) ?? new FakeNetwork(fakeOptions);
   const created: Keypair[] = [];
   const random = () => {
     const kp = Keypair.random();

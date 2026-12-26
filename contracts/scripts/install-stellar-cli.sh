@@ -5,8 +5,8 @@
 # Uso, en CI:  bash scripts/install-stellar-cli.sh
 #
 # Lee la versión de STELLAR_CLI_VERSION y comprueba el archivo publicado contra el SHA-256 de
-# STELLAR_CLI_SHA256 antes de extraerlo: si no coincide, falla. Los dos los fija
-# .github/workflows/contracts.yml, para todos sus jobs. En un equipo, la CLI se instala aparte.
+# STELLAR_CLI_SHA256 antes de extraerlo: si no coincide, falla. Los dos los fija el workflow que lo
+# corre. En un equipo, la CLI se instala aparte.
 set -euo pipefail
 
 : "${STELLAR_CLI_VERSION:?falta STELLAR_CLI_VERSION}"

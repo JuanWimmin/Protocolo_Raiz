@@ -27,9 +27,24 @@ describe("protección del despliegue", () => {
   });
 
   // C7b, hallazgo 8: si el job agota timeout-minutes, GitHub lo cancela y failure() no vale.
-  it("deploy-testnet.yml sube lo escrito hasta el fallo también si el job se cancela o se le acaba el tiempo", () => {
-    const workflow = read(".github", "workflows", "deploy-testnet.yml");
+  it.each(["deploy-testnet.yml", "deploy-pocket.yml"])("%s sube lo escrito hasta el fallo también si el job se cancela o se le acaba el tiempo", (file) => {
+    const workflow = read(".github", "workflows", file);
     const step = /- name: Guardar lo escrito hasta el fallo\r?\n\s+if: (.+)\r?\n/.exec(workflow);
     expect(step?.[1]).toBe("failure() || cancelled()");
+  });
+
+  it("deploy-pocket.yml no usa secretos ni entornos, y solo corre desde main", () => {
+    const workflow = read(".github", "workflows", "deploy-pocket.yml");
+    expect(workflow).not.toMatch(/\bsecrets\b/);
+    expect(workflow).not.toMatch(/^\s+environment:/m);
+    expect(workflow).toContain('if [ "${GITHUB_REF}" != "refs/heads/main" ]; then');
+  });
+
+  it("el Wasm de pocket solo vale si lo atestó deploy-pocket desde main, en el CI y en la versión", () => {
+    const command = /gh attestation verify pocket\.wasm[\s\S]*?\n\r?\n/.exec(read(".github", "workflows", "verify-pocket-build.yml"));
+    for (const part of ["/.github/workflows/deploy-pocket.yml", '--source-digest "${COMMIT}"', "--source-ref refs/heads/main", "--deny-self-hosted-runners"]) {
+      expect(command?.[0]).toContain(part);
+    }
+    for (const file of ["evidence.yml", "release.yml"]) expect(read(".github", "workflows", file)).toContain("uses: ./.github/workflows/verify-pocket-build.yml");
   });
 });

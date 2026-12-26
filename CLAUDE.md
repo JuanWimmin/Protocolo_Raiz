@@ -158,4 +158,4 @@ La usa quien tenga la app 0.4.0. Sus contratos están en [`deployments.v1.json`]
 
 ## Sub-agentes y comandos de `.claude/`
 
-Son anteriores a v2 y no están al día: usan los nombres, la especificación y los scripts de la v1. `/test-contracts` sigue sirviendo. **No uses `/deploy-testnet` ni `/seed-testnet`**: corren los scripts de v1. Los de v2 son los workflows `deploy-testnet` y `seed-territory`, y los lanza una persona.
+Son anteriores a v2 y no están al día: usan los nombres, la especificación y los scripts de la v1. `/test-contracts` sigue sirviendo. **No uses `/deploy-testnet` ni `/seed-testnet`**: corren los scripts de v1. Los de v2 son los workflows `deploy-testnet`, `deploy-pocket` y `seed-territory`, y los lanza una persona.

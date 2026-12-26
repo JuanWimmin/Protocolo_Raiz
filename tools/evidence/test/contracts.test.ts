@@ -2,17 +2,21 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Account, Operation, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
+import { Account, Keypair, Operation, StrKey, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { metaParts, symbolMap, symbolOf } from "../src/chain.ts";
 import { CONTRACT_NAMES, CONTRIBUTION_BPS, type ContractName } from "../src/constants.ts";
 import { SECTION4_CONSTRUCTORS, SECTION4_POOL_FUNCTIONS, type ArgSpec } from "../src/interface.ts";
 import type { DeployResult } from "../src/deploy.ts";
+import { POCKET_FUNCTIONS, configValue } from "../src/pocket/calls.ts";
 import { FAKE_POINTS_DIVISOR } from "./support/fake-network.ts";
 import { cleanTemps, makeScenario, runScenario, type Scenario } from "./support/scenario.ts";
 
 // Lo que deploy invoca y lo que la red falsa imita, contra el código de contracts/ del árbol.
 
 afterAll(cleanTemps);
+
+/** Un contrato cualquiera. */
+const POCKET = StrKey.encodeContract(Keypair.random().rawPublicKey());
 
 const CONTRACTS = fileURLToPath(new URL("../../../contracts/", import.meta.url));
 const rust = (contract: string): string => readFileSync(join(CONTRACTS, contract, "src", "lib.rs"), "utf8");
@@ -75,6 +79,14 @@ describe("deploy contra el código de los contratos", () => {
       const fields = rustFields(rust(name), CONFIG_STRUCTS[name]);
       for (const arg of SECTION4_CONSTRUCTORS[name]) expect(fields, `${name}.config().${arg.name}`).toContain(arg.name);
     }
+  });
+
+  it("las funciones de pocket que llama deploy-pocket y los campos de su config()", () => {
+    const pocket = rust("pocket");
+    for (const [fn, expected] of Object.entries(POCKET_FUNCTIONS)) expect(rustArgs(pocket, fn), fn).toEqual(expected);
+    const config = configValue({ admin: Keypair.random().publicKey(), pool: POCKET, asset: { contract: POCKET, code: "USDC", issuer: "" } });
+    expect(symbolMap(config)!.map(([k]) => k)).toEqual(rustFields(pocket, "PocketConfig").sort());
+    expect(rustConst(pocket, "CONTRIBUTION_BPS")).toBe(CONTRIBUTION_BPS);
   });
 
   it("el aporte (200 bps) y los puntos (aporte / 100 000) son los del código", () => {

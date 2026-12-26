@@ -72,6 +72,29 @@ sha256sum contracts/wasm-out/*.wasm
 
 Las huellas tienen que ser las del manifiesto. Es lo que hace el job `verify-build` de `evidence.yml` en cada pull request.
 
+### El contrato del pago diferido
+
+`pocket` se despliega aparte y no cambia nada de lo anterior: usa el Pool que ya está en la red. Todavía no se ha desplegado.
+
+1. **Una persona lanza [`deploy-pocket.yml`](../.github/workflows/deploy-pocket.yml)** desde `main`, con una versión que no tenga ya su tag:
+
+   ```bash
+   gh workflow run deploy-pocket.yml --ref main -f release=v0.6.0-alpha.1
+   ```
+
+2. **El workflow compila, atesta y despliega** como el de arriba, y hace la vuelta entera de un bolsillo de prueba: lo abre, una tercera cuenta cobra un sobre a favor de un comercio y, pasado el plazo, pide el reembolso. No usa ninguna clave del proyecto: todas las cuentas que firman son de un solo uso.
+3. **Deja una rama** con `deployments.pocket.json` y `evidence/s3/d1/`, y en el resumen de la ejecución el enlace para abrir el pull request. Lo abre una persona, porque en este repositorio los workflows no pueden.
+4. **Con ese pull request en `main`, una persona firma el tag** de la misma versión, y `release.yml` prepara el Release.
+
+Se comprueba de la misma manera, con su propia orden:
+
+```bash
+cd tools/evidence
+npm run verify-pocket -- --check
+```
+
+Al comprobar la atestación, el workflow que firma es `deploy-pocket.yml`.
+
 ## El relayer
 
 Vive en [su propio repositorio](https://github.com/JuanWimmin/raiz-relayer). Al empujar un tag firmado, su workflow corre los tests, construye la imagen y la atesta. Después hace con ella una prueba completa en testnet y deja el Release en borrador. Ponerla en marcha es trabajo de quien opera, en una máquina con Docker o en Fly.io.

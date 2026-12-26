@@ -73,11 +73,11 @@ export interface ReportData {
   readonly faucet: FaucetReport;
 }
 
-function utc(seconds: number): string {
+export function utc(seconds: number): string {
   return new Date(seconds * 1000).toISOString().replace(".000Z", " UTC").replace("T", " ");
 }
 
-const code = (s: string | number) => `\`${s}\``;
+export const code = (s: string | number) => `\`${s}\``;
 
 function balanceRow(role: string, address: string, change: BalanceChange | null, assetCode: string): string {
   if (change === null) {

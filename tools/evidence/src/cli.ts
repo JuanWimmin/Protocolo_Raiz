@@ -1,5 +1,5 @@
-// Punto de entrada: `node src/cli.ts verify|deploy …` (Node 24 ejecuta el TypeScript quitando los
-// tipos, sin compilar). La clave del operador sale del entorno y no se queda en él.
+// Punto de entrada: `node src/cli.ts verify|deploy|verify-pocket|deploy-pocket …` (Node 24 ejecuta el
+// TypeScript quitando los tipos, sin compilar). La clave del operador sale del entorno y no se queda en él.
 import { main, redact } from "./main.ts";
 
 const env = { ...process.env };
