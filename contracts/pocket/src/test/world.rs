@@ -2,13 +2,15 @@
 //! la dirección de los vectores, para que las firmas de `envelope-v1.json` valgan aquí.
 
 use super::stage;
-use crate::{Error, PocketContract, PocketContractClient};
-use pool::PoolContract;
+use crate::{envelope_message, Error, KeyState, PocketContract, PocketContractClient};
+use p256::ecdsa::{signature::Signer as _, Signature, SigningKey};
+use pool::{PoolContract, PoolContractClient};
 use raiz_common::testutils::testnet_ttl;
+use rewards::RewardsContract;
 use serde_json::Value;
 use soroban_sdk::{
     testutils::{Ledger as _, MockAuth, MockAuthInvoke},
-    token, Address, BytesN, Env, IntoVal, InvokeError, Vec,
+    token, Address, Bytes, BytesN, Env, IntoVal, InvokeError, String, Symbol, Vec,
 };
 
 /// El ledger en el que se abre el bolsillo de los vectores.
@@ -41,6 +43,18 @@ pub struct Open {
     pub attestation_hash: BytesN<32>,
 }
 
+/// Los argumentos de `redeem`.
+#[derive(Clone)]
+pub struct Envelope {
+    pub pocket_id: BytesN<32>,
+    pub key_index: u32,
+    pub merchant: Address,
+    pub amount: i128,
+    pub contribute: bool,
+    pub signature: BytesN<64>,
+}
+
+#[derive(Clone)]
 pub struct World {
     pub env: Env,
     pub fixture: Value,
@@ -48,8 +62,12 @@ pub struct World {
     pub pocket: Address,
     pub pool: Address,
     pub usdc: Address,
+    pub territory: BytesN<32>,
     /// Es un contrato, como la wallet passkey de la app: `mock_auths` no admite cuentas.
     pub payer: Address,
+    /// Los dos comercios de los vectores, una cuenta y un contrato. El Pool los tiene verificados.
+    pub account_merchant: Address,
+    pub contract_merchant: Address,
 }
 
 impl World {
@@ -60,7 +78,7 @@ impl World {
         let fixture: Value =
             serde_json::from_str(include_str!("../../../vectors/pocket/envelope-v1.json")).unwrap();
 
-        let (usdc, _) = stage::usdc(&env);
+        let (usdc, asset) = stage::usdc(&env);
         let admin = stage::account(&env, "admin");
         let operator = stage::account(&env, "operator");
         let pool = stage::contract(&env, "pool");
@@ -77,23 +95,76 @@ impl World {
                 &stage::contract(&env, "yield_adapter"),
             ),
         );
+        env.register_at(&rewards, RewardsContract, (&admin, &operator, &pool));
         let pocket = Address::from_str(&env, fixture["pocket"]["contract"].as_str().unwrap());
         env.register_at(&pocket, PocketContract, (&admin, &pool));
 
         let payer = stage::contract(&env, "payer");
         token::StellarAssetClient::new(&env, &usdc).mint(&payer, &PAYER_FUNDS);
 
+        let territory = stage::territory(&env);
+        PoolContractClient::new(&env, &pool)
+            .register_territory(&territory, &String::from_str(&env, stage::TERRITORY_NAME));
+        let account_merchant = stage::account(&env, "pocket/merchant");
+        stage::open_account(&env, &account_merchant);
+        stage::open_trustline(&env, &account_merchant, &asset);
+        let contract_merchant = stage::contract(&env, "pocket/merchant-contract");
+
         // Desde aquí, nadie firma nada que el test no pida.
         env.mock_auths(&[]);
-        World {
+        let world = World {
             env,
             fixture,
             admin,
             pocket,
             pool,
             usdc,
+            territory,
             payer,
+            account_merchant,
+            contract_merchant,
+        };
+        world.verify(&world.account_merchant);
+        world.verify(&world.contract_merchant);
+        world
+    }
+
+    /// El escenario con el bolsillo de `args` ya abierto.
+    pub fn opened() -> World {
+        let world = World::new();
+        world.open(&world.args()).unwrap();
+        world
+    }
+
+    /// El mismo escenario con otro `pocket`, que cobra por ese Pool.
+    pub fn through(&self, pool: &Address) -> World {
+        World {
+            pocket: self.env.register(PocketContract, (&self.admin, pool)),
+            pool: pool.clone(),
+            ..self.clone()
         }
+    }
+
+    /// Lo que se haga en el Pool, con todas las firmas que pida. Después las retira.
+    pub fn in_pool<T>(&self, call: impl FnOnce(PoolContractClient) -> T) -> T {
+        self.env.mock_all_auths();
+        let result = call(PoolContractClient::new(&self.env, &self.pool));
+        self.env.mock_auths(&[]);
+        result
+    }
+
+    pub fn verify(&self, merchant: &Address) {
+        self.in_pool(|pool| {
+            pool.register_merchant(
+                merchant,
+                &self.territory,
+                &String::from_str(&self.env, "Café"),
+                &Symbol::new(&self.env, "cafe"),
+                &4596,
+                &-74072,
+                &BytesN::from_array(&self.env, &[7; 32]),
+            )
+        });
     }
 
     pub fn client(&self) -> PocketContractClient<'_> {
@@ -122,7 +193,7 @@ impl World {
             payer: self.payer.clone(),
             pocket_id: self.bytes(&pocket["pocketId"]),
             public_keys: self.keys(5),
-            cap: pocket["cap"].as_str().unwrap().parse().unwrap(),
+            cap: units(&pocket["cap"]),
             valid_until: NOW + PAY_WINDOW,
             redeem_until: NOW + PAY_WINDOW + REDEEM_WINDOW,
             attestation_hash: self.bytes(&self.fixture["attestation"]["bundle"]["sha256"]),
@@ -181,6 +252,102 @@ impl World {
         self.env.mock_auths(&[]);
         result
     }
+
+    /// Los sobres de los vectores: `valid` o `invalid`.
+    pub fn vectors(&self, kind: &str) -> &[Value] {
+        self.fixture["envelopes"][kind].as_array().unwrap()
+    }
+
+    /// Un sobre de los vectores. Es para el bolsillo de `args`.
+    pub fn envelope(&self, vector: &Value) -> Envelope {
+        Envelope {
+            pocket_id: self.args().pocket_id,
+            key_index: vector["keyIndex"].as_u64().unwrap() as u32,
+            merchant: Address::from_str(&self.env, vector["merchant"].as_str().unwrap()),
+            amount: units(&vector["amount"]),
+            contribute: vector["contribute"].as_bool().unwrap(),
+            signature: self.bytes(&vector["signature"]),
+        }
+    }
+
+    /// Los bytes que el contrato rearma para ese sobre.
+    pub fn message(&self, envelope: &Envelope) -> Bytes {
+        self.env.as_contract(&self.pocket, || {
+            envelope_message(
+                &self.env,
+                &envelope.pocket_id,
+                envelope.key_index,
+                &envelope.merchant,
+                envelope.amount,
+                envelope.contribute,
+            )
+        })
+    }
+
+    pub fn digest(&self, envelope: &Envelope) -> BytesN<32> {
+        self.env.crypto().sha256(&self.message(envelope)).to_bytes()
+    }
+
+    /// Un sobre para el bolsillo de `args`, firmado por su llave.
+    pub fn sign(
+        &self,
+        key_index: u32,
+        merchant: &Address,
+        amount: i128,
+        contribute: bool,
+    ) -> Envelope {
+        self.signed(Envelope {
+            pocket_id: self.args().pocket_id,
+            key_index,
+            merchant: merchant.clone(),
+            amount,
+            contribute,
+            signature: BytesN::from_array(&self.env, &[0; 64]),
+        })
+    }
+
+    /// El mismo sobre, firmado como lo firma la app: por la llave de su índice y con s en la mitad
+    /// baja. Las claves privadas de los vectores son públicas.
+    pub fn signed(&self, envelope: Envelope) -> Envelope {
+        let name = format!("raiz/vectors/pocket/key/{}", envelope.key_index);
+        let secret = stage::sha256(&self.env, &name).to_array();
+        let key = SigningKey::from_slice(&secret).unwrap();
+        let message: std::vec::Vec<u8> = self.message(&envelope).iter().collect();
+        let signature: Signature = key.sign(&message);
+        let signature = signature.normalize_s().unwrap_or(signature);
+        Envelope {
+            signature: BytesN::from_array(&self.env, &signature.to_bytes().into()),
+            ..envelope
+        }
+    }
+
+    pub fn redeem(&self, envelope: &Envelope) -> Result<i128, Failure> {
+        let result = self.client().try_redeem(
+            &envelope.pocket_id,
+            &envelope.key_index,
+            &envelope.merchant,
+            &envelope.amount,
+            &envelope.contribute,
+            &envelope.signature,
+        );
+        result.map(|contribution| contribution.unwrap())
+    }
+
+    pub fn refund(&self, pocket_id: &BytesN<32>) -> Result<i128, Failure> {
+        let result = self.client().try_refund(pocket_id);
+        result.map(|amount| amount.unwrap())
+    }
+
+    /// El estado de una llave del bolsillo de `args`.
+    pub fn key_state(&self, key_index: u32) -> KeyState {
+        let status = self.client().status(&self.args().pocket_id);
+        status.keys.get(key_index).unwrap().state
+    }
+}
+
+/// Un monto de los vectores.
+pub fn units(value: &Value) -> i128 {
+    value.as_str().unwrap().parse().unwrap()
 }
 
 pub fn decode(hex: &Value) -> std::vec::Vec<u8> {
