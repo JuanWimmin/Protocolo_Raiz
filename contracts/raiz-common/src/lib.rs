@@ -2,7 +2,7 @@
 
 //! RAÍZ · `raiz-common`
 //! --------------------
-//! Lo que los cinco contratos harían igual, escrito una sola vez: quién es el admin y quién el
+//! Lo que los contratos harían igual, escrito una sola vez: quién es el admin y quién el
 //! operador de un contrato, cómo se exige que una dirección guardada haya autorizado la llamada,
 //! y cómo se distingue una dirección de contrato de una de cuenta.
 //!
@@ -374,6 +374,9 @@ pub mod keys {
         /// Se extiende con `bump_entry` cada vez que una llamada que termina bien la lee o la
         /// escribe.
         MustLive,
+        /// Quien la crea la deja viva hasta que deje de hacer falta, que se sabe desde el
+        /// principio. Después puede archivarse, y la restaura la transacción que la toque.
+        UntilDeadline,
         /// No se extiende nunca. Archivada no se pierde: la restaura sola la transacción que
         /// la toque, y la paga quien firma.
         MayArchive,
@@ -397,6 +400,12 @@ pub mod keys {
         lifecycle: Lifecycle::MustLive,
     };
 
+    /// Una entrada persistente que vive hasta un plazo. Solo las tiene `pocket`.
+    pub const UNTIL_DEADLINE: KeyClass = KeyClass {
+        durability: Durability::Persistent,
+        lifecycle: Lifecycle::UntilDeadline,
+    };
+
     /// Una entrada persistente que puede archivarse.
     pub const MAY_ARCHIVE: KeyClass = KeyClass {
         durability: Durability::Persistent,
@@ -418,6 +427,7 @@ pub mod keys {
         pub fn name(self) -> &'static str {
             match self {
                 Lifecycle::MustLive => "debe-vivir",
+                Lifecycle::UntilDeadline => "vive-hasta-su-plazo",
                 Lifecycle::MayArchive => "puede-archivarse",
             }
         }

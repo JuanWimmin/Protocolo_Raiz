@@ -6,10 +6,14 @@
 //! su `DataKey::class`, un `match` sin rama `_`: una variante nueva cambia el archivo, y el test
 //! falla hasta que se regenera. Los roles de `raiz_common::Role` entran en los contratos que los
 //! guardan, y eso se mira en la instancia de cada uno, recién desplegado.
+//!
+//! `pocket` va en un archivo propio, `vectors/pocket/key-classes.json`, con la misma forma: no se
+//! despliega con los cinco, y la CLI de TTL compara el suyo con `deployments.json`.
 
 use crate::json::{obj, string, strings, Json};
 use crate::stage;
 use governance::GovernanceContract;
+use pocket::PocketContract;
 use pool::PoolContract;
 use raiz_common::keys::{Durability, KeyClass, MUST_LIVE};
 use raiz_common::Role;
@@ -99,6 +103,49 @@ pub fn document() -> Json {
                     }),
                 ),
             ]),
+        ),
+    ])
+}
+
+pub fn pocket() -> Json {
+    let env = &stage::env();
+    let [admin, operator] = ["admin", "operator"].map(|role| stage::account(env, role));
+    let [pool, pocket, asset, treasury, rewards, adapter] = [
+        "pool",
+        "pocket",
+        "asset",
+        "treasury",
+        "rewards",
+        "yield_adapter",
+    ]
+    .map(|role| stage::contract(env, role));
+    // Al desplegarse, `pocket` lee el activo del Pool.
+    env.register_at(
+        &pool,
+        PoolContract,
+        (&admin, &operator, &asset, &treasury, &rewards, &adapter),
+    );
+    env.register_at(&pocket, PocketContract, (&admin, &pool));
+
+    obj([
+        ("schema", string("raiz-key-classes/1")),
+        (
+            "notes",
+            strings(&[
+                "Generado por el test `vectors` de contracts/vectors. No se edita a mano: UPDATE_VECTORS=1 cargo test -p raiz-vectors.",
+                "De qué clase es cada clave de almacenamiento del contrato pocket, con la forma de contracts/key-classes.json, que tiene las de los cinco contratos de v2.",
+                "lifecycle: vive-hasta-su-plazo es una entrada que open deja viva hasta redeem_until + 518400 ledgers, unos 30 días después del último cobro posible del bolsillo, y que redeem alarga si se quedó corta. Después puede archivarse, y la restaura la transacción que la toque.",
+                "instance y wasm: el constructor y upgrade los dejan en el máximo de la red. open y redeem los alargan hasta el plazo de su bolsillo, si les falta.",
+            ]),
+        ),
+        (
+            "contracts",
+            obj([(
+                "pocket",
+                contract(env, &pocket, &pocket::DataKey::spec_xdr(), |key| {
+                    pocket::DataKey::try_from_val(env, key).unwrap().class()
+                }),
+            )]),
         ),
     ])
 }
@@ -222,6 +269,7 @@ pub(crate) fn variants(env: &Env, spec: &[u8]) -> Vec<Variant> {
 /// cualquiera de ese tipo. Un tipo que no esté aquí hace fallar el test hasta que se añada.
 fn argument(env: &Env, type_: &ScSpecTypeDef) -> (String, Val) {
     match type_ {
+        ScSpecTypeDef::U32 => ("u32".to_string(), 0u32.into_val(env)),
         ScSpecTypeDef::U64 => ("u64".to_string(), 0u64.into_val(env)),
         ScSpecTypeDef::Address => ("Address".to_string(), stage::contract(env, "key").to_val()),
         ScSpecTypeDef::BytesN(bytes) => (

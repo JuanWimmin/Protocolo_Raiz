@@ -246,7 +246,7 @@ Antes de mainnet hacen falta, como mínimo:
 
 ```text
 Protocolo_Raiz/
-├── contracts/        # los cinco contratos, la biblioteca raiz-common y los vectores de prueba
+├── contracts/        # los contratos, la biblioteca raiz-common y los vectores de prueba
 ├── android/          # la app
 ├── tools/            # evidence (desplegar y verificar), ttl, metric, seed, acceptance y pocket-vectors
 ├── scripts/          # firma de versiones, revisión del APK, evidencia del teléfono; y los scripts de v1

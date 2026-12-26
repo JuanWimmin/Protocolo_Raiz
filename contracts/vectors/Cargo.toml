@@ -22,3 +22,4 @@ governance = { path = "../governance" }
 treasury = { path = "../treasury" }
 rewards = { path = "../rewards" }
 yield_adapter = { path = "../yield_adapter" }
+pocket = { path = "../pocket" }

@@ -1,10 +1,10 @@
 # Roles y permisos
 
-Quién puede llamar a cada función de los cinco contratos v2, qué significa tener cada clave y dos procedimientos para quien tiene la del admin. Todo sale del código de `main`, comprobado contra `raiz_common::require_admin`, `raiz_common::require_operator`, `raiz_common::require_auth_of` y `GovernanceContract::require_issuing_authority`.
+Quién puede llamar a cada función de los cinco contratos v2 y de `pocket`, qué significa tener cada clave y dos procedimientos para quien tiene la del admin. Todo sale del código de `main`, comprobado contra `raiz_common::require_admin`, `raiz_common::require_operator`, `raiz_common::require_auth_of` y `GovernanceContract::require_issuing_authority`.
 
 Lo primero:
 
-- **Quien tenga la clave del admin puede cambiar el código y las reglas de los cinco contratos, sin retardo ni segunda firma.** `upgrade` (`raiz_common::upgrade`) solo exige la autorización del admin guardado. No hay espera ni otra firma.
+- **Quien tenga la clave del admin puede cambiar el código y las reglas de todos los contratos, sin retardo ni segunda firma.** `upgrade` (`raiz_common::upgrade`) solo exige la autorización del admin guardado. No hay espera ni otra firma.
 - **Por eso el admin va en frío (D-26), y su clave nunca entra en CI ni en el relayer.**
   - El constructor no pide la firma del admin: solo guarda su dirección (`raiz_common::init_roles` o `init_admin`). El despliegue lo puede hacer otra cuenta.
   - Ninguna función cambia el admin una vez desplegado el contrato.
@@ -15,8 +15,8 @@ Lo primero:
 
 | Rol | Qué es | Dónde vive su clave | Cómo lo comprueba el código |
 |---|---|---|---|
-| Admin | La dirección que recibe el constructor, en los cinco contratos | En frío. Nunca en CI ni en el relayer | `raiz_common::require_admin` |
-| Operador | La dirección que recibe el constructor en el Pool, Governance y Rewards; la cambia el admin con `set_operator`. El Treasury y el adaptador no tienen operador | El relayer: es la cuenta por la que firma | `raiz_common::require_operator`, y `PoolContract::require_operator_or` donde también vale otra dirección |
+| Admin | La dirección que recibe el constructor, en todos los contratos | En frío. Nunca en CI ni en el relayer | `raiz_common::require_admin` |
+| Operador | La dirección que recibe el constructor en el Pool, Governance y Rewards; la cambia el admin con `set_operator`. El Treasury, el adaptador y `pocket` no tienen operador | El relayer: es la cuenta por la que firma | `raiz_common::require_operator`, y `PoolContract::require_operator_or` donde también vale otra dirección |
 | Admin de un territorio | La dirección que el admin nombra con `set_territory_admin` en Governance. Desde entonces es la autoridad emisora del territorio, en lugar del operador | Quien designe el admin | `GovernanceContract::require_issuing_authority` |
 | Pagador, comercio, residente, artesano | Quien firma su propia llamada | Su wallet | `require_auth` sobre el argumento (`payer`, `caller`, `proposer`, `resident`, `artisan`) |
 | Cualquiera | Sin firma | — | — |
@@ -63,6 +63,10 @@ Las funciones que cambian estado. Las lecturas (`version`, `config`, `get_*`, `l
 | Rewards | `claim_redemption` | el artesano del premio | `artisan.require_auth()` y la comparación con el premio | `test_claim_redemption_by_artisan`, `test_claim_redemption_rejects_non_artisan` |
 | Governance | `tally` | cualquiera | — | `test_tally_*` |
 | Treasury | `execute_proposal` | cualquiera | — | `ct_role_01_executing_needs_nobodys_authorization` |
+| `pocket` | `upgrade` | admin | `raiz_common::upgrade` → `require_admin` | `only_the_admin_upgrades_pocket_and_open_pockets_stay` |
+| `pocket` | `open` | quien paga | `payer.require_auth()` | `open_needs_the_payers_signature_over_these_arguments` |
+| `pocket` | `redeem` | cualquiera que traiga un sobre firmado por una llave del bolsillo | `secp256r1_verify` sobre el mensaje que rearma el contrato | `pool_v2_payment_with_contract_payer_real_auth`, `malformed_signature`, `tampered_*`, `replay_*` |
+| `pocket` | `refund` | cualquiera, después de `redeem_until` | — | `refund_after_redeem_until`, `refund_at_redeem_until` |
 
 Nombrar a otro como `caller` o `issuer` no presta su rol: la dirección nombrada tiene que firmar. Lo comprueban:
 
@@ -77,6 +81,7 @@ Nombrar a otro como `caller` o `issuer` no presta su rol: la dirección nombrada
 - **`set_territory_admin` en Governance.** Nombra a la autoridad emisora de un territorio, es decir, a quien decide quién vota allí.
 - **`set_cushion_bps` en el Pool.** Fija el colchón, de 0 a 10 000 bps.
 - **`claim_blnd` en el adaptador.** Envía las emisiones de BLND del adaptador a la dirección que elija.
+- **`upgrade` en `pocket`.** Es lo único que puede hacer ahí. Pero `pocket` guarda los fondos de todos los bolsillos abiertos, y con otro código podría llevárselos.
 
 Ninguna función del admin transfiere el fondo de un territorio. Lo que sale del fondo sale por `withdraw_to`, que solo acepta al Treasury, y el Treasury solo paga propuestas aprobadas. Pero el admin puede cambiar ese código con `upgrade`, y en ningún sitio hay retardo ni segunda firma.
 

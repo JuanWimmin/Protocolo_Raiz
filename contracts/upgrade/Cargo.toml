@@ -4,11 +4,11 @@ version.workspace = true
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
-description = "RAÍZ · Tests de actualización (CT-UPG) sobre el Wasm compilado de los cinco contratos"
+description = "RAÍZ · Tests de actualización (CT-UPG) sobre el Wasm compilado de los contratos"
 publish = false
 
 # Biblioteca vacía, no un contrato: no se despliega ni produce Wasm. El trabajo lo hace el test
-# `upgrade` (tests/upgrade/). Registra los cinco contratos desde su Wasm compilado
+# `upgrade` (tests/upgrade/). Registra los contratos desde su Wasm compilado
 # (target/wasm/) y los actualiza al mismo contrato compilado con la feature `upgrade-fixture`
 # (target/wasm-fixture/). scripts/test.sh compila los dos juegos antes de los tests.
 [lib]
@@ -24,3 +24,6 @@ governance = { path = "../governance" }
 treasury = { path = "../treasury" }
 rewards = { path = "../rewards" }
 yield_adapter = { path = "../yield_adapter" }
+pocket = { path = "../pocket" }
+# Para leer contracts/vectors/pocket/envelope-v1.json.
+serde_json = "1"

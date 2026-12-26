@@ -14,8 +14,9 @@
 //! común (red, activo, territorio y direcciones) y `json`, cómo se escribe.
 //!
 //! Con el mismo mecanismo, `key_classes` genera `contracts/key-classes.json`: el inventario de
-//! claves de los cinco contratos (7.2.7), para la CLI de TTL del E4. `keys_md` comprueba que la
-//! tabla de clases de `docs/contracts/keys.md` tiene una fila por cada una de esas clases, y
+//! claves de los cinco contratos (7.2.7), para la CLI de TTL del E4. Y el de `pocket`, en
+//! `vectors/pocket/key-classes.json`. `keys_md` comprueba que la tabla de clases de
+//! `docs/contracts/keys.md` tiene una fila por cada una de esas clases, y
 //! `storage_keys` escribe `vectors/storage_keys.json`: una clave de ejemplo de cada clase, en
 //! XDR, contra la que la CLI de TTL prueba su codificador.
 
@@ -104,13 +105,18 @@ fn key_classes_json() {
 }
 
 #[test]
+fn pocket_key_classes_json() {
+    check("vectors/pocket/key-classes.json", key_classes::pocket());
+}
+
+#[test]
 fn storage_keys_json() {
     check("vectors/storage_keys.json", storage_keys::document());
 }
 
 #[test]
 fn keys_md_has_one_row_per_class() {
-    keys_md::check(&key_classes::document());
+    keys_md::check(&[key_classes::document(), key_classes::pocket()]);
 }
 
 /// Compara el documento generado con el archivo versionado `file` (relativo a `contracts/`), o

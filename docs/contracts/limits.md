@@ -100,6 +100,19 @@ Los montos van en stroops del activo; con USDC, 10 000 000 stroops son 1 USDC.
 | Valor de las shares | `shares × b_rate / 10¹²`, con redondeo hacia abajo | `value_of`, `withdraw` | — |
 | Blend | Los tests usan un Blend de prueba (`MockBlendPool`). Contra Blend en testnet, v2 no se comprobó | `contracts/yield_adapter/src/test.rs` | — |
 
+### Pocket
+
+`contracts/pocket/src/lib.rs`, `PocketContract`. Todavía no se ha desplegado. Lo que el pago diferido no garantiza, contado para quien lo usa, está en [su especificación](../protocol/pocket-envelope-v1.md#10-lo-que-no-garantiza).
+
+| Límite | Valor | Dónde | Test |
+|---|---|---|---|
+| Llaves por bolsillo | De 1 a 16. Cada una paga un sobre | `open`; `MAX_KEYS` | `a_pocket_has_from_1_to_16_keys` |
+| Plazos | Uno para pagar y otro para cobrar, de 1 a 120 960 ledgers cada uno (7 días a 5 s). El contrato solo hace cumplir el segundo | `open`; `MAX_WINDOW` | `each_window_has_from_1_to_120960_ledgers`, `delayed_inside_window_paid` |
+| Tope por sobre | Mayor que 0. Se bloquea entero, con su aporte máximo, por cada llave | `open` | `zero_negative_overflow_amounts_and_caps` |
+| Las llaves | `open` no comprueba que sean puntos de la curva. Con una que no lo sea no se puede pagar, y su parte vuelve con el reembolso | `open` | `a_key_off_the_curve_never_pays` |
+| Dos sobres de la misma llave | Cobra el primero que llega. El otro comercio pierde su pago | `redeem` | `two_merchants_one_paid_status_shows_winner` |
+| Los puntos | Son del contrato `pocket`, que es el pagador que ve el Pool. Nadie los puede canjear | `redeem` | `points_accrue_to_pocket_contract` |
+
 ### Listas sin paginar
 
 Estas lecturas devuelven todo de una vez, y algunas leen una entrada por elemento:
@@ -123,4 +136,4 @@ Lo dice el código; los eventos y las entradas son públicos.
 
 | Límite | Valor | Dónde |
 |---|---|---|
-| Tamaño | Ningún Wasm de v2 puede pesar más que su equivalente de v1 más un 15 % (D-46). El más justo es Governance: en d5edb8e, el que se despliega mide 15 292 B de un límite de 15 410 B, y le quedan 118 B | `contracts/wasm-budget.txt`; `contracts/scripts/wasm-size.sh`, en el job `wasm` de CI y en `deploy-testnet` |
+| Tamaño | Ningún Wasm de v2 puede pesar más que su equivalente de v1 más un 15 % (D-46). El más justo es Governance: en d5edb8e, el que se despliega mide 15 292 B de un límite de 15 410 B, y le quedan 118 B. `pocket` no tiene v1: su base es lo que midió al terminarlo | `contracts/wasm-budget.txt`; `contracts/scripts/wasm-size.sh`, en el job `wasm` de CI y en `deploy-testnet` |

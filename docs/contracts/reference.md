@@ -1,6 +1,6 @@
 # Referencia de los contratos v2
 
-Las funciones, los eventos y los errores de los cinco contratos, según el código de `main`. Donde el código y el plan del SOW 2 no coinciden, manda el código, y la diferencia queda en [Diferencias con el plan](#diferencias-con-el-plan).
+Las funciones, los eventos y los errores de los cinco contratos, según el código de `main`. Donde el código y el plan del SOW 2 no coinciden, manda el código, y la diferencia queda en [Diferencias con el plan](#diferencias-con-el-plan). La referencia de `pocket` es [su especificación](../protocol/pocket-envelope-v1.md#5-el-contrato), y aquí está solo [lo que hace distinto](#pocket).
 
 Las firmas, los tipos, los eventos y los números de error de esta página se pueden comprobar contra la interfaz que exporta cada Wasm. Con el Wasm compilado como en [roles.md](roles.md#b-actualizar-un-contrato):
 
@@ -21,7 +21,7 @@ Los nombres y números de error están también en `contracts/vectors/errors.jso
   - **firma `x`**: la dirección que se pasa en el argumento `x` tiene que autorizar la llamada (`require_auth`).
   - **cualquiera**: sin firma.
 - **Falta de firma.** No es un error del contrato. El host aborta con `Error(Auth, InvalidAction)`; así lo comprueban los tests CT-UPG-01 a 05 (`contracts/upgrade/tests/upgrade/main.rs`).
-- **Errores.** Llegan como `Error(Contract, #n)`. Cada contrato numera en su centena: Pool 1xx, Governance 2xx, Treasury 3xx, Rewards 4xx y adaptador 5xx (`ct_err_01_error_numbers_are_in_the_*_series` de cada contrato).
+- **Errores.** Llegan como `Error(Contract, #n)`. Cada contrato numera en su centena: Pool 1xx, Governance 2xx, Treasury 3xx, Rewards 4xx y adaptador 5xx (`ct_err_01_error_numbers_are_in_the_*_series` de cada contrato). `pocket`, 6xx.
   - Un error de otro contrato, en una llamada cruzada, llega con el número del contrato que lo dio, y la transacción entera se deshace. Lo comprueban `ct_err_02_an_error_from_the_pool_arrives_with_the_number_of_the_pool` (Treasury) y `test_redeem_from_vault_rejects_cross_territory_raid_through_pool` (el 502 del adaptador a través del Pool).
 - **Montos.** `i128` en stroops del activo, su unidad mínima. Con USDC, 7 decimales: 10 000 000 stroops son 1 USDC.
 - **Tiempos.** Segundos de la hora del ledger (`env.ledger().timestamp()`).
@@ -379,6 +379,17 @@ Errores (`contracts/yield_adapter/src/lib.rs`, `enum Error`):
 | `InvalidAmount` | 501 | `deposit` con `amount` de 0 o menos; un retiro que vale 0 o menos |
 | `InsufficientShares` | 502 | `withdraw` de 0 o menos shares, o de más de las que tiene el territorio |
 | `NotAContract` | 503 | `pool`, `blend_pool` o `asset` no es una dirección de contrato |
+
+## Pocket
+
+`pocket` es el contrato del pago diferido: quien paga bloquea fondos con señal, firma sobres sin ella, y cualquiera los trae después para que cobre el comercio. Código: `contracts/pocket/src/lib.rs`, `PocketContract`. Todavía no se ha desplegado.
+
+Sus funciones, sus errores y sus eventos están en [la especificación](../protocol/pocket-envelope-v1.md#5-el-contrato). Esto es lo que hace distinto de los cinco:
+
+- **`__constructor(admin, pool)` llama al Pool** para saber cuál es el activo, así que el Pool tiene que estar desplegado. No devuelve un error propio: si `pool` no es un Pool, el despliegue falla.
+- **No hay operador**, y lo único reservado al admin es `upgrade`.
+- **`upgrade` deja la instancia y el Wasm nuevo en el máximo**, y no un paso más arriba ([por qué](keys.md#upgrade-y-el-wasm-nuevo)).
+- **`version()` devuelve 1.** El Wasm de pruebas de `upgrade-fixture`, 2.
 
 ## Diferencias con el plan
 

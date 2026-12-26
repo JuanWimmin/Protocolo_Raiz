@@ -27,7 +27,7 @@ These documents describe version 2.
 | [limits.en.md](limits.en.md) (English) and [limits.md](limits.md) | What RAÍZ does not do, does not guarantee or does not protect |
 | [threat-model.md](threat-model.md) | Who can attack and how far they get, each promise with the test that proves it, and the ones without a test |
 | [data-inventory.md](data-inventory.md) | What data is on the chain, in the relayer, on the phone and in other services, how long it lasts and how it is deleted |
-| [contracts/README.md](contracts/README.md) | The five contracts: what each one does, how they call each other and how to build them |
+| [contracts/README.md](contracts/README.md) | The contracts: what each one does, how they call each other and how to build them |
 | [contracts/reference.md](contracts/reference.md) | Every function, event and error of the contracts |
 | [contracts/keys.md](contracts/keys.md) | What each contract stores and for how long |
 | [contracts/roles.md](contracts/roles.md) | What the admin and the operator can do, how to change the operator and how to upgrade a contract |

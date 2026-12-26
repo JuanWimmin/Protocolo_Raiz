@@ -249,7 +249,7 @@ En un cobro, el Pool emite también su evento de pago de v2, sin cambios.
 
 ### 5.7 Cuánto vive lo guardado
 
-Todo lo que guarda `pocket` y hace falta para cobrar o reembolsar vive como mínimo hasta `redeem_until` + 518 400 ledgers, unos 30 días después del último cobro posible: el registro del bolsillo, cada una de sus llaves, la instancia del contrato y su código. `open` alarga su plazo de vida (TTL) hasta ahí, y falla con 606 si la red no lo permite. `redeem` lo comprueba otra vez y alarga lo que se haya quedado corto. `upgrade` deja el código nuevo en el plazo máximo de la red.
+Todo lo que guarda `pocket` y hace falta para cobrar o reembolsar vive como mínimo hasta `redeem_until` + 518 400 ledgers, unos 30 días después del último cobro posible: el registro del bolsillo, cada una de sus llaves, la instancia del contrato y su código. `open` alarga su plazo de vida (TTL) hasta ahí, y falla con 606 si la red no lo permite. `redeem` comprueba otra vez el registro, la llave que usa, la instancia y el código, y alarga lo que se haya quedado corto. `upgrade` deja el código nuevo en el plazo máximo de la red.
 
 El saldo de `pocket` en el contrato del activo y lo que guardan el Pool y Rewards tienen sus propios plazos, que pueden acabar antes. Si algo de eso se archiva no se pierde: lo restaura la transacción que lo necesita, si lo declara. Por eso cada cobro y cada reembolso se simulan justo antes de enviarlos.
 

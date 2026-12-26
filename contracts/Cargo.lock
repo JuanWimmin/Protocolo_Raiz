@@ -1261,9 +1261,11 @@ name = "raiz-upgrade"
 version = "0.1.0"
 dependencies = [
  "governance",
+ "pocket",
  "pool",
  "raiz-common",
  "rewards",
+ "serde_json",
  "soroban-sdk",
  "treasury",
  "yield_adapter",
@@ -1274,6 +1276,7 @@ name = "raiz-vectors"
 version = "0.1.0"
 dependencies = [
  "governance",
+ "pocket",
  "pool",
  "raiz-common",
  "rewards",

@@ -9,8 +9,11 @@
 //!
 //! Los cinco se registran juntos, como en el despliegue (D-25): sus IDs se eligen antes de
 //! registrar ninguno. Se llaman entre sí, y el estado de cada uno sale de usarlos juntos.
+//!
+//! `pocket`, el del pago diferido, no se despliega con ellos: su test está en `pocket.rs`.
 
 mod blend;
+mod pocket;
 
 use blend::{MockBlendPool, MockBlendPoolClient};
 use governance::GovernanceContractClient;
@@ -364,8 +367,12 @@ impl World {
 
     /// `version()` de `contract`.
     fn version(&self, contract: &str) -> u32 {
+        self.version_at(self.address(contract))
+    }
+
+    fn version_at(&self, address: &Address) -> u32 {
         self.env.invoke_contract(
-            self.address(contract),
+            address,
             &Symbol::new(&self.env, "version"),
             Vec::new(&self.env),
         )
@@ -379,7 +386,16 @@ impl World {
         ))
     }
 
-    /// `upgrade(wasm_hash)` en `contract`, con la firma de `signer` y ninguna otra; sin
+    fn upgrade(
+        &self,
+        contract: &str,
+        signer: Option<&Address>,
+        wasm_hash: &BytesN<32>,
+    ) -> Result<(), std::string::String> {
+        self.upgrade_at(self.address(contract), signer, wasm_hash)
+    }
+
+    /// `upgrade(wasm_hash)` en el contrato `address`, con la firma de `signer` y ninguna otra; sin
     /// ninguna, si es `None`. Si falla, devuelve la primera línea del error del host.
     //
     // Va por `invoke_contract` y no por `try_invoke_contract`: el host reduce a
@@ -387,14 +403,13 @@ impl World {
     // estos tests quieren ver cuál es (la firma o el Wasm que falta). `invoke_contract` hace
     // panic con el error entero cuando el host ya deshizo la llamada, así que el entorno sigue
     // sirviendo.
-    fn upgrade(
+    fn upgrade_at(
         &self,
-        contract: &str,
+        address: &Address,
         signer: Option<&Address>,
         wasm_hash: &BytesN<32>,
     ) -> Result<(), std::string::String> {
         let env = &self.env;
-        let address = self.address(contract);
         let args: Vec<Val> = (wasm_hash.clone(),).into_val(env);
         match signer {
             Some(signer) => sign(env, signer, address, "upgrade", args.clone()),

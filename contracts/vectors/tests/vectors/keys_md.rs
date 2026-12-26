@@ -1,7 +1,7 @@
 //! La tabla de clases de `docs/contracts/keys.md` tiene una fila por cada clase de
-//! `contracts/key-classes.json`, ni más ni menos, con la misma durabilidad y el mismo ciclo de
-//! vida. Compara contra el documento que genera `key_classes::document()`, que es el que se guarda
-//! en ese archivo: si una clase cambia, el test falla hasta que cambian los dos.
+//! `contracts/key-classes.json` y del de `pocket`, ni más ni menos, con la misma durabilidad y el
+//! mismo ciclo de vida. Compara contra los documentos que genera `key_classes`, que son los que se
+//! guardan en esos archivos: si una clase cambia, el test falla hasta que cambian los dos.
 //!
 //! Solo mira las cuatro primeras columnas. La enumeración y las llamadas que extienden cada clave
 //! no están en `key-classes.json`: las revisa quien cambia la tabla.
@@ -17,7 +17,7 @@ const HEADER: &str = "| Contrato | Clave | Durabilidad | Ciclo de vida |";
 /// ciclo de vida.
 type Row = (String, String, String, String);
 
-pub fn check(document: &Json) {
+pub fn check(documents: &[Json]) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("..")
@@ -35,13 +35,13 @@ pub fn check(document: &Json) {
             "docs/contracts/keys.md repite la fila {repeated:?}"
         );
     }
-    let classes = classes(document);
+    let classes: BTreeSet<Row> = documents.iter().flat_map(classes).collect();
 
     let missing: Vec<&Row> = classes.difference(&rows).collect();
     let extra: Vec<&Row> = rows.difference(&classes).collect();
     assert!(
         missing.is_empty() && extra.is_empty(),
-        "La tabla de clases de docs/contracts/keys.md no coincide con contracts/key-classes.json.\n\
+        "La tabla de clases de docs/contracts/keys.md no coincide con los key-classes.json.\n\
          Faltan: {missing:?}\nSobran: {extra:?}"
     );
 }
