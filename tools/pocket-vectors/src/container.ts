@@ -9,6 +9,8 @@ import { verifyEnvelope } from "./signature.ts";
 export const CONTAINER_PREFIX = "raiz:sobre:2:";
 export const CONTAINER_BYTES = 324;
 export const MAX_KEY_INDEX = 15;
+/** Los ledgers que el comercio exige entre valid_until y redeem_until: unas 48 horas para cobrar. */
+export const MIN_REDEEM_WINDOW = 34_560;
 
 export interface Container {
   contract: string;
@@ -22,7 +24,8 @@ export interface Container {
 }
 
 /** Por qué se rechaza un contenedor. Los nombres son los de la especificación. */
-export type Reason = "format" | "field" | "contract" | "merchant" | "operator_key" | "receipt" | "signature" | "cap";
+export type Reason =
+  "format" | "field" | "contract" | "merchant" | "operator_key" | "receipt" | "signature" | "cap" | "window";
 
 export class Rejection extends Error {
   readonly reason: Reason;
@@ -116,7 +119,7 @@ export interface Reader {
 }
 
 /**
- * Las comprobaciones 1 a 8 del comercio sin señal. Las otras dos (que no haya vencido y que no se haya visto
+ * Las comprobaciones 1 a 9 del comercio sin señal. Las otras dos (que no haya vencido y que no se haya visto
  * antes) dependen del teléfono y no tienen vectores.
  */
 export function checkContainer(text: string, reader: Reader): Container {
@@ -124,15 +127,16 @@ export function checkContainer(text: string, reader: Reader): Container {
   const { payment, receipt } = container;
   if (container.contract !== reader.contract) throw new Rejection("contract");
   if (payment.merchant !== reader.merchant) throw new Rejection("merchant");
-  const operator = reader.operatorKeys
+  const operators = reader.operatorKeys
     .map((key) => Keypair.fromPublicKey(key))
-    .find((key) => Buffer.from(key.signatureHint()).equals(container.operatorHint));
-  if (!operator) throw new Rejection("operator_key");
+    .filter((key) => Buffer.from(key.signatureHint()).equals(container.operatorHint));
+  if (operators.length === 0) throw new Rejection("operator_key");
   const pocket = { networkPassphrase: reader.networkPassphrase, contract: container.contract, pocketId: container.pocketId };
   const statement = receiptStatement(pocket, { ...receipt, asset: reader.asset, keyIndex: payment.keyIndex });
-  if (!operator.verify(statement, container.receiptSignature)) throw new Rejection("receipt");
+  if (!operators.some((key) => key.verify(statement, container.receiptSignature))) throw new Rejection("receipt");
   if (!verifyEnvelope(receipt.publicKey, envelopeMessage(pocket, payment), container.signature))
     throw new Rejection("signature");
   if (payment.amount > receipt.cap) throw new Rejection("cap");
+  if (receipt.redeemUntil - receipt.validUntil < MIN_REDEEM_WINDOW) throw new Rejection("window");
   return container;
 }

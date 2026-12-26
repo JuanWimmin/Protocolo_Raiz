@@ -5,7 +5,7 @@ import { p256 } from "@noble/curves/nist.js";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import { attestationBundle, attestationChallenge } from "./attestation.ts";
 import { ascii, sha256 } from "./bytes.ts";
-import { CONTAINER_PREFIX, encodeContainer, type Container, type Reason } from "./container.ts";
+import { CONTAINER_PREFIX, encodeContainer, MIN_REDEEM_WINDOW, type Container, type Reason } from "./container.ts";
 import { ENVELOPE_DOMAIN, envelopeMessage, networkId, type Payment, type PocketRef } from "./envelope.ts";
 import { RECEIPT_DOMAIN, receiptStatement, type Level, type ReceiptFields } from "./receipt.ts";
 import { derToRaw, P256_HALF_ORDER, P256_ORDER } from "./signature.ts";
@@ -23,16 +23,27 @@ const pocket: PocketRef = {
 const ASSET = StrKey.encodeContract(role("asset"));
 const ACCOUNT_MERCHANT = StrKey.encodeEd25519PublicKey(role("merchant"));
 const CONTRACT_MERCHANT = StrKey.encodeContract(role("merchant-contract"));
+/** Los mismos 32 bytes que la cuenta, como contrato. */
+const MERCHANT_TWIN = StrKey.encodeContract(role("merchant"));
 const OTHER_CONTRACT = StrKey.encodeContract(role("another-contract"));
 const OTHER_POCKET = role("another-pocket");
 const CAP = 260_000_000n;
 const OPENED_AT = 5_000_000;
 const VALID_UNTIL = OPENED_AT + 17_280;
 const REDEEM_UNTIL = VALID_UNTIL + 34_560;
-const constants = { maxKeys: 16, maxWindowLedgers: 120_960, refundMarginLedgers: 518_400, contributionBps: 200 };
+const constants = {
+  maxKeys: 16,
+  maxWindowLedgers: 120_960,
+  minRedeemWindowLedgers: MIN_REDEEM_WINDOW,
+  refundMarginLedgers: 518_400,
+  contributionBps: 200,
+};
 
 const secret = (index: number): Buffer => role(`key/${index}`);
 const publicKey = (index: number): Buffer => Buffer.from(p256.getPublicKey(secret(index), false));
+/** La clave 0 con y + 1: ya no es un punto de la curva. */
+const offCurve = publicKey(0);
+offCurve[64]! += 1;
 /** Determinista (RFC 6979) y sin normalizar s, como podría salir del Keystore. */
 const signDer = (message: Uint8Array, index: number): Buffer =>
   Buffer.from(p256.sign(message, secret(index), { format: "der", lowS: false }));
@@ -64,8 +75,8 @@ const receiptFor = (keyIndex: number, level: Level): ReceiptFields => ({
 });
 
 /** Un contenedor entero y bien firmado, para escribirlo tal cual o estropearle una cosa. */
-function seal(payment: Payment, level: Level, signer = operator): Container {
-  const receipt = receiptFor(payment.keyIndex, level);
+function seal(payment: Payment, level: Level, signer = operator, change: Partial<ReceiptFields> = {}): Container {
+  const receipt = { ...receiptFor(payment.keyIndex, level), ...change };
   return {
     contract: pocket.contract,
     pocketId: Buffer.from(pocket.pocketId),
@@ -216,6 +227,7 @@ function derVectors() {
       invalid("wrong_sequence_tag", Buffer.concat([Buffer.from([0x31]), der(one, one).subarray(1)])),
       invalid("truncated", der(one, one).subarray(0, 7)),
       invalid("trailing_byte", Buffer.concat([der(one, one), Buffer.alloc(1)])),
+      invalid("sequence_length_too_long", Buffer.concat([Buffer.from([0x30, 7]), one, one])),
       invalid("third_integer", der(one, one, one)),
       invalid("single_integer", der(one)),
       invalid("long_form_length", Buffer.concat([Buffer.from([0x30, 0x81, 6]), one, one])),
@@ -224,6 +236,7 @@ function derVectors() {
       invalid("empty_integer", der(Buffer.from([2, 0]), one)),
       invalid("negative_integer", der(Buffer.from([2, 1, 0x80]), one)),
       invalid("leading_zero_not_needed", der(Buffer.from([2, 2, 0, 1]), one)),
+      invalid("leading_zero_before_7f", der(Buffer.from([2, 2, 0, 0x7f]), one)),
       invalid("r_is_zero", der(Buffer.from([2, 1, 0]), one)),
       invalid("s_is_zero", der(one, Buffer.from([2, 1, 0]))),
       invalid("r_is_the_order", der(integer(P256_ORDER), one)),
@@ -236,20 +249,16 @@ function invalidContainers() {
   const good = seal(base, "A");
   const text = encodeContainer(good);
   const body = Buffer.from(text.slice(CONTAINER_PREFIX.length), "base64url");
-  const patched = (at: number, ...bytes: number[]): string => {
+  const patched = (...patches: [at: number, bytes: ArrayLike<number>][]): string => {
     const copy = Buffer.from(body);
-    copy.set(bytes, at);
+    for (const [at, bytes] of patches) copy.set(bytes, at);
     return CONTAINER_PREFIX + copy.toString("base64url");
   };
+  const zeros = Buffer.alloc(8);
   const vector = (name: string, reason: Reason, why: string, container: string) => ({ name, reason, why, container });
   /** El mismo contenedor, con un recibo que el operador firmó sobre otra cosa. */
   const otherReceipt = (name: string, why: string, statement: Buffer) =>
-    vector(
-      name,
-      "receipt",
-      why,
-      encodeContainer({ ...good, receiptSignature: Buffer.from(operator.sign(statement)) }),
-    );
+    vector(name, "receipt", why, encodeContainer({ ...good, receiptSignature: Buffer.from(operator.sign(statement)) }));
   const statement = (change: Partial<ReceiptFields>, inPocket = pocket): Buffer =>
     receiptStatement(inPocket, { ...receiptFor(0, "A"), ...change });
   return [
@@ -260,14 +269,17 @@ function invalidContainers() {
     vector("padded", "format", "Con relleno de base64.", text.slice(0, -1) + "="),
     vector("standard_base64", "format", "Con un carácter de base64 que no es de base64url.", text.slice(0, -1) + "+"),
     vector("inner_space", "format", "Con un espacio dentro.", text.slice(0, 40) + " " + text.slice(41)),
-    vector("key_index_16", "field", "Un índice que ningún bolsillo tiene.", patched(64, 16)),
-    vector("unknown_merchant_kind", "field", "El comercio no es ni cuenta ni contrato.", patched(65, 2)),
-    vector("zero_amount", "field", "Monto cero.", patched(98, 0, 0, 0, 0, 0, 0, 0, 0)),
-    vector("negative_amount", "field", "Un monto que no cabe en 63 bits.", patched(98, 0x80)),
-    vector("unknown_contribute", "field", "El aporte no es ni 0 ni 1.", patched(106, 2)),
-    vector("zero_cap", "field", "Tope cero.", patched(235, 0, 0, 0, 0, 0, 0, 0, 0)),
-    vector("level_zero", "field", "Un nivel que no existe.", patched(251, 0)),
-    vector("level_three", "field", "Un nivel que no existe.", patched(251, 3)),
+    vector("leading_space", "format", "Con un espacio delante.", " " + text),
+    vector("trailing_newline", "format", "Con un salto de línea al final.", text + "\n"),
+    vector("key_index_16", "field", "Un índice que ningún bolsillo tiene.", patched([64, [16]])),
+    vector("unknown_merchant_kind", "field", "El comercio no es ni cuenta ni contrato.", patched([65, [2]])),
+    vector("zero_amount", "field", "Monto cero.", patched([98, zeros])),
+    vector("negative_amount", "field", "Un monto que no cabe en 63 bits.", patched([98, [0x80]])),
+    vector("unknown_contribute", "field", "El aporte no es ni 0 ni 1.", patched([106, [2]])),
+    vector("zero_cap", "field", "Tope cero.", patched([235, zeros])),
+    vector("negative_cap", "field", "Un tope que no cabe en 63 bits.", patched([235, [0x80]])),
+    vector("level_zero", "field", "Un nivel que no existe.", patched([251, [0]])),
+    vector("level_three", "field", "Un nivel que no existe.", patched([251, [3]])),
     vector(
       "other_contract",
       "contract",
@@ -279,6 +291,12 @@ function invalidContainers() {
       "merchant",
       "Un sobre bueno, para otro comercio.",
       encodeContainer(seal({ ...base, merchant: CONTRACT_MERCHANT }, "A")),
+    ),
+    vector(
+      "merchant_of_another_kind",
+      "merchant",
+      "Un sobre bueno para un contrato que tiene los mismos 32 bytes que este comercio, que es una cuenta.",
+      encodeContainer(seal({ ...base, merchant: MERCHANT_TWIN }, "A")),
     ),
     vector(
       "unknown_operator_key",
@@ -357,10 +375,71 @@ function invalidContainers() {
       }),
     ),
     vector(
+      "public_key_off_the_curve",
+      "signature",
+      "El recibo es bueno, pero la clave de ese bolsillo no es un punto de la curva.",
+      encodeContainer(seal(base, "A", operator, { publicKey: offCurve })),
+    ),
+    vector(
       "amount_over_cap",
       "cap",
       "Bien firmado, pero por más del tope.",
       encodeContainer(seal({ ...base, amount: CAP + 1n }, "A")),
+    ),
+    vector(
+      "short_redeem_window",
+      "window",
+      "El bolsillo deja un ledger menos del mínimo para cobrar.",
+      encodeContainer(seal(base, "A", operator, { redeemUntil: VALID_UNTIL + MIN_REDEEM_WINDOW - 1 })),
+    ),
+    vector(
+      "redeem_until_before_valid_until",
+      "window",
+      "Los plazos están al revés. Ningún bolsillo los tiene así.",
+      encodeContainer(seal(base, "A", operator, { redeemUntil: VALID_UNTIL - 1 })),
+    ),
+    // Dos fallos a la vez: cuenta el primero de la tabla.
+    vector(
+      "other_contract_with_bad_level",
+      "field",
+      "Un nivel que no existe, y de otro contrato.",
+      patched([0, StrKey.decodeContract(OTHER_CONTRACT)], [251, [0]]),
+    ),
+    vector(
+      "other_contract_and_merchant",
+      "contract",
+      "De otro contrato y para otro comercio.",
+      encodeContainer({ ...seal({ ...base, merchant: CONTRACT_MERCHANT }, "A"), contract: OTHER_CONTRACT }),
+    ),
+    vector(
+      "other_merchant_and_operator_key",
+      "merchant",
+      "Para otro comercio, y con el recibo de una llave que la app no trae.",
+      encodeContainer(seal({ ...base, merchant: CONTRACT_MERCHANT }, "A", stranger)),
+    ),
+    vector(
+      "tampered_receipt_and_amount",
+      "receipt",
+      "Se cambian el nivel, que firma el operador, y el monto, que firma la llave.",
+      encodeContainer({
+        ...good,
+        payment: { ...base, amount: base.amount + 1n },
+        receipt: { ...good.receipt, level: "B" },
+      }),
+    ),
+    vector(
+      "tampered_amount_over_cap",
+      "signature",
+      "Se cambia el monto por uno que pasa del tope.",
+      encodeContainer({ ...good, payment: { ...base, amount: CAP + 1n } }),
+    ),
+    vector(
+      "over_cap_with_short_window",
+      "cap",
+      "Bien firmado, por más del tope y sin margen para cobrar.",
+      encodeContainer(
+        seal({ ...base, amount: CAP + 1n }, "A", operator, { redeemUntil: VALID_UNTIL + MIN_REDEEM_WINDOW - 1 }),
+      ),
     ),
   ];
 }

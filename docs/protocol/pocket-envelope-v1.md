@@ -78,7 +78,7 @@ Quien paga abre el bolsillo con señal. Todo esto queda fijo al abrirlo y no cam
 | `valid_until` | El último ledger en el que un comercio debe aceptar un sobre | De 1 a 120 960 ledgers después del actual |
 | `redeem_until` | El último ledger en el que el contrato paga un sobre | De 1 a 120 960 ledgers después de `valid_until` |
 | `attestation_hash` | El SHA-256 del [paquete de atestación](#6-la-atestación-de-las-llaves) | 32 bytes. El contrato no lo interpreta |
-| Activo | El del Pool en el momento de abrir | No se elige |
+| Activo | El del Pool | No se elige |
 
 Para que cualquier sobre se pueda pagar entero, el contrato bloquea el tope y su aporte máximo por cada llave:
 
@@ -90,6 +90,8 @@ bloqueado      = N × (cap + aporte(cap))
 El activo, el tope y los plazos no van en el mensaje del sobre: están fijos en el bolsillo, y el sobre queda ligado a ellos por `pocket_id`.
 
 **Cada plazo lo hace cumplir una parte distinta.** `valid_until` es una regla del comercio, que la aplica con su [estimación del ledger actual](#92-qué-ledger-es-ahora). El contrato no puede aplicarla porque no sabe cuándo se firmó un sobre. `redeem_until` es el único plazo que hace cumplir el contrato. El tiempo entre los dos es el margen que tiene el comercio para volver a tener señal y cobrar.
+
+**El contrato admite márgenes de un solo ledger; el comercio, no.** Con un margen así, quien paga podría comprar sin señal y recuperar los fondos antes de que nadie pueda cobrar. Por eso el comercio [rechaza](#91-comprobaciones) un sobre si entre los dos plazos hay menos de 34 560 ledgers, unas 48 horas.
 
 A 5 segundos por ledger, que es el objetivo actual de la red, 120 960 ledgers son 7 días. La app usa valores menores: de 1 a 5 sobres, un tope de 26 USDC, 17 280 ledgers (24 horas) para pagar y 34 560 más (48 horas) para cobrar.
 
@@ -141,15 +143,19 @@ La lectura es estricta. Se rechaza todo lo que no sea una secuencia (`30`) con l
 `pocket` guarda los fondos de todos los bolsillos y no confía en ningún servidor. Paga a través del Pool de RAÍZ v2, con `pay_merchant` y el propio contrato `pocket` como pagador. Así se aplican sin cambios la comprobación del comercio, el cálculo del aporte y el evento de pago de v2.
 
 ```rust
+fn __constructor(admin: Address, pool: Address)
 fn open(payer: Address, pocket_id: BytesN<32>, public_keys: Vec<BytesN<65>>, cap: i128,
         valid_until: u32, redeem_until: u32, attestation_hash: BytesN<32>) -> Result<i128, Error>
 fn redeem(pocket_id: BytesN<32>, key_index: u32, merchant: Address, amount: i128,
           contribute: bool, signature: BytesN<64>) -> Result<i128, Error>
 fn refund(pocket_id: BytesN<32>) -> Result<i128, Error>
 fn status(pocket_id: BytesN<32>) -> Result<PocketStatus, Error>
+fn config() -> PocketConfig
+fn version() -> u32
+fn upgrade(new_wasm_hash: BytesN<32>)
 ```
 
-Tiene además las funciones comunes de los contratos de v2: `config`, `version` y `upgrade`, que solo puede llamar el admin.
+El constructor guarda el admin y el Pool, y lee del Pool el activo. Ninguna función los cambia después. `config` devuelve `admin`, `pool`, `asset` y `contribution_bps`, que es siempre 200, y `version` devuelve 1: las dos las lee cualquiera. `upgrade` cambia el código del contrato y solo la puede llamar el admin.
 
 Cada función comprueba en el orden en que aparece aquí y devuelve el error de lo primero que falla. Si algo falla, la transacción entera se deshace: nadie cobra y la llave sigue sin usar.
 
@@ -175,7 +181,13 @@ La llama cualquier cuenta, que paga la comisión de la red. Devuelve el aporte.
 4. La llave existe (607) y no se ha usado (608).
 5. La llave firmó el mensaje que el contrato rearma. **Si la firma no es válida, la red aborta la llamada y no hay un código 6xx.** Por eso la app y la pasarela la verifican antes de enviar nada.
 
-Después marca la llave como usada, con el digest del sobre, descuenta el pago de lo que queda en el bolsillo y llama a `pay_merchant`. El Pool comprueba que el comercio esté verificado y hace las dos transferencias desde `pocket`: el monto exacto al comercio y el aporte al fondo. Si el Pool rechaza el pago, el error que se ve es el suyo: 104 si el comercio no está verificado. Si el aporte que devuelve no es el que calculó `pocket`, el pago se deshace (613). Al final emite `pocket_redeemed`.
+Después marca la llave como usada, con el digest del sobre, y descuenta el pago de lo que queda en el bolsillo. Autoriza, con `authorize_as_current_contract`, las dos transferencias que tiene que hacer el Pool y ninguna más: el monto al comercio y, si no es cero, el aporte al fondo. Y llama a `pay_merchant`, que comprueba que el comercio esté verificado y las hace desde `pocket`. Al final emite `pocket_redeemed`.
+
+Si el Pool no hace justo eso, el pago se deshace:
+
+- Si lo rechaza, el error que se ve es el suyo: 104 si el comercio no está verificado.
+- Si intenta mover otra cantidad, la red aborta la llamada, sin código 6xx, porque nadie la autorizó.
+- Si no intenta mover nada distinto pero devuelve otro aporte, `pocket` falla con 613.
 
 ### 5.3 `refund`
 
@@ -203,7 +215,7 @@ Solo lee. Da el estado final de un sobre sin depender del historial de transacci
 
 El estado de una llave es `Unused`, `Redeemed(digest)` o `Refunded`. `Refunded` quiere decir que no se usó y que el bolsillo ya se reembolsó. Un bolsillo vencido sigue `Open` hasta que alguien pide el reembolso: para saber si aún se puede cobrar hay que mirar también `redeem_until`.
 
-Un comercio con otro sobre de la misma llave compara digests: si el de `Redeemed` no es el suyo, cobró otro.
+Un comercio con otro sobre de la misma llave compara digests: si el de `Redeemed` no es el suyo, cobró otro. Si es el suyo, prueba **un** pago: cuando varios teléfonos del comercio guardaron el mismo sobre, se cuenta una vez.
 
 ### 5.5 Errores
 
@@ -221,8 +233,7 @@ Un comercio con otro sobre de la misma llave compara digests: si el de `Redeemed
 | 610 | `RedeemExpired` | Ya pasó `redeem_until` |
 | 611 | `RefundTooEarly` | Aún no ha pasado `redeem_until` |
 | 612 | `AlreadyRefunded` | El bolsillo ya se reembolsó |
-| 613 | `ContributionMismatch` | El Pool calculó otro aporte |
-| 614 | `NotAContract` | Al desplegar, la dirección del Pool no es un contrato |
+| 613 | `ContributionMismatch` | El Pool devolvió otro aporte |
 
 ### 5.6 Eventos
 
@@ -238,7 +249,9 @@ En un cobro, el Pool emite también su evento de pago de v2, sin cambios.
 
 ### 5.7 Cuánto vive lo guardado
 
-Todo lo que hace falta para cobrar o reembolsar vive como mínimo hasta `redeem_until` + 518 400 ledgers, unos 30 días después del último cobro posible: el registro del bolsillo, cada una de sus llaves, la instancia del contrato y su código. `open` alarga su plazo de vida (TTL) hasta ahí, y falla con 606 si la red no lo permite. `redeem` lo comprueba otra vez y alarga lo que se haya quedado corto.
+Todo lo que guarda `pocket` y hace falta para cobrar o reembolsar vive como mínimo hasta `redeem_until` + 518 400 ledgers, unos 30 días después del último cobro posible: el registro del bolsillo, cada una de sus llaves, la instancia del contrato y su código. `open` alarga su plazo de vida (TTL) hasta ahí, y falla con 606 si la red no lo permite. `redeem` lo comprueba otra vez y alarga lo que se haya quedado corto. `upgrade` deja el código nuevo en el plazo máximo de la red.
+
+El saldo de `pocket` en el contrato del activo y lo que guardan el Pool y Rewards tienen sus propios plazos, que pueden acabar antes. Si algo de eso se archiva no se pierde: lo restaura la transacción que lo necesita, si lo declara. Por eso cada cobro y cada reembolso se simulan justo antes de enviarlos.
 
 Pasado ese margen, los registros se pueden archivar. No se pierden: archivado, un bolsillo se puede restaurar, y sus fondos se pueden reembolsar igual.
 
@@ -268,16 +281,23 @@ cadena  = número de certificados (u32) ‖ por cada uno: largo (u32) ‖ certif
 
 `attestation_hash` es el SHA-256 del paquete. Así el operador sabe que las cadenas que recibe son las que había al abrir el bolsillo.
 
+**Comprobaciones.** El operador comprueba todo esto. Si algo falla, falta o es ambiguo, no firma ningún recibo:
+
+1. El SHA-256 del paquete es el `attestation_hash` del bolsillo, y hay una cadena por llave.
+2. La clave pública del primer certificado de la cadena `k` es `public_keys[k]`. Sin esto, la cadena auténtica de otra llave daría por buena una clave hecha por software.
+3. El reto de cada llave es el de este bolsillo.
+4. Cada cadena llega a una de las raíces de Google que el verificador trae fijadas, y ninguno de sus certificados ha vencido ni está revocado. La lista de revocación se descarga en cada comprobación.
+5. La app que creó la llave es la de RAÍZ, por su nombre de paquete y la huella de su firma.
+6. El límite de un solo uso (`usageCountLimit` = 1) está en una de las dos listas de propiedades de la llave, `hardwareEnforced` o `softwareEnforced`, y no en las dos. De ahí sale el [nivel](#7-el-recibo).
+
 ## 7. El recibo
 
-El operador lee el bolsillo con `status`, comprueba la atestación y firma un recibo por llave. El recibo dice qué había en la cadena en un ledger concreto y qué nivel dio la atestación:
+El operador lee el bolsillo con `status`, [comprueba la atestación](#6-la-atestación-de-las-llaves) y firma un recibo por llave. El recibo dice qué había en la cadena en un ledger concreto y qué nivel dio la atestación:
 
-| Nivel | Qué quiere decir |
-|---|---|
-| A | El hardware del teléfono impone que la llave firme una sola vez |
-| B | Lo impone el sistema operativo |
-
-Si la evidencia falta, no se puede comprobar o es ambigua, no hay recibo.
+| Nivel | Qué quiere decir | Cuándo |
+|---|---|---|
+| A | El hardware del teléfono impone que la llave firme una sola vez | El límite está en `hardwareEnforced`, la atestación es del TEE o de StrongBox, el arranque está verificado y el cargador, bloqueado |
+| B | Hay que fiarse del sistema operativo | El límite está en `softwareEnforced`, o está en `hardwareEnforced` pero el arranque no está verificado o el cargador está desbloqueado |
 
 | Campo | Bytes | Contenido |
 |---|---|---|
@@ -294,7 +314,7 @@ Si la evidencia falta, no se puede comprobar o es ambigua, no hay recibo.
 
 Son 264 bytes. El operador los firma con Ed25519 ([RFC 8032](https://www.rfc-editor.org/rfc/rfc8032)) tal cual, sin pasarlos antes por un hash. Usa una clave propia, distinta de la que firma transacciones, y la app trae la parte pública fijada en cada versión. El identificador de esa clave (`key_id`) son los últimos 4 bytes de la clave pública, la misma pista que usa Stellar en sus firmas.
 
-Un recibo no caduca: lo que dice de la llave, el tope y los plazos no puede cambiar en el bolsillo. Tampoco confirma ningún pago, ni dice si la llave ya se usó.
+Un recibo no caduca: lo que dice de la llave, el tope y los plazos no puede cambiar en el bolsillo. Tampoco confirma ningún pago, ni dice si la llave ya se usó. Cada despliegue de `pocket` usa otro identificador de contrato, también después de un reinicio de testnet, y con él dejan de valer los recibos anteriores.
 
 ## 8. El contenedor del QR
 
@@ -336,17 +356,20 @@ La app del comercio trae la red, el contrato `pocket`, el activo y las claves de
 | 1 | `format` | No es el prefijo seguido de exactamente 432 caracteres de base64url |
 | 2 | `field` | Algún campo tiene un valor que la [tabla](#8-el-contenedor-del-qr) no admite |
 | 3 | `contract` | El contrato no es el que trae la app |
-| 4 | `merchant` | El comercio no es este |
+| 4 | `merchant` | El comercio no es este. Cuentan el tipo y los 32 bytes |
 | 5 | `operator_key` | Ninguna de las claves del operador tiene ese `key_id` |
-| 6 | `receipt` | La firma del recibo no vale para el recibo rearmado |
-| 7 | `signature` | La firma del sobre no vale para el mensaje rearmado, con la clave del recibo y con s en la mitad baja |
+| 6 | `receipt` | La firma del recibo no vale para el recibo rearmado, con ninguna de las claves que tienen ese `key_id` |
+| 7 | `signature` | La firma del sobre no vale para el mensaje rearmado con la clave del recibo, tiene s en la mitad alta o esa clave no es un punto de la curva |
 | 8 | `cap` | El monto pasa del tope |
-| 9 | `expired` | El ledger estimado pasa de `valid_until`, o no hay estimación |
-| 10 | `seen` | Este teléfono ya aceptó un sobre de la misma llave: mismo contrato, `pocket_id` e índice |
+| 9 | `window` | `redeem_until` − `valid_until` es menor que 34 560, o negativo |
+| 10 | `expired` | El ledger estimado pasa de `valid_until`, o no hay estimación |
+| 11 | `seen` | Este teléfono ya aceptó un sobre de la misma llave: mismo contrato, `pocket_id` e índice |
 
 La lista de llaves vistas se guarda y sobrevive a los reinicios. Solo sabe lo que ha visto ese teléfono.
 
-Si todo pasa, el comercio guarda el sobre como una promesa firmada, no como dinero confirmado. Con señal no hace falta nada de esto: lee `status`, comprueba la firma con la clave que guarda el bolsillo y cobra en el momento.
+Ninguna de estas comprobaciones sabe cuánto costaba la compra. Si todo pasa, la app muestra el monto que recibe el comercio, el nivel y hasta cuándo se puede cobrar, y la persona confirma que el monto es el de la venta. Después guarda el sobre como una promesa firmada, no como dinero confirmado.
+
+**Con señal**, el comercio cobra en el momento. Se mantienen las comprobaciones 1 a 4, la de la firma y la del tope, con la clave y el tope que da `status` en lugar de los del recibo. Comprueba además que la llave siga `Unused` y que no haya pasado `redeem_until`. Sobran el recibo, el margen, la estimación y la lista de llaves vistas. Tampoco aquí hay dinero hasta que se confirma `redeem`.
 
 ### 9.2 Qué ledger es ahora
 
@@ -359,21 +382,25 @@ estimado = L₀ + techo((t − t₀) / 4 s) + 12
 - `L₀` es el último ledger que dio la red.
 - `t₀` y `t` son lecturas del reloj monotónico del teléfono, el que sigue contando mientras duerme y no cambia al ajustar la hora (`elapsedRealtime` en Android). `t₀` se toma justo antes de pedir `L₀`, para que la espera de la respuesta cuente como tiempo pasado.
 - **4 segundos** es el intervalo conservador. El objetivo de la red es hoy de 5, y 4 es el mínimo que admite su configuración ([CAP-0070](https://github.com/stellar/stellar-protocol/blob/master/core/cap-0070.md)). Con un intervalo más corto que el real, la estimación se adelanta: el comercio rechaza antes de tiempo, no después.
-- **12 ledgers**, un minuto al ritmo actual, es el margen por el retraso del RPC y los redondeos.
+- **12 ledgers**, un minuto al ritmo actual, es el margen por el retraso del RPC y los redondeos. Un RPC más retrasado que eso daría una estimación corta.
 
-No hay estimación, y por tanto se rechaza el sobre, en dos casos: si el teléfono se reinició después de anotar `L₀`, porque el reloj monotónico vuelve a cero, o si pasaron más de **24 horas**. A las 24 horas la estimación va unas 6 horas por delante.
+No hay estimación, y por tanto se rechaza el sobre, en dos casos:
+
+- **El teléfono se reinició** después de anotar `L₀`, porque el reloj monotónico vuelve a cero. Mirar si `t` es menor que `t₀` no basta: deja de serlo en cuanto el teléfono lleva encendido más tiempo que la otra vez. Por eso, junto a `L₀` y `t₀` se guarda el número de arranques (`Settings.Global.BOOT_COUNT` en Android), y no hay estimación si cambió o no se puede leer.
+- **Pasaron más de 24 horas** desde `t₀`. A las 24 horas la estimación va unas 6 horas por delante.
 
 Es una estimación, no un límite ni una prueba: la red tiene un objetivo entre ledgers, no un mínimo. La pantalla del comercio lo dice.
 
 ## 10. Lo que no garantiza
 
 - **Dos sobres de la misma llave.** Sin señal, nadie puede saber si una llave ya firmó otro sobre. En el nivel A lo impide el hardware; en el B, solo el sistema operativo, y un teléfono modificado podría firmar dos. Cobra el primero que llegue al contrato. El otro comercio pierde su pago.
+- **El mismo sobre en dos cajas.** Quien paga puede mostrar el mismo QR en dos teléfonos del mismo comercio, y los dos lo aceptan, también en el nivel A: el hardware impide firmar dos veces, no mostrar dos veces la misma firma. En la cadena solo entra un pago. Un comercio con varias cajas se protege con una dirección por caja.
 - **Cobrar tarde.** Si nadie cobra el sobre hasta `redeem_until`, el comercio pierde el pago y los fondos vuelven a quien abrió el bolsillo.
 - **Un comercio que deja de estar verificado** antes de cobrar no puede cobrar: el Pool rechaza el pago.
 - **El recibo es la palabra del operador.** Si alguien roba su clave, puede firmar recibos de bolsillos que no existen. La app no deja de aceptarlos hasta que se actualiza.
 - **Privacidad.** El sobre no lleva el nombre ni la cuenta de quien paga, y `status` y los eventos de `pocket` tampoco. Pero `pocket_id` une entre sí los sobres de un bolsillo y lleva a la transacción que lo abrió, que es pública y sí muestra la cuenta. El contrato también la guarda, para poder reembolsar.
 - **Una llave pública mal formada.** El contrato no comprueba al abrir que sea un punto de la curva. Con una que no lo sea no se puede cobrar nada, y sus fondos vuelven con el reembolso.
-- **Un `pocket_id` ocupado.** Quien vea una transacción de `open` antes de que entre en un ledger puede usar su identificador primero. La apertura falla con 602 sin mover fondos, y la app empieza otra vez con otro identificador y otras llaves.
+- **Un `pocket_id` ocupado.** Quien vea una transacción de `open` antes de que entre en un ledger puede usar su identificador primero. La apertura falla con 602 sin mover fondos, y la app empieza otra vez con otro identificador y otras llaves. Antes lee `status`: si las llaves, el tope, los plazos y `attestation_hash` son los suyos, lo que pasó es que su primera apertura sí entró y se perdió la respuesta.
 - **Un reembolso que no entra.** Si la cuenta de quien abrió el bolsillo ya no acepta el activo, el reembolso falla. Se puede repetir cuando lo acepte.
 - **El admin.** Puede cambiar el código de `pocket` y el del Pool. Si el Pool pasara a cobrar otro porcentaje de aporte, los sobres con aporte de los bolsillos ya abiertos no se podrían cobrar.
 - **Los puntos** que Rewards da por el aporte van al contrato `pocket`, que es el pagador que ve el Pool, y no a la persona.
@@ -385,11 +412,11 @@ Es una estimación, no un límite ni una prueba: la red tiene un objetivo entre 
 
 | Sección | Qué tiene |
 |---|---|
-| `constants` | Los límites del [bolsillo](#3-el-bolsillo) |
+| `constants` | Los límites del [bolsillo](#3-el-bolsillo) y el margen mínimo del comercio |
 | `pocket` | Los datos del bolsillo |
 | `attestation` | El reto, y un paquete con certificados de relleno |
 | `operatorKey` | La clave pública del operador de estos vectores |
-| `envelopes.valid` | Los campos de cada sobre con su mensaje, digest, aporte, firma en DER, firma en r ‖ s, recibo y contenedor |
+| `envelopes.valid` | Los campos de cada sobre con su mensaje, digest, aporte, firma en DER, firma en r ‖ s, recibo y contenedor. El contenedor lo acepta el comercio de ese sobre |
 | `envelopes.invalid` | Sobres que el contrato tiene que rechazar por la firma. `message` es el que se rearma con los campos presentados; `signed`, lo que se firmó de verdad |
 | `der` | Firmas en DER, con los 64 bytes que dan o sin ellos si hay que rechazarlas |
 | `containers.invalid` | Contenedores que el comercio `containers.reader` rechaza, con su [motivo](#91-comprobaciones) |

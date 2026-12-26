@@ -1,11 +1,12 @@
 // El archivo publicado: es el que sale del código, y sus vectores prueban lo que dicen. Las firmas las hace
 // @noble/curves y aquí se comprueban con OpenSSL.
 import { readFileSync } from "node:fs";
+import { p256 } from "@noble/curves/nist.js";
 import { Keypair } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
 import { attestationBundle, attestationChallenge } from "../src/attestation.ts";
 import { sha256 } from "../src/bytes.ts";
-import { checkContainer, Rejection, type Reader } from "../src/container.ts";
+import { checkContainer, decodeContainer, Rejection, type Reader } from "../src/container.ts";
 import { envelopeMessage, networkId, type PocketRef } from "../src/envelope.ts";
 import { buildFixture, FIXTURE_PATH, serialize, type Fixture } from "../src/fixture.ts";
 import { derToRaw, isLowS, verifyEnvelope } from "../src/signature.ts";
@@ -53,6 +54,28 @@ it("ningún nombre se repite", () => {
   }
 });
 
+// A mano, para que un cambio en el código no pase por regenerar el archivo.
+it("las constantes son las de la especificación", () => {
+  expect(fixture.constants).toEqual({
+    maxKeys: 16,
+    maxWindowLedgers: 120_960,
+    minRedeemWindowLedgers: 34_560,
+    refundMarginLedgers: 518_400,
+    contributionBps: 200,
+  });
+  expect(pocket).toMatchObject({ cap: "260000000", validUntil: 5_017_280, redeemUntil: 5_051_840 });
+});
+
+it("el aporte es el 2 %, redondeado hacia abajo, o nada", () => {
+  expect(envelopes.valid.map(({ amount, contribute, contribution }) => [amount, contribute, contribution])).toEqual([
+    ["125000000", true, "2500000"],
+    ["1", false, "0"],
+    ["260000000", true, "5200000"],
+    ["49", true, "0"],
+    ["10000000", false, "0"],
+  ]);
+});
+
 describe("bolsillo", () => {
   it("lleva la red como su SHA-256 y 16 claves distintas", () => {
     expect(pocket.networkId).toBe(networkId(pocket.networkPassphrase).toString("hex"));
@@ -81,11 +104,6 @@ describe.each(envelopes.valid)("sobre válido $name", (vector) => {
     expect(verifyEnvelope(publicKey, bytes(vector.message), bytes(vector.signature))).toBe(true);
   });
 
-  it("el aporte es el 2 %, redondeado hacia abajo, o nada", () => {
-    const expected = vector.contribute ? (payment.amount * BigInt(fixture.constants.contributionBps)) / 10_000n : 0n;
-    expect(vector.contribution).toBe(expected.toString());
-  });
-
   it("su comercio acepta el contenedor, y lo que lee es esto", () => {
     const read = checkContainer(vector.container, reader(vector.merchant));
     expect(read.payment).toEqual({
@@ -99,6 +117,7 @@ describe.each(envelopes.valid)("sobre válido $name", (vector) => {
     expect(read.receipt).toMatchObject({
       level: vector.receipt.level,
       observedLedger: vector.receipt.observedLedger,
+      cap: BigInt(pocket.cap),
       validUntil: pocket.validUntil,
       redeemUntil: pocket.redeemUntil,
     });
@@ -186,7 +205,27 @@ describe("contenedores que el comercio rechaza", () => {
 
   it("hay al menos uno por motivo", () => {
     expect(new Set(containers.invalid.map((vector) => vector.reason))).toEqual(
-      new Set(["format", "field", "contract", "merchant", "operator_key", "receipt", "signature", "cap"]),
+      new Set(["format", "field", "contract", "merchant", "operator_key", "receipt", "signature", "cap", "window"]),
     );
+  });
+
+  it("la clave de public_key_off_the_curve no es un punto, y no hay otra así", () => {
+    const isPoint = ({ container }: { container: string }): boolean =>
+      p256.utils.isValidPublicKey(decodeContainer(container).receipt.publicKey, false);
+    const readable = containers.invalid.filter(({ reason }) => reason !== "format" && reason !== "field");
+    expect(names(readable.filter((vector) => !isPoint(vector)))).toEqual(["public_key_off_the_curve"]);
+  });
+
+  // Con dos fallos a la vez, cuenta el primero de la tabla.
+  it.each([
+    ["other_contract_with_bad_level", "field"],
+    ["other_contract_and_merchant", "contract"],
+    ["other_merchant_and_operator_key", "merchant"],
+    ["unknown_operator_key", "operator_key"],
+    ["tampered_receipt_and_amount", "receipt"],
+    ["tampered_amount_over_cap", "signature"],
+    ["over_cap_with_short_window", "cap"],
+  ])("%s tiene dos fallos y se rechaza por %s", (name, reason) => {
+    expect(containers.invalid.find((vector) => vector.name === name)?.reason).toBe(reason);
   });
 });

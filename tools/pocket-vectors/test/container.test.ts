@@ -3,7 +3,15 @@
 // fixture.test.ts.
 import { StrKey } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
-import { CONTAINER_BYTES, CONTAINER_PREFIX, decodeContainer, encodeContainer, type Container } from "../src/container.ts";
+import {
+  checkContainer,
+  CONTAINER_BYTES,
+  CONTAINER_PREFIX,
+  decodeContainer,
+  encodeContainer,
+  type Container,
+} from "../src/container.ts";
+import { buildFixture } from "../src/fixture.ts";
 
 const fill = (byte: number, length: number): Buffer => Buffer.alloc(length, byte);
 const container: Container = {
@@ -26,7 +34,8 @@ const container: Container = {
 describe("contenedor", () => {
   it("lleva los campos en el orden de la tabla", () => {
     const text = encodeContainer(container);
-    expect(Buffer.from(text.slice(CONTAINER_PREFIX.length), "base64url").toString("hex")).toBe(
+    expect(text.slice(0, 13)).toBe("raiz:sobre:2:");
+    expect(Buffer.from(text.slice(13), "base64url").toString("hex")).toBe(
       "aa".repeat(32) +
         "bb".repeat(32) +
         "0f" +
@@ -52,6 +61,16 @@ describe("contenedor", () => {
       expect(encodeContainer(each).length).toBe(445);
       expect(Buffer.from(encodeContainer(each).slice(CONTAINER_PREFIX.length), "base64url").length).toBe(CONTAINER_BYTES);
     }
+  });
+
+  // key_id son 4 bytes: dos claves del operador pueden compartirlo.
+  it("prueba todas las claves del operador que tienen ese key_id", () => {
+    const { pocket, envelopes, operatorKey } = buildFixture();
+    const raw = StrKey.decodeEd25519PublicKey(operatorKey);
+    const twin = StrKey.encodeEd25519PublicKey(Buffer.concat([fill(1, 28), raw.subarray(28)]));
+    const { container: text, merchant } = envelopes.valid[0]!;
+    const reader = { ...pocket, merchant, operatorKeys: [twin, operatorKey] };
+    expect(checkContainer(text, reader).payment.merchant).toBe(merchant);
   });
 
   it("se lee lo que se escribió", () => {

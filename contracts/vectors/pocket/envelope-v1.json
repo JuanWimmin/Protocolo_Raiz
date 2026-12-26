@@ -12,6 +12,7 @@
   "constants": {
     "maxKeys": 16,
     "maxWindowLedgers": 120960,
+    "minRedeemWindowLedgers": 34560,
     "refundMarginLedgers": 518400,
     "contributionBps": 200
   },
@@ -383,6 +384,10 @@
         "der": "300602010102010100"
       },
       {
+        "name": "sequence_length_too_long",
+        "der": "3007020101020101"
+      },
+      {
         "name": "third_integer",
         "der": "3009020101020101020101"
       },
@@ -413,6 +418,10 @@
       {
         "name": "leading_zero_not_needed",
         "der": "300702020001020101"
+      },
+      {
+        "name": "leading_zero_before_7f",
+        "der": "30070202007f020101"
       },
       {
         "name": "r_is_zero",
@@ -478,6 +487,18 @@
         "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9pt odPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
       },
       {
+        "name": "leading_space",
+        "reason": "format",
+        "why": "Con un espacio delante.",
+        "container": " raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "trailing_newline",
+        "reason": "format",
+        "why": "Con un salto de línea al final.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA\n"
+      },
+      {
         "name": "key_index_16",
         "reason": "field",
         "why": "Un índice que ningún bolsillo tiene.",
@@ -514,6 +535,12 @@
         "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAAAAAAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
       },
       {
+        "name": "negative_cap",
+        "reason": "field",
+        "why": "Un tope que no cabe en 63 bits.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvYAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
         "name": "level_zero",
         "reason": "field",
         "why": "Un nivel que no existe.",
@@ -536,6 +563,12 @@
         "reason": "merchant",
         "why": "Un sobre bueno, para otro comercio.",
         "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wABiz3gFQ-GVJcii0QanueBlF_YsZ-yVQ_aGmKUq48zjf0AAAAAB3NZQAEHs_92xTacizOnuSxHQH0YSLIBRh7DALO2Y5vZJi607zuwfM9f2N5i8tclK8W6NV2-r6wWDwqNmjqnKps4ekmvPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "merchant_of_another_kind",
+        "reason": "merchant",
+        "why": "Un sobre bueno para un contrato que tiene los mismos 32 bytes que este comercio, que es una cuenta.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wABYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAHSosccipEn5bqffo2CP0ZrklCNbLKCPSN9igWLTizKrzMp0xS3vt95zchHBZXzoZUBxxSbQuRHlkEDKGTk5LAnPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
       },
       {
         "name": "unknown_operator_key",
@@ -640,10 +673,64 @@
         "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpbkGz76UDNUEjkstIxi91BsotIqgwSmkOT694qqBMiPIPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
       },
       {
+        "name": "public_key_off_the_curve",
+        "reason": "signature",
+        "why": "El recibo es bueno, pero la clave de ese bolsillo no es un punto de la curva.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvgAAAAAPf0kAAEyOwABNFcABAExLQ4HOfks0rhMDzucBUBa5h2WdVcUnVBDBCqhB1evNenG5kQuxAyliDUu6yYql_qG6rgBkybjBU7OMuAyb_QrAiBnE6DMD"
+      },
+      {
         "name": "amount_over_cap",
         "reason": "cap",
         "why": "Bien firmado, pero por más del tope.",
         "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAD39JAQEiDw-t8Nfgx2SH68Tiu4U1oR3XWQaSFONlA3m2zdOhjiUuOwQWRRJE7uzBMZ-HEjxZUSu7mk3mMV5EG6Dnz6VWPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "short_redeem_window",
+        "reason": "window",
+        "why": "El bolsillo deja un ledger menos del mínimo para cobrar.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFb8BAExLQ4HOfkvA1W8-craSVAUJuT3HtUynNUMzrFnBJ4PEDICbzPfAy8-GdtdGanhWhFYxnXqvDjH9SfWHoY4H1-aqOJeeBIIA"
+      },
+      {
+        "name": "redeem_until_before_valid_until",
+        "reason": "window",
+        "why": "Los plazos están al revés. Ningún bolsillo los tiene así.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABMjr8BAExLQ4HOfktg829qCtRtXD4HuH2P1KewVMiYhTFgfU6SN0kNFI7QxOudb2HlcJrzJabuczQ8sPckVszaT7Ljv8Y0-O0jjwYO"
+      },
+      {
+        "name": "other_contract_with_bad_level",
+        "reason": "field",
+        "why": "Un nivel que no existe, y de otro contrato.",
+        "container": "raiz:sobre:2:Xes1qLMLpfP1VjkwVDHH2jdplU7nvLtpVE9FJ4jf11yX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcAAAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "other_contract_and_merchant",
+        "reason": "contract",
+        "why": "De otro contrato y para otro comercio.",
+        "container": "raiz:sobre:2:Xes1qLMLpfP1VjkwVDHH2jdplU7nvLtpVE9FJ4jf11yX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wABiz3gFQ-GVJcii0QanueBlF_YsZ-yVQ_aGmKUq48zjf0AAAAAB3NZQAEHs_92xTacizOnuSxHQH0YSLIBRh7DALO2Y5vZJi607zuwfM9f2N5i8tclK8W6NV2-r6wWDwqNmjqnKps4ekmvPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "other_merchant_and_operator_key",
+        "reason": "merchant",
+        "why": "Para otro comercio, y con el recibo de una llave que la app no trae.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wABiz3gFQ-GVJcii0QanueBlF_YsZ-yVQ_aGmKUq48zjf0AAAAAB3NZQAEHs_92xTacizOnuSxHQH0YSLIBRh7DALO2Y5vZJi607zuwfM9f2N5i8tclK8W6NV2-r6wWDwqNmjqnKps4ekmvPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ6Ni6HHcCHIhEbYGppdQxwMQ5FdqBvlm-AcxpY3DpI9dpwQ-y16U3i7jzurxaIPVX7fiXd8R_Y14iNVGlU6pf3xsAb0A"
+      },
+      {
+        "name": "tampered_receipt_and_amount",
+        "reason": "receipt",
+        "why": "Se cambian el nivel, que firma el operador, y el monto, que firma la llave.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQQF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcACAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "tampered_amount_over_cap",
+        "reason": "signature",
+        "why": "Se cambia el monto por uno que pasa del tope.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAD39JAQF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "over_cap_with_short_window",
+        "reason": "cap",
+        "why": "Bien firmado, por más del tope y sin margen para cobrar.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAD39JAQEiDw-t8Nfgx2SH68Tiu4U1oR3XWQaSFONlA3m2zdOhjiUuOwQWRRJE7uzBMZ-HEjxZUSu7mk3mMV5EG6Dnz6VWPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFb8BAExLQ4HOfkvA1W8-craSVAUJuT3HtUynNUMzrFnBJ4PEDICbzPfAy8-GdtdGanhWhFYxnXqvDjH9SfWHoY4H1-aqOJeeBIIA"
       }
     ]
   }
