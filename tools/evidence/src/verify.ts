@@ -75,7 +75,7 @@ export interface VerifyOptions {
 
 export type VerifyResult =
   | { readonly status: "none"; readonly message: string }
-  | { readonly status: "ok"; readonly reportPath: string; readonly wrote: boolean; readonly report: string }
+  | { readonly status: "ok"; readonly reportPath: string; readonly wrote: boolean; readonly report: string; readonly note?: string }
   | { readonly status: "failed"; readonly problems: readonly Problem[] };
 
 export const NOTHING_TO_VERIFY = "todavía no hay despliegue de v2 que verificar";
@@ -977,7 +977,7 @@ const OTHER_HOLDING_TYPES = new Set(["claimableBalance", "liquidityPool", "offer
  * liquidez o una oferta. La excepción es la línea de confianza del comercio en su transacción, que
  * nace a 0. Fuera de la operación, lo de siempre (`checkOutsideOperations`).
  */
-export function checkOtherBalances(ctx: Ctx<BaseManifest>, t: LoadedTx, roles: ReadonlyMap<string, string>, trustline?: { readonly account: string; readonly label: string }): void {
+function checkOtherBalances(ctx: Ctx<BaseManifest>, t: LoadedTx, roles: ReadonlyMap<string, string>, trustline?: { readonly account: string; readonly label: string }): void {
   const assetLine = `${ctx.m.asset.code}:${ctx.m.asset.issuer}`;
   const holdings = holdingChanges(t.parts.operationChanges);
   checkHoldingValues(ctx, t, holdings, roles);
@@ -1041,7 +1041,7 @@ export function checkChaining(ctx: Ctx<BaseManifest>, roles: ReadonlyMap<string,
 export const contractIdOf = (e: xdr.ContractEvent): string | null => (e.contractId === null ? null : StrKey.encodeContract(Buffer.from(e.contractId.value)));
 
 /** Los cinco contratos de RAÍZ por su ID. */
-function raizContracts(m: Manifest): Map<string, ContractName> {
+export function raizContracts(m: Manifest): Map<string, ContractName> {
   return new Map(CONTRACT_NAMES.map((name) => [m.contracts[name].id, name] as const));
 }
 
@@ -1147,10 +1147,12 @@ export function checkFaucet(ctx: Ctx<BaseManifest>, payer: string, roles: Readon
     const source = op.source ?? tx.source;
     if (baseAccount(source) === payer && op.type !== "changeTrust") ctx.fail(t.file, `la operación ${i} tiene como origen al pagador (${source}) y es ${op.type}, no changeTrust`);
   });
-  // Firmas: la del faucet y una válida del pagador.
+  // Firmas: la de su origen, que es la cuenta del faucet, y la del pagador. Ninguna más.
+  const source = baseAccount(tx.source);
   checkSigners(ctx, t);
+  if (!signedBy(tx, source)) ctx.fail(t.file, `el sobre no lleva una firma válida de su origen (${source})`);
   if (!signedBy(tx, payer)) ctx.fail(t.file, "el sobre no lleva una firma válida del pagador");
-  if (tx.signatures.length < 2) ctx.fail(t.file, `el sobre lleva ${tx.signatures.length} firma(s) y tiene que llevar la del faucet y la del pagador`);
+  if (tx.signatures.length !== 2) ctx.fail(t.file, `el sobre lleva ${tx.signatures.length} firma(s) y tiene que llevar dos, la del faucet y la del pagador`);
   // Saldos: en ninguna operación baja uno del pagador, y termina con saldo del activo en su línea de
   // confianza. Cada operación trae su lista, con cada entrada una vez y partiendo de donde la dejó
   // la anterior (`checkMetaShape`): lo que baja en una lista, baja en esa operación. Si ninguna lista
@@ -1191,7 +1193,9 @@ export function checkFaucet(ctx: Ctx<BaseManifest>, payer: string, roles: Readon
     return undefined;
   }
   if (ctx.problems.length > before) return undefined;
-  return { file: t.record.file, hash: t.ev.hash, source: baseAccount(tx.source), payerAfter: mine.after };
+  const { code, issuer } = ctx.m.asset;
+  const others = holdings.filter((h) => h.holder === payer && h.kind === "trustline" && h.asset !== `${code}:${issuer}`).map((h) => h.asset.split(":")[0]!);
+  return { file: t.record.file, hash: t.ev.hash, source, payerAfter: mine.after, others };
 }
 
 // ── Pagos ────────────────────────────────────────────────────────────────────

@@ -306,7 +306,10 @@ signed_tag v0.6.0-beta.2 mantenedora "$pocket_released"   # la app, sobre un com
 pocket_variant v0.6.0-alpha.3 "$(pocket_deployment_json v0.6.0-alpha.3)" "$(pocket_manifest_json v0.6.0-alpha.9)"
 pocket_variant v0.6.0-alpha.4 "$(pocket_deployment_json v0.6.0-alpha.4)" -
 pocket_variant v0.6.0-alpha.5 "$(pocket_deployment_json v0.6.0-alpha.5 | sed 's/^  "id": /  "release": "v6.6.6",\n  "id": /')" "$(pocket_manifest_json v0.6.0-alpha.5)"
-# Un despliegue de v2 posterior al de pocket, y dos despliegues que dicen la misma release.
+# Un despliegue de v2 posterior al de pocket, con el deployments.pocket.json bien y sin su release, y
+# dos despliegues que dicen la misma.
+pocket_deployment_json v0.6.0-alpha.1 | sed '/^  "release": /d' > "$(at deployments.pocket.json)"
+release_variant v0.6.0-alpha.8 "$(deployments_json v0.6.0-alpha.8)" "$(manifest_json v0.6.0-alpha.8)"
 pocket_deployment_json v0.6.0-alpha.1 > "$(at deployments.pocket.json)"
 pocket_manifest_json v0.6.0-alpha.1 > "$(at evidence/s3/d1/manifest.json)"
 release_variant v0.6.0-alpha.6 "$(deployments_json v0.6.0-alpha.6)" "$(manifest_json v0.6.0-alpha.6)"
@@ -401,6 +404,8 @@ rejects "es un alpha de pocket sin su manifiesto" \
   "no hay evidence/s3/d1/manifest.json en el commit del tag v0.6.0-alpha.4: un alpha es un despliegue, y su commit trae deployments.pocket.json y evidence/s3/d1/" v0.6.0-alpha.4 main
 rejects "su deployments.pocket.json lleva dos veces la clave release" \
   "no se puede leer sin ambigüedad el campo \"release\" de deployments.pocket.json en el commit del tag v0.6.0-alpha.5" v0.6.0-alpha.5 main
+rejects "es un alpha de v2 y el deployments.pocket.json de su commit no lleva release" \
+  "el deployments.pocket.json del commit del tag v0.6.0-alpha.8 no lleva el campo \"release\": un alpha se etiqueta sobre el commit que trae el despliegue que deja deploy-pocket" v0.6.0-alpha.8 main
 rejects "los dos despliegues de su commit dicen esa release" \
   "la release v0.6.0-alpha.7 es la de deployments.json y también la de deployments.pocket.json" v0.6.0-alpha.7 main
 

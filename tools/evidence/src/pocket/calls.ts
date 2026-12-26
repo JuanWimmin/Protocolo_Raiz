@@ -51,6 +51,14 @@ export const POCKET_TX_NAMES = [
 ] as const;
 export type PocketTxName = (typeof POCKET_TX_NAMES)[number];
 
+/** Los sobres que caben en un bolsillo y los ledgers que puede durar cada uno de sus dos plazos. */
+export const MAX_KEYS = 16;
+export const MAX_WINDOW = 120_960;
+
+export const P256_ORDER = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
+/** La mitad `s` de una firma, como número. */
+export const sOf = (signature: string): bigint => BigInt(`0x${signature.slice(64)}`);
+
 /** Un bolsillo, un sobre suyo y quién hace qué. Los bytes, en hexadecimal; los montos, como texto. */
 export interface PocketRun {
   readonly networkPassphrase: string;
@@ -155,10 +163,10 @@ export function envelopeMessage(run: Unsigned): Buffer {
 
 export const envelopeDigest = (run: Unsigned): string => toHex(sha256(envelopeMessage(run)));
 
-/** Si la firma del sobre es de la llave de su índice. */
+/** Si la firma del sobre es de la llave de su índice, con `s` en la mitad baja: la otra forma no la acepta la red. */
 export function signatureHolds(run: PocketRun): boolean {
   const key = run.pocket.publicKeys[run.envelope.keyIndex];
-  if (key === undefined) return false;
+  if (key === undefined || sOf(run.envelope.signature) > P256_ORDER / 2n) return false;
   const coordinate = (at: number): string => Buffer.from(fromHex(key).subarray(at, at + 32)).toString("base64url");
   const publicKey = createPublicKey({ key: { kty: "EC", crv: "P-256", x: coordinate(1), y: coordinate(33) }, format: "jwk" });
   return verify("sha256", envelopeMessage(run), { key: publicKey, dsaEncoding: "ieee-p1363" }, fromHex(run.envelope.signature));

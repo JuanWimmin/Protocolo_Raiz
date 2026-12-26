@@ -2,7 +2,7 @@
 
 **Solo testnet, sin auditoría de seguridad, no apto para dinero real.**
 
-Los cinco contratos Soroban de v2, `pocket`, el del pago diferido, y una biblioteca común, en el workspace de `contracts/`: Rust 1.97.1 y soroban-sdk 30.0.0. `pocket` está en desarrollo y todavía no se ha desplegado. Esta carpeta describe el código de `main`. Si algo de aquí no coincide con el código, manda el código. Cómo encajan los contratos con la app y con el relayer está en [architecture.md](../architecture.md).
+Los cinco contratos Soroban de v2, `pocket`, el del pago diferido, y una biblioteca común, en el workspace de `contracts/`: Rust 1.97.1 y soroban-sdk 30.0.0. El pago diferido está en desarrollo: la app y el relayer todavía no usan `pocket`. Esta carpeta describe el código de `main`. Si algo de aquí no coincide con el código, manda el código. Cómo encajan los contratos con la app y con el relayer está en [architecture.md](../architecture.md).
 
 ## Qué hace cada contrato
 
@@ -49,6 +49,8 @@ Cada contrato guarda en su constructor las direcciones de los otros con los que 
 En [`deployments.json`](../../deployments.json), en la raíz del repo. El archivo de v2 lleva el campo `schema` con el valor `raiz-deployments/2`; si no lo lleva, todavía es el de v1.
 
 Lo escribe el workflow [`deploy-testnet`](../../.github/workflows/deploy-testnet.yml), que abre un PR con él, con `manifest.json` y con `evidence/e2/`. Al llegar el de v2, el de v1 se conserva como `deployments.v1.json`. Cómo se comprueba un despliegue está en [deployment.md](../deployment.md#comprobar-los-contratos).
+
+El de `pocket` va aparte, en `deployments.pocket.json`, que deja en una rama el workflow [`deploy-pocket`](../../.github/workflows/deploy-pocket.yml), con `evidence/s3/d1/`. Mientras ese archivo no exista, `pocket` no está desplegado.
 
 ## Compilar y probar
 

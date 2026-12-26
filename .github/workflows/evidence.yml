@@ -10,7 +10,9 @@
 #                 manifest.json, compila el commit que nombra, con su imagen y su orden, y además
 #                 exige los SHA-256 del manifiesto y la atestación de cada Wasm hecha por
 #                 deploy-testnet en ese commit.
-#   pocket        lo mismo con el Wasm de `pocket`, en verify-pocket-build.yml.
+#   pocket        compila una vez el Wasm de `pocket`, en verify-pocket-build.yml. Si ya está desplegado,
+#                 compila el commit de su manifiesto y exige su SHA-256 y la atestación de deploy-pocket;
+#                 si no, el de esta ejecución, y mira su tamaño.
 #
 # Corre en cada pull request y en cada push a main, sin filtro de rutas, como contracts.yml.
 # deploy-testnet lo lanza por workflow_dispatch sobre la rama del PR que abre.

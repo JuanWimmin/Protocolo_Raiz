@@ -55,8 +55,12 @@ El de `pocket`, cuando ya está el PR de la rama que deja `deploy-pocket`, con
 candidata o la final, cuando `main` tiene lo que va en esa versión: la app toma la suya del tag al
 compilar.
 
+El `verify-tag.sh` que corre es el de tu carpeta, así que primero se pone al día con `main`: uno
+anterior no conoce el despliegue de `pocket` y rechaza su tag.
+
 ```bash
 git fetch origin "+refs/heads/main:refs/remotes/origin/main"
+git switch main && git merge --ff-only refs/remotes/origin/main
 git tag -s v0.5.0-alpha.1 -m "RAÍZ 0.5.0-alpha.1" refs/remotes/origin/main
 bash scripts/verify-tag.sh v0.5.0-alpha.1     # antes de empujarlo
 git push origin refs/tags/v0.5.0-alpha.1
@@ -175,7 +179,8 @@ el registro, y dice si pasa. Borra el registro del dispositivo: no es para un te
 ## Comprobar una versión sin GitHub
 
 **El tag.** Desde la copia de la rama principal, como queda al clonar, y no después de hacer
-`git checkout` del tag: la copia del script que trae el tag la escribe quien lo crea.
+`git checkout` del tag: la copia del script que trae el tag la escribe quien lo crea. En un clon que
+ya tenías, después del `git fetch`: `git switch main && git merge --ff-only refs/remotes/origin/main`.
 
 ```bash
 git clone https://github.com/<dueño>/Protocolo_Raiz && cd Protocolo_Raiz

@@ -9,9 +9,9 @@
 #           una tercera cuenta, espera al final del plazo (unos 6 minutos) y reembolsa. Crea las cuentas
 #           que usa y no guarda sus claves. Del admin solo necesita la dirección, que está en
 #           manifest.json.
-#   branch  deja deployments.pocket.json y evidence/s3/d1/ en la rama deploy/pocket-<release>-<run_id> y,
-#           en el resumen, el enlace para abrir el PR. Lo abre una persona: en este repositorio Actions
-#           no puede, y así sus checks arrancan solos.
+#   branch  deja deployments.pocket.json y evidence/s3/d1/ en una rama nueva,
+#           deploy/pocket-<release>-<run_id>-<intento>, y, en el resumen, el enlace para abrir el PR. Lo
+#           abre una persona: en este repositorio Actions no puede, y así sus checks arrancan solos.
 #
 # Solo corre desde main: evidence.yml no acepta la atestación de un Wasm compilado en otra rama.
 name: deploy-pocket
@@ -203,7 +203,8 @@ jobs:
         shell: bash
     env:
       RELEASE: ${{ inputs.release }}
-      BRANCH: deploy/pocket-${{ inputs.release }}-${{ github.run_id }}
+      # El intento, porque repetir la ejecución entera es otro despliegue y run_id no cambia.
+      BRANCH: deploy/pocket-${{ inputs.release }}-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       # Con credenciales: este job sube la rama. No ejecuta nada que venga del despliegue; solo copia sus
       # archivos.

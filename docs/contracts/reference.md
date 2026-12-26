@@ -382,7 +382,7 @@ Errores (`contracts/yield_adapter/src/lib.rs`, `enum Error`):
 
 ## Pocket
 
-`pocket` es el contrato del pago diferido: quien paga bloquea fondos con señal, firma sobres sin ella, y cualquiera los trae después para que cobre el comercio. Código: `contracts/pocket/src/lib.rs`, `PocketContract`. Todavía no se ha desplegado.
+`pocket` es el contrato del pago diferido: quien paga bloquea fondos con señal, firma sobres sin ella, y cualquiera los trae después para que cobre el comercio. Código: `contracts/pocket/src/lib.rs`, `PocketContract`. Su dirección, cuando está desplegado, es la de `deployments.pocket.json`.
 
 Sus funciones, sus errores y sus eventos están en [la especificación](../protocol/pocket-envelope-v1.md#5-el-contrato). Esto es lo que hace distinto de los cinco:
 

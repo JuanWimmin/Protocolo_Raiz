@@ -63,6 +63,8 @@ export interface FaucetReport {
   readonly source: string;
   /** El saldo del activo del pagador al terminar esa transacción. */
   readonly payerAfter: bigint;
+  /** Los demás activos que le dio, por su código: el faucet de Blend reparte varios. */
+  readonly others: readonly string[];
 }
 
 export interface ReportData {

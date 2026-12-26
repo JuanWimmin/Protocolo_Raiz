@@ -74,7 +74,7 @@ Las huellas tienen que ser las del manifiesto. Es lo que hace el job `verify-bui
 
 ### El contrato del pago diferido
 
-`pocket` se despliega aparte y no cambia nada de lo anterior: usa el Pool que ya está en la red. Todavía no se ha desplegado.
+`pocket` se despliega aparte y no cambia nada de lo anterior: usa el Pool que ya está en la red. La dirección de `pocket` es la de `deployments.pocket.json`, en la raíz; mientras ese archivo no exista, no está desplegado.
 
 1. **Una persona lanza [`deploy-pocket.yml`](../.github/workflows/deploy-pocket.yml)** desde `main`, con una versión que no tenga ya su tag:
 
@@ -90,6 +90,7 @@ Se comprueba de la misma manera, con su propia orden:
 
 ```bash
 cd tools/evidence
+npm ci --ignore-scripts
 npm run verify-pocket -- --check
 ```
 

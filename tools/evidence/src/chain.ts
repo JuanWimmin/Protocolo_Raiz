@@ -68,13 +68,32 @@ export function resultCode(result: xdr.TransactionResult): string {
       const inner = op.tr.value as { type?: string } | null;
       return `operación ${i}: ${inner?.type ?? op.tr.type}`;
     });
-    return outer.type === "txFailed" && ops.length > 0 ? `${outer.type} (${ops.join(", ")})` : outer.type;
+    return !applied(result) && ops.length > 0 ? `${outer.type} (${ops.join(", ")})` : outer.type;
   }
   return outer.type;
 }
 
+/** Si se aplicó: lo dicen el código de la transacción y el de cada operación. */
 export function applied(result: xdr.TransactionResult): boolean {
-  return result.result.type === "txSuccess";
+  const outer = result.result;
+  return outer.type === "txSuccess" && outer.results.every((op) => op.type === "opInner" && (op.tr.value as { type?: string } | null)?.type?.endsWith("Success") === true);
+}
+
+/** El hash que lleva el resultado de una llamada: el de lo que devolvió y de sus eventos. Null si no es una llamada. */
+export function callHash(result: xdr.TransactionResult): string | null {
+  const op = result.result.type === "txSuccess" ? result.result.results[0] : undefined;
+  if (op?.type !== "opInner" || op.tr.type !== "invokeHostFunction") return null;
+  const call = op.tr.invokeHostFunctionResult;
+  return call.type === "invokeHostFunctionSuccess" ? toHex(call.success.value) : null;
+}
+
+/** Lo que una transacción de Soroban declara, y firma, que va a leer o escribir. */
+export function footprintOf(tx: Transaction): xdr.LedgerKey[] {
+  const envelope = tx.toEnvelope();
+  const ext = envelope.type === "envelopeTypeTx" ? envelope.v1.tx.ext : null;
+  if (ext?.type !== "sorobanData") return [];
+  const { readOnly, readWrite } = ext.sorobanData.resources.footprint;
+  return [...readOnly, ...readWrite];
 }
 
 export interface MetaParts {

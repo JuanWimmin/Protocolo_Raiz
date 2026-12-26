@@ -102,7 +102,7 @@ Los montos van en stroops del activo; con USDC, 10 000 000 stroops son 1 USDC.
 
 ### Pocket
 
-`contracts/pocket/src/lib.rs`, `PocketContract`. Todavía no se ha desplegado. Lo que el pago diferido no garantiza, contado para quien lo usa, está en [su especificación](../protocol/pocket-envelope-v1.md#10-lo-que-no-garantiza).
+`contracts/pocket/src/lib.rs`, `PocketContract`. Lo que el pago diferido no garantiza, contado para quien lo usa, está en [su especificación](../protocol/pocket-envelope-v1.md#10-lo-que-no-garantiza).
 
 | Límite | Valor | Dónde | Test |
 |---|---|---|---|

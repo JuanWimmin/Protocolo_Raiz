@@ -2,9 +2,9 @@ import { createPublicKey, generateKeyPairSync, verify as verifySignature } from 
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { Keypair, xdr } from "@stellar/stellar-sdk";
+import { Keypair, xdr, type Transaction } from "@stellar/stellar-sdk";
 import { main } from "../src/main.ts";
-import type { Network } from "../src/network.ts";
+import { SubmitError, type Network, type TxOutcome } from "../src/network.ts";
 import { POCKET_FUNCTIONS } from "../src/pocket/calls.ts";
 import { checkPocketInputs, signEnvelope } from "../src/pocket/deploy.ts";
 import { FreshNetwork, type Sleep } from "../src/pocket/fresh-network.ts";
@@ -97,6 +97,20 @@ describe("deploy-pocket contra la red falsa", () => {
     expect(verified.status).toBe("ok");
   });
 
+  it("no pide el reembolso hasta que el último ledger para cobrar ya pasó", async () => {
+    const s = await makePocketScenario();
+    const asked: number[] = [];
+    const m = await runPocketScenario(
+      through(s, {
+        simulate: async (tx) => {
+          if (s.fake.describe(tx).fn === "refund") asked.push(s.fake.ledger);
+          return s.fake.simulate(tx);
+        },
+      }),
+    );
+    expect(asked[0]).toBe(m.pocket.redeemUntil + 1);
+  });
+
   it("los montos son los de la especificación: tope con su aporte por llave, y vuelve lo que no se cobró", async () => {
     const s = await makePocketScenario();
     await runPocketScenario(s);
@@ -121,6 +135,15 @@ describe("deploy-pocket se detiene antes de enviar nada", () => {
     expect(s.fake.log).toHaveLength(before);
   });
 
+  it("si la release es la del despliegue de v2: con las dos iguales, ninguna se podría etiquetar", async () => {
+    const s = await makePocketScenario();
+    const before = s.fake.log.length;
+    const stop = await stopped(runPocketScenario({ ...s, options: { ...s.options, release: "v0.5.0-alpha.1" } }));
+    expect(stop.step).toBe("entradas");
+    expect(stop.reason).toBe("--release: v0.5.0-alpha.1 es la del despliegue de v2 (manifest.json), y cada despliegue lleva su propio tag");
+    expect(s.fake.log).toHaveLength(before);
+  });
+
   it("si el Wasm no tiene las funciones que va a llamar", async () => {
     const { signature: _, ...rest } = Object.fromEntries(POCKET_FUNCTIONS["redeem"]!.map((arg) => [arg.name, arg]));
     const s = await makePocketScenario({}, pocketWasm({ ...POCKET_FUNCTIONS, redeem: Object.values(rest) }));
@@ -138,6 +161,15 @@ describe("deploy-pocket se detiene antes de enviar nada", () => {
     expect(stop.step).toBe("comercio de v2");
     expect(stop.reason).toContain("comercio no registrado");
     expect(s.fake.log.some((l) => l === "submit upload:pocket")).toBe(false);
+  });
+
+  it("si el comercio de v2 está ahora en otro territorio", async () => {
+    const s = await makePocketScenario();
+    const other = "0".repeat(64);
+    editFile(s.options.v2ManifestPath, (m) => ((m["seed"] as { territory: { id: string } }).territory.id = other));
+    const stop = await stopped(runPocketScenario(s));
+    expect(stop.step).toBe("comercio de v2");
+    expect(stop.reason).toContain(`y el manifiesto de v2 dice ${other}`);
   });
 });
 
@@ -209,14 +241,23 @@ describe("deploy-pocket se detiene a mitad y no deja nada en su sitio", () => {
   });
 });
 
-describe("nodos del RPC que van por detrás", () => {
-  /** Una red que solo contesta en qué ledger va, según la lista. */
-  const at = (ledgers: number[]) => {
+describe("un RPC con nodos atrasados y cortes", () => {
+  /** Una red que contesta lo que dice la lista: el ledger en el que va o un fallo. Lo último se repite. */
+  const at = (answers: Array<number | Error>) => {
     const slept: number[] = [];
     const sleep: Sleep = async (ms) => void slept.push(ms);
-    const inner = { getLedgerEntries: async () => ({ latestLedger: ledgers.length > 1 ? ledgers.shift()! : ledgers[0]!, entries: [] }) } as unknown as Network;
-    return { network: new FreshNetwork(inner, sleep), slept };
+    const next = async () => {
+      const answer = answers.length > 1 ? answers.shift()! : answers[0]!;
+      if (answer instanceof Error) throw answer;
+      return answer;
+    };
+    const inner = {
+      getLedgerEntries: async () => ({ latestLedger: await next(), entries: [] }),
+      submit: async () => ({ ledger: await next() }) as TxOutcome,
+    } as unknown as Network;
+    return { network: new FreshNetwork(inner, sleep), slept, left: answers };
   };
+  const tx = null as unknown as Transaction;
 
   it("repite la lectura hasta que contesta uno al día", async () => {
     const { network, slept } = at([10, 9, 8, 10, 11]);
@@ -226,22 +267,65 @@ describe("nodos del RPC que van por detrás", () => {
     expect((await network.getLedgerEntries([])).latestLedger).toBe(11);
   });
 
+  it("tras un envío, no lee en un nodo que no lo ha visto", async () => {
+    const { network, slept } = at([10, 9, 10]);
+    await network.submit(tx);
+    expect((await network.getLedgerEntries([])).latestLedger).toBe(10);
+    expect(slept).toHaveLength(1);
+  });
+
   it("se rinde si ninguno lo está", async () => {
     const { network } = at([10, 9]);
     await network.getLedgerEntries([]);
     await expect(network.getLedgerEntries([])).rejects.toThrow("el RPC sigue en el ledger 9 y ya se vio el 10");
   });
 
-  it("un despliegue entero sale bien aunque una de cada dos lecturas vaya un ledger por detrás", async () => {
+  it("una lectura que falla se repite; si fallan todas, dice por qué", async () => {
+    const once = at([new Error("503"), 10]);
+    expect((await once.network.getLedgerEntries([])).latestLedger).toBe(10);
+    expect(once.slept).toHaveLength(1);
+    await expect(at([new Error("503")]).network.getLedgerEntries([])).rejects.toThrow("el RPC no contesta: 503");
+  });
+
+  it("si la simulación falla sin decir su ledger, da su motivo", async () => {
+    const inner = { ...at([10]).network, getLedgerEntries: async () => ({ latestLedger: 10, entries: [] }), simulate: async () => ({ error: "no se entiende", latestLedger: 0 }) };
+    const network = new FreshNetwork(inner as unknown as Network, async () => {});
+    await network.getLedgerEntries([]);
+    await expect(network.simulate(tx)).rejects.toThrow("la simulación falló: no se entiende");
+  });
+
+  it.each(["TRY_AGAIN_LATER", "txBadSeq", "txNoAccount"])("reenvía hasta cinco veces lo que la red no llegó a aceptar: %s", async (code) => {
+    const refused = new SubmitError("rechazada", code, "");
+    const fifth = at([refused, refused, refused, refused, 10]);
+    expect((await fifth.network.submit(tx)).ledger).toBe(10);
+    expect(fifth.slept).toHaveLength(4);
+    await expect(at([refused, refused, refused, refused, refused, 10]).network.submit(tx)).rejects.toBe(refused);
+  });
+
+  it.each(["SIN_RESPUESTA", "SIN_CONFIRMAR", "txInsufficientBalance"])("no reenvía lo que pudo entrar ni lo que no tiene arreglo: %s", async (code) => {
+    const { network, left } = at([new SubmitError("no", code, ""), 10]);
+    await expect(network.submit(tx)).rejects.toThrow("no");
+    expect(left).toEqual([10]);
+  });
+
+  it("un despliegue entero sale bien con lecturas atrasadas y con fallos, y si cada envío entra a la segunda", async () => {
     const s = await makePocketScenario();
-    let reads = 0;
-    const lagging = through(s, {
+    let [reads, sends, seen] = [0, 0, 0];
+    const flaky = through(s, {
       getLedgerEntries: async (keys) => {
+        reads++;
+        if (reads % 3 === 0) throw new Error("503");
+        if (reads % 3 === 1) return { latestLedger: seen - 1, entries: [] };
         const read = await s.fake.getLedgerEntries(keys);
-        return reads++ % 2 === 0 ? { latestLedger: read.latestLedger - 1, entries: [] } : read;
+        seen = read.latestLedger;
+        return read;
+      },
+      submit: async (sent) => {
+        if (sends++ % 2 === 0) throw new SubmitError("más tarde", "TRY_AGAIN_LATER", "");
+        return s.fake.submit(sent);
       },
     });
-    await expect(runPocketScenario(lagging)).resolves.toBeDefined();
+    await expect(runPocketScenario(flaky)).resolves.toBeDefined();
   });
 
   it("friendbot espera a que el RPC vea la cuenta", async () => {

@@ -89,6 +89,7 @@ function runCheck(
     return 1;
   }
   io.out(result.wrote ? `${command}: todo cuadra; escrito ${display(root, result.reportPath)}` : `${command}: todo cuadra y ${display(root, result.reportPath)} está al día`);
+  if (result.note !== undefined) io.out(`${command}: ${result.note}`);
   return 0;
 }
 

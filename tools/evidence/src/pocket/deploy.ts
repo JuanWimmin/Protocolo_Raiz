@@ -29,7 +29,7 @@ import {
   type BuiltRelease,
   type DeployIo,
 } from "../session.ts";
-import { POCKET_FUNCTIONS, balanceKey, configValue, envelopeMessage, lockedBy, pocketCalls, type PocketCall, type PocketRun } from "./calls.ts";
+import { P256_ORDER, POCKET_FUNCTIONS, balanceKey, configValue, envelopeMessage, lockedBy, pocketCalls, sOf, type PocketCall, type PocketRun } from "./calls.ts";
 import { FreshNetwork, poll, type Sleep } from "./fresh-network.ts";
 import {
   NO_ATTESTATION,
@@ -55,8 +55,6 @@ const PAY_LEDGERS = 60;
 const REDEEM_LEDGERS = 12;
 /** Cuántas veces se mira si ya venció: con 2 s entre una y otra, unos 20 minutos. */
 const EXPIRY_ATTEMPTS = 600;
-
-const P256_ORDER = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
 
 export interface PocketDeployOptions extends BuiltRelease {
   readonly network: string;
@@ -94,10 +92,10 @@ function newKey(): { readonly publicKey: string; readonly privateKey: KeyObject 
 
 /** La firma de un sobre, con `s` en la mitad baja: la otra forma no la acepta la red. */
 export function signEnvelope(message: Uint8Array, key: KeyObject): string {
-  const signature = sign("sha256", message, { key, dsaEncoding: "ieee-p1363" });
-  const s = BigInt(`0x${signature.subarray(32).toString("hex")}`);
+  const signature = toHex(sign("sha256", message, { key, dsaEncoding: "ieee-p1363" }));
+  const s = sOf(signature);
   const low = s > P256_ORDER / 2n ? P256_ORDER - s : s;
-  return toHex(signature.subarray(0, 32)) + low.toString(16).padStart(64, "0");
+  return signature.slice(0, 64) + low.toString(16).padStart(64, "0");
 }
 
 const shown = (value: xdr.ScVal): string => JSON.stringify(decoded(value));
@@ -118,10 +116,14 @@ class PocketDeployment extends Session {
     if (problems.length > 0) throw new DeployStop("entradas", problems.join("; "));
     const v2 = readAs(o.v2ManifestPath, "--v2-manifest", parseManifest);
     if (v2.value === undefined) throw new DeployStop("entradas", v2.problems.map((p) => `${p.file}: ${p.message}`).join("; "));
+    const manifest = v2.value;
+    // verify-tag.sh rechaza un alpha que sea la release de los dos despliegues de su commit.
+    if (o.release === manifest.release) {
+      throw new DeployStop("entradas", `--release: ${o.release} es la del despliegue de v2 (manifest.json), y cada despliegue lleva su propio tag`);
+    }
     const wasm = new Uint8Array(readFileSync(join(o.wasmDir, "pocket.wasm")));
     const mismatches = checkFunctions("pocket", wasm, POCKET_FUNCTIONS, "la referencia de los contratos");
     if (mismatches.length > 0) throw new DeployStop("interfaz", mismatches.join("; "));
-    const manifest = v2.value;
     this.io.out(`entradas e interfaz: bien (release ${o.release}, commit ${o.commit}, Pool de ${manifest.release})`);
     return this.inPartialDir(o.outDir, POCKET_EVIDENCE, (partial, dir) => this.steps(wasm, manifest, partial, dir));
   }

@@ -7,7 +7,7 @@ import { metaParts, symbolMap, symbolOf } from "../src/chain.ts";
 import { CONTRACT_NAMES, CONTRIBUTION_BPS, type ContractName } from "../src/constants.ts";
 import { SECTION4_CONSTRUCTORS, SECTION4_POOL_FUNCTIONS, type ArgSpec } from "../src/interface.ts";
 import type { DeployResult } from "../src/deploy.ts";
-import { POCKET_FUNCTIONS, configValue } from "../src/pocket/calls.ts";
+import { MAX_KEYS, MAX_WINDOW, POCKET_FUNCTIONS, configValue } from "../src/pocket/calls.ts";
 import { FAKE_POINTS_DIVISOR } from "./support/fake-network.ts";
 import { cleanTemps, makeScenario, runScenario, type Scenario } from "./support/scenario.ts";
 
@@ -81,12 +81,12 @@ describe("deploy contra el código de los contratos", () => {
     }
   });
 
-  it("las funciones de pocket que llama deploy-pocket y los campos de su config()", () => {
+  it("las funciones de pocket que llama deploy-pocket, los campos de su config() y sus límites", () => {
     const pocket = rust("pocket");
     for (const [fn, expected] of Object.entries(POCKET_FUNCTIONS)) expect(rustArgs(pocket, fn), fn).toEqual(expected);
     const config = configValue({ admin: Keypair.random().publicKey(), pool: POCKET, asset: { contract: POCKET, code: "USDC", issuer: "" } });
     expect(symbolMap(config)!.map(([k]) => k)).toEqual(rustFields(pocket, "PocketConfig").sort());
-    expect(rustConst(pocket, "CONTRIBUTION_BPS")).toBe(CONTRIBUTION_BPS);
+    expect(["CONTRIBUTION_BPS", "MAX_KEYS", "MAX_WINDOW"].map((name) => rustConst(pocket, name))).toEqual([CONTRIBUTION_BPS, BigInt(MAX_KEYS), BigInt(MAX_WINDOW)]);
   });
 
   it("el aporte (200 bps) y los puntos (aporte / 100 000) son los del código", () => {

@@ -5,12 +5,12 @@
 // vale para cualquier transacción sale de ../verify.ts.
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { Asset, Networks, type xdr } from "@stellar/stellar-sdk";
-import { balanceChanges, balanceHolder, decoded, delta, invocationOf, type BalanceChange, type EntryRef } from "../chain.ts";
+import { Asset, Networks, xdr } from "@stellar/stellar-sdk";
+import { balanceChanges, balanceHolder, baseAccount, callHash, decoded, delta, entryRefOfKey, footprintOf, i128Of, invocationOf, type BalanceChange, type EntryRef } from "../chain.ts";
 import { TESTNET_DEFAULTS } from "../constants.ts";
 import { plainSigned } from "../format.ts";
 import { sha256, toHex } from "../ids.ts";
-import type { TxRow } from "../report.ts";
+import type { FaucetReport, TxRow } from "../report.ts";
 import { isContract, parseManifest, type Manifest, type Problem } from "../schema.ts";
 import {
   Ctx,
@@ -23,7 +23,6 @@ import {
   checkFaucet,
   checkFeeBounds,
   checkMetaShape,
-  checkOtherBalances,
   checkOutsideOperations,
   checkSequence,
   checkSequenceOrder,
@@ -37,11 +36,12 @@ import {
   finishReport,
   loadEvidence,
   ofEntry,
+  raizContracts,
   single,
   type LoadedTx,
   type VerifyResult,
 } from "../verify.ts";
-import { POCKET_FUNCTIONS, POCKET_TX_NAMES, pocketCalls, signatureHolds, type PocketCall, type PocketTxName } from "./calls.ts";
+import { MAX_KEYS, MAX_WINDOW, POCKET_FUNCTIONS, POCKET_TX_NAMES, amounts, pocketCalls, signatureHolds, type PocketCall, type PocketTxName } from "./calls.ts";
 import { renderPocketReport, type BalanceRow, type PocketStep } from "./report.ts";
 import {
   NO_ATTESTATION,
@@ -106,7 +106,23 @@ function checkPocketManifest(ctx: PocketCtx): void {
   const attestation = toHex(sha256(NO_ATTESTATION));
   if (m.pocket.attestationHash !== attestation) ctx.manifest(`pocket.attestationHash es ${m.pocket.attestationHash} y el SHA-256 de "${NO_ATTESTATION}" es ${attestation}`);
   if (!signatureHolds(m)) ctx.manifest(`envelope.signature no es de la llave ${m.envelope.keyIndex} del bolsillo sobre ese sobre`);
+  if (amounts(m).contribution === 0n) ctx.manifest("el sobre no da aporte y esta evidencia tiene que enseñar uno");
   checkTransactionList(ctx, POCKET_TX_NAMES);
+}
+
+/** Lo que el contrato no habría aceptado. El plazo para pagar se cuenta desde el ledger de la apertura. */
+function checkLimits(ctx: PocketCtx): void {
+  const { pocket, envelope } = ctx.m;
+  const keys = pocket.publicKeys.length;
+  if (keys < 1 || keys > MAX_KEYS) ctx.manifest(`el bolsillo tiene ${keys} llaves y caben de 1 a ${MAX_KEYS}`);
+  const amount = BigInt(envelope.amount);
+  if (amount < 1n || amount > BigInt(pocket.cap)) ctx.manifest(`el sobre es de ${amount} y puede ser de 1 a ${pocket.cap}`);
+  const opened = ctx.txs.get("open-pocket")?.ev.ledger;
+  const windows = [
+    ["pagar", opened === undefined ? 1 : pocket.validUntil - opened],
+    ["cobrar", pocket.redeemUntil - pocket.validUntil],
+  ] as const;
+  for (const [what, ledgers] of windows) if (ledgers < 1 || ledgers > MAX_WINDOW) ctx.manifest(`el plazo para ${what} es de ${ledgers} ledgers y puede ser de 1 a ${MAX_WINDOW}`);
 }
 
 /** `deployments.pocket.json` dice lo del manifiesto. */
@@ -118,10 +134,9 @@ function checkDeployment(ctx: PocketCtx, d: PocketDeployment, file: string): voi
   }
 }
 
-/** Lo que salió del `manifest.json` de v2, mientras ese archivo siga siendo el de la misma release. */
+/** Lo que salió del `manifest.json` de v2. */
 function checkV2(ctx: PocketCtx, v2: Manifest): void {
   const m = ctx.m;
-  if (v2.release !== m.poolRelease) return;
   const said: ReadonlyArray<readonly [string, string, string]> = [
     ["admin", m.admin, v2.admin],
     ["asset.contract", m.asset.contract, v2.asset.contract],
@@ -159,6 +174,62 @@ function checkDeadline(ctx: PocketCtx): void {
   if (refund !== undefined && refund.ev.ledger <= redeemUntil) ctx.fail(refund.file, `el reembolso está en el ledger ${refund.ev.ledger} y el plazo termina en el ${redeemUntil}: solo se puede después`);
 }
 
+/** Los metadatos y el resultado de una transacción los da el RPC por separado: tienen que decir lo mismo. */
+function checkResult(ctx: PocketCtx, t: LoadedTx): void {
+  const { changes, returnValue, events, txEvents } = t.parts;
+  // La red marca con su ledger cada entrada que escribe una transacción.
+  const written = changes.flatMap((c) => (c.type === "ledgerEntryCreated" ? [c.created] : c.type === "ledgerEntryUpdated" ? [c.updated] : []));
+  const other = written.find((entry) => entry.lastModifiedLedgerSeq !== t.ev.ledger);
+  if (other !== undefined) ctx.fail(t.file, `el archivo dice que es del ledger ${t.ev.ledger} y los metadatos, que del ${other.lastModifiedLedgerSeq}`);
+  const hash = callHash(t.d.result);
+  if (hash !== null && returnValue !== null) {
+    const preimage = new xdr.InvokeHostFunctionSuccessPreImage({ returnValue, events: [...events] });
+    if (hash !== toHex(sha256(preimage.toXdr()))) ctx.fail(t.file, "el resultado no lleva el hash de lo que devolvió la llamada y de sus eventos");
+  }
+  // Un evento cobra la comisión por delante y otro devuelve, en negativo, lo que sobra.
+  const fees = txEvents.reduce((sum, { event }) => sum + (i128Of(event.body.v0.data) ?? 0n), 0n);
+  const charged = BigInt(t.d.result.feeCharged.toString());
+  if (txEvents.length > 0 && fees !== charged) ctx.fail(t.file, `los eventos de comisión suman ${fees} stroops y el resultado cobró ${charged}`);
+}
+
+/** Subir el Wasm, desplegarlo y dar fondos al pagador: cada paso escribe solo lo suyo y no llama a RAÍZ. */
+function checkSetup(ctx: PocketCtx, roles: Roles): FaucetReport | undefined {
+  const m = ctx.m;
+  const contract = {
+    ...m.contract,
+    constructorArgs: [
+      { name: "admin", value: m.admin },
+      { name: "pool", value: m.pool },
+    ],
+  };
+  const writesOnly = (t: LoadedTx, own: (r: EntryRef) => boolean, rule: string): void => {
+    checkOutsideOperations(ctx, t, roles);
+    checkAllowedChanges(ctx, t, roles, (r) => r.type === "ttl" || own(r), rule);
+    if (t.parts.events.length > 0) ctx.fail(t.file, `la operación emite ${t.parts.events.length} eventos y no tiene que emitir ninguno`);
+  };
+  const [upload, deployed, funded] = [ctx.txs.get("upload-pocket"), ctx.txs.get("deploy-pocket"), ctx.txs.get("faucet-payer")];
+  if (upload !== undefined) {
+    ctx.guard(upload.file, () => checkUpload(ctx, upload, m.deployer, contract));
+    ctx.guard(upload.file, () => writesOnly(upload, (r) => r.id === `contractCode|${contract.wasmSha256}`, "subir un Wasm solo guarda su código y entradas TTL"));
+  }
+  if (deployed !== undefined) {
+    ctx.guard(deployed.file, () => checkDeploy(ctx, deployed, m.deployer, contract));
+    ctx.guard(deployed.file, () => writesOnly(deployed, (r) => r.contract === contract.id, "desplegar solo escribe los datos del contrato nuevo y entradas TTL"));
+  }
+  if (funded === undefined) return undefined;
+  return ctx.guard(funded.file, () => {
+    const faucet = checkFaucet(ctx, m.payer, roles);
+    const giver = baseAccount(funded.d.tx.source);
+    const own = (r: EntryRef): boolean => (r.type === "account" || r.type === "trustline") && (r.account === m.payer || r.account === giver);
+    checkAllowedChanges(ctx, funded, roles, own, "el faucet solo cambia las cuentas y las líneas de confianza del pagador y las suyas");
+    for (const e of funded.parts.events) {
+      const name = ctx.ours.get(contractIdOf(e) ?? "");
+      if (name !== undefined) ctx.fail(funded.file, `el faucet emite un evento del contrato ${name}`);
+    }
+    return faucet;
+  });
+}
+
 /** Lo que gana (o pierde) cada uno con las transferencias de una llamada. */
 function flowsOf(call: PocketCall): Map<string, bigint> {
   const flows = new Map<string, bigint>();
@@ -188,6 +259,15 @@ function checkInvocation(ctx: PocketCtx, t: LoadedTx, call: PocketCall): void {
   if (auth.length !== wanted || auth.some((a) => a.credentials.type !== "sorobanCredentialsSourceAccount")) {
     const kinds = auth.map((a) => a.credentials.type).join(", ");
     ctx.fail(t.file, `la llamada lleva ${auth.length} autorizaciones (${kinds}) y ${wanted === 1 ? "tiene que llevar una, la de la cuenta que firma la transacción" : `${call.fn} no pide ninguna`}`);
+  }
+}
+
+/** El Wasm que corrió. Lo dice la huella, que va firmada: la red no ejecuta un código que no esté en ella. */
+function checkCode(ctx: PocketCtx, t: LoadedTx, call: PocketCall, roles: Roles, wasms: ReadonlyMap<string, string>): void {
+  const footprint = new Set(footprintOf(t.d.tx).map((key) => entryRefOfKey(key).id));
+  for (const contract of new Set([ctx.m.contract.id, ...call.writes])) {
+    const wasm = wasms.get(contract);
+    if (wasm !== undefined && !footprint.has(`contractCode|${wasm}`)) ctx.fail(t.file, `la huella firmada no trae el código ${ofEntry(roles.get(contract)!)} (${wasm})`);
   }
 }
 
@@ -238,11 +318,12 @@ function checkBalances(ctx: PocketCtx, t: LoadedTx, call: PocketCall, roles: Rol
   return changes;
 }
 
-function checkCall(ctx: PocketCtx, t: LoadedTx, call: PocketCall, roles: Roles): BalanceChange[] {
+function checkCall(ctx: PocketCtx, t: LoadedTx, call: PocketCall, roles: Roles, wasms: ReadonlyMap<string, string>): BalanceChange[] {
   const role = roles.get(call.source)!;
   checkSource(ctx, t, call.source, role);
   checkSigners(ctx, t, { account: call.source, role: ofEntry(role) });
   checkInvocation(ctx, t, call);
+  checkCode(ctx, t, call, roles, wasms);
   const returned = t.parts.returnValue;
   if (returned === null || !same(returned, call.returns)) ctx.fail(t.file, `${call.fn} devolvió ${shown(returned)} y tiene que devolver ${shown(call.returns)}`);
   checkEvents(ctx, t, call);
@@ -280,25 +361,32 @@ export function verifyPocket(options: PocketVerifyOptions): VerifyResult {
   const manifestFile = `${evidenceDir}/${MANIFEST_FILE}`;
   const manifest = readAs(join(options.evidenceDir, MANIFEST_FILE), manifestFile, parsePocketManifest);
   const deployment = readAs(options.deploymentPath, deploymentFile, parsePocketDeployment);
-  const v2 = readAs(options.v2ManifestPath, display(root, options.v2ManifestPath), parseManifest);
-  const problems: Problem[] = [...manifest.problems, ...deployment.problems, ...v2.problems];
-  if (manifest.value === undefined || deployment.value === undefined || v2.value === undefined) return { status: "failed", problems };
+  const v2File = readAs(options.v2ManifestPath, display(root, options.v2ManifestPath), parseManifest);
+  const problems: Problem[] = [...manifest.problems, ...deployment.problems, ...v2File.problems];
+  if (manifest.value === undefined || deployment.value === undefined || v2File.value === undefined) return { status: "failed", problems };
 
   const m = manifest.value;
-  const ours = new Map([
+  // Con v2 solo se compara mientras su manifiesto siga siendo el de la release contra la que se desplegó.
+  const v2 = v2File.value.release === m.poolRelease ? v2File.value : undefined;
+  const ours = new Map<string, string>([
+    ...(v2 === undefined ? [] : raizContracts(v2)),
     [m.contract.id, "pocket"],
     [m.pool, "pool"],
     [m.rewards, "rewards"],
   ]);
+  const wasms = new Map([[m.contract.id, m.contract.wasmSha256]]);
+  if (v2 !== undefined) for (const name of ["pool", "rewards"] as const) wasms.set(m[name], v2.contracts[name].wasmSha256);
   const ctx = new Ctx(m, manifestFile, evidenceDir, ours);
   ctx.problems.push(...problems);
   const roles = rolesOf(m);
   ctx.guard(manifestFile, () => checkPocketManifest(ctx));
   ctx.guard(deploymentFile, () => checkDeployment(ctx, deployment.value!, deploymentFile));
-  ctx.guard(manifestFile, () => checkV2(ctx, v2.value!));
+  if (v2 !== undefined) ctx.guard(manifestFile, () => checkV2(ctx, v2));
   ctx.guard(evidenceDir, () => loadEvidence(ctx, options.evidenceDir, [REPORT_FILE, MANIFEST_FILE]));
+  ctx.guard(manifestFile, () => checkLimits(ctx));
   for (const t of ctx.txs.values()) {
     ctx.guard(t.file, () => checkMetaShape(ctx, t, roles));
+    ctx.guard(t.file, () => checkResult(ctx, t));
     ctx.guard(t.file, () => checkSequence(ctx, t));
     ctx.guard(t.file, () => checkFeeBounds(ctx, t));
     ctx.guard(t.file, () => checkTxEvents(ctx, t));
@@ -308,25 +396,13 @@ export function verifyPocket(options: PocketVerifyOptions): VerifyResult {
   ctx.guard(evidenceDir, () => checkSequenceOrder(ctx));
   ctx.guard(manifestFile, () => checkReadings(ctx));
   ctx.guard(evidenceDir, () => checkDeadline(ctx));
-
-  const contract = {
-    ...m.contract,
-    constructorArgs: [
-      { name: "admin", value: m.admin },
-      { name: "pool", value: m.pool },
-    ],
-  };
-  const [upload, deployed] = [ctx.txs.get("upload-pocket"), ctx.txs.get("deploy-pocket")];
-  if (upload !== undefined) ctx.guard(upload.file, () => checkUpload(ctx, upload, m.deployer, contract));
-  if (deployed !== undefined) ctx.guard(deployed.file, () => checkDeploy(ctx, deployed, m.deployer, contract));
-  for (const t of [upload, deployed]) if (t !== undefined) ctx.guard(t.file, () => checkOtherBalances(ctx, t, roles));
-  const faucet = ctx.guard(evidenceDir, () => checkFaucet(ctx, m.payer, roles));
+  const faucet = checkSetup(ctx, roles);
 
   const calls = ctx.guard(manifestFile, () => pocketCalls(m)) ?? [];
   const moved = new Map<PocketTxName, readonly BalanceChange[]>();
   for (const call of calls) {
     const t = ctx.txs.get(call.name);
-    if (t !== undefined) moved.set(call.name, ctx.guard(t.file, () => checkCall(ctx, t, call, roles)) ?? []);
+    if (t !== undefined) moved.set(call.name, ctx.guard(t.file, () => checkCall(ctx, t, call, roles, wasms)) ?? []);
   }
   // Al comercio y al Pool les puede pagar cualquiera entre dos transacciones; al pagador y a `pocket`, no.
   ctx.guard(evidenceDir, () => checkChaining(ctx, roles, new Set([m.payer, m.contract.id]), true));
@@ -340,5 +416,7 @@ export function verifyPocket(options: PocketVerifyOptions): VerifyResult {
     steps.push({ call, tx: rowOf(tx), feeCharged: BigInt(tx.d.result.feeCharged.toString()), balances: balanceRows(m, call, moved), status: status.returns, statusTx: rowOf(statusTx) });
   }
   const report = renderPocketReport({ manifest: m, steps, faucet, transactions: m.transactions.map((t) => rowOf(ctx.txs.get(t.name)!)) });
-  return finishReport(options.evidenceDir, evidenceDir, report, options.check, "verify-pocket");
+  const result = finishReport(options.evidenceDir, evidenceDir, report, options.check, "verify-pocket");
+  if (result.status !== "ok" || v2 !== undefined) return result;
+  return { ...result, note: `el manifiesto de v2 es de la ${v2File.value.release} y pocket se desplegó contra la ${m.poolRelease}: no se compara con él` };
 }

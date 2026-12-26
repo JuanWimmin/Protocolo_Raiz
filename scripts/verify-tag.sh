@@ -80,9 +80,15 @@ json_release() {
 }
 
 # read_release <archivo>: deja en $release la que dice ese archivo en el commit del tag. $brings es lo
-# que trae el despliegue y $by, el workflow que lo deja.
+# que trae su despliegue y $by, el workflow que lo deja.
 read_release() {
-  local file="$1" content
+  local file="$1" content brings="deployments.json, manifest.json y evidence/e2/" by=deploy-testnet
+  case "$file" in
+    deployments.pocket.json | evidence/s3/d1/*)
+      brings="deployments.pocket.json y evidence/s3/d1/"
+      by=deploy-pocket
+      ;;
+  esac
   if ! content="$(git cat-file blob "$commit:$file" 2> /dev/null)"; then
     fail "no hay $file en el commit del tag $tag: un alpha es un despliegue, y su commit trae $brings"
   fi
@@ -193,8 +199,6 @@ if [ "$kind" = alpha ]; then
   # de pocket trae los dos, y es el alpha del que diga su release.
   deployment=v2
   files=(deployments.json manifest.json)
-  brings="deployments.json, manifest.json y evidence/e2/"
-  by=deploy-testnet
   other=""
   if git cat-file -e "$commit:deployments.pocket.json" 2> /dev/null; then
     read_release deployments.pocket.json
@@ -206,8 +210,6 @@ if [ "$kind" = alpha ]; then
       fi
       deployment=pocket
       files=(deployments.pocket.json evidence/s3/d1/manifest.json)
-      brings="deployments.pocket.json y evidence/s3/d1/"
-      by=deploy-pocket
     else
       other=", ni a la $pocket_release de deployments.pocket.json"
     fi

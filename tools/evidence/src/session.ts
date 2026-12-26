@@ -1,6 +1,6 @@
 // Lo que comparten el despliegue de v2 (deploy.ts) y el de `pocket` (pocket/deploy.ts): preparar,
 // enviar y comprobar cada transacción, escribir su evidencia en una carpeta parcial y moverla a su
-// sitio solo cuando está verificada. Nada se reintenta: si un paso falla, el despliegue se detiene.
+// sitio solo cuando está verificada. Aquí nada se reintenta: si un paso falla, el despliegue se detiene.
 import { randomBytes } from "node:crypto";
 import { constants as fsConstants, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, rmdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -18,7 +18,7 @@ import {
   type Keypair,
   type Transaction,
 } from "@stellar/stellar-sdk";
-import { addressOf, applied, baseAccount, bytesOf, decodeTx, metaParts, resultCode, type DecodedTx, type MetaParts } from "./chain.ts";
+import { addressOf, applied, baseAccount, bytesOf, decodeTx, metaParts, resultCode, signedBy, type DecodedTx, type MetaParts } from "./chain.ts";
 import { TESTNET_DEFAULTS, TX_NAMES } from "./constants.ts";
 import { toHex } from "./ids.ts";
 import { writeCanonicalJson } from "./jsonfile.ts";
@@ -117,8 +117,9 @@ export class DeployStop extends Error {
 /**
  * Lee la respuesta del faucet de Blend antes de firmarla: tiene que ser un sobre de transacción
  * (no un fee bump) para esta passphrase, su origen no puede ser el pagador (pagaría la comisión y
- * gastaría su secuencia) y toda operación cuyo origen sea el pagador tiene que ser un `changeTrust`.
- * Una dirección M… (muxed) del pagador es el pagador. Si no, se detiene sin firmar nada.
+ * gastaría su secuencia), toda operación cuyo origen sea el pagador tiene que ser un `changeTrust` y
+ * solo puede traer la firma de su origen. Una dirección M… (muxed) del pagador es el pagador. Si no,
+ * se detiene sin firmar nada.
  */
 export function parseFaucetResponse(text: string, payer: string, networkPassphrase: string): Transaction {
   const step = TX_NAMES.faucet;
@@ -141,6 +142,9 @@ export function parseFaucetResponse(text: string, payer: string, networkPassphra
       throw new DeployStop(step, `la operación ${i} de la transacción del faucet (${op.type}) tiene como origen al pagador (${source}) y solo se aceptan changeTrust; no se firma nada`);
     }
   });
+  if (tx.signatures.length !== 1 || !signedBy(tx, baseAccount(tx.source))) {
+    throw new DeployStop(step, `la transacción del faucet no lleva una sola firma, la de su origen (${tx.source}); no se firma nada`);
+  }
   return tx;
 }
 

@@ -41,6 +41,7 @@ export class FakePocketNetwork extends FakeNetwork {
     if (call === null) return super.runHostFunction(func, source, dryRun, ledger);
     const { id, fn } = call;
     const pool = call.ctor.get("pool")!;
+    const running = fn === "redeem" ? [id, pool, this.instances.get(pool)!.ctor.get("rewards")!] : [id];
     const result = (returnValue: xdr.ScVal, changes: xdr.LedgerEntryChange[] = [], events: xdr.ContractEvent[] = []): HostRun => ({
       changes,
       events,
@@ -48,6 +49,7 @@ export class FakePocketNetwork extends FakeNetwork {
       authFor: this.requiredAuth(func),
       size: 500,
       rentFee: changes.length === 0 ? 0n : 600n,
+      wasms: running.map((contract) => this.instances.get(contract)!.wasmHash),
     });
     if (fn === "config") {
       const fields = new Map([

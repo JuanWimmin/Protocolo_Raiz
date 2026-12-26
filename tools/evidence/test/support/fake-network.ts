@@ -117,6 +117,8 @@ export interface HostRun {
   readonly authFor: string[];
   readonly size: number;
   readonly rentFee: bigint;
+  /** El SHA-256 de cada Wasm que corre; van en la huella. Aquí solo lo dice pocket. */
+  readonly wasms?: readonly string[];
 }
 
 interface Applied {
@@ -366,6 +368,7 @@ export class FakeNetwork implements Network {
         ...base,
         minResourceFee: fee.toString(),
         transactionData: new SorobanDataBuilder()
+          .setReadOnly((result.wasms ?? []).map((hash) => xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: Buffer.from(hash, "hex") }))))
           .setResources(1_000_000, 10_000, 10_000 + result.size)
           .setResourceFee(fee)
           .build()
@@ -511,10 +514,9 @@ export class FakeNetwork implements Network {
       const source = baseAccount(op0.source ?? tx.source);
       this.checkAuth(op0.func, op0.auth ?? [], source, tx);
       const run = this.runHostFunction(op0.func, source, false, ledger);
+      const preimage = new xdr.InvokeHostFunctionSuccessPreImage({ returnValue: run.returnValue ?? xdr.ScVal.scvVoid(), events: run.events });
       const opResult = xdr.OperationResult.opInner(
-        xdr.OperationResultTr.invokeHostFunction(
-          xdr.InvokeHostFunctionResult.invokeHostFunctionSuccess(sha256((run.returnValue ?? xdr.ScVal.scvVoid()).toXdr())),
-        ),
+        xdr.OperationResultTr.invokeHostFunction(xdr.InvokeHostFunctionResult.invokeHostFunctionSuccess(sha256(preimage.toXdr()))),
       );
       return { operations: [{ changes: run.changes, events: run.events }], returnValue: run.returnValue, opResults: [opResult], rentFee: run.rentFee };
     }
