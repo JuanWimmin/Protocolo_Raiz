@@ -1150,8 +1150,10 @@ dependencies = [
 name = "pocket"
 version = "0.1.0"
 dependencies = [
+ "p256",
  "pool",
  "raiz-common",
+ "rewards",
  "serde_json",
  "soroban-sdk",
 ]

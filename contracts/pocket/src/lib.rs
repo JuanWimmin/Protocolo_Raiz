@@ -6,9 +6,10 @@
 //! que cualquiera puede traer aquí para que cobre el comercio. La especificación, con los formatos
 //! byte a byte y las reglas, es `docs/protocol/pocket-envelope-v1.md`.
 //!
-//! Quién puede qué: `open` pide la firma de quien paga. `status` solo lee. El admin y el Pool los
-//! fija el constructor y ninguna función los cambia; el admin solo puede actualizar el código. No
-//! hay operador.
+//! Quién puede qué: `open` pide la firma de quien paga. `redeem` y `refund` las llama cualquiera: el
+//! dinero solo puede ir al comercio que dice el sobre o volver a quien abrió. El admin y el Pool
+//! los fija el constructor y ninguna función los cambia; el admin solo puede actualizar el código.
+//! No hay operador.
 //!
 //! El dinero de todos los bolsillos está en el saldo de este contrato. Lo que separa uno de otro es
 //! `remaining`, en el registro de cada uno.
@@ -21,8 +22,12 @@
 //! posible. No sigue los pasos de `raiz-common`, porque aquí se sabe cuándo deja de hacer falta.
 
 use soroban_sdk::{
-    contract, contracterror, contractevent, contractimpl, contracttype, token,
-    unwrap::UnwrapOptimized, Address, BytesN, Env, Vec,
+    auth::{ContractContext, InvokerContractAuthEntry, SubContractInvocation},
+    contract, contracterror, contractevent, contractimpl, contracttype, symbol_short, token,
+    unwrap::UnwrapOptimized,
+    vec,
+    xdr::ToXdr,
+    Address, Bytes, BytesN, Env, IntoVal, Vec,
 };
 
 // La interfaz del Pool v2 que se usa aquí. Los tipos van iguales que en `contracts/pool/src/lib.rs`.
@@ -46,6 +51,13 @@ mod pool_client {
     #[contractclient(name = "PoolClient")]
     pub trait Pool {
         fn config(env: Env) -> PoolConfig;
+        fn pay_merchant(
+            env: Env,
+            payer: Address,
+            merchant: Address,
+            price: i128,
+            contribute: bool,
+        ) -> i128;
     }
 }
 
@@ -58,6 +70,8 @@ pub const REFUND_MARGIN: u32 = 518_400;
 /// El aporte del Pool v2, en puntos básicos. Allí también es fijo.
 pub const CONTRIBUTION_BPS: u32 = 200;
 const BPS_DENOMINATOR: i128 = 10_000;
+/// Con lo que empieza el mensaje de un sobre de esta versión.
+const ENVELOPE_DOMAIN: &[u8; 23] = b"RAIZ/POCKET/ENVELOPE/v1";
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -71,6 +85,15 @@ pub enum Error {
     InvalidWindow = 605,
     /// La red no permite guardar el bolsillo tanto tiempo.
     BeyondMaxTtl = 606,
+    KeyNotFound = 607,
+    /// La llave ya pagó un sobre.
+    KeyUsed = 608,
+    AmountOverCap = 609,
+    RedeemExpired = 610,
+    RefundTooEarly = 611,
+    AlreadyRefunded = 612,
+    /// El Pool devolvió otro aporte.
+    ContributionMismatch = 613,
 }
 
 /// Admin y referencias que fijó el constructor, y el aporte.
@@ -135,6 +158,29 @@ pub struct PocketOpened {
     pub redeem_until: u32,
 }
 
+/// Se pagó un sobre: `amount` al comercio y `contribution` al fondo.
+#[contractevent(topics = ["pocket_redeemed"])]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PocketRedeemed {
+    #[topic]
+    pub pocket_id: BytesN<32>,
+    #[topic]
+    pub merchant: Address,
+    pub key_index: u32,
+    pub amount: i128,
+    pub contribution: i128,
+    pub digest: BytesN<32>,
+}
+
+/// Volvió `amount` a quien abrió el bolsillo.
+#[contractevent(topics = ["pocket_refunded"])]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PocketRefunded {
+    #[topic]
+    pub pocket_id: BytesN<32>,
+    pub amount: i128,
+}
+
 // El registro de un bolsillo. No se borra nunca: así su identificador cuenta siempre como usado.
 #[contracttype]
 #[derive(Clone)]
@@ -183,12 +229,70 @@ fn is_window(from: u32, to: u32) -> bool {
     matches!(to.checked_sub(from), Some(1..=MAX_WINDOW))
 }
 
-fn get_pocket(env: &Env, pocket_id: &BytesN<32>) -> Result<Pocket, Error> {
-    let key = DataKey::Pocket(pocket_id.clone());
-    env.storage()
-        .persistent()
-        .get(&key)
-        .ok_or(Error::PocketNotFound)
+fn get_pocket(env: &Env, pocket_key: &DataKey) -> Result<Pocket, Error> {
+    let pocket = env.storage().persistent().get(pocket_key);
+    pocket.ok_or(Error::PocketNotFound)
+}
+
+/// Los bytes que firma la llave (especificación, 4.1). Salen de lo que sabe el contrato y de los
+/// argumentos de `redeem`: nadie los pasa hechos.
+fn envelope_message(
+    env: &Env,
+    pocket_id: &BytesN<32>,
+    key_index: u32,
+    merchant: &Address,
+    amount: i128,
+    contribute: bool,
+) -> Bytes {
+    let mut message = Bytes::from_slice(env, ENVELOPE_DOMAIN);
+    message.append(env.ledger().network_id().as_ref());
+    message.append(&env.current_contract_address().to_xdr(env));
+    message.append(pocket_id.as_ref());
+    message.extend_from_array(&key_index.to_be_bytes());
+    message.append(&merchant.to_xdr(env));
+    message.extend_from_array(&amount.to_be_bytes());
+    message.push_back(contribute.into());
+    message
+}
+
+/// Paga por el Pool v2, con este contrato como pagador.
+fn pay(
+    env: &Env,
+    asset: &Address,
+    merchant: &Address,
+    amount: i128,
+    contribute: bool,
+    contribution: i128,
+) -> Result<(), Error> {
+    let payer = env.current_contract_address();
+    let pool = raiz_common::stored_address(env, &DataKey::Pool);
+    // Las transferencias las hace el Pool, dentro de su llamada. Se autorizan una a una y con su
+    // monto exacto: si intenta otra, la red aborta.
+    let transfer = |to: &Address, value: i128| {
+        InvokerContractAuthEntry::Contract(SubContractInvocation {
+            context: ContractContext {
+                contract: asset.clone(),
+                fn_name: symbol_short!("transfer"),
+                args: (&payer, to, value).into_val(env),
+            },
+            sub_invocations: vec![env],
+        })
+    };
+    let mut transfers = vec![env, transfer(merchant, amount)];
+    if contribution > 0 {
+        transfers.push_back(transfer(&pool, contribution));
+    }
+    env.authorize_as_current_contract(transfers);
+    let paid = pool_client::PoolClient::new(env, &pool).pay_merchant(
+        &payer,
+        merchant,
+        &amount,
+        &contribute,
+    );
+    if paid != contribution {
+        return Err(Error::ContributionMismatch);
+    }
+    Ok(())
 }
 
 #[contract]
@@ -289,9 +393,98 @@ impl PocketContract {
         Ok(locked)
     }
 
+    /// Paga un sobre al comercio que dice. La llama cualquiera. Devuelve el aporte.
+    pub fn redeem(
+        env: Env,
+        pocket_id: BytesN<32>,
+        key_index: u32,
+        merchant: Address,
+        amount: i128,
+        contribute: bool,
+        signature: BytesN<64>,
+    ) -> Result<i128, Error> {
+        let pocket_key = DataKey::Pocket(pocket_id.clone());
+        let mut pocket = get_pocket(&env, &pocket_key)?;
+        let now = env.ledger().sequence();
+        if now > pocket.redeem_until {
+            return Err(Error::RedeemExpired);
+        }
+        if amount <= 0 {
+            return Err(Error::InvalidAmount);
+        }
+        if amount > pocket.cap {
+            return Err(Error::AmountOverCap);
+        }
+        let storage = env.storage().persistent();
+        let key_key = DataKey::Key(pocket_id.clone(), key_index);
+        let mut key: Key = storage.get(&key_key).ok_or(Error::KeyNotFound)?;
+        if key.paid.is_some() {
+            return Err(Error::KeyUsed);
+        }
+
+        let message = envelope_message(&env, &pocket_id, key_index, &merchant, amount, contribute);
+        let digest = env.crypto().sha256(&message);
+        // Si la firma no vale, la red aborta aquí: no hay un error que devolver.
+        env.crypto()
+            .secp256r1_verify(&key.public_key, &digest, &signature);
+        let digest = digest.to_bytes();
+
+        let contribution = if contribute { contribution(amount)? } else { 0 };
+        key.paid = Some(digest.clone());
+        pocket.remaining -= amount + contribution;
+        storage.set(&key_key, &key);
+        storage.set(&pocket_key, &pocket);
+        pay(
+            &env,
+            &pocket.asset,
+            &merchant,
+            amount,
+            contribute,
+            contribution,
+        )?;
+
+        PocketRedeemed {
+            pocket_id,
+            merchant,
+            key_index,
+            amount,
+            contribution,
+            digest,
+        }
+        .publish(&env);
+        Ok(contribution)
+    }
+
+    /// Desde `redeem_until` + 1, devuelve lo que queda a quien abrió. La llama cualquiera.
+    pub fn refund(env: Env, pocket_id: BytesN<32>) -> Result<i128, Error> {
+        let pocket_key = DataKey::Pocket(pocket_id.clone());
+        let mut pocket = get_pocket(&env, &pocket_key)?;
+        if env.ledger().sequence() <= pocket.redeem_until {
+            return Err(Error::RefundTooEarly);
+        }
+        if pocket.state == PocketState::Refunded {
+            return Err(Error::AlreadyRefunded);
+        }
+
+        let amount = pocket.remaining;
+        pocket.remaining = 0;
+        pocket.state = PocketState::Refunded;
+        env.storage().persistent().set(&pocket_key, &pocket);
+        if amount > 0 {
+            token::Client::new(&env, &pocket.asset).transfer(
+                &env.current_contract_address(),
+                &pocket.payer,
+                &amount,
+            );
+        }
+
+        PocketRefunded { pocket_id, amount }.publish(&env);
+        Ok(amount)
+    }
+
     /// El estado del bolsillo y de cada llave.
     pub fn status(env: Env, pocket_id: BytesN<32>) -> Result<PocketStatus, Error> {
-        let pocket = get_pocket(&env, &pocket_id)?;
+        let pocket = get_pocket(&env, &DataKey::Pocket(pocket_id.clone()))?;
         let mut keys = Vec::new(&env);
         for index in 0..pocket.key_count {
             let key = DataKey::Key(pocket_id.clone(), index);
