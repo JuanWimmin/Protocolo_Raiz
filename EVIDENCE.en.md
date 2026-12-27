@@ -249,8 +249,8 @@ Repository [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_R
 | E4.2 | The TTL tool's CI is green, including the failure cases and the manifest completeness test | [`ttl` run, on the beta's commit](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50037830034)<br>[The tool and its tests (Spanish)](tools/ttl/README.md) | Automatic |
 | E4.3 | Its testnet run has extension transactions | [Report: plan, submission and footprints (Spanish)](evidence/e4/ttl/REPORT.md)<br>[The transaction: 24 entries up to 120 days](https://stellar.expert/explorer/testnet/tx/c84c3533a1810a7dc1cc6c04994a653c6c94e4e08e00eca78e32924f720664c3)<br>[Key manifest](tools/ttl/ttl-manifest.json)<br>[The command, step by step (Spanish)](tools/ttl/README.md)<br>[`ttl-testnet` run](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50013691625) | Automatic |
 | E4.4 | The release candidate, with its signed tag and notes, passes `verify-apk` | [Release `v0.5.0-rc.1`](https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.5.0-rc.1)<br>[`android-release` run: it built, signed and attested the APK](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50122311552)<br>[`verify-apk` run on the Release](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50385199958) | Automatic |
-| E4.5 | The release candidate passes the end-to-end checklist on a phone: payment, invitation, proposal, vote and execution | [The checklist, with the transaction of each step (Spanish)](docs/checklist-rc.md)<br>[The phone, the results and the screenshots (Spanish)](evidence/e4/device/README.md) | **Pending**: steps 1 to 8 are done; step 9, executing the proposal, is still to come, because voting lasts three days |
-| E4.6 | Video of the checklist, with Spanish and English subtitles *(complementary)* |  | **Pending**: recorded along with the checklist |
+| E4.5 | The release candidate passes the end-to-end checklist on a phone: payment, invitation, proposal, vote and execution | [The checklist, with the transaction of each step (Spanish)](docs/checklist-rc.md)<br>[The phone, the results and the screenshots (Spanish)](evidence/e4/device/README.md)<br>[The execution of the proposal](https://stellar.expert/explorer/testnet/tx/c5fb34abf9d13d5d14718b6bec03c6869e4aeac27b9b4463cefb8e583cc105c1) | Automatic<br>Person: only a person can look at what the phone shows |
+| E4.6 | Video of the checklist, with Spanish and English subtitles *(complementary)* | [The video, 1 minute and 44 seconds](evidence/e4/device/lista-de-punta-a-punta.mp4)<br>[What is sped up and what is left out (Spanish)](evidence/e4/device/README.md) | Person: only a person can watch a video |
 
 <details>
 <summary>Commands to repeat it</summary>
@@ -310,6 +310,14 @@ node src/cli.ts run --repo JuanWimmin/Protocolo_Raiz --id 50385199958 --workflow
 ```
 
 Expected result: the `verify-apk` checks are green on that commit
+
+**E4.5**, from `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts tx 7ff9b91ee7bc543f1186e0e89fe909fa11fce4e7c62475ac08df465517e4dfa2 9f2b26073e9c33053c0a6ee4b80b1d38066ad0d1c14c929fbc55c1e5021b56dc 9e3d0eb04c8df6a75a78750b3b8b0f7257bb608875decc7662ed1ff818c0b3df b77e9039f7bd50f6f4d6cc3e3efda54157da742c651e9a35eae3a97c34c884e9 be867bcff5de568dd03e6e3983edc8658fc5f54e14d5ef8df610d0405354d009 eba7f5d263a9e9c90908db9946078a4684bcf53d601138da93f3a37329eb57c4 e82eade3f669d03c813cbcf2452a6f3b2a8cd84a071eb693cd7f74245bbbb3af 56cd9a2a7e6358da27a346b43b5680058084a13962de9acc4994eb2dbfab727e c5fb34abf9d13d5d14718b6bec03c6869e4aeac27b9b4463cefb8e583cc105c1
+```
+
+Expected result: the transactions of the steps are on testnet and succeeded
 
 </details>
 
