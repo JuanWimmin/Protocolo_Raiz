@@ -282,16 +282,19 @@ cadena  = número de certificados (u32) ‖ por cada uno: largo (u32) ‖ certif
 
 `attestation_hash` es el SHA-256 del paquete. Así el operador sabe que las cadenas que recibe son las que había al abrir el bolsillo.
 
-**Comprobaciones.** El operador comprueba todo esto. Si algo falla, falta o es ambiguo, no firma ningún recibo:
+**Comprobaciones.** El operador comprueba todo esto, sea cual sea el nivel. Si algo falla, falta o es ambiguo, no firma ningún recibo:
 
 1. El SHA-256 del paquete es el `attestation_hash` del bolsillo, y hay una cadena por llave.
 2. La clave pública del primer certificado de la cadena `k` es `public_keys[k]`. Sin esto, la cadena auténtica de otra llave daría por buena una clave hecha por software.
 3. El reto de cada llave es el de este bolsillo.
 4. Cada cadena llega a una de las raíces de Google que el verificador trae fijadas, y ninguno de sus certificados está revocado. La lista de revocación se descarga en cada comprobación.
-5. Ninguno de sus certificados ha vencido. La excepción son las llaves de atestación que el teléfono trae de fábrica: Google [pide seguir aceptándolas](https://developer.android.com/privacy-and-security/security-key-attestation#expired_factory_keys) después de su fecha, y el resultado lo avisa. Las que el teléfono renueva por internet sí caducan.
-6. El arranque del teléfono está verificado y su cargador (*bootloader*), bloqueado. Si no, el sistema puede escribir lo que quiera en `softwareEnforced`, también qué app creó la llave.
-7. La app que creó la llave es la de RAÍZ, por su nombre de paquete y la huella de su firma.
-8. El límite de un solo uso (`usageCountLimit` = 1) está en una de las dos listas de propiedades de la llave, `hardwareEnforced` o `softwareEnforced`, y no en las dos. De ahí sale el [nivel](#7-el-recibo).
+5. Cada cadena tiene una de las dos formas que da Android: cuatro certificados si la llave con la que atestigua el teléfono es de fábrica, y cinco si el teléfono la renueva por internet. La extensión de la atestación está una sola vez, en el certificado de la llave del bolsillo. Sin esto, esa llave podría firmar un certificado falso y colgarlo de su propia cadena, que es auténtica.
+6. Ninguno de sus certificados ha vencido. La excepción son las cadenas de fábrica que acaban en la raíz RSA de Google: Google [pide seguir aceptándolas](https://developer.android.com/privacy-and-security/security-key-attestation#expired_factory_keys) después de su fecha, y el resultado lo avisa. Cubre toda la cadena, también el certificado de la llave del bolsillo, que suele llevar la misma fecha que el de la llave que la atestigua. Las que el teléfono renueva por internet sí caducan.
+7. La llave y su atestación son del mismo hardware seguro, el TEE o StrongBox, y la llave nació dentro. De una llave importada pudo quedar una copia fuera.
+8. La llave es P-256 y solo sirve para firmar.
+9. El hardware dice que el arranque del teléfono está verificado y su cargador (*bootloader*), bloqueado. Si no, el sistema puede escribir lo que quiera en `softwareEnforced`, también qué app creó la llave.
+10. La app que creó la llave es la de RAÍZ, por su nombre de paquete y la huella de su firma.
+11. El límite de un solo uso (`usageCountLimit` = 1) está en una de las dos listas de propiedades de la llave, `hardwareEnforced` o `softwareEnforced`, y no en las dos. De ahí sale el [nivel](#7-el-recibo).
 
 ## 7. El recibo
 
@@ -299,8 +302,10 @@ El operador lee el bolsillo con `status`, [comprueba la atestación](#6-la-atest
 
 | Nivel | Qué quiere decir | Cuándo |
 |---|---|---|
-| A | El hardware del teléfono impone que la llave firme una sola vez | El límite está en `hardwareEnforced`, y la atestación es del TEE o de StrongBox |
+| A | El hardware del teléfono impone que la llave firme una sola vez | El límite está en `hardwareEnforced` |
 | B | Hay que fiarse del sistema operativo | El límite está en `softwareEnforced` |
+
+En los dos, la llave y su atestación son del hardware seguro. Lo que cambia es quién impone el límite.
 
 | Campo | Bytes | Contenido |
 |---|---|---|
