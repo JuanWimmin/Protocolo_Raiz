@@ -82,15 +82,20 @@ describe("deploy contra el código de los contratos", () => {
     expect(rustConst(rust("rewards"), "POINTS_PER_STROOP_DIVISOR")).toBe(FAKE_POINTS_DIVISOR);
   });
 
-  it("contracts/scripts/build-wasm.sh compila los cinco contratos: son los cinco cdylib del workspace", () => {
+  // pocket también es un cdylib del workspace. Se despliega aparte y deploy no lo toca.
+  it("contracts/scripts/build-wasm.sh compila los cinco contratos y pocket: son los cdylib del workspace", () => {
     const workspace = readFileSync(join(CONTRACTS, "Cargo.toml"), "utf8");
     const members = [.../members\s*=\s*\[([^\]]*)\]/.exec(workspace)![1]!.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
     const cdylib = members.filter((member) => /crate-type\s*=\s*\[[^\]]*"cdylib"/.test(readFileSync(join(CONTRACTS, member, "Cargo.toml"), "utf8")));
-    expect(cdylib.sort()).toEqual([...CONTRACT_NAMES].sort());
+    const expected = [...CONTRACT_NAMES, "pocket"].sort();
+    expect(cdylib.sort()).toEqual(expected);
     const script = readFileSync(join(CONTRACTS, "scripts", "build-wasm.sh"), "utf8");
     // Sin --package: stellar contract build compila todos los cdylib del workspace.
     expect(script).toMatch(/COMMAND=\(stellar contract build --locked --image "\$\{IMAGE\}" --out-dir "\$\{OUT_DIR\}"\)/);
-    expect(script).toContain('if [ "${count}" -ne 5 ]; then');
+    // Exige un Wasm por cada contrato con presupuesto, ni uno más.
+    expect(script).toContain('[ "${built}" != "${expected}" ]');
+    const budget = readFileSync(join(CONTRACTS, "wasm-budget.txt"), "utf8");
+    expect([...budget.matchAll(/^(\w+) \d+\r?$/gm)].map((m) => m[1]).sort()).toEqual(expected);
   });
 });
 

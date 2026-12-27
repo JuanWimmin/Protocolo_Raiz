@@ -1,4 +1,4 @@
-# CI de los contratos: tests del workspace y compilación de los cinco Wasm con su informe
+# CI de los contratos: tests del workspace y compilación de los Wasm con su informe
 # de tamaño. No usa secretos ni toca la red de Stellar.
 #
 # Los tests de actualización (CT-UPG) usan los Wasm compilados, así que el job de tests también
@@ -54,14 +54,14 @@ jobs:
       - name: Instalar stellar-cli (versión y SHA-256 fijos)
         run: bash scripts/install-stellar-cli.sh
 
-      # Compila los cinco Wasm dos veces (target/wasm y target/wasm-fixture) y corre
+      # Compila los Wasm dos veces (target/wasm y target/wasm-fixture) y corre
       # cargo test --workspace --locked.
       - name: Tests del workspace, con los Wasm compilados
         run: bash scripts/test.sh
 
   # Compila los Wasm como se despliegan (stellar contract build, target wasm32v1-none,
   # optimizados) y publica tamaño y SHA-256 de cada uno. Falla si alguno supera su
-  # presupuesto: el Wasm de v1 más un 15 % (contracts/wasm-budget.txt).
+  # presupuesto (contracts/wasm-budget.txt).
   wasm:
     name: wasm (tamaño y SHA-256)
     runs-on: ubuntu-latest
@@ -93,7 +93,7 @@ jobs:
       - name: Instalar stellar-cli (versión y SHA-256 fijos)
         run: bash scripts/install-stellar-cli.sh
 
-      - name: Compilar los cinco Wasm
+      - name: Compilar los Wasm
         run: stellar contract build --locked --out-dir "${RUNNER_TEMP}/wasm"
 
       - name: Guardar los Wasm

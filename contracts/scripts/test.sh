@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Los tests de los contratos, como los corre CI: compila los cinco Wasm dos veces y después
+# Los tests de los contratos, como los corre CI: compila los Wasm dos veces y después
 # corre cargo test.
 #
 # Uso, desde contracts/:  bash scripts/test.sh [argumentos de cargo test]
@@ -8,13 +8,13 @@
 # tal cual, por ejemplo `bash scripts/test.sh -p raiz-upgrade`.
 #
 # Los dos juegos de Wasm:
-#   target/wasm/          los cinco contratos (stellar contract build --locked)
+#   target/wasm/          los contratos (stellar contract build --locked)
 #   target/wasm-fixture/  los mismos con la feature upgrade-fixture, que solo cambia version()
 #
 # Los tests de actualización (CT-UPG, crate upgrade/) registran cada contrato desde el primero y
 # lo actualizan al segundo. Sin ellos, esos tests fallan diciendo qué Wasm falta. Si los dos
 # juegos fueran iguales, también fallan: después de actualizar, cada contrato tiene que responder
-# 3 a version(), y el Wasm que se despliega responde 2. Hace falta stellar-cli 30 o posterior; CI
+# a version() un número más que el Wasm que se despliega. Hace falta stellar-cli 30 o posterior; CI
 # usa la versión fijada en .github/workflows/contracts.yml.
 #
 # Los dos juegos se compilan en target/wasm32v1-none/release antes de copiarse a su carpeta. El

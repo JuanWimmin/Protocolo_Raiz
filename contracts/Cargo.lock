@@ -1147,6 +1147,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "pocket"
+version = "0.1.0"
+dependencies = [
+ "pool",
+ "raiz-common",
+ "serde_json",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "pool"
 version = "0.1.0"
 dependencies = [

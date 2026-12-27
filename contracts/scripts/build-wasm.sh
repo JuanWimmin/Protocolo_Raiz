@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Compila los cinco contratos dentro de la imagen de stellar-cli fijada por digest. Es el único
+# Compila los contratos dentro de la imagen de stellar-cli fijada por digest. Es el único
 # sitio donde viven la imagen y la orden de la compilación que se despliega: los leen el
 # despliegue (.github/workflows/deploy-testnet.yml), la comprobación de compilación
 # reproducible (verify-build en .github/workflows/evidence.yml) y quien quiera repetir la
 # compilación que nombra un manifest.json.
 #
 # Uso (desde cualquier directorio):
-#   build-wasm.sh                      compila y deja los cinco .wasm en contracts/wasm-out/
+#   build-wasm.sh                      compila y deja en contracts/wasm-out/ un .wasm por cada
+#                                      contrato de wasm-budget.txt
 #   build-wasm.sh --print-image        imprime la imagen
 #   build-wasm.sh --print-cli-version  imprime la versión de stellar-cli que tiene que haber instalada
 #   build-wasm.sh --print-command      imprime la orden exacta, desde la raíz del repositorio
@@ -50,9 +51,11 @@ case "${1:-}" in
     fi
     rm -rf "${OUT_DIR}"
     "${COMMAND[@]}"
-    count="$(find "${OUT_DIR}" -maxdepth 1 -name '*.wasm' | wc -l)"
-    if [ "${count}" -ne 5 ]; then
-      echo "build-wasm.sh: se esperaban 5 Wasm en contracts/${OUT_DIR} y hay ${count}" >&2
+    # Ni uno de más ni uno de menos: los que tienen presupuesto.
+    expected="$(sed 's/#.*//' wasm-budget.txt | awk 'NF { print $1 }' | sort | xargs)"
+    built="$(find "${OUT_DIR}" -maxdepth 1 -name '*.wasm' -exec basename {} .wasm \; | sort | xargs)"
+    if [ -z "${expected}" ] || [ "${built}" != "${expected}" ]; then
+      echo "build-wasm.sh: en contracts/${OUT_DIR} hay «${built}» y wasm-budget.txt nombra «${expected}»" >&2
       exit 1
     fi
     ;;

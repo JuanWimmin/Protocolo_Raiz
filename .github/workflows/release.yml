@@ -266,7 +266,7 @@ jobs:
           echo "${RUNNER_TEMP}/stellar-cli" >> "${GITHUB_PATH}"
           "${RUNNER_TEMP}/stellar-cli/stellar" --version
 
-      - name: Recompilar los cinco Wasm en la imagen fijada
+      - name: Recompilar los Wasm en la imagen fijada
         working-directory: compilacion
         # Como root, igual que verify-build de evidence.yml; lo explica la cabecera de
         # contracts/scripts/build-wasm.sh: en Linux, stellar-cli 30.0.1 lanza el contenedor con
@@ -282,16 +282,17 @@ jobs:
           EXPECTED: ${{ steps.manifest.outputs.sha256sums }}
         run: |
           printf '%s\n' "${EXPECTED}" | sha256sum --check --strict
-          count="$(find . -maxdepth 1 -name '*.wasm' | wc -l)"
-          if [ "${count}" -ne 5 ]; then
-            echo "::error::se esperaban 5 Wasm y hay ${count}"
-            exit 1
-          fi
+          # El commit puede compilar también `pocket`, que no es de este manifiesto. Desde aquí se
+          # sigue solo con los que el manifiesto nombra.
+          mkdir "${RUNNER_TEMP}/wasm"
+          while read -r _ name; do
+            cp -- "${name}" "${RUNNER_TEMP}/wasm/"
+          done <<< "${EXPECTED}"
 
       # 4. Cada Wasm tiene la atestación de deploy-testnet ejecutado desde main sobre el commit
       #    del manifiesto, como en evidence.yml: una hecha desde otra rama no vale.
       - name: Atestación de cada Wasm
-        working-directory: compilacion/contracts/wasm-out
+        working-directory: ${{ runner.temp }}/wasm
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE: ${{ steps.manifest.outputs.commit }}
@@ -321,7 +322,7 @@ jobs:
         run: |
           out="${RUNNER_TEMP}/release/adjuntos"
           mkdir -p "${out}"
-          cp compilacion/contracts/wasm-out/*.wasm "${out}/"
+          cp "${RUNNER_TEMP}"/wasm/*.wasm "${out}/"
           git cat-file blob "${COMMIT}:manifest.json" > "${out}/manifest.json"
           git cat-file blob "${COMMIT}:deployments.json" > "${out}/deployments.json"
           git cat-file blob "${COMMIT}:evidence/e2/REPORT.md" > "${out}/REPORT.md"

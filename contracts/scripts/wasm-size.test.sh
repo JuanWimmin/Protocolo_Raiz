@@ -68,10 +68,10 @@ make_wasm "$dir/alfa.wasm" 900
 make_wasm "$dir/beta.wasm" 9000
 run "$dir" "$budget"
 expect_code "dentro del límite: sale con 0" 0
-expect_in "dentro del límite: fila de alfa con tamaño, v1, límite y margen" "| \`alfa\` | 900 | 1000 | 1150 | 250 |" "$out"
-expect_in "dentro del límite: fila de beta con tamaño, v1, límite y margen" "| \`beta\` | 9000 | 8808 | 10129 | 1129 |" "$out"
+expect_in "dentro del límite: fila de alfa con tamaño, base, límite y margen" "| \`alfa\` | 900 | 1000 | 1150 | 250 |" "$out"
+expect_in "dentro del límite: fila de beta con tamaño, base, límite y margen" "| \`beta\` | 9000 | 8808 | 10129 | 1129 |" "$out"
 expect_in "dentro del límite: la fila lleva el SHA-256 del archivo" "\`$(sha256sum "$dir/alfa.wasm" | cut -d ' ' -f 1)\`" "$out"
-expect_in "dentro del límite: la tabla tiene cabecera" "| Contrato | Bytes | Wasm de v1 | Límite | Margen | SHA-256 |" "$out"
+expect_in "dentro del límite: la tabla tiene cabecera" "| Contrato | Bytes | Base | Límite | Margen | SHA-256 |" "$out"
 expect_not_in "dentro del límite: no dice que algo se sale" "Fuera de presupuesto" "$out"
 [ -z "$err" ] && ok "dentro del límite: no escribe errores" || ko "dentro del límite: no escribe errores" "$err"
 
