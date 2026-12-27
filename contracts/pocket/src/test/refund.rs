@@ -62,6 +62,27 @@ fn a_pocket_is_refunded_once() {
     assert_eq!(w.refund(&other.pocket_id), Ok(locked));
 }
 
+/// Dos personas con un bolsillo cada una. Da igual quién abrió después.
+#[test]
+fn each_refund_goes_to_its_own_payer() {
+    let w = World::opened();
+    let first = w.args();
+    let second = Open {
+        payer: w.another_payer(),
+        pocket_id: BytesN::from_array(&w.env, &[1; 32]),
+        public_keys: w.keys(1),
+        ..first.clone()
+    };
+    w.open(&second).unwrap();
+    w.env.ledger().set_sequence_number(first.redeem_until + 1);
+
+    w.refund(&first.pocket_id).unwrap();
+    assert_eq!(w.balance(&first.payer), PAYER_FUNDS);
+    assert!(w.balance(&second.payer) < PAYER_FUNDS);
+    w.refund(&second.pocket_id).unwrap();
+    assert_eq!(w.balance(&second.payer), PAYER_FUNDS);
+}
+
 /// [TM-PKT-12] Tras el reembolso.
 #[test]
 fn reuse_id_after_refund() {

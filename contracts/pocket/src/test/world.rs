@@ -158,6 +158,15 @@ impl World {
         result
     }
 
+    /// Otra persona que paga, con los mismos fondos que `payer`.
+    pub fn another_payer(&self) -> Address {
+        let payer = stage::contract(&self.env, "another payer");
+        self.env.mock_all_auths();
+        token::StellarAssetClient::new(&self.env, &self.usdc).mint(&payer, &PAYER_FUNDS);
+        self.env.mock_auths(&[]);
+        payer
+    }
+
     /// Una cuenta `G…` tiene que existir y aceptar el activo antes de poder recibirlo.
     pub fn open_account(&self, account: &Address) {
         stage::open_account(&self.env, account);

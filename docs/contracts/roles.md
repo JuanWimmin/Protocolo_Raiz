@@ -66,7 +66,7 @@ Las funciones que cambian estado. Las lecturas (`version`, `config`, `get_*`, `l
 | `pocket` | `upgrade` | admin | `raiz_common::upgrade` → `require_admin` | `only_the_admin_upgrades_pocket_and_open_pockets_stay` |
 | `pocket` | `open` | quien paga | `payer.require_auth()` | `open_needs_the_payers_signature_over_these_arguments` |
 | `pocket` | `redeem` | cualquiera que traiga un sobre firmado por una llave del bolsillo | `secp256r1_verify` sobre el mensaje que rearma el contrato | `pool_v2_payment_with_contract_payer_real_auth`, `malformed_signature`, `tampered_*`, `replay_*` |
-| `pocket` | `refund` | cualquiera, después de `redeem_until` | — | `refund_after_redeem_until`, `refund_at_redeem_until` |
+| `pocket` | `refund` | cualquiera, después de `redeem_until`. El dinero solo vuelve a quien abrió | — | `refund_after_redeem_until`, `refund_at_redeem_until`, `each_refund_goes_to_its_own_payer` |
 
 Nombrar a otro como `caller` o `issuer` no presta su rol: la dirección nombrada tiene que firmar. Lo comprueban:
 
