@@ -4,9 +4,10 @@
 # repositorio Maven de Mapbox sirve el SDK sin credenciales.
 #
 # Corre cuando cambian la app, este workflow, el script de literales, el consentimiento del
-# registro de comercio (docs/consent/) o el despliegue publicado (deployments.json); de los dos
-# últimos la app lleva una copia en sus assets y sus tests las comparan. Con ese filtro, "android"
-# no sirve como check requerido: un PR que no toque esas rutas lo esperaría para siempre.
+# registro de comercio (docs/consent/), el despliegue publicado (deployments.json) o los vectores del
+# pago diferido. Del consentimiento y del despliegue la app lleva una copia en sus assets y sus tests
+# las comparan; los vectores los leen de su sitio. Con ese filtro, "android" no sirve como check
+# requerido: un PR que no toque esas rutas lo esperaría para siempre.
 name: android
 
 on:
@@ -17,6 +18,7 @@ on:
       - "scripts/check_ui_literals.py"
       - "docs/consent/**"
       - "deployments.json"
+      - "contracts/vectors/pocket/envelope-v1.json"
   push:
     branches: [main]
     paths:
@@ -25,6 +27,7 @@ on:
       - "scripts/check_ui_literals.py"
       - "docs/consent/**"
       - "deployments.json"
+      - "contracts/vectors/pocket/envelope-v1.json"
   workflow_dispatch:
 
 permissions:
