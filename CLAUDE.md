@@ -19,7 +19,7 @@ Una red de pagos a comercios sobre **Stellar**. Quien paga puede añadir un **ap
 | [`raiz-relayer`](https://github.com/JuanWimmin/raiz-relayer) | El servicio (TypeScript, Fastify) que firma por quien opera: registra comercios, emite credenciales con un código de invitación y reparte USDC de prueba. Guarda un diario y un índice de eventos en SQLite |
 
 ```
-contracts/      5 contratos y raiz-common (biblioteca) en un workspace de Cargo; vectors/, key-classes.json
+contracts/      5 contratos de v2, pocket (pago diferido, sin desplegar) y raiz-common (biblioteca); vectors/, key-classes.json
 android/        la app: Kotlin, Compose, Hilt. data/ habla con la red; ui/ son las pantallas
 tools/          evidence (despliegue), ttl, metric, seed, acceptance (índice de evidencia) y pocket-vectors. Node 24
 scripts/        verificadores (APK, tag, documentos, textos) y evidencia del teléfono. deploy_testnet.sh y seed_testnet.sh son de la v1
@@ -33,6 +33,7 @@ deployments.json, manifest.json   el despliegue de v2. deployments.v1.json es el
 ## Qué leer según lo que vayas a tocar
 
 - **Los contratos:** [`docs/contracts/reference.md`](docs/contracts/reference.md) (cada función, evento y error), [`keys.md`](docs/contracts/keys.md) (qué guardan y cuánto vive), [`roles.md`](docs/contracts/roles.md) (admin, operador y `upgrade`).
+- **El pago diferido, en desarrollo:** [`docs/protocol/pocket-envelope-v1.md`](docs/protocol/pocket-envelope-v1.md), la especificación común del contrato `pocket`, la app y el relayer.
 - **La app:** [`docs/architecture.md`](docs/architecture.md) y [`docs/data-inventory.md`](docs/data-inventory.md).
 - **El relayer:** su repositorio. [`docs/relayer-api.md`](docs/relayer-api.md) es una copia fijada.
 - **Cualquier cosa:** [`CONTRIBUTING.md`](CONTRIBUTING.md), [`docs/limits.md`](docs/limits.md) y [`docs/threat-model.md`](docs/threat-model.md).
@@ -67,7 +68,7 @@ Territorio, comercio, pagador, aporte, credencial, operador. No "barrio", "turis
 
 ### Errores y eventos
 
-- Cada contrato numera sus errores en su centena: Pool 1xx, Governance 2xx, Treasury 3xx, Rewards 4xx, adaptador 5xx.
+- Cada contrato numera sus errores en su centena: Pool 1xx, Governance 2xx, Treasury 3xx, Rewards 4xx, adaptador 5xx, `pocket` 6xx.
 - Ningún evento de RAÍZ lleva la dirección de quien paga. La app tampoco la busca en la red: los recibos viven en el teléfono.
 
 ### La app

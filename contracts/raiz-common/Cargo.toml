@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
-description = "RAÍZ · Lo que comparten los cinco contratos — roles y comprobación de direcciones"
+description = "RAÍZ · Lo que comparten los contratos — roles y comprobación de direcciones"
 
 # Biblioteca, no contrato: no produce Wasm propio ni se despliega. Su código acaba dentro del
 # Wasm de cada contrato que la usa.

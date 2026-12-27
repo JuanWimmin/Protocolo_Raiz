@@ -9,7 +9,7 @@ Ejecuta todos los tests del workspace de contratos Soroban:
 cd contracts && bash scripts/test.sh 2>&1 | tail -80
 ```
 
-`scripts/test.sh` compila antes los cinco Wasm dos veces, porque los tests de actualización
+`scripts/test.sh` compila antes los Wasm dos veces, porque los tests de actualización
 (CT-UPG) los usan, y después corre `cargo test --workspace --locked`. Hace falta stellar-cli 30
 o posterior.
 

@@ -2,7 +2,7 @@
 
 **Solo testnet, sin auditoría de seguridad, no apto para dinero real.**
 
-Cinco contratos Soroban y una biblioteca común, en el workspace de `contracts/`: Rust 1.97.1 y soroban-sdk 30.0.0. Esta carpeta describe el código de `main`. Si algo de aquí no coincide con el código, manda el código. Cómo encajan los contratos con la app y con el relayer está en [architecture.md](../architecture.md).
+Los cinco contratos Soroban de v2, `pocket`, el del pago diferido, y una biblioteca común, en el workspace de `contracts/`: Rust 1.97.1 y soroban-sdk 30.0.0. `pocket` está en desarrollo y todavía no se ha desplegado. Esta carpeta describe el código de `main`. Si algo de aquí no coincide con el código, manda el código. Cómo encajan los contratos con la app y con el relayer está en [architecture.md](../architecture.md).
 
 ## Qué hace cada contrato
 
@@ -13,9 +13,10 @@ Cinco contratos Soroban y una biblioteca común, en el workspace de `contracts/`
 | Treasury | `treasury` | Ejecuta una propuesta aprobada: lo puede pedir cualquiera, y el Treasury paga del fondo del territorio al destinatario y deja la ejecución registrada |
 | Rewards | `rewards` | Da puntos al pagador por cada aporte, guarda los premios de cada territorio y registra los canjes |
 | Adaptador de rendimiento | `yield_adapter` | Deposita en Blend lo que el Pool invierte y lleva las shares de cada territorio |
-| Biblioteca común | `raiz-common` | No se despliega. Roles, comprobación de direcciones de contrato, `upgrade` y TTL, compartidos por los cinco |
+| Pago diferido | `pocket` | Bloquea fondos de quien paga y, después, los entrega a los comercios que traigan un sobre firmado sin señal. Cobra por el Pool y devuelve lo que sobra. Lo explica [su especificación](../protocol/pocket-envelope-v1.md) |
+| Biblioteca común | `raiz-common` | No se despliega. Roles, comprobación de direcciones de contrato, `upgrade` y TTL, compartidos por todos |
 
-Los cinco tienen `upgrade`, `version()` y `config()`. `version()` devuelve 2 en los cinco (D-49).
+Todos tienen `upgrade`, `version()` y `config()`. `version()` devuelve 2 en los cinco de v2 (D-49) y 1 en `pocket`.
 
 ## Cómo se relacionan
 
@@ -23,6 +24,7 @@ Los cinco tienen `upgrade`, `version()` y `config()`. `version()` devuelve 2 en 
 Pago:       pagador ─▶ Pool ─▶ Rewards           (accrue_points)
 Inversión:  Pool ─▶ adaptador ─▶ Blend            (deposit, withdraw)
 Ejecución:  Governance ─▶ Treasury ─▶ Pool         (propuesta aprobada, pago del fondo)
+Diferido:   cualquiera ─▶ pocket ─▶ Pool ─▶ Rewards (un sobre, con pocket como pagador)
 ```
 
 Quién llama a quién, en el código:
@@ -35,6 +37,8 @@ Quién llama a quién, en el código:
 | Treasury | Governance | `tally`, `get_proposal`, `mark_executed` | Comprobar que la propuesta pasó y marcarla ejecutada |
 | Treasury | Pool | `get_vault_shares`, `redeem_from_vault`, `withdraw_to` | Rescatar lo invertido del territorio y pagar del fondo |
 | Pool | Contrato del activo | `transfer` | Mover el dinero |
+| `pocket` | Pool | `config`, `pay_merchant` | Saber cuál es el activo, al desplegarse, y pagar cada sobre |
+| `pocket` | Contrato del activo | `transfer` | Bloquear los fondos y reembolsar lo que sobra |
 
 Al depositar, el dinero pasa del adaptador a Blend con un `transfer` que llama Blend, no el adaptador: el adaptador solo lo autoriza.
 
@@ -51,14 +55,14 @@ Lo escribe el workflow [`deploy-testnet`](../../.github/workflows/deploy-testnet
 ```bash
 cd contracts
 bash scripts/test.sh                                   # los dos juegos de Wasm y cargo test --workspace --locked
-stellar contract build --locked --out-dir target/wasm  # los cinco Wasm optimizados, con el toolchain del repo
+stellar contract build --locked --out-dir target/wasm  # los Wasm optimizados, con el toolchain del repo
 ```
 
 - El Wasm optimizado es el de `--out-dir`. Con `--out-dir`, el de `target/wasm32v1-none/release/` queda sin optimizar y tiene otro SHA-256 (detalle en [roles.md](roles.md#b-actualizar-un-contrato)).
 - Lo que despliega en testnet el workflow `deploy-testnet` no sale de esa orden, y tiene otro SHA-256: compila con `contracts/scripts/build-wasm.sh`, en la imagen de stellar-cli 30.0.1 fijada por digest y con el toolchain de la imagen. `verify-build` (`.github/workflows/evidence.yml`) recompila el commit del manifiesto y compara los SHA-256.
 - El job `wasm` de CI (`.github/workflows/contracts.yml`) publica el tamaño y el SHA-256 de cada uno, y falla si alguno pasa de su presupuesto (`contracts/wasm-budget.txt`).
-- Los vectores compartidos están en `contracts/vectors/`: `payment_v2.json`, `events.json` y `errors.json`, para el relayer y la app, y `storage_keys.json`, para `tools/ttl`.
-- El inventario de claves para `tools/ttl` está en `contracts/key-classes.json`.
+- Los vectores compartidos están en `contracts/vectors/`: `payment_v2.json`, `events.json` y `errors.json`, para el relayer y la app, y `storage_keys.json`, para `tools/ttl`. Los del pago diferido, en `contracts/vectors/pocket/`.
+- El inventario de claves para `tools/ttl` está en `contracts/key-classes.json`. El de `pocket`, en `contracts/vectors/pocket/key-classes.json`.
 
 ## Documentos
 

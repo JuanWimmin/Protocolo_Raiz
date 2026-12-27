@@ -1,5 +1,5 @@
-//! RAÍZ · Tests de actualización de los cinco contratos (CT-UPG, sección 7.2.6 del plan del
-//! SOW 2).
+//! RAÍZ · Tests de actualización de los cinco contratos de v2 (CT-UPG, sección 7.2.6 del plan del
+//! SOW 2) y de `pocket`, el del pago diferido.
 //!
 //! Este crate no tiene código. Su test `upgrade` (`tests/upgrade/`) hace lo siguiente con cada
 //! contrato:

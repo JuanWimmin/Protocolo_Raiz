@@ -27,7 +27,7 @@ use soroban_sdk::{
     unwrap::UnwrapOptimized,
     vec,
     xdr::ToXdr,
-    Address, Bytes, BytesN, Env, IntoVal, Vec,
+    Address, Bytes, BytesN, Env, IntoVal, Val, Vec,
 };
 
 // La interfaz del Pool v2 que se usa aquí. Los tipos van iguales que en `contracts/pool/src/lib.rs`.
@@ -218,6 +218,19 @@ pub enum DataKey {
     Key(BytesN<32>, u32),
 }
 
+// La clase de cada clave (`contracts/vectors/pocket/key-classes.json`). Sin rama `_`: una variante
+// nueva sin clasificar no compila. Fuera del Wasm: no ocupa bytes en cadena.
+#[cfg(not(target_family = "wasm"))]
+impl DataKey {
+    pub fn class(&self) -> raiz_common::keys::KeyClass {
+        use raiz_common::keys::{INSTANCE, UNTIL_DEADLINE};
+        match self {
+            DataKey::Pool | DataKey::Asset => INSTANCE,
+            DataKey::Pocket(_) | DataKey::Key(_, _) => UNTIL_DEADLINE,
+        }
+    }
+}
+
 /// piso(amount × 200 / 10 000), la misma cuenta que hace el Pool. Falla si no cabe en un i128.
 fn contribution(amount: i128) -> Result<i128, Error> {
     let scaled = amount.checked_mul(CONTRIBUTION_BPS.into());
@@ -227,6 +240,18 @@ fn contribution(amount: i128) -> Result<i128, Error> {
 /// Si de `from` a `to` hay de 1 a `MAX_WINDOW` ledgers.
 fn is_window(from: u32, to: u32) -> bool {
     matches!(to.checked_sub(from), Some(1..=MAX_WINDOW))
+}
+
+/// Los ledgers que lo de un bolsillo tiene que vivir desde ahora.
+fn needed_ttl(env: &Env, redeem_until: u32) -> u32 {
+    redeem_until + REFUND_MARGIN - env.ledger().sequence()
+}
+
+/// Guarda una entrada de un bolsillo y la deja viva `ttl` ledgers como mínimo.
+fn save<V: IntoVal<Env, Val>>(env: &Env, key: &DataKey, value: &V, ttl: u32) {
+    let storage = env.storage().persistent();
+    storage.set(key, value);
+    storage.extend_ttl(key, ttl, ttl);
 }
 
 fn get_pocket(env: &Env, pocket_key: &DataKey) -> Result<Pocket, Error> {
@@ -326,8 +351,7 @@ impl PocketContract {
         // Un registro archivado cuenta como usado: la red lo restaura antes de llegar aquí, o la
         // transacción falla sin ejecutar el contrato (especificación, 5.7).
         let pocket_key = DataKey::Pocket(pocket_id.clone());
-        let storage = env.storage().persistent();
-        if storage.has(&pocket_key) {
+        if env.storage().persistent().has(&pocket_key) {
             return Err(Error::PocketExists);
         }
         let key_count = public_keys.len();
@@ -344,13 +368,14 @@ impl PocketContract {
             return Err(Error::InvalidWindow);
         }
         // La red recorta sin avisar una extensión que pasa de su máximo: hay que mirarlo antes.
-        let ttl = redeem_until + REFUND_MARGIN - now;
+        let ttl = needed_ttl(&env, redeem_until);
         if ttl > env.storage().max_ttl() {
             return Err(Error::BeyondMaxTtl);
         }
 
         let asset = raiz_common::stored_address(&env, &DataKey::Asset);
-        storage.set(
+        save(
+            &env,
             &pocket_key,
             &Pocket {
                 payer: payer.clone(),
@@ -363,18 +388,18 @@ impl PocketContract {
                 remaining: locked,
                 state: PocketState::Open,
             },
+            ttl,
         );
-        storage.extend_ttl(&pocket_key, ttl, ttl);
         for (index, public_key) in (0..).zip(public_keys.iter()) {
-            let key = DataKey::Key(pocket_id.clone(), index);
-            storage.set(
-                &key,
+            save(
+                &env,
+                &DataKey::Key(pocket_id.clone(), index),
                 &Key {
                     public_key,
                     paid: None,
                 },
+                ttl,
             );
-            storage.extend_ttl(&key, ttl, ttl);
         }
         env.storage().instance().extend_ttl(ttl, ttl);
 
@@ -405,8 +430,7 @@ impl PocketContract {
     ) -> Result<i128, Error> {
         let pocket_key = DataKey::Pocket(pocket_id.clone());
         let mut pocket = get_pocket(&env, &pocket_key)?;
-        let now = env.ledger().sequence();
-        if now > pocket.redeem_until {
+        if env.ledger().sequence() > pocket.redeem_until {
             return Err(Error::RedeemExpired);
         }
         if amount <= 0 {
@@ -415,9 +439,9 @@ impl PocketContract {
         if amount > pocket.cap {
             return Err(Error::AmountOverCap);
         }
-        let storage = env.storage().persistent();
         let key_key = DataKey::Key(pocket_id.clone(), key_index);
-        let mut key: Key = storage.get(&key_key).ok_or(Error::KeyNotFound)?;
+        let key = env.storage().persistent().get(&key_key);
+        let mut key: Key = key.ok_or(Error::KeyNotFound)?;
         if key.paid.is_some() {
             return Err(Error::KeyUsed);
         }
@@ -432,8 +456,11 @@ impl PocketContract {
         let contribution = if contribute { contribution(amount)? } else { 0 };
         key.paid = Some(digest.clone());
         pocket.remaining -= amount + contribution;
-        storage.set(&key_key, &key);
-        storage.set(&pocket_key, &pocket);
+        // `open` ya dejó todo vivo hasta este mismo ledger: aquí solo sube lo que se quedó corto.
+        let ttl = needed_ttl(&env, pocket.redeem_until);
+        save(&env, &key_key, &key, ttl);
+        save(&env, &pocket_key, &pocket, ttl);
+        env.storage().instance().extend_ttl(ttl, ttl);
         pay(
             &env,
             &pocket.asset,
@@ -509,6 +536,13 @@ impl PocketContract {
             attestation_hash: pocket.attestation_hash,
             keys,
         })
+    }
+
+    /// Cambia el código. Solo el admin. Lo guardado no cambia.
+    pub fn upgrade(env: Env, new_wasm_hash: BytesN<32>) {
+        raiz_common::upgrade(&env, &new_wasm_hash);
+        // El Wasm nuevo nace con el TTL mínimo de la red, y los bolsillos abiertos piden más.
+        raiz_common::bump_shared_to_max(&env);
     }
 
     pub fn config(env: Env) -> PocketConfig {

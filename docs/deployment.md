@@ -21,7 +21,7 @@ Van en ese orden, porque el relayer y la app toman las direcciones del archivo q
 
 ## Los contratos
 
-1. **Cada pull request** pasa por dos workflows. [`contracts.yml`](../.github/workflows/contracts.yml) corre los tests y mide los cinco Wasm. [`evidence.yml`](../.github/workflows/evidence.yml) los compila dos veces, en carpetas distintas, y exige los mismos bytes.
+1. **Cada pull request** pasa por dos workflows. [`contracts.yml`](../.github/workflows/contracts.yml) corre los tests y mide los Wasm. [`evidence.yml`](../.github/workflows/evidence.yml) los compila dos veces, en carpetas distintas, y exige los mismos bytes.
 2. **Una persona lanza el despliegue** desde `main`, con el nombre de la versión:
 
    ```bash

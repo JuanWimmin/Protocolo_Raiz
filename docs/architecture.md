@@ -65,6 +65,7 @@ flowchart TB
 | Treasury | Comprueba que una propuesta está aprobada y la paga del fondo | [`contracts/treasury`](../contracts/treasury/src/lib.rs) |
 | Rewards | Da puntos por los aportes y lleva los premios y sus canjes | [`contracts/rewards`](../contracts/rewards/src/lib.rs) |
 | `yield_adapter` | Deposita en Blend la parte del fondo que el operador invierte, y lleva la cuenta de cada territorio | [`contracts/yield_adapter`](../contracts/yield_adapter/src/lib.rs) |
+| `pocket` | Pago diferido: paga sobres firmados sin señal con fondos bloqueados antes. Está en desarrollo: no se ha desplegado y la app no lo usa | [`contracts/pocket`](../contracts/pocket/src/lib.rs), [especificación](protocol/pocket-envelope-v1.md) |
 | RPC de Soroban y Horizon | Las dos puertas a la red. Por el RPC pasan los contratos y sus eventos; por Horizon, las cuentas clásicas y la conversión del depósito | Los de la Stellar Development Foundation para testnet |
 | Relayer de wallets passkey | Envía y paga las transacciones de una wallet passkey | Un servicio público; su dirección, en [`PasskeyWalletManager.kt`](../android/app/src/main/java/com/raiz/app/data/stellar/PasskeyWalletManager.kt) |
 | Anchor de prueba | Entrega USDC de prueba a cambio de un depósito simulado | [Qué hace y qué no](sep10-sep24-limits.md) |

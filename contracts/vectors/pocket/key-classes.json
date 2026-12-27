@@ -1,0 +1,58 @@
+{
+  "schema": "raiz-key-classes/1",
+  "notes": [
+    "Generado por el test `vectors` de contracts/vectors. No se edita a mano: UPDATE_VECTORS=1 cargo test -p raiz-vectors.",
+    "De qué clase es cada clave de almacenamiento del contrato pocket, con la forma de contracts/key-classes.json, que tiene las de los cinco contratos de v2.",
+    "lifecycle: vive-hasta-su-plazo es una entrada que open deja viva hasta redeem_until + 518400 ledgers, unos 30 días después del último cobro posible del bolsillo, y que redeem alarga si se quedó corta. Después puede archivarse, y la restaura la transacción que la toque.",
+    "instance y wasm: el constructor y upgrade los dejan en el máximo de la red. open y redeem los alargan hasta el plazo de su bolsillo, si les falta."
+  ],
+  "contracts": {
+    "pocket": {
+      "instance": {
+        "durability": "persistent",
+        "lifecycle": "debe-vivir"
+      },
+      "wasm": {
+        "durability": "persistent",
+        "lifecycle": "debe-vivir"
+      },
+      "classes": [
+        {
+          "variant": "Admin",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Pool",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Asset",
+          "args": [],
+          "durability": "instance",
+          "lifecycle": "debe-vivir"
+        },
+        {
+          "variant": "Pocket",
+          "args": [
+            "BytesN<32>"
+          ],
+          "durability": "persistent",
+          "lifecycle": "vive-hasta-su-plazo"
+        },
+        {
+          "variant": "Key",
+          "args": [
+            "BytesN<32>",
+            "u32"
+          ],
+          "durability": "persistent",
+          "lifecycle": "vive-hasta-su-plazo"
+        }
+      ]
+    }
+  }
+}

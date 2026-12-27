@@ -2,7 +2,7 @@
 #
 # Una línea por contrato: <crate> <bytes de su base>.
 # La base de los cinco de v2 es el tamaño del Wasm de v1 desplegado en testnet, medido en cadena
-# el 8-dic-2026. pocket no tiene v1: su base es lo que midió al escribirlo.
+# el 8-dic-2026. pocket no tiene v1: su base es lo que midió al terminarlo.
 # El límite de cada contrato es su base más un 15 %, redondeado hacia abajo: cada KB de
 # Wasm es alquiler para siempre. Lo comprueba scripts/wasm-size.sh en el job "wasm" de CI.
 #
@@ -12,4 +12,4 @@ yield_adapter 17724
 governance 13400
 rewards 11560
 treasury 8808
-pocket 14295
+pocket 14922
