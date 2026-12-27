@@ -1,14 +1,18 @@
-# CI de la evidencia de despliegue de v2 (plan del SOW 2, 7.3). No usa secretos ni toca la red
-# de Stellar.
+# CI de la evidencia de los despliegues: el de v2 (plan del SOW 2, 7.3) y el de `pocket` (plan del
+# SOW 3, D-S3-06). No usa secretos ni toca la red de Stellar.
 #
-#   evidence      typecheck, tests y `verify --check` de tools/evidence: la evidencia
-#                 versionada (manifest.json, deployments.json, evidence/e2/) cuadra y su
-#                 REPORT.md es el que sale de ella. Sin despliegue todavía, verify lo dice y pasa.
+#   evidence      typecheck, tests, `verify --check` y `verify-pocket --check` de tools/evidence: la
+#                 evidencia versionada (manifest.json, deployments.json y evidence/e2/ la de v2;
+#                 deployments.pocket.json y evidence/s3/d1/ la de pocket) cuadra y su REPORT.md es
+#                 el que sale de ella. Sin despliegue todavía, cada uno lo dice y pasa.
 #   verify-build  compila dos veces, en dos jobs y en dos rutas distintas, con la imagen fijada
 #                 de contracts/scripts/build-wasm.sh, y falla si los SHA-256 no coinciden. Si hay
 #                 manifest.json, compila el commit que nombra, con su imagen y su orden, y además
 #                 exige los SHA-256 del manifiesto y la atestación de cada Wasm hecha por
 #                 deploy-testnet en ese commit.
+#   pocket        compila una vez el Wasm de `pocket`, en verify-pocket-build.yml. Si ya está desplegado,
+#                 compila el commit de su manifiesto y exige su SHA-256 y la atestación de deploy-pocket;
+#                 si no, el de esta ejecución, y mira su tamaño.
 #
 # Corre en cada pull request y en cada push a main, sin filtro de rutas, como contracts.yml.
 # deploy-testnet lo lanza por workflow_dispatch sobre la rama del PR que abre.
@@ -56,6 +60,9 @@ jobs:
 
       - name: verify --check
         run: npm run verify -- --check
+
+      - name: verify-pocket --check
+        run: npm run verify-pocket -- --check
 
   # Qué se compila: el commit del push, o el que nombra manifest.json con su imagen y su orden.
   # Los valores del manifiesto se validan aquí antes de pasar a los demás jobs.
@@ -280,3 +287,10 @@ jobs:
               --source-ref refs/heads/main \
               --deny-self-hosted-runners
           done
+
+  pocket:
+    name: verify-build de pocket
+    permissions:
+      contents: read
+      attestations: read
+    uses: ./.github/workflows/verify-pocket-build.yml

@@ -6,7 +6,7 @@ Con el pago diferido, una persona sin señal paga a un comercio sin señal. Ante
 
 Este documento fija los formatos, byte a byte, y las reglas: qué se firma, qué hace el contrato `pocket` y qué comprueba el comercio. Los vectores de prueba están en [`contracts/vectors/pocket/envelope-v1.json`](../../contracts/vectors/pocket/envelope-v1.json) y los genera [`tools/pocket-vectors`](../../tools/pocket-vectors).
 
-**Estado:** versión 1. El contrato, la pasarela y las pantallas de la app que la cumplen están en construcción. Nada de esto está desplegado todavía.
+**Estado:** versión 1. El contrato está escrito y probado; cuando está desplegado en testnet, su dirección es la de `deployments.pocket.json`, en la raíz del repositorio. La pasarela y las pantallas de la app están en construcción.
 
 El recorrido completo:
 

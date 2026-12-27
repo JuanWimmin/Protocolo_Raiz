@@ -1,0 +1,272 @@
+{
+  "addresses": {
+    "asset": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+    "merchant": "GBQ5EGCMRZPGRGTCFF7AMNDKKJJDAB3NMO6KUAQVLN6OYIKZB7YP25UP",
+    "payer": "CDVOCVEMS2KEGX7YFGV4G7XB3YAQ3PI3KGFFSI2GQD44BG6B64AXP2GS",
+    "pocket": "CD7U2YHLFCWHM5ZPHE2HINVXJ5BGXRPWTNG2DU6E3SEBX7KMAG5EUAM3",
+    "pool": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5"
+  },
+  "calls": [
+    {
+      "args": [
+        {
+          "name": "payer",
+          "xdr": "AAAAEgAAAAHq4VSMlpRDX/gpq8N+4d4BDb0bUYpZI0aA+cCbwfcBdw=="
+        },
+        {
+          "name": "pocket_id",
+          "xdr": "AAAADQAAACCX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n/zFNBzUA95w=="
+        },
+        {
+          "name": "public_keys",
+          "xdr": "AAAAEAAAAAEAAAAFAAAADQAAAEEEPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE/hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAAAA0AAABBBPg62Gj0qwoD26uh5i7dBIQVlooN3iMGjVNRUQ4f8h6UNaVDogBG7wFYWuiShFYMC7oxkxHhlKEV5RQR1ZaGNGAAAAAAAAANAAAAQQQhzlKxHWq0YGYaiSMXYU7iQckPDKSPOyISTTSAMlApnlYZTKO65AwhOXNMzvyj1No4vxJySso9wlQ13aqzttEWAAAAAAAADQAAAEEECjIRfwfDhgT2oK6N8zXgMgCrilwOZBid99oRKClpgxsaZw0NfoVaMbVatPn61xtUKjRhRWb+o0QlwrvpoQerjwAAAAAAAA0AAABBBCZgRB3e29jqR6uMNOeZm0XuXGQYeAbCFbWGib2tf+t6M8t3kZixrEweSs+Z+xqaAwTsi8061NMv1cIxpaw8Hs4AAAA="
+        },
+        {
+          "name": "cap",
+          "xdr": "AAAACgAAAAAAAAAAAAAAAA9/SQA="
+        },
+        {
+          "name": "valid_until",
+          "xdr": "AAAAAwBMjsA="
+        },
+        {
+          "name": "redeem_until",
+          "xdr": "AAAAAwBNFcA="
+        },
+        {
+          "name": "attestation_hash",
+          "xdr": "AAAADQAAACAwbPQZ/IxF3v/5C8GCJxOriZpS+MwynfdOH/qKszx3aw=="
+        }
+      ],
+      "events": [
+        {
+          "contract": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+          "data": "AAAACgAAAAAAAAAAAAAAAE8JJ4A=",
+          "topics": [
+            "AAAADwAAAAh0cmFuc2Zlcg==",
+            "AAAAEgAAAAHq4VSMlpRDX/gpq8N+4d4BDb0bUYpZI0aA+cCbwfcBdw==",
+            "AAAAEgAAAAH/TWDrKKx2dy85NHQ2t09Ca8X2m02h08TciBv9TAG6Sg==",
+            "AAAADgAAAD1VU0RDOkdBVEFMVEdUV0lPVDZCVURCQ1pNM1E0T1E0Qk8yQ09MT0FaN0lZU0tQTEMyUE1TT1BQR0Y1VjU2AAAA"
+          ]
+        },
+        {
+          "contract": "CD7U2YHLFCWHM5ZPHE2HINVXJ5BGXRPWTNG2DU6E3SEBX7KMAG5EUAM3",
+          "data": "AAAAEQAAAAEAAAAGAAAADwAAAAVhc3NldAAAAAAAABIAAAABICLVbgq6ZFFvbmJgTSliMr6GT/37hNWGE+dCPKzgKygAAAAPAAAAA2NhcAAAAAAKAAAAAAAAAAAAAAAAD39JAAAAAA8AAAAEa2V5cwAAAAMAAAAFAAAADwAAAAZsb2NrZWQAAAAAAAoAAAAAAAAAAAAAAABPCSeAAAAADwAAAAxyZWRlZW1fdW50aWwAAAADAE0VwAAAAA8AAAALdmFsaWRfdW50aWwAAAAAAwBMjsA=",
+          "topics": [
+            "AAAADwAAAA1wb2NrZXRfb3BlbmVkAAAA",
+            "AAAADQAAACCX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n/zFNBzUA95w=="
+          ]
+        }
+      ],
+      "function": "open",
+      "returns": "1326000000",
+      "status": {
+        "asset": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+        "attestationHash": "306cf419fc8c45defff90bc1822713ab899a52f8cc329df74e1ffa8ab33c776b",
+        "cap": "260000000",
+        "keys": [
+          {
+            "publicKey": "043d5cadb0cbc2f16c842e863b22bb2894f78f68c2c7ef86abaecaa00e2345b4d102724b1412a46aa84fe11b31f5297f4251904947d9e77062843909c2f379b0bd",
+            "state": "Unused"
+          },
+          {
+            "publicKey": "04f83ad868f4ab0a03dbaba1e62edd048415968a0dde23068d5351510e1ff21e9435a543a20046ef01585ae89284560c0bba319311e194a115e51411d596863460",
+            "state": "Unused"
+          },
+          {
+            "publicKey": "0421ce52b11d6ab460661a892317614ee241c90f0ca48f3b22124d34803250299e56194ca3bae40c2139734ccefca3d4da38bf12724aca3dc25435ddaab3b6d116",
+            "state": "Unused"
+          },
+          {
+            "publicKey": "040a32117f07c38604f6a0ae8df335e03200ab8a5c0e64189df7da11282969831b1a670d0d7e855a31b55ab4f9fad71b542a34614566fea34425c2bbe9a107ab8f",
+            "state": "Unused"
+          },
+          {
+            "publicKey": "042660441ddedbd8ea47ab8c34e7999b45ee5c64187806c215b58689bdad7feb7a33cb779198b1ac4c1e4acf99fb1a9a0304ec8bcd3ad4d32fd5c231a5ac3c1ece",
+            "state": "Unused"
+          }
+        ],
+        "redeemUntil": 5051840,
+        "remaining": "1326000000",
+        "state": "Open",
+        "validUntil": 5017280,
+        "xdr": "AAAAEQAAAAEAAAAIAAAADwAAAAVhc3NldAAAAAAAABIAAAABICLVbgq6ZFFvbmJgTSliMr6GT/37hNWGE+dCPKzgKygAAAAPAAAAEGF0dGVzdGF0aW9uX2hhc2gAAAANAAAAIDBs9Bn8jEXe//kLwYInE6uJmlL4zDKd904f+oqzPHdrAAAADwAAAANjYXAAAAAACgAAAAAAAAAAAAAAAA9/SQAAAAAPAAAABGtleXMAAAAQAAAAAQAAAAUAAAARAAAAAQAAAAIAAAAPAAAACnB1YmxpY19rZXkAAAAAAA0AAABBBD1crbDLwvFshC6GOyK7KJT3j2jCx++Gq67KoA4jRbTRAnJLFBKkaqhP4Rsx9Sl/QlGQSUfZ53BihDkJwvN5sL0AAAAAAAAPAAAABXN0YXRlAAAAAAAAEAAAAAEAAAABAAAADwAAAAZVbnVzZWQAAAAAABEAAAABAAAAAgAAAA8AAAAKcHVibGljX2tleQAAAAAADQAAAEEE+DrYaPSrCgPbq6HmLt0EhBWWig3eIwaNU1FRDh/yHpQ1pUOiAEbvAVha6JKEVgwLujGTEeGUoRXlFBHVloY0YAAAAAAAAA8AAAAFc3RhdGUAAAAAAAAQAAAAAQAAAAEAAAAPAAAABlVudXNlZAAAAAAAEQAAAAEAAAACAAAADwAAAApwdWJsaWNfa2V5AAAAAAANAAAAQQQhzlKxHWq0YGYaiSMXYU7iQckPDKSPOyISTTSAMlApnlYZTKO65AwhOXNMzvyj1No4vxJySso9wlQ13aqzttEWAAAAAAAADwAAAAVzdGF0ZQAAAAAAABAAAAABAAAAAQAAAA8AAAAGVW51c2VkAAAAAAARAAAAAQAAAAIAAAAPAAAACnB1YmxpY19rZXkAAAAAAA0AAABBBAoyEX8Hw4YE9qCujfM14DIAq4pcDmQYnffaESgpaYMbGmcNDX6FWjG1WrT5+tcbVCo0YUVm/qNEJcK76aEHq48AAAAAAAAPAAAABXN0YXRlAAAAAAAAEAAAAAEAAAABAAAADwAAAAZVbnVzZWQAAAAAABEAAAABAAAAAgAAAA8AAAAKcHVibGljX2tleQAAAAAADQAAAEEEJmBEHd7b2OpHq4w055mbRe5cZBh4BsIVtYaJva1/63ozy3eRmLGsTB5Kz5n7GpoDBOyLzTrU0y/VwjGlrDwezgAAAAAAAA8AAAAFc3RhdGUAAAAAAAAQAAAAAQAAAAEAAAAPAAAABlVudXNlZAAAAAAADwAAAAxyZWRlZW1fdW50aWwAAAADAE0VwAAAAA8AAAAJcmVtYWluaW5nAAAAAAAACgAAAAAAAAAAAAAAAE8JJ4AAAAAPAAAABXN0YXRlAAAAAAAAEAAAAAEAAAABAAAADwAAAARPcGVuAAAADwAAAAt2YWxpZF91bnRpbAAAAAADAEyOwA=="
+      }
+    },
+    {
+      "args": [
+        {
+          "name": "pocket_id",
+          "xdr": "AAAADQAAACCX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n/zFNBzUA95w=="
+        },
+        {
+          "name": "key_index",
+          "xdr": "AAAAAwAAAAA="
+        },
+        {
+          "name": "merchant",
+          "xdr": "AAAAEgAAAAAAAAAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0="
+        },
+        {
+          "name": "amount",
+          "xdr": "AAAACgAAAAAAAAAAAAAAAAdzWUA="
+        },
+        {
+          "name": "contribute",
+          "xdr": "AAAAAAAAAAE="
+        },
+        {
+          "name": "signature",
+          "xdr": "AAAADQAAAEB9Jw0bYqlTWUDSSUSR8ifR+iFxUbQd8tHje0LM+xylpUb5MEBr8yr8cbTS3OdCK+SUMnAM5e36S7T76Bh7MQGJ"
+        }
+      ],
+      "events": [
+        {
+          "contract": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+          "data": "AAAACgAAAAAAAAAAAAAAAAdzWUA=",
+          "topics": [
+            "AAAADwAAAAh0cmFuc2Zlcg==",
+            "AAAAEgAAAAH/TWDrKKx2dy85NHQ2t09Ca8X2m02h08TciBv9TAG6Sg==",
+            "AAAAEgAAAAAAAAAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0=",
+            "AAAADgAAAD1VU0RDOkdBVEFMVEdUV0lPVDZCVURCQ1pNM1E0T1E0Qk8yQ09MT0FaN0lZU0tQTEMyUE1TT1BQR0Y1VjU2AAAA"
+          ]
+        },
+        {
+          "contract": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+          "data": "AAAACgAAAAAAAAAAAAAAAAAmJaA=",
+          "topics": [
+            "AAAADwAAAAh0cmFuc2Zlcg==",
+            "AAAAEgAAAAH/TWDrKKx2dy85NHQ2t09Ca8X2m02h08TciBv9TAG6Sg==",
+            "AAAAEgAAAAGWVkOGA9hFAImm9aR+6+mrDgb9Zr4xrYoejV2SP0dd1g==",
+            "AAAADgAAAD1VU0RDOkdBVEFMVEdUV0lPVDZCVURCQ1pNM1E0T1E0Qk8yQ09MT0FaN0lZU0tQTEMyUE1TT1BQR0Y1VjU2AAAA"
+          ]
+        },
+        {
+          "contract": "CCLFMQ4GAPMEKAEJU322I7XL5GVQ4BX5M27DDLMKD2GV3ER7I5O5N7Z5",
+          "data": "AAAAEQAAAAEAAAAEAAAADwAAAAVhc3NldAAAAAAAABIAAAABICLVbgq6ZFFvbmJgTSliMr6GT/37hNWGE+dCPKzgKygAAAAPAAAACmNvbnRyaWJ1dGUAAAAAAAAAAAABAAAADwAAAAxjb250cmlidXRpb24AAAAKAAAAAAAAAAAAAAAAACYloAAAAA8AAAAFcHJpY2UAAAAAAAAKAAAAAAAAAAAAAAAAB3NZQA==",
+          "topics": [
+            "AAAADwAAAApwYXltZW50X3YyAAA=",
+            "AAAADQAAACAyNxuEXB3812MUr0krOsNpC4bwaXjzVHCIkZgvvBVxyA==",
+            "AAAAEgAAAAAAAAAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0="
+          ]
+        },
+        {
+          "contract": "CD7U2YHLFCWHM5ZPHE2HINVXJ5BGXRPWTNG2DU6E3SEBX7KMAG5EUAM3",
+          "data": "AAAAEQAAAAEAAAAEAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAAAHc1lAAAAADwAAAAxjb250cmlidXRpb24AAAAKAAAAAAAAAAAAAAAAACYloAAAAA8AAAAGZGlnZXN0AAAAAAANAAAAIIikv6HJ0LGkaGgs58dveygadr5ghjxCtv86Yusma34mAAAADwAAAAlrZXlfaW5kZXgAAAAAAAADAAAAAA==",
+          "topics": [
+            "AAAADwAAAA9wb2NrZXRfcmVkZWVtZWQA",
+            "AAAADQAAACCX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n/zFNBzUA95w==",
+            "AAAAEgAAAAAAAAAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0="
+          ]
+        }
+      ],
+      "function": "redeem",
+      "returns": "2500000",
+      "status": {
+        "asset": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+        "attestationHash": "306cf419fc8c45defff90bc1822713ab899a52f8cc329df74e1ffa8ab33c776b",
+        "cap": "260000000",
+        "keys": [
+          {
+            "digest": "88a4bfa1c9d0b1a468682ce7c76f7b281a76be60863c42b6ff3a62eb266b7e26",
+            "publicKey": "043d5cadb0cbc2f16c842e863b22bb2894f78f68c2c7ef86abaecaa00e2345b4d102724b1412a46aa84fe11b31f5297f4251904947d9e77062843909c2f379b0bd",
+            "state": "Redeemed"
+          },
+          {
+            "publicKey": "04f83ad868f4ab0a03dbaba1e62edd048415968a0dde23068d5351510e1ff21e9435a543a20046ef01585ae89284560c0bba319311e194a115e51411d596863460",
+            "state": "Unused"
+          },
+          {
+            "publicKey": "0421ce52b11d6ab460661a892317614ee241c90f0ca48f3b22124d34803250299e56194ca3bae40c2139734ccefca3d4da38bf12724aca3dc25435ddaab3b6d116",
+            "state": "Unused"
+          },
+          {
+            "publicKey": "040a32117f07c38604f6a0ae8df335e03200ab8a5c0e64189df7da11282969831b1a670d0d7e855a31b55ab4f9fad71b542a34614566fea34425c2bbe9a107ab8f",
+            "state": "Unused"
+          },
+          {
+            "publicKey": "042660441ddedbd8ea47ab8c34e7999b45ee5c64187806c215b58689bdad7feb7a33cb779198b1ac4c1e4acf99fb1a9a0304ec8bcd3ad4d32fd5c231a5ac3c1ece",
+            "state": "Unused"
+          }
+        ],
+        "redeemUntil": 5051840,
+        "remaining": "1198500000",
+        "state": "Open",
+        "validUntil": 5017280,
+        "xdr": "AAAAEQAAAAEAAAAIAAAADwAAAAVhc3NldAAAAAAAABIAAAABICLVbgq6ZFFvbmJgTSliMr6GT/37hNWGE+dCPKzgKygAAAAPAAAAEGF0dGVzdGF0aW9uX2hhc2gAAAANAAAAIDBs9Bn8jEXe//kLwYInE6uJmlL4zDKd904f+oqzPHdrAAAADwAAAANjYXAAAAAACgAAAAAAAAAAAAAAAA9/SQAAAAAPAAAABGtleXMAAAAQAAAAAQAAAAUAAAARAAAAAQAAAAIAAAAPAAAACnB1YmxpY19rZXkAAAAAAA0AAABBBD1crbDLwvFshC6GOyK7KJT3j2jCx++Gq67KoA4jRbTRAnJLFBKkaqhP4Rsx9Sl/QlGQSUfZ53BihDkJwvN5sL0AAAAAAAAPAAAABXN0YXRlAAAAAAAAEAAAAAEAAAACAAAADwAAAAhSZWRlZW1lZAAAAA0AAAAgiKS/ocnQsaRoaCznx297KBp2vmCGPEK2/zpi6yZrfiYAAAARAAAAAQAAAAIAAAAPAAAACnB1YmxpY19rZXkAAAAAAA0AAABBBPg62Gj0qwoD26uh5i7dBIQVlooN3iMGjVNRUQ4f8h6UNaVDogBG7wFYWuiShFYMC7oxkxHhlKEV5RQR1ZaGNGAAAAAAAAAPAAAABXN0YXRlAAAAAAAAEAAAAAEAAAABAAAADwAAAAZVbnVzZWQAAAAAABEAAAABAAAAAgAAAA8AAAAKcHVibGljX2tleQAAAAAADQAAAEEEIc5SsR1qtGBmGokjF2FO4kHJDwykjzsiEk00gDJQKZ5WGUyjuuQMITlzTM78o9TaOL8SckrKPcJUNd2qs7bRFgAAAAAAAA8AAAAFc3RhdGUAAAAAAAAQAAAAAQAAAAEAAAAPAAAABlVudXNlZAAAAAAAEQAAAAEAAAACAAAADwAAAApwdWJsaWNfa2V5AAAAAAANAAAAQQQKMhF/B8OGBPagro3zNeAyAKuKXA5kGJ332hEoKWmDGxpnDQ1+hVoxtVq0+frXG1QqNGFFZv6jRCXCu+mhB6uPAAAAAAAADwAAAAVzdGF0ZQAAAAAAABAAAAABAAAAAQAAAA8AAAAGVW51c2VkAAAAAAARAAAAAQAAAAIAAAAPAAAACnB1YmxpY19rZXkAAAAAAA0AAABBBCZgRB3e29jqR6uMNOeZm0XuXGQYeAbCFbWGib2tf+t6M8t3kZixrEweSs+Z+xqaAwTsi8061NMv1cIxpaw8Hs4AAAAAAAAPAAAABXN0YXRlAAAAAAAAEAAAAAEAAAABAAAADwAAAAZVbnVzZWQAAAAAAA8AAAAMcmVkZWVtX3VudGlsAAAAAwBNFcAAAAAPAAAACXJlbWFpbmluZwAAAAAAAAoAAAAAAAAAAAAAAABHb6igAAAADwAAAAVzdGF0ZQAAAAAAABAAAAABAAAAAQAAAA8AAAAET3BlbgAAAA8AAAALdmFsaWRfdW50aWwAAAAAAwBMjsA="
+      }
+    },
+    {
+      "args": [
+        {
+          "name": "pocket_id",
+          "xdr": "AAAADQAAACCX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n/zFNBzUA95w=="
+        }
+      ],
+      "events": [
+        {
+          "contract": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+          "data": "AAAACgAAAAAAAAAAAAAAAEdvqKA=",
+          "topics": [
+            "AAAADwAAAAh0cmFuc2Zlcg==",
+            "AAAAEgAAAAH/TWDrKKx2dy85NHQ2t09Ca8X2m02h08TciBv9TAG6Sg==",
+            "AAAAEgAAAAHq4VSMlpRDX/gpq8N+4d4BDb0bUYpZI0aA+cCbwfcBdw==",
+            "AAAADgAAAD1VU0RDOkdBVEFMVEdUV0lPVDZCVURCQ1pNM1E0T1E0Qk8yQ09MT0FaN0lZU0tQTEMyUE1TT1BQR0Y1VjU2AAAA"
+          ]
+        },
+        {
+          "contract": "CD7U2YHLFCWHM5ZPHE2HINVXJ5BGXRPWTNG2DU6E3SEBX7KMAG5EUAM3",
+          "data": "AAAAEQAAAAEAAAABAAAADwAAAAZhbW91bnQAAAAAAAoAAAAAAAAAAAAAAABHb6ig",
+          "topics": [
+            "AAAADwAAAA9wb2NrZXRfcmVmdW5kZWQA",
+            "AAAADQAAACCX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n/zFNBzUA95w=="
+          ]
+        }
+      ],
+      "function": "refund",
+      "returns": "1198500000",
+      "status": {
+        "asset": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+        "attestationHash": "306cf419fc8c45defff90bc1822713ab899a52f8cc329df74e1ffa8ab33c776b",
+        "cap": "260000000",
+        "keys": [
+          {
+            "digest": "88a4bfa1c9d0b1a468682ce7c76f7b281a76be60863c42b6ff3a62eb266b7e26",
+            "publicKey": "043d5cadb0cbc2f16c842e863b22bb2894f78f68c2c7ef86abaecaa00e2345b4d102724b1412a46aa84fe11b31f5297f4251904947d9e77062843909c2f379b0bd",
+            "state": "Redeemed"
+          },
+          {
+            "publicKey": "04f83ad868f4ab0a03dbaba1e62edd048415968a0dde23068d5351510e1ff21e9435a543a20046ef01585ae89284560c0bba319311e194a115e51411d596863460",
+            "state": "Refunded"
+          },
+          {
+            "publicKey": "0421ce52b11d6ab460661a892317614ee241c90f0ca48f3b22124d34803250299e56194ca3bae40c2139734ccefca3d4da38bf12724aca3dc25435ddaab3b6d116",
+            "state": "Refunded"
+          },
+          {
+            "publicKey": "040a32117f07c38604f6a0ae8df335e03200ab8a5c0e64189df7da11282969831b1a670d0d7e855a31b55ab4f9fad71b542a34614566fea34425c2bbe9a107ab8f",
+            "state": "Refunded"
+          },
+          {
+            "publicKey": "042660441ddedbd8ea47ab8c34e7999b45ee5c64187806c215b58689bdad7feb7a33cb779198b1ac4c1e4acf99fb1a9a0304ec8bcd3ad4d32fd5c231a5ac3c1ece",
+            "state": "Refunded"
+          }
+        ],
+        "redeemUntil": 5051840,
+        "remaining": "0",
+        "state": "Refunded",
+        "validUntil": 5017280,
+        "xdr": "AAAAEQAAAAEAAAAIAAAADwAAAAVhc3NldAAAAAAAABIAAAABICLVbgq6ZFFvbmJgTSliMr6GT/37hNWGE+dCPKzgKygAAAAPAAAAEGF0dGVzdGF0aW9uX2hhc2gAAAANAAAAIDBs9Bn8jEXe//kLwYInE6uJmlL4zDKd904f+oqzPHdrAAAADwAAAANjYXAAAAAACgAAAAAAAAAAAAAAAA9/SQAAAAAPAAAABGtleXMAAAAQAAAAAQAAAAUAAAARAAAAAQAAAAIAAAAPAAAACnB1YmxpY19rZXkAAAAAAA0AAABBBD1crbDLwvFshC6GOyK7KJT3j2jCx++Gq67KoA4jRbTRAnJLFBKkaqhP4Rsx9Sl/QlGQSUfZ53BihDkJwvN5sL0AAAAAAAAPAAAABXN0YXRlAAAAAAAAEAAAAAEAAAACAAAADwAAAAhSZWRlZW1lZAAAAA0AAAAgiKS/ocnQsaRoaCznx297KBp2vmCGPEK2/zpi6yZrfiYAAAARAAAAAQAAAAIAAAAPAAAACnB1YmxpY19rZXkAAAAAAA0AAABBBPg62Gj0qwoD26uh5i7dBIQVlooN3iMGjVNRUQ4f8h6UNaVDogBG7wFYWuiShFYMC7oxkxHhlKEV5RQR1ZaGNGAAAAAAAAAPAAAABXN0YXRlAAAAAAAAEAAAAAEAAAABAAAADwAAAAhSZWZ1bmRlZAAAABEAAAABAAAAAgAAAA8AAAAKcHVibGljX2tleQAAAAAADQAAAEEEIc5SsR1qtGBmGokjF2FO4kHJDwykjzsiEk00gDJQKZ5WGUyjuuQMITlzTM78o9TaOL8SckrKPcJUNd2qs7bRFgAAAAAAAA8AAAAFc3RhdGUAAAAAAAAQAAAAAQAAAAEAAAAPAAAACFJlZnVuZGVkAAAAEQAAAAEAAAACAAAADwAAAApwdWJsaWNfa2V5AAAAAAANAAAAQQQKMhF/B8OGBPagro3zNeAyAKuKXA5kGJ332hEoKWmDGxpnDQ1+hVoxtVq0+frXG1QqNGFFZv6jRCXCu+mhB6uPAAAAAAAADwAAAAVzdGF0ZQAAAAAAABAAAAABAAAAAQAAAA8AAAAIUmVmdW5kZWQAAAARAAAAAQAAAAIAAAAPAAAACnB1YmxpY19rZXkAAAAAAA0AAABBBCZgRB3e29jqR6uMNOeZm0XuXGQYeAbCFbWGib2tf+t6M8t3kZixrEweSs+Z+xqaAwTsi8061NMv1cIxpaw8Hs4AAAAAAAAPAAAABXN0YXRlAAAAAAAAEAAAAAEAAAABAAAADwAAAAhSZWZ1bmRlZAAAAA8AAAAMcmVkZWVtX3VudGlsAAAAAwBNFcAAAAAPAAAACXJlbWFpbmluZwAAAAAAAAoAAAAAAAAAAAAAAAAAAAAAAAAADwAAAAVzdGF0ZQAAAAAAABAAAAABAAAAAQAAAA8AAAAIUmVmdW5kZWQAAAAPAAAAC3ZhbGlkX3VudGlsAAAAAAMATI7A"
+      }
+    }
+  ],
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "notes": [
+    "Lo escribe el test contract_v1_json de contracts/pocket, con los contratos de verdad. No se edita a mano: UPDATE_VECTORS=1 cargo test -p pocket contract_v1_json.",
+    "El bolsillo de envelope-v1.json con sus cinco primeras llaves: se abre, se cobra el primer sobre de esos vectores y, un ledger después de redeem_until, se reembolsa.",
+    "Cada llamada lleva sus argumentos en orden, lo que devuelve, todos los eventos que se emiten en ella y el status que deja. Los xdr son un ScVal en base64, como los da el RPC.",
+    "Los montos van como texto, en unidades mínimas del activo. territory es el del comercio, al que va el aporte."
+  ],
+  "schema": "raiz-vectors/pocket-contract/1",
+  "territory": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
+}

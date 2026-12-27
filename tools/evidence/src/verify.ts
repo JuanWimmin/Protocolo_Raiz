@@ -36,6 +36,7 @@ import {
   stringOf,
   symbolMap,
   symbolOf,
+  type AssetRef,
   type BalanceChange,
   type DecodedTx,
   type EntryChange,
@@ -47,13 +48,14 @@ import { CONTRACT_NAMES, TESTNET_DEFAULTS, TTL_MEASUREMENT_STEPS, TX_NAMES, expe
 import { CHARGED_DESCRIPTION, TTL_AFTER_DESCRIPTION, TTL_EXTENSION_DESCRIPTION, chargedText, ttlAfterDeployText, ttlSimulationText } from "./fees.ts";
 import { plainSigned } from "./format.ts";
 import { consentHash, contractSalt, deriveContractId, sha256, territoryId, toHex } from "./ids.ts";
-import { readJson, toCanonicalJson } from "./jsonfile.ts";
+import { NOT_CANONICAL, readJson, toCanonicalJson } from "./jsonfile.ts";
 import { constructorArgs } from "./links.ts";
 import { renderReport, type ChargedRow, type FaucetReport, type PaymentEvent, type PaymentReport, type ReportData, type TxRow } from "./report.ts";
 import {
   parseDeployments,
   parseEvidenceFile,
   parseManifest,
+  type ConstructorArg,
   type Deployments,
   type EvidenceFile,
   type Manifest,
@@ -73,14 +75,13 @@ export interface VerifyOptions {
 
 export type VerifyResult =
   | { readonly status: "none"; readonly message: string }
-  | { readonly status: "ok"; readonly reportPath: string; readonly wrote: boolean; readonly report: string }
+  | { readonly status: "ok"; readonly reportPath: string; readonly wrote: boolean; readonly report: string; readonly note?: string }
   | { readonly status: "failed"; readonly problems: readonly Problem[] };
 
 export const NOTHING_TO_VERIFY = "todavía no hay despliegue de v2 que verificar";
 export const REPORT_FILE = "REPORT.md";
-const NOT_CANONICAL = "no está en la forma canónica (JSON con dos espacios, LF, salto de línea final y las claves en el orden del esquema)";
 
-interface LoadedTx {
+export interface LoadedTx {
   readonly record: TransactionRecord;
   readonly file: string;
   readonly ev: EvidenceFile;
@@ -88,17 +89,27 @@ interface LoadedTx {
   readonly parts: MetaParts;
 }
 
-class Ctx {
+/** Lo que miran de un manifiesto las comprobaciones que comparten `verify` y `verify-pocket`. */
+export interface BaseManifest {
+  readonly networkPassphrase: string;
+  readonly asset: AssetRef;
+  readonly transactions: readonly TransactionRecord[];
+}
+
+export class Ctx<M extends BaseManifest = Manifest> {
   readonly problems: Problem[] = [];
-  readonly m: Manifest;
+  readonly m: M;
   readonly manifestFile: string;
   readonly evidenceDir: string;
+  /** Los contratos de RAÍZ de este despliegue, por su ID. */
+  readonly ours: ReadonlyMap<string, string>;
   readonly txs = new Map<string, LoadedTx>();
 
-  constructor(m: Manifest, manifestFile: string, evidenceDir: string) {
+  constructor(m: M, manifestFile: string, evidenceDir: string, ours: ReadonlyMap<string, string>) {
     this.m = m;
     this.manifestFile = manifestFile;
     this.evidenceDir = evidenceDir;
+    this.ours = ours;
   }
 
   fail(file: string, message: string): void {
@@ -120,7 +131,7 @@ class Ctx {
   }
 }
 
-function display(root: string, path: string): string {
+export function display(root: string, path: string): string {
   const rel = relative(root, path);
   return (rel === "" ? "." : rel.startsWith("..") ? path : rel).split(sep).join("/");
 }
@@ -187,7 +198,7 @@ function describeEntry(e: EntryChange, roles: ReadonlyMap<string, string>): stri
 }
 
 /** «de» delante del nombre de una entrada: «de la cuenta G…», «del pool de liquidez …». */
-function ofEntry(name: string): string {
+export function ofEntry(name: string): string {
   return name.startsWith("el ") ? `del ${name.slice(3)}` : `de ${name}`;
 }
 
@@ -233,6 +244,21 @@ export function expectedTxNames(m: Manifest): string[] {
   names.push(TX_NAMES.faucet);
   for (const p of m.payments) names.push(TX_NAMES.payment(merchantLabel(m, p.merchant) ?? "?", p.contribute));
   return names;
+}
+
+/** La lista de transacciones: los nombres `expected`, en su orden, y archivos NN-<nombre>.json. */
+export function checkTransactionList(ctx: Ctx<BaseManifest>, expected: readonly string[]): void {
+  const names = ctx.m.transactions.map((t) => t.name);
+  if (names.join(",") !== expected.join(",")) {
+    ctx.manifest(`transactions no tiene las transacciones del despliegue en su orden: tiene [${names.join(", ")}] y deberían ser [${expected.join(", ")}]`);
+  }
+  const hashes = new Set<string>();
+  ctx.m.transactions.forEach((t, i) => {
+    const file = `${String(i + 1).padStart(2, "0")}-${t.name}.json`;
+    if (t.file !== file) ctx.manifest(`transactions[${i}].file es ${t.file} y tiene que ser ${file}`);
+    if (hashes.has(t.hash)) ctx.manifest(`transactions[${i}].hash repite el hash de otra transacción`);
+    hashes.add(t.hash);
+  });
 }
 
 function checkManifest(ctx: Ctx): void {
@@ -310,19 +336,7 @@ function checkManifest(ctx: Ctx): void {
     }
   });
 
-  // La lista de transacciones: nombres en el orden del despliegue, archivos NN-<nombre>.json.
-  const expected = expectedTxNames(m);
-  const names = m.transactions.map((t) => t.name);
-  if (names.join(",") !== expected.join(",")) {
-    ctx.manifest(`transactions no tiene las transacciones del despliegue en su orden: tiene [${names.join(", ")}] y deberían ser [${expected.join(", ")}]`);
-  }
-  const hashes = new Set<string>();
-  m.transactions.forEach((t, i) => {
-    const file = `${String(i + 1).padStart(2, "0")}-${t.name}.json`;
-    if (t.file !== file) ctx.manifest(`transactions[${i}].file es ${t.file} y tiene que ser ${file}`);
-    if (hashes.has(t.hash)) ctx.manifest(`transactions[${i}].hash repite el hash de otra transacción`);
-    hashes.add(t.hash);
-  });
+  checkTransactionList(ctx, expectedTxNames(m));
   const byName = new Map(m.transactions.map((t) => [t.name, t.hash]));
   const refs: Array<[string, string, string]> = [];
   for (const name of CONTRACT_NAMES) {
@@ -469,10 +483,11 @@ function checkFees(ctx: Ctx): void {
 
 // ── Archivos de evidencia ────────────────────────────────────────────────────
 
-function loadEvidence(ctx: Ctx, dirPath: string): void {
+/** Lee los archivos de las transacciones. `others`: lo demás que puede haber en la carpeta. */
+export function loadEvidence(ctx: Ctx<BaseManifest>, dirPath: string, others: readonly string[] = [REPORT_FILE]): void {
   const listed = new Set(ctx.m.transactions.map((t) => t.file));
   for (const entry of readdirSync(dirPath).sort()) {
-    if (entry === REPORT_FILE) continue;
+    if (others.includes(entry)) continue;
     if (!listed.has(entry)) ctx.fail(`${ctx.evidenceDir}/${entry}`, "el manifiesto no nombra este archivo");
   }
   let previous: { ledger: number; createdAt: number } | null = null;
@@ -524,7 +539,7 @@ function loadEvidence(ctx: Ctx, dirPath: string): void {
   }
 }
 
-function single(ctx: Ctx, t: LoadedTx) {
+export function single(ctx: Ctx<BaseManifest>, t: LoadedTx) {
   const ops = t.d.tx.operations;
   if (ops.length !== 1) {
     ctx.fail(t.file, `la transacción tiene ${ops.length} operaciones y tiene que tener una`);
@@ -533,7 +548,7 @@ function single(ctx: Ctx, t: LoadedTx) {
   return ops[0]!;
 }
 
-function checkSource(ctx: Ctx, t: LoadedTx, expected: string, role: string): void {
+export function checkSource(ctx: Ctx<BaseManifest>, t: LoadedTx, expected: string, role: string): void {
   if (t.d.tx.source !== expected) ctx.fail(t.file, `la cuenta origen es ${t.d.tx.source} y tiene que ser ${role} (${expected})`);
   for (const op of t.d.tx.operations) {
     if (op.source !== undefined && op.source !== expected) ctx.fail(t.file, `una operación tiene como origen ${op.source} y tiene que ser ${role} (${expected})`);
@@ -551,7 +566,7 @@ function envelopeAccounts(tx: Transaction): string[] {
  * de la clave de una cuenta del sobre tiene que valer; la del operador puede ser de otro firmante
  * (multifirma) y eso no se puede comprobar sin red.
  */
-function checkSigners(ctx: Ctx, t: LoadedTx, only?: { readonly account: string; readonly role: string }): void {
+export function checkSigners(ctx: Ctx<BaseManifest>, t: LoadedTx, only?: { readonly account: string; readonly role: string }): void {
   const tx = t.d.tx;
   if (tx.signatures.length === 0) {
     ctx.fail(t.file, "el sobre no lleva ninguna firma");
@@ -595,7 +610,7 @@ function changeLists(t: LoadedTx): Array<{ readonly where: string; readonly name
  * que la dejó la última lista anterior que la tocó (ver `shapeProblems`): contra ese valor se mide lo
  * que cambia. Lo que no la cumple falla, con la lista y la posición, en todas las transacciones.
  */
-function checkMetaShape(ctx: Ctx, t: LoadedTx, roles: ReadonlyMap<string, string>): void {
+export function checkMetaShape(ctx: Ctx<BaseManifest>, t: LoadedTx, roles: ReadonlyMap<string, string>): void {
   const ops = t.d.tx.operations.length;
   const metas = t.parts.operationChangeLists.length;
   if (applied(t.d.result) && metas !== ops) {
@@ -644,7 +659,7 @@ function checkMetaShape(ctx: Ctx, t: LoadedTx, roles: ReadonlyMap<string, string
 }
 
 /** La secuencia del sobre es la que los metadatos dejan en la cuenta origen antes de las operaciones. */
-function checkSequence(ctx: Ctx, t: LoadedTx): void {
+export function checkSequence(ctx: Ctx<BaseManifest>, t: LoadedTx): void {
   const source = baseAccount(t.d.tx.source);
   const seq = BigInt(t.d.tx.sequence);
   let left: bigint | null = null;
@@ -667,7 +682,7 @@ function checkSequence(ctx: Ctx, t: LoadedTx): void {
 }
 
 /** Cada cuenta origen usa secuencias crecientes, en el orden del despliegue. */
-function checkSequenceOrder(ctx: Ctx): void {
+export function checkSequenceOrder(ctx: Ctx<BaseManifest>): void {
   const last = new Map<string, { seq: bigint; file: string }>();
   for (const record of ctx.m.transactions) {
     const t = ctx.txs.get(record.name);
@@ -687,7 +702,7 @@ function checkSequenceOrder(ctx: Ctx): void {
  * Lo cobrado tiene que ser posible: sin fee bump, 0 < feeCharged ≤ la comisión máxima del sobre, y
  * el alquiler (rentFeeCharged), si los metadatos lo separan, es parte de lo cobrado.
  */
-function checkFeeBounds(ctx: Ctx, t: LoadedTx): void {
+export function checkFeeBounds(ctx: Ctx<BaseManifest>, t: LoadedTx): void {
   const fee = BigInt(t.d.result.feeCharged.toString());
   const max = BigInt(t.d.tx.fee);
   if (fee <= 0n || fee > max) {
@@ -699,10 +714,18 @@ function checkFeeBounds(ctx: Ctx, t: LoadedTx): void {
   }
 }
 
-function checkUpload(ctx: Ctx, name: ContractName, t: LoadedTx): void {
-  const c = ctx.m.contracts[name];
-  checkSource(ctx, t, ctx.m.deployer, "el desplegador");
-  checkSigners(ctx, t, { account: ctx.m.deployer, role: "del desplegador" });
+/** Un contrato desplegado, como lo cuenta el manifiesto. */
+export interface DeployedContract {
+  readonly id: string;
+  readonly salt: string;
+  readonly wasmSha256: string;
+  readonly wasmSize: number;
+  readonly constructorArgs: readonly ConstructorArg[];
+}
+
+export function checkUpload(ctx: Ctx<BaseManifest>, t: LoadedTx, uploader: string, c: DeployedContract): void {
+  checkSource(ctx, t, uploader, "el desplegador");
+  checkSigners(ctx, t, { account: uploader, role: "del desplegador" });
   const op = single(ctx, t);
   if (op === undefined) return;
   if (op.type !== "invokeHostFunction" || op.func.type !== "hostFunctionTypeUploadContractWasm") {
@@ -723,10 +746,9 @@ function checkUpload(ctx: Ctx, name: ContractName, t: LoadedTx): void {
   }
 }
 
-function checkDeploy(ctx: Ctx, name: ContractName, t: LoadedTx): void {
-  const c = ctx.m.contracts[name];
-  checkSource(ctx, t, ctx.m.deployer, "el desplegador");
-  checkSigners(ctx, t, { account: ctx.m.deployer, role: "del desplegador" });
+export function checkDeploy(ctx: Ctx<BaseManifest>, t: LoadedTx, expectedDeployer: string, c: DeployedContract): void {
+  checkSource(ctx, t, expectedDeployer, "el desplegador");
+  checkSigners(ctx, t, { account: expectedDeployer, role: "del desplegador" });
   const op = single(ctx, t);
   if (op === undefined) return;
   if (op.type !== "invokeHostFunction" || op.func.type !== "hostFunctionTypeCreateContractV2") {
@@ -741,7 +763,7 @@ function checkDeploy(ctx: Ctx, name: ContractName, t: LoadedTx): void {
   }
   const deployer = Address.fromScAddress(pre.fromAddress.address).toString();
   const salt = toHex(pre.fromAddress.salt.value);
-  if (deployer !== ctx.m.deployer) ctx.fail(t.file, `el sobre despliega desde ${deployer} y el desplegador del manifiesto es ${ctx.m.deployer}`);
+  if (deployer !== expectedDeployer) ctx.fail(t.file, `el sobre despliega desde ${deployer} y el desplegador del manifiesto es ${expectedDeployer}`);
   if (salt !== c.salt) ctx.fail(t.file, `el salt del sobre es ${salt} y el manifiesto dice ${c.salt}`);
   const id = deriveContractId(deployer, pre.fromAddress.salt.value, ctx.m.networkPassphrase);
   if (id !== c.id) ctx.fail(t.file, `el sobre crea el contrato ${id} y el manifiesto dice ${c.id}`);
@@ -858,7 +880,7 @@ function describeHolding(h: HoldingChange, roles: ReadonlyMap<string, string>): 
  * Cada saldo que se lee tiene que ser posible: de 0 a 9 223 372 036 854 775 807 (int64; un activo
  * clásico, también en su contrato de activo). Una entrada Balance sin amount es un problema.
  */
-function checkHoldingValues(ctx: Ctx, t: LoadedTx, holdings: readonly HoldingChange[], roles: ReadonlyMap<string, string>): void {
+export function checkHoldingValues(ctx: Ctx<BaseManifest>, t: LoadedTx, holdings: readonly HoldingChange[], roles: ReadonlyMap<string, string>): void {
   for (const h of holdings) {
     if (h.unreadable) ctx.fail(t.file, `una entrada Balance del contrato ${h.asset} (titular ${h.holder}) no tiene un campo amount i128: su saldo no se puede leer`);
     const impossible = h.values.find((v) => v < 0n || v > MAX_CLASSIC_BALANCE);
@@ -886,7 +908,7 @@ function outsideDeltas(lists: ReadonlyArray<readonly HoldingChange[]>): Array<{ 
  * La cuenta origen solo cambia en su XLM y su secuencia: ni se crea ni se borra, y el resto de la
  * cuenta (subentradas, umbrales, firmantes, flags, dominio, patrocinios…) sigue igual.
  */
-function checkSourceAccount(ctx: Ctx, t: LoadedTx, e: EntryChange, where: string): void {
+function checkSourceAccount(ctx: Ctx<BaseManifest>, t: LoadedTx, e: EntryChange, where: string): void {
   const source = e.ref.account ?? "?";
   if (e.kinds.some((k) => k === "created" || k === "removed" || k === "restored")) {
     ctx.fail(t.file, `${where} la cuenta origen (${source}) aparece como ${e.kinds.join(", ")}; solo puede cambiar en su XLM y su secuencia`);
@@ -903,7 +925,7 @@ function checkSourceAccount(ctx: Ctx, t: LoadedTx, e: EntryChange, where: string
  * trae cada entrada una vez y parte de donde la dejó la anterior (`checkMetaShape`): lo que cambia
  * en una lista va de su `state` a su `updated`.
  */
-function checkOutsideOperations(ctx: Ctx, t: LoadedTx, roles: ReadonlyMap<string, string>): void {
+export function checkOutsideOperations(ctx: Ctx<BaseManifest>, t: LoadedTx, roles: ReadonlyMap<string, string>): void {
   const before = holdingChanges(t.parts.txChangesBefore);
   const after = holdingChanges(t.parts.txChangesAfter);
   checkHoldingValues(ctx, t, [...before, ...after], roles);
@@ -955,7 +977,7 @@ const OTHER_HOLDING_TYPES = new Set(["claimableBalance", "liquidityPool", "offer
  * liquidez o una oferta. La excepción es la línea de confianza del comercio en su transacción, que
  * nace a 0. Fuera de la operación, lo de siempre (`checkOutsideOperations`).
  */
-function checkOtherBalances(ctx: Ctx, t: LoadedTx, roles: ReadonlyMap<string, string>, trustline?: { readonly account: string; readonly label: string }): void {
+function checkOtherBalances(ctx: Ctx<BaseManifest>, t: LoadedTx, roles: ReadonlyMap<string, string>, trustline?: { readonly account: string; readonly label: string }): void {
   const assetLine = `${ctx.m.asset.code}:${ctx.m.asset.issuer}`;
   const holdings = holdingChanges(t.parts.operationChanges);
   checkHoldingValues(ctx, t, holdings, roles);
@@ -987,20 +1009,19 @@ const shown = (value: bigint | null): string => (value === null ? "nada (la entr
 /**
  * Los saldos del activo encadenan: en cada transacción, el antes de un saldo (línea de confianza
  * del activo o `Balance` en su contrato) es el después de la última transacción anterior de la
- * evidencia que lo tocó. Si ninguna lo tocó y su titular es nuevo (las cuentas de un solo uso y los
- * cinco contratos), la entrada no existía todavía.
+ * evidencia que lo tocó. Si ninguna lo tocó y su titular es nuevo (está en `fresh`), la entrada no
+ * existía todavía. Con `onlyFresh`, los saldos de los demás no se miran: los pudo mover otro.
  */
-function checkChaining(ctx: Ctx, roles: ReadonlyMap<string, string>): void {
+export function checkChaining(ctx: Ctx<BaseManifest>, roles: ReadonlyMap<string, string>, fresh: ReadonlySet<string>, onlyFresh = false): void {
   const m = ctx.m;
   const line = `${m.asset.code}:${m.asset.issuer}`;
-  const fresh = new Set<string>([m.deployer, m.payer.address, ...m.seed.merchants.map((x) => x.address), ...CONTRACT_NAMES.map((n) => m.contracts[n].id)]);
   const last = new Map<string, { after: bigint | null; file: string }>();
   for (const record of m.transactions) {
     const t = ctx.txs.get(record.name);
     if (t === undefined) continue;
     for (const h of holdingChanges(t.parts.operationChanges)) {
       const ofAsset = (h.kind === "trustline" && h.asset === line) || (h.kind === "contract" && h.asset === m.asset.contract);
-      if (!ofAsset) continue;
+      if (!ofAsset || (onlyFresh && !fresh.has(h.holder))) continue;
       const id = holdingId(h);
       const previous = last.get(id);
       if (previous !== undefined) {
@@ -1017,15 +1038,15 @@ function checkChaining(ctx: Ctx, roles: ReadonlyMap<string, string>): void {
 
 // ── Eventos de cualquier transacción ─────────────────────────────────────────
 
-const contractIdOf = (e: xdr.ContractEvent): string | null => (e.contractId === null ? null : StrKey.encodeContract(Buffer.from(e.contractId.value)));
+export const contractIdOf = (e: xdr.ContractEvent): string | null => (e.contractId === null ? null : StrKey.encodeContract(Buffer.from(e.contractId.value)));
 
 /** Los cinco contratos de RAÍZ por su ID. */
-function raizContracts(m: Manifest): Map<string, ContractName> {
+export function raizContracts(m: Manifest): Map<string, ContractName> {
   return new Map(CONTRACT_NAMES.map((name) => [m.contracts[name].id, name] as const));
 }
 
 /** Un contrato en un mensaje: su nombre si es de RAÍZ; si no, su ID. */
-function contractLabel(ours: ReadonlyMap<string, ContractName>, id: string | null): string {
+function contractLabel(ours: ReadonlyMap<string, string>, id: string | null): string {
   if (id === null) return "sin contrato";
   return ours.get(id) ?? id;
 }
@@ -1044,9 +1065,7 @@ function topicLabel(e: xdr.ContractEvent): string {
  * en ellos. Los eventos del contrato del activo (las transferencias del SAC) sí lo llevan, y no son
  * de RAÍZ.
  */
-function checkD21(ctx: Ctx, t: LoadedTx): void {
-  const payer = ctx.m.payer.address;
-  const ours = raizContracts(ctx.m);
+export function checkD21(ctx: Ctx<BaseManifest>, t: LoadedTx, payer: string): void {
   // [dónde, eventos, si se saltan los de tipo diagnostic]: solo en la lista de diagnósticos.
   const places: Array<[string, readonly xdr.ContractEvent[], boolean]> = [
     [t.d.tx.operations.length === 1 ? "en la operación" : "en las operaciones", t.parts.events, false],
@@ -1057,7 +1076,7 @@ function checkD21(ctx: Ctx, t: LoadedTx): void {
     for (const e of events) {
       if (skipTrace && e.type.name === "diagnostic") continue;
       const id = contractIdOf(e);
-      const name = id === null ? undefined : ours.get(id);
+      const name = id === null ? undefined : ctx.ours.get(id);
       if (name === undefined) continue;
       const body = e.body.v0;
       const how = [...body.topics, body.data].map((v) => accountMention(v, payer)).find((x) => x !== null);
@@ -1071,10 +1090,9 @@ function checkD21(ctx: Ctx, t: LoadedTx): void {
  * contrato del XLM (CAP-67): de tipo contract, con temas [fee, la cuenta origen] y datos i128. Sus
  * importes no se comparan con feeCharged.
  */
-function checkTxEvents(ctx: Ctx, t: LoadedTx): void {
+export function checkTxEvents(ctx: Ctx<BaseManifest>, t: LoadedTx): void {
   const native = Asset.native().contractId(ctx.m.networkPassphrase);
   const source = baseAccount(t.d.tx.source);
-  const ours = raizContracts(ctx.m);
   t.parts.txEvents.forEach((te, i) => {
     const e = te.event;
     const id = contractIdOf(e);
@@ -1089,7 +1107,7 @@ function checkTxEvents(ctx: Ctx, t: LoadedTx): void {
     if (!isFee) {
       ctx.fail(
         t.file,
-        `el evento ${i} de la transacción (de tipo ${e.type.name}, del contrato ${contractLabel(ours, id)}, ${topicLabel(e)}) no es de comisión del contrato del XLM (${native}): fuera de las operaciones solo puede haber eventos de tipo contract con temas [fee, ${source}] y datos i128`,
+        `el evento ${i} de la transacción (de tipo ${e.type.name}, del contrato ${contractLabel(ctx.ours, id)}, ${topicLabel(e)}) no es de comisión del contrato del XLM (${native}): fuera de las operaciones solo puede haber eventos de tipo contract con temas [fee, ${source}] y datos i128`,
       );
     }
   });
@@ -1101,8 +1119,7 @@ function checkTxEvents(ctx: Ctx, t: LoadedTx): void {
  * tipo diagnostic (la traza del nodo) y los de llamadas internas que fallaron no se comparan con
  * nada; D-21 los mira igual si son de un contrato de RAÍZ y no son de tipo diagnostic.
  */
-function checkDiagnostics(ctx: Ctx, t: LoadedTx): void {
-  const ours = raizContracts(ctx.m);
+export function checkDiagnostics(ctx: Ctx<BaseManifest>, t: LoadedTx): void {
   const known = new Set([...t.parts.events, ...t.parts.txEvents.map((e) => e.event)].map((e) => toHex(e.toXdr())));
   t.parts.diagnosticEvents.forEach((d, i) => {
     const e = d.event;
@@ -1110,7 +1127,7 @@ function checkDiagnostics(ctx: Ctx, t: LoadedTx): void {
     if (!known.has(toHex(e.toXdr()))) {
       ctx.fail(
         t.file,
-        `el diagnóstico ${i} es un evento de tipo ${e.type.name} del contrato ${contractLabel(ours, contractIdOf(e))} (${topicLabel(e)}) que no está entre los de la operación ni los de la transacción`,
+        `el diagnóstico ${i} es un evento de tipo ${e.type.name} del contrato ${contractLabel(ctx.ours, contractIdOf(e))} (${topicLabel(e)}) que no está entre los de la operación ni los de la transacción`,
       );
     }
   });
@@ -1118,12 +1135,10 @@ function checkDiagnostics(ctx: Ctx, t: LoadedTx): void {
 
 // ── Faucet ───────────────────────────────────────────────────────────────────
 
-function checkFaucet(ctx: Ctx): FaucetReport | undefined {
+export function checkFaucet(ctx: Ctx<BaseManifest>, payer: string, roles: ReadonlyMap<string, string>): FaucetReport | undefined {
   const t = ctx.txs.get(TX_NAMES.faucet);
   if (t === undefined) return undefined;
-  const payer = ctx.m.payer.address;
   const tx = t.d.tx;
-  const roles = rolesOf(ctx.m);
   const before = ctx.problems.length;
   // El pagador solo pone sus líneas de confianza: ni paga la comisión ni gasta su secuencia, y
   // ninguna operación suya mueve nada. Una dirección M… del pagador es el pagador.
@@ -1132,10 +1147,12 @@ function checkFaucet(ctx: Ctx): FaucetReport | undefined {
     const source = op.source ?? tx.source;
     if (baseAccount(source) === payer && op.type !== "changeTrust") ctx.fail(t.file, `la operación ${i} tiene como origen al pagador (${source}) y es ${op.type}, no changeTrust`);
   });
-  // Firmas: la del faucet y una válida del pagador.
+  // Firmas: la de su origen, que es la cuenta del faucet, y la del pagador. Ninguna más.
+  const source = baseAccount(tx.source);
   checkSigners(ctx, t);
+  if (!signedBy(tx, source)) ctx.fail(t.file, `el sobre no lleva una firma válida de su origen (${source})`);
   if (!signedBy(tx, payer)) ctx.fail(t.file, "el sobre no lleva una firma válida del pagador");
-  if (tx.signatures.length < 2) ctx.fail(t.file, `el sobre lleva ${tx.signatures.length} firma(s) y tiene que llevar la del faucet y la del pagador`);
+  if (tx.signatures.length !== 2) ctx.fail(t.file, `el sobre lleva ${tx.signatures.length} firma(s) y tiene que llevar dos, la del faucet y la del pagador`);
   // Saldos: en ninguna operación baja uno del pagador, y termina con saldo del activo en su línea de
   // confianza. Cada operación trae su lista, con cada entrada una vez y partiendo de donde la dejó
   // la anterior (`checkMetaShape`): lo que baja en una lista, baja en esa operación. Si ninguna lista
@@ -1176,7 +1193,9 @@ function checkFaucet(ctx: Ctx): FaucetReport | undefined {
     return undefined;
   }
   if (ctx.problems.length > before) return undefined;
-  return { file: t.record.file, hash: t.ev.hash, source: baseAccount(tx.source), payerAfter: mine.after };
+  const { code, issuer } = ctx.m.asset;
+  const others = holdings.filter((h) => h.holder === payer && h.kind === "trustline" && h.asset !== `${code}:${issuer}`).map((h) => h.asset.split(":")[0]!);
+  return { file: t.record.file, hash: t.ev.hash, source, payerAfter: mine.after, others };
 }
 
 // ── Pagos ────────────────────────────────────────────────────────────────────
@@ -1231,6 +1250,19 @@ function readTransfer(e: xdr.ContractEvent, assetName: string): { from: string; 
   const amount = i128Of(e.body.v0.data);
   if (from === null || to === null || amount === null) return null;
   return { from, to, amount };
+}
+
+/** La operación solo cambia las entradas que `allowed` admite. `rule` es lo que dice el mensaje. */
+export function checkAllowedChanges(ctx: Ctx<BaseManifest>, t: LoadedTx, roles: ReadonlyMap<string, string>, allowed: (r: EntryRef) => boolean, rule: string): void {
+  const holdings = holdingChanges(t.parts.operationChanges);
+  checkHoldingValues(ctx, t, holdings, roles);
+  for (const e of entryChanges(...t.parts.operationChangeLists)) {
+    if (!changed(e) || allowed(e.ref)) continue;
+    const ref = holdingRefOf(e.ref);
+    const h = ref === null ? undefined : holdings.find((x) => holdingId(x) === holdingId(ref));
+    const what = h !== undefined && delta(h) !== 0n ? `${describeHolding(h, roles)} en ${plainSigned(delta(h))}` : describeEntry(e, roles);
+    ctx.fail(t.file, `la operación cambia ${what}; ${rule}`);
+  }
 }
 
 /** Lo que dice el mensaje cuando algo cambia fuera de la lista cerrada de un pago. */
@@ -1364,8 +1396,6 @@ function checkPayment(ctx: Ctx, index: number): PaymentReport | undefined {
   // activo, otra cuenta, claimable balances, pools de liquidez, ofertas, datos de otros contratos y
   // entradas del contrato del activo que no son ese Balance.
   const roles = rolesOf(m);
-  const holdings = holdingChanges(t.parts.operationChanges);
-  checkHoldingValues(ctx, t, holdings, roles);
   const allowed = (r: EntryRef): boolean => {
     if (r.type === "ttl") return true;
     if (r.type === "trustline") return r.asset === assetName && (r.account === payer || r.account === p.merchant);
@@ -1375,13 +1405,7 @@ function checkPayment(ctx: Ctx, index: number): PaymentReport | undefined {
     }
     return false;
   };
-  for (const e of entryChanges(...t.parts.operationChangeLists)) {
-    if (!changed(e) || allowed(e.ref)) continue;
-    const ref = holdingRefOf(e.ref);
-    const h = ref === null ? undefined : holdings.find((x) => holdingId(x) === holdingId(ref));
-    const what = h !== undefined && delta(h) !== 0n ? `${describeHolding(h, roles)} en ${plainSigned(delta(h))}` : describeEntry(e, roles);
-    ctx.fail(t.file, `la operación cambia ${what}; ${paymentAllowed(m)}`);
-  }
+  checkAllowedChanges(ctx, t, roles, allowed, paymentAllowed(m));
   checkOutsideOperations(ctx, t, roles);
 
   const changes = balanceChanges(t.parts.operationChanges, m.asset);
@@ -1473,7 +1497,7 @@ export function verify(options: VerifyOptions): VerifyResult {
   if (manifestRead.text !== toCanonicalJson(manifest.value)) problems.push({ file: manifestFile, message: NOT_CANONICAL });
   if (deploymentsRead.text !== toCanonicalJson(deployments.value)) problems.push({ file: deploymentsFile, message: NOT_CANONICAL });
 
-  const ctx = new Ctx(manifest.value, manifestFile, evidenceDir);
+  const ctx = new Ctx(manifest.value, manifestFile, evidenceDir, raizContracts(manifest.value));
   ctx.problems.push(...problems);
   ctx.guard(manifestFile, () => checkManifest(ctx));
   ctx.guard(deploymentsFile, () => checkAgreement(ctx, deployments.value!, deploymentsFile));
@@ -1487,14 +1511,14 @@ export function verify(options: VerifyOptions): VerifyResult {
     ctx.guard(t.file, () => checkFeeBounds(ctx, t));
     ctx.guard(t.file, () => checkTxEvents(ctx, t));
     ctx.guard(t.file, () => checkDiagnostics(ctx, t));
-    ctx.guard(t.file, () => checkD21(ctx, t));
+    ctx.guard(t.file, () => checkD21(ctx, t, ctx.m.payer.address));
   }
   ctx.guard(evidenceDir, () => checkSequenceOrder(ctx));
   for (const name of CONTRACT_NAMES) {
     const upload = ctx.txs.get(TX_NAMES.upload(name));
-    if (upload !== undefined) ctx.guard(upload.file, () => checkUpload(ctx, name, upload));
+    if (upload !== undefined) ctx.guard(upload.file, () => checkUpload(ctx, upload, ctx.m.deployer, ctx.m.contracts[name]));
     const deployed = ctx.txs.get(TX_NAMES.deploy(name));
-    if (deployed !== undefined) ctx.guard(deployed.file, () => checkDeploy(ctx, name, deployed));
+    if (deployed !== undefined) ctx.guard(deployed.file, () => checkDeploy(ctx, deployed, ctx.m.deployer, ctx.m.contracts[name]));
   }
   ctx.guard(manifestFile, () => checkFees(ctx));
   checkSeed(ctx);
@@ -1509,7 +1533,7 @@ export function verify(options: VerifyOptions): VerifyResult {
     ctx.guard(t.file, () => checkOtherBalances(ctx, t, roles, trustline));
   }
   const faucetTx = ctx.txs.get(TX_NAMES.faucet);
-  const faucet = ctx.guard(faucetTx?.file ?? evidenceDir, () => checkFaucet(ctx));
+  const faucet = ctx.guard(faucetTx?.file ?? evidenceDir, () => checkFaucet(ctx, ctx.m.payer.address, roles));
   const payments: PaymentReport[] = [];
   ctx.m.payments.forEach((p, i) => {
     const file = ctx.txs.get(TX_NAMES.payment(merchantLabel(ctx.m, p.merchant) ?? "?", p.contribute))?.file ?? manifestFile;
@@ -1517,7 +1541,10 @@ export function verify(options: VerifyOptions): VerifyResult {
     if (report !== undefined) payments.push(report);
   });
   // Los saldos del activo encadenan de una transacción a la siguiente que los toca.
-  ctx.guard(evidenceDir, () => checkChaining(ctx, roles));
+  const { deployer, payer, seed, contracts } = ctx.m;
+  // Las cuentas de un solo uso y los cinco contratos.
+  const fresh = new Set([deployer, payer.address, ...seed.merchants.map((x) => x.address), ...CONTRACT_NAMES.map((n) => contracts[n].id)]);
+  ctx.guard(evidenceDir, () => checkChaining(ctx, roles, fresh));
   if (ctx.problems.length > 0) return { status: "failed", problems: ctx.problems };
   if (faucet === undefined) {
     // No pasa: sin problemas, checkFaucet siempre devuelve lo que el informe necesita.
@@ -1540,18 +1567,19 @@ export function verify(options: VerifyOptions): VerifyResult {
   } catch (error) {
     return { status: "failed", problems: [{ file: `${evidenceDir}/${REPORT_FILE}`, message: `no se pudo generar: ${(error as Error).message}` }] };
   }
-  const reportPath = join(options.evidenceDir, REPORT_FILE);
-  if (options.check) {
+  return finishReport(options.evidenceDir, evidenceDir, report, options.check, "verify");
+}
+
+/** Escribe el informe en `dir` o, con `check`, exige que el que hay sea ese. `command`: el que lo genera. */
+export function finishReport(dir: string, shownDir: string, report: string, check: boolean, command: string): VerifyResult {
+  const reportPath = join(dir, REPORT_FILE);
+  if (check) {
     const current = existsSync(reportPath) ? readFileSync(reportPath, "utf8") : null;
     if (current !== report) {
+      const again = `ejecuta npm run ${command} y versiona el resultado`;
       return {
         status: "failed",
-        problems: [
-          {
-            file: `${evidenceDir}/${REPORT_FILE}`,
-            message: current === null ? "no existe; ejecuta npm run verify y versiona el resultado" : "no es el que genera verify con estos archivos; ejecuta npm run verify y versiona el resultado",
-          },
-        ],
+        problems: [{ file: `${shownDir}/${REPORT_FILE}`, message: current === null ? `no existe; ${again}` : `no es el que genera ${command} con estos archivos; ${again}` }],
       };
     }
     return { status: "ok", reportPath, wrote: false, report };

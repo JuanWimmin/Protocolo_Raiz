@@ -295,6 +295,21 @@ describe("respuesta del faucet", () => {
     expect(() => parseFaucetResponse("", payer, s.options.networkPassphrase)).toThrow(/no devolvió un sobre/);
   });
 
+  it("solo la acepta con una firma, la de su origen", () => {
+    const s = makeScenario();
+    const [payer, stranger] = [Keypair.random().publicKey(), Keypair.random()];
+    s.fake.fundDirectly(payer);
+    const parse = (sign: (tx: Transaction) => void) => () => {
+      const tx = s.fake.faucetTx(payer);
+      sign(tx);
+      return parseFaucetResponse(tx.toXDR(), payer, s.options.networkPassphrase);
+    };
+    const problem = `faucet-payer: la transacción del faucet no lleva una sola firma, la de su origen (${s.fake.distributor.publicKey()}); no se firma nada`;
+    expect(parse((tx) => tx.signatures.splice(0))).toThrow(problem);
+    expect(parse((tx) => tx.signatures.splice(0, 1, stranger.signDecorated(tx.hash())))).toThrow(problem);
+    expect(parse((tx) => tx.sign(stranger))).toThrow(problem);
+  });
+
   it("reconoce al pagador en su dirección muxed (M…), como origen de una operación o de la transacción", () => {
     const s = makeScenario();
     const passphrase = s.options.networkPassphrase;

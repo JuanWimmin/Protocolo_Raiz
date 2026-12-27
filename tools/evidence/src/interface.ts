@@ -106,37 +106,37 @@ export function readSpecFunctions(wasm: Uint8Array): Map<string, ArgSpec[]> {
   return functions;
 }
 
-function compare(contractName: string, fnName: string, expected: readonly ArgSpec[], functions: Map<string, ArgSpec[]>): string[] {
+function compare(contractName: string, fnName: string, expected: readonly ArgSpec[], functions: Map<string, ArgSpec[]>, source: string): string[] {
   const actual = functions.get(fnName);
   if (actual === undefined) {
-    return [`${contractName}: el Wasm no tiene la función ${fnName} que pide la sección 4`];
+    return [`${contractName}: el Wasm no tiene la función ${fnName} que pide ${source}`];
   }
   const same =
     actual.length === expected.length &&
     actual.every((arg, i) => arg.name === expected[i]?.name && arg.type === expected[i]?.type);
   if (same) return [];
   return [
-    `${contractName}.${fnName}: la sección 4 pide ${render(expected)} y el Wasm tiene ${render(actual)}`,
+    `${contractName}.${fnName}: ${source} pide ${render(expected)} y el Wasm tiene ${render(actual)}`,
   ];
 }
 
 /**
- * Compara el constructor del Wasm (y, en el Pool, `register_territory`, `register_merchant` y
- * `pay_merchant`) con la sección 4: nombres, orden y tipos de los argumentos. Devuelve una frase
- * por cada diferencia; vacío si todo coincide.
+ * Compara las funciones `expected` con las del Wasm: nombres, orden y tipos de los argumentos.
+ * `source` es quien las pide, para el mensaje. Devuelve una frase por cada diferencia; vacío si todo
+ * coincide.
  */
-export function checkInterface(name: ContractName, wasm: Uint8Array): string[] {
+export function checkFunctions(name: string, wasm: Uint8Array, expected: Readonly<Record<string, readonly ArgSpec[]>>, source: string): string[] {
   let functions: Map<string, ArgSpec[]>;
   try {
     functions = readSpecFunctions(wasm);
   } catch (error) {
     return [`${name}: no se pudo leer la sección de especificación (contractspecv0) del Wasm: ${(error as Error).message}`];
   }
-  const problems = compare(name, "__constructor", SECTION4_CONSTRUCTORS[name], functions);
-  if (name === "pool") {
-    for (const [fnName, expected] of Object.entries(SECTION4_POOL_FUNCTIONS)) {
-      problems.push(...compare(name, fnName, expected, functions));
-    }
-  }
-  return problems;
+  return Object.entries(expected).flatMap(([fnName, args]) => compare(name, fnName, args, functions, source));
+}
+
+/** El constructor y, en el Pool, `register_territory`, `register_merchant` y `pay_merchant`, contra la sección 4. */
+export function checkInterface(name: ContractName, wasm: Uint8Array): string[] {
+  const expected = { __constructor: SECTION4_CONSTRUCTORS[name], ...(name === "pool" ? SECTION4_POOL_FUNCTIONS : {}) };
+  return checkFunctions(name, wasm, expected, "la sección 4");
 }

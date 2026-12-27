@@ -129,7 +129,7 @@ Rust 1.97.1 (lo fija `contracts/rust-toolchain.toml`) y Stellar CLI 30 o posteri
 ```bash
 cd contracts
 bash scripts/test.sh                                   # compila los Wasm y corre todos los tests
-stellar contract build --locked --out-dir target/wasm  # los cinco Wasm optimizados
+stellar contract build --locked --out-dir target/wasm  # los Wasm optimizados
 bash scripts/wasm-size.sh target/wasm                  # su tamaño contra el presupuesto
 ```
 

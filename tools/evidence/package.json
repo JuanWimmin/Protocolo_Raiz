@@ -11,7 +11,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "verify": "node src/cli.ts verify"
+    "verify": "node src/cli.ts verify",
+    "verify-pocket": "node src/cli.ts verify-pocket"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.5.0"

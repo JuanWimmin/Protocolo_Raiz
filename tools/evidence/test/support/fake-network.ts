@@ -36,7 +36,7 @@ import {
   type Transaction,
 } from "@stellar/stellar-sdk";
 import { CONTRACT_NAMES, expectedContribution, type ContractName } from "../../src/constants.ts";
-import { SECTION4_CONSTRUCTORS } from "../../src/interface.ts";
+import { SECTION4_CONSTRUCTORS, type ArgSpec } from "../../src/interface.ts";
 import { SubmitError, type LedgerEntryRead, type Network, type RawSimulation, type TxOutcome } from "../../src/network.ts";
 
 export const FAKE_PASSPHRASE = Networks.TESTNET;
@@ -51,9 +51,12 @@ export const FAKE_POINTS_DIVISOR = 100_000n;
 const sha256 = (data: Uint8Array | string): Uint8Array => new Uint8Array(createHash("sha256").update(data).digest());
 const hex = (bytes: Uint8Array): string => Buffer.from(bytes).toString("hex");
 
+/** Los cinco de v2 y pocket, que añade fake-pocket.ts. */
+export type FakeContract = ContractName | "pocket";
+
 export interface CallInfo {
   readonly kind: "upload" | "create" | "invoke" | "classic" | "extend";
-  readonly contract?: ContractName;
+  readonly contract?: FakeContract;
   readonly fn?: string;
   readonly classicOps?: readonly string[];
 }
@@ -66,7 +69,7 @@ export interface FakeOptions {
   /** La transacción que cumpla esto se rechaza al enviarla (SubmitError con ese código). */
   readonly rejectWhen?: (call: CallInfo) => string | null;
   /** Cambia lo que devuelve `config()` de un contrato. */
-  readonly configOverride?: (name: ContractName, fields: Map<string, xdr.ScVal>) => void;
+  readonly configOverride?: (name: FakeContract, fields: Map<string, xdr.ScVal>) => void;
   /** La instancia de este contrato apunta a otro código. */
   readonly wrongExecutableFor?: ContractName;
   /** Como el constructor de C5: deja el TTL de instancia y código en el máximo. */
@@ -90,7 +93,7 @@ interface AccountState {
 }
 
 interface InstanceState {
-  readonly name: ContractName;
+  readonly name: FakeContract;
   readonly wasmHash: string;
   readonly ctor: Map<string, string>;
   liveUntil: number;
@@ -106,6 +109,18 @@ interface TerritoryState {
   lastModified: number;
 }
 
+/** Lo que hace (o haría, al simular) una función de un contrato. */
+export interface HostRun {
+  readonly changes: xdr.LedgerEntryChange[];
+  readonly events: xdr.ContractEvent[];
+  readonly returnValue: xdr.ScVal | null;
+  readonly authFor: string[];
+  readonly size: number;
+  readonly rentFee: bigint;
+  /** El SHA-256 de cada Wasm que corre; van en la huella. Aquí solo lo dice pocket. */
+  readonly wasms?: readonly string[];
+}
+
 interface Applied {
   /** Una lista de cambios (y sus eventos) por operación del sobre, como los OperationMeta de la red. */
   readonly operations: ReadonlyArray<{ readonly changes: xdr.LedgerEntryChange[]; readonly events: xdr.ContractEvent[] }>;
@@ -114,7 +129,7 @@ interface Applied {
   readonly rentFee: bigint;
 }
 
-class OpFailure extends Error {}
+export class OpFailure extends Error {}
 
 const ledgerEntry = (data: xdr.LedgerEntryData, lastModified: number): xdr.LedgerEntry =>
   new xdr.LedgerEntry({ lastModifiedLedgerSeq: lastModified, data, ext: xdr.LedgerEntryExt.v0() });
@@ -129,7 +144,7 @@ const bytes = (hexText: string): xdr.ScVal => xdr.ScVal.scvBytes(Buffer.from(hex
 /** Una dirección M… (muxed) cuenta como su cuenta base, como en la red. */
 const baseAccount = (address: string): string => (StrKey.isValidMed25519PublicKey(address) ? extractBaseAddress(address) : address);
 
-function symMap(fields: Map<string, xdr.ScVal>): xdr.ScVal {
+export function symMap(fields: Map<string, xdr.ScVal>): xdr.ScVal {
   const keys = [...fields.keys()].sort();
   return xdr.ScVal.scvMap(keys.map((k) => new xdr.ScMapEntry({ key: sym(k), val: fields.get(k)! })));
 }
@@ -140,7 +155,7 @@ function contractIdOf(contract: string): xdr.ContractId {
   return sc.contractId;
 }
 
-function contractEvent(contract: string, topics: xdr.ScVal[], data: xdr.ScVal): xdr.ContractEvent {
+export function contractEvent(contract: string, topics: xdr.ScVal[], data: xdr.ScVal): xdr.ContractEvent {
   return new xdr.ContractEvent({
     ext: xdr.ExtensionPoint.v0(),
     contractId: contractIdOf(contract),
@@ -226,22 +241,32 @@ export class FakeNetwork implements Network {
   private readonly accounts = new Map<string, AccountState>();
   private readonly trustlines = new Map<string, { balance: bigint; lastModified: number }>();
   private readonly codes = new Map<string, { wasm: Uint8Array; liveUntil: number; lastModified: number }>();
-  private readonly instances = new Map<string, InstanceState>();
+  protected readonly instances = new Map<string, InstanceState>();
   private readonly sacBalances = new Map<string, { amount: bigint; lastModified: number }>();
   private readonly territories = new Map<string, TerritoryState>();
-  private readonly merchants = new Map<string, string>();
+  protected readonly merchants = new Map<string, string>();
+  /** `Merchant(address)` del Pool: el `MerchantData` del contrato. */
+  private readonly merchantData = new Map<string, xdr.ScVal>();
   /** `Points(payer)` de Rewards. */
   private readonly points = new Map<string, { points: bigint; lastModified: number }>();
-  private readonly wasmNames = new Map<string, ContractName>();
+  private readonly wasmNames = new Map<string, FakeContract>();
+  /** Los argumentos de cada constructor. */
+  private readonly constructors = new Map<FakeContract, readonly ArgSpec[]>();
   private nonce = 1n;
 
   constructor(options: FakeOptions) {
     this.options = options;
-    for (const name of CONTRACT_NAMES) this.wasmNames.set(hex(sha256(options.wasms[name])), name);
+    for (const name of CONTRACT_NAMES) this.addContract(name, options.wasms[name], SECTION4_CONSTRUCTORS[name]);
     this.otherAsset = new Asset("BLND", this.distributor.publicKey());
     this.createAccount(this.distributor.publicKey());
     this.trustlines.set(this.tlKey(this.distributor.publicKey(), this.asset()), { balance: 10n ** 15n, lastModified: this.ledger });
     this.accounts.get(this.distributor.publicKey())!.subentries = 1;
+  }
+
+  /** Un contrato que esta red sabe desplegar. */
+  protected addContract(name: FakeContract, wasm: Uint8Array, constructor: readonly ArgSpec[]): void {
+    this.wasmNames.set(hex(sha256(wasm)), name);
+    this.constructors.set(name, constructor);
   }
 
   // ── Consultas para los tests ──────────────────────────────────────────────
@@ -343,6 +368,7 @@ export class FakeNetwork implements Network {
         ...base,
         minResourceFee: fee.toString(),
         transactionData: new SorobanDataBuilder()
+          .setReadOnly((result.wasms ?? []).map((hash) => xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: Buffer.from(hash, "hex") }))))
           .setResources(1_000_000, 10_000, 10_000 + result.size)
           .setResourceFee(fee)
           .build()
@@ -488,10 +514,9 @@ export class FakeNetwork implements Network {
       const source = baseAccount(op0.source ?? tx.source);
       this.checkAuth(op0.func, op0.auth ?? [], source, tx);
       const run = this.runHostFunction(op0.func, source, false, ledger);
+      const preimage = new xdr.InvokeHostFunctionSuccessPreImage({ returnValue: run.returnValue ?? xdr.ScVal.scvVoid(), events: run.events });
       const opResult = xdr.OperationResult.opInner(
-        xdr.OperationResultTr.invokeHostFunction(
-          xdr.InvokeHostFunctionResult.invokeHostFunctionSuccess(sha256((run.returnValue ?? xdr.ScVal.scvVoid()).toXdr())),
-        ),
+        xdr.OperationResultTr.invokeHostFunction(xdr.InvokeHostFunctionResult.invokeHostFunctionSuccess(sha256(preimage.toXdr()))),
       );
       return { operations: [{ changes: run.changes, events: run.events }], returnValue: run.returnValue, opResults: [opResult], rentFee: run.rentFee };
     }
@@ -562,7 +587,7 @@ export class FakeNetwork implements Network {
     return { operations, returnValue: null, opResults, rentFee: 0n };
   }
 
-  private requiredAuth(func: xdr.HostFunction): string[] {
+  protected requiredAuth(func: xdr.HostFunction): string[] {
     if (func.type === "hostFunctionTypeCreateContractV2") {
       const pre = func.createContractV2.contractIdPreimage;
       if (pre.type !== "contractIdPreimageFromAddress") throw new OpFailure("preimagen de ID inesperada");
@@ -618,12 +643,7 @@ export class FakeNetwork implements Network {
     }
   }
 
-  private runHostFunction(
-    func: xdr.HostFunction,
-    source: string,
-    dryRun: boolean,
-    ledger = this.ledger + 1,
-  ): { changes: xdr.LedgerEntryChange[]; events: xdr.ContractEvent[]; returnValue: xdr.ScVal | null; authFor: string[]; size: number; rentFee: bigint } {
+  protected runHostFunction(func: xdr.HostFunction, source: string, dryRun: boolean, ledger = this.ledger + 1): HostRun {
     const authFor = this.requiredAuth(func);
     if (func.type === "hostFunctionTypeUploadContractWasm") {
       const wasm = func.wasm;
@@ -658,7 +678,7 @@ export class FakeNetwork implements Network {
       );
       const id = StrKey.encodeContract(sha256(preimage.toXdr()));
       if (this.instances.has(id)) throw new OpFailure("el contrato ya existe");
-      const expected = SECTION4_CONSTRUCTORS[name];
+      const expected = this.constructors.get(name)!;
       if (args.constructorArgs.length !== expected.length) throw new OpFailure(`el constructor de ${name} pide ${expected.length} argumentos`);
       const ctor = new Map<string, string>();
       expected.forEach((arg, i) => ctor.set(arg.name, addressArg(args.constructorArgs[i])));
@@ -727,7 +747,6 @@ export class FakeNetwork implements Network {
           events.push(merchantRegisteredEvent(id, tid, merchant, category.sym.toString(), lat.i32, lng.i32, hex(consent.bytes.value)));
         }
         this.merchants.set(merchant, tid);
-        // `Merchant(address)` guarda el `MerchantData` del contrato.
         const data = symMap(
           new Map<string, xdr.ScVal>([
             ["address", args[0]!],
@@ -740,84 +759,112 @@ export class FakeNetwork implements Network {
             ["registered_at", nativeToScVal(BigInt(this.closeTime), { type: "u64" })],
           ]),
         );
+        this.merchantData.set(merchant, data);
         changes.push(xdr.LedgerEntryChange.ledgerEntryCreated(this.contractDataEntry(id, xdr.ScVal.scvVec([sym("Merchant"), args[0]!]), data, ledger)));
       }
       return { changes, events, returnValue: null, authFor, size: 300, rentFee: 400n };
     }
+    if (fn === "get_merchant") {
+      const data = this.merchantData.get(addressArg(args[0]));
+      if (data === undefined) throw new OpFailure("comercio no registrado");
+      return { changes: [], events: [], returnValue: data, authFor: [], size: 0, rentFee: 0n };
+    }
     if (fn === "pay_merchant") {
       if (args.length !== 4 || args[2]!.type !== "scvI128" || args[3]!.type !== "scvBool") throw new OpFailure("argumentos de pay_merchant");
-      const payer = addressArg(args[0]);
-      const merchant = addressArg(args[1]);
-      const price = scValToNative(args[2]!) as bigint;
-      const contribute = args[3]!.b;
-      const tid = this.merchants.get(merchant);
-      if (tid === undefined) throw new OpFailure("comercio no registrado");
-      if (price <= 0n) throw new OpFailure("precio no positivo");
-      const c = expectedContribution(price, contribute);
-      const asset = this.asset();
-      const payerKey = this.tlKey(payer, asset);
-      const merchantKey = this.tlKey(merchant, asset);
-      const payerTl = this.trustlines.get(payerKey);
-      const merchantTl = this.trustlines.get(merchantKey);
-      if (payerTl === undefined || merchantTl === undefined) throw new OpFailure("falta una línea de confianza");
-      if (payerTl.balance < price + c) throw new OpFailure("saldo insuficiente");
-      const changes: xdr.LedgerEntryChange[] = [];
-      const events: xdr.ContractEvent[] = [];
-      const assetName = `${asset.getCode()}:${asset.getIssuer()}`;
-      const transfer = (from: string, to: string, amount: bigint) =>
-        contractEvent(this.options.asset.contract, [sym("transfer"), addr(from), addr(to), xdr.ScVal.scvString(assetName)], i128(amount));
-      if (!dryRun) {
-        changes.push(xdr.LedgerEntryChange.ledgerEntryState(this.trustlineEntry(payer, asset)));
-        payerTl.balance -= price + c;
-        payerTl.lastModified = ledger;
-        changes.push(xdr.LedgerEntryChange.ledgerEntryUpdated(this.trustlineEntry(payer, asset)));
-        changes.push(xdr.LedgerEntryChange.ledgerEntryState(this.trustlineEntry(merchant, asset)));
-        merchantTl.balance += price;
-        merchantTl.lastModified = ledger;
-        changes.push(xdr.LedgerEntryChange.ledgerEntryUpdated(this.trustlineEntry(merchant, asset)));
-        events.push(transfer(payer, merchant, price));
-        if (c > 0n) {
-          const pool = this.sacBalances.get(id);
-          if (pool === undefined) {
-            this.sacBalances.set(id, { amount: c, lastModified: ledger });
-            changes.push(xdr.LedgerEntryChange.ledgerEntryCreated(this.sacBalanceEntry(id)));
-          } else {
-            changes.push(xdr.LedgerEntryChange.ledgerEntryState(this.sacBalanceEntry(id)));
-            pool.amount += c;
-            pool.lastModified = ledger;
-            changes.push(xdr.LedgerEntryChange.ledgerEntryUpdated(this.sacBalanceEntry(id)));
-          }
-          events.push(transfer(payer, id, c));
-        }
-        // TerritoryData: el fondo, lo recaudado y el número de pagos.
-        const territory = this.territories.get(tid)!;
-        changes.push(xdr.LedgerEntryChange.ledgerEntryState(this.territoryEntry(id, tid)));
-        territory.poolBalance += c;
-        territory.totalCollected += c;
-        territory.paymentCount += 1n;
-        territory.lastModified = ledger;
-        changes.push(xdr.LedgerEntryChange.ledgerEntryUpdated(this.territoryEntry(id, tid)));
-        // Rewards.accrue_points(payer, c): Points(payer) en el almacenamiento de Rewards, sin evento.
-        if (c > 0n) {
-          const rewards = inst.ctor.get("rewards")!;
-          const added = c / FAKE_POINTS_DIVISOR;
-          const current = this.points.get(payer);
-          if (current === undefined) {
-            this.points.set(payer, { points: added, lastModified: ledger });
-            changes.push(xdr.LedgerEntryChange.ledgerEntryCreated(this.pointsEntry(rewards, payer)));
-          } else {
-            changes.push(xdr.LedgerEntryChange.ledgerEntryState(this.pointsEntry(rewards, payer)));
-            current.points += added;
-            current.lastModified = ledger;
-            changes.push(xdr.LedgerEntryChange.ledgerEntryUpdated(this.pointsEntry(rewards, payer)));
-          }
-        }
-        events.push(paymentV2Event(id, tid, merchant, this.options.asset.contract, price, c, contribute));
-      }
+      const paid = this.payMerchant(id, addressArg(args[0]), addressArg(args[1]), scValToNative(args[2]!) as bigint, args[3]!.b, dryRun, ledger);
       void source;
-      return { changes, events, returnValue: i128(c), authFor, size: 400, rentFee: 0n };
+      return { changes: paid.changes, events: paid.events, returnValue: i128(paid.contribution), authFor, size: 400, rentFee: 0n };
     }
     throw new OpFailure(`pool.${fn} no existe en la red falsa`);
+  }
+
+  /** `pay_merchant` del Pool. Quien paga puede ser una cuenta o un contrato. */
+  protected payMerchant(
+    pool: string,
+    payer: string,
+    merchant: string,
+    price: bigint,
+    contribute: boolean,
+    dryRun: boolean,
+    ledger: number,
+  ): { readonly changes: xdr.LedgerEntryChange[]; readonly events: xdr.ContractEvent[]; readonly contribution: bigint } {
+    const tid = this.merchants.get(merchant);
+    if (tid === undefined) throw new OpFailure("comercio no registrado");
+    if (price <= 0n) throw new OpFailure("precio no positivo");
+    const c = expectedContribution(price, contribute);
+    const flows: Array<readonly [string, bigint]> = [
+      [payer, -(price + c)],
+      [merchant, price],
+    ];
+    if (c > 0n) flows.push([pool, c]);
+    const changes = this.move(flows, dryRun, ledger);
+    if (dryRun) return { changes, events: [], contribution: c };
+
+    const events = [this.transferEvent(payer, merchant, price)];
+    if (c > 0n) events.push(this.transferEvent(payer, pool, c));
+    // TerritoryData: el fondo, lo recaudado y el número de pagos.
+    const territory = this.territories.get(tid)!;
+    changes.push(xdr.LedgerEntryChange.ledgerEntryState(this.territoryEntry(pool, tid)));
+    territory.poolBalance += c;
+    territory.totalCollected += c;
+    territory.paymentCount += 1n;
+    territory.lastModified = ledger;
+    changes.push(xdr.LedgerEntryChange.ledgerEntryUpdated(this.territoryEntry(pool, tid)));
+    // Rewards.accrue_points(payer, c): Points(payer) en el almacenamiento de Rewards, sin evento.
+    if (c > 0n) {
+      const rewards = this.instances.get(pool)!.ctor.get("rewards")!;
+      const added = c / FAKE_POINTS_DIVISOR;
+      const current = this.points.get(payer);
+      if (current === undefined) {
+        this.points.set(payer, { points: added, lastModified: ledger });
+        changes.push(xdr.LedgerEntryChange.ledgerEntryCreated(this.pointsEntry(rewards, payer)));
+      } else {
+        changes.push(xdr.LedgerEntryChange.ledgerEntryState(this.pointsEntry(rewards, payer)));
+        current.points += added;
+        current.lastModified = ledger;
+        changes.push(xdr.LedgerEntryChange.ledgerEntryUpdated(this.pointsEntry(rewards, payer)));
+      }
+    }
+    events.push(paymentV2Event(pool, tid, merchant, this.options.asset.contract, price, c, contribute));
+    return { changes, events, contribution: c };
+  }
+
+  /** El evento de una transferencia del activo, como el de su contrato. */
+  protected transferEvent(from: string, to: string, amount: bigint): xdr.ContractEvent {
+    const asset = this.asset();
+    const name = xdr.ScVal.scvString(`${asset.getCode()}:${asset.getIssuer()}`);
+    return contractEvent(this.options.asset.contract, [sym("transfer"), addr(from), addr(to), name], i128(amount));
+  }
+
+  /** Suma a cada saldo del activo lo suyo: una línea de confianza si es una cuenta, y si no, el que guarda el contrato del activo. */
+  protected move(flows: ReadonlyArray<readonly [string, bigint]>, dryRun: boolean, ledger: number): xdr.LedgerEntryChange[] {
+    const asset = this.asset();
+    for (const [holder, amount] of flows) {
+      const line = this.trustlines.get(this.tlKey(holder, asset));
+      if (line === undefined && !StrKey.isValidContract(holder)) throw new OpFailure("falta una línea de confianza");
+      if ((line?.balance ?? this.sacBalances.get(holder)?.amount ?? 0n) + amount < 0n) throw new OpFailure("saldo insuficiente");
+    }
+    if (dryRun) return [];
+    const changes: xdr.LedgerEntryChange[] = [];
+    for (const [holder, amount] of flows) {
+      const line = this.trustlines.get(this.tlKey(holder, asset));
+      const held = this.sacBalances.get(holder);
+      if (line !== undefined) {
+        changes.push(xdr.LedgerEntryChange.ledgerEntryState(this.trustlineEntry(holder, asset)));
+        line.balance += amount;
+        line.lastModified = ledger;
+        changes.push(xdr.LedgerEntryChange.ledgerEntryUpdated(this.trustlineEntry(holder, asset)));
+      } else if (held !== undefined) {
+        changes.push(xdr.LedgerEntryChange.ledgerEntryState(this.sacBalanceEntry(holder)));
+        held.amount += amount;
+        held.lastModified = ledger;
+        changes.push(xdr.LedgerEntryChange.ledgerEntryUpdated(this.sacBalanceEntry(holder)));
+      } else {
+        this.sacBalances.set(holder, { amount, lastModified: ledger });
+        changes.push(xdr.LedgerEntryChange.ledgerEntryCreated(this.sacBalanceEntry(holder)));
+      }
+    }
+    return changes;
   }
 
   // ── Estado ────────────────────────────────────────────────────────────────
@@ -956,7 +1003,7 @@ export class FakeNetwork implements Network {
     );
   }
 
-  private contractDataEntry(contract: string, key: xdr.ScVal, val: xdr.ScVal, lastModified: number): xdr.LedgerEntry {
+  protected contractDataEntry(contract: string, key: xdr.ScVal, val: xdr.ScVal, lastModified: number): xdr.LedgerEntry {
     return ledgerEntry(
       xdr.LedgerEntryData.contractData(
         new xdr.ContractDataEntry({
@@ -992,7 +1039,7 @@ export class FakeNetwork implements Network {
     return this.contractDataEntry(rewards, xdr.ScVal.scvVec([sym("Points"), addr(payer)]), nativeToScVal(p.points, { type: "u64" }), p.lastModified);
   }
 
-  private ttlEntry(key: xdr.LedgerKey, liveUntil: number, lastModified: number): xdr.LedgerEntry {
+  protected ttlEntry(key: xdr.LedgerKey, liveUntil: number, lastModified: number): xdr.LedgerEntry {
     return ledgerEntry(xdr.LedgerEntryData.ttl(new xdr.TtlEntry({ keyHash: sha256(key.toXdr()), liveUntilLedgerSeq: liveUntil })), lastModified);
   }
 
@@ -1019,7 +1066,9 @@ export class FakeNetwork implements Network {
           const inst = this.instances.get(id);
           return inst === undefined ? null : { data: this.instanceEntry(id).data, liveUntil: inst.liveUntil };
         }
-        return null;
+        if (id !== this.options.asset.contract) return null;
+        const holder = [...this.sacBalances.keys()].find((h) => key.contractData.key.toXdr("base64") === xdr.ScVal.scvVec([sym("Balance"), addr(h)]).toXdr("base64"));
+        return holder === undefined ? null : { data: this.sacBalanceEntry(holder).data, liveUntil: null };
       }
       default:
         return null;

@@ -1,9 +1,12 @@
 # tools/evidence
 
-Despliegue de v2 con manifiesto y evidencia que se comprueba sin red (plan del SOW 2, 7.3).
+Despliegues con manifiesto y evidencia que se comprueba sin red: el de los cinco contratos de v2
+(plan del SOW 2, 7.3) y el de `pocket`, el contrato del pago diferido, que tiene
+[su propio apartado](#deploy-pocket-y-verify-pocket-el-pago-diferido).
+
 Node 24 (`.nvmrc`) y una sola dependencia de ejecución, `@stellar/stellar-sdk`. Se ejecuta con el
 borrado de tipos de Node (`node src/cli.ts`), sin compilar; `tsc` solo hace el typecheck. Solo
-trabaja con testnet: `deploy` no despliega en otra red y `verify` no acepta la evidencia de otra.
+trabaja con testnet: no despliega en otra red ni acepta la evidencia de otra.
 
 ```bash
 cd tools/evidence
@@ -11,6 +14,7 @@ npm ci --ignore-scripts
 npm run typecheck
 npm test
 npm run verify -- --check
+npm run verify-pocket -- --check
 ```
 
 Las rutas relativas de las opciones se resuelven desde la raíz del repositorio, no desde la
@@ -58,11 +62,11 @@ cada transacción es la que dicen:
   secuencia: el resto de la cuenta (subentradas, umbrales, firmantes, flags, patrocinios…) sigue
   igual. Ningún saldo leído es negativo ni mayor que un int64.
 - El faucet: su origen no es el pagador y toda operación del pagador es un `changeTrust`, también
-  si aparece como dirección muxed (M…); lleva una firma válida del pagador y otra más; en ninguna
-  operación baja un saldo del pagador, y termina con saldo del activo en su línea de confianza. Si
-  toca una entrada `Balance` del pagador (su G… o una M… suya) en el contrato del activo, aunque
-  solo la lea, falla: el contrato de un activo clásico guarda el saldo de una cuenta en su línea de
-  confianza y solo usa entradas `Balance` para los contratos.
+  si aparece como dirección muxed (M…); lleva dos firmas, la de su origen y la del pagador, y las dos
+  valen; en ninguna operación baja un saldo del pagador, y termina con saldo del activo en su línea
+  de confianza. Si toca una entrada `Balance` del pagador (su G… o una M… suya) en el contrato del
+  activo, aunque solo la lea, falla: el contrato de un activo clásico guarda el saldo de una cuenta
+  en su línea de confianza y solo usa entradas `Balance` para los contratos.
 - Los dos pagos: valor devuelto y evento `payment_v2` (de tipo contrato, del Pool, con los temas
   y el mapa de datos de la sección 4 y de `contracts/vectors/`). Saldos: el pagador paga `P + c`,
   el comercio recibe `P` y el Pool `c`. Con listas cerradas:
@@ -118,7 +122,7 @@ Lo que `verify` no puede ver sin red:
 
 - La firma del operador (siembra) no se exige: su cuenta puede ser multifirma y sin red no se
   sabe quién firma por ella. Solo se comprueba que, si una firma lleva la pista de su clave
-  maestra, valga. Lo mismo con la del distribuidor del faucet de Blend.
+  maestra, valga.
 - Que la cuenta que origina el faucet sea la del faucet de Blend, que el pool de Blend lo sea y
   que sus direcciones salgan del archivo de la procedencia: el REPORT lo rotula como no verificado.
 - Que el desplegador y el pagador sean cuentas de un solo uso, y el XLM que les da friendbot.
@@ -181,9 +185,9 @@ Pool no la tiene, se detiene ahí. Después crea en memoria la cuenta que despli
 cinco Wasm, mide el TTL, despliega con los IDs calculados de antemano, comprueba en cadena el
 ejecutable y `config()`, siembra un territorio y dos comercios de prueba, fondea un pagador con
 friendbot y el faucet de Blend y hace los dos pagos. El sobre del faucet solo se firma si su
-origen no es el pagador y todas las operaciones del pagador son `changeTrust`; una dirección muxed
-(M…) del pagador cuenta como el pagador. Cada pago lo origina el pagador, sin fee bump: la
-comisión en XLM sale de su cuenta y de ninguna otra.
+origen no es el pagador, si todas las operaciones del pagador son `changeTrust` y si trae una sola
+firma, la de su origen; una dirección muxed (M…) del pagador cuenta como el pagador. Cada pago lo
+origina el pagador, sin fee bump: la comisión en XLM sale de su cuenta y de ninguna otra.
 
 Cada envío comprueba que la red devuelve la transacción que se firmó (mismo hash) y que se aplicó;
 si no, se detiene en ese paso, sin reintentar y sin escribir su evidencia. Cada petición al RPC, a
@@ -201,6 +205,71 @@ En CI lo corre `.github/workflows/deploy-testnet.yml`, que compila con
 despliegue falla o se cancela (también cuando agota su `timeout-minutes`: GitHub lo cancela), sube
 la carpeta de salida entera, con la parcial, como artefacto `salida-parcial`: sirve para ver qué
 pasó, no es evidencia válida y no va a ningún PR.
+
+## `deploy-pocket` y `verify-pocket`: el pago diferido
+
+```bash
+node src/cli.ts deploy-pocket --wasm-dir <dir> --release <vX.Y.Z> --commit <sha> \
+  --build-image <imagen@sha256:…> --cli-version <X.Y.Z> --build-command <orden> --out <dir> \
+  [--v2-manifest manifest.json] [--rpc-url …] [--network testnet] [--network-passphrase …] \
+  [--friendbot-url …] [--blend-faucet-url …]
+node src/cli.ts verify-pocket [--dir evidence/s3/d1] [--deployment deployments.pocket.json] \
+  [--v2-manifest manifest.json] [--check]
+```
+
+`deploy-pocket` despliega `pocket` contra el Pool que dice el `manifest.json` de v2, sin cambiar nada
+de v2, y hace la vuelta entera de un bolsillo:
+
+1. un pagador lo abre con dos sobres de hasta 20 USDC;
+2. una tercera cuenta cobra uno a favor de un comercio de la siembra de v2;
+3. cuando pasa el plazo, 72 ledgers después (unos 6 minutos), esa misma cuenta pide el reembolso.
+
+Tras cada paso llama a `status` en su propia transacción, para que lo que devuelve quede en la red. No
+necesita ninguna clave: crea en memoria las tres cuentas y las llaves P-256 del bolsillo, y no las
+guarda. La `--release` no puede ser la del despliegue de v2, porque `verify-tag.sh` rechaza un tag que
+sea la de los dos.
+
+Se detiene y escribe como `deploy`, con dos diferencias:
+
+- Simula cada llamada y no la firma si no devolvería lo que tiene que devolver.
+- Aguanta un corte, porque el RPC público son varios nodos. Repite una lectura hasta 30 veces, cada 2 s,
+  si falla o si contesta un nodo que va por detrás de lo ya visto. Y envía hasta 5 veces la misma
+  transacción firmada si la red no llegó a aceptarla (`TRY_AGAIN_LATER`, `txBadSeq` o `txNoAccount`).
+  Con cualquier otro fallo se detiene.
+
+`verify-pocket` comprueba cada transacción con las mismas reglas que `verify` y, además:
+
+- Cada llamada, con la tabla de `src/pocket/calls.ts`: quién la firma, los argumentos, lo que devuelve,
+  los eventos y los saldos que mueve. El despliegue usa esa misma tabla, así que por sí sola no probaría
+  nada: los tests la comparan con `contracts/vectors/pocket/contract-v1.json`, que escribe el contrato al
+  ejecutarse.
+- El código que corrió: la huella, que va firmada, trae en cada llamada el Wasm de `pocket` y, en el
+  cobro, también los del Pool y Rewards.
+- Que el resultado y los metadatos, que el RPC da por separado, dicen lo mismo: el hash de lo que
+  devolvió la llamada y de sus eventos, la comisión y el ledger.
+- La firma P-256 del sobre, los límites del contrato (llaves, monto y plazos), que el cobro entró en
+  plazo y que el reembolso llegó después.
+- Que `deployments.pocket.json` dice lo mismo que la evidencia, y que el Pool, Rewards, el activo, el
+  admin y el comercio son los del `manifest.json` de v2. Esto último, mientras ese archivo sea el de la
+  release contra la que se desplegó: si después hay otra v2, lo avisa y no los compara.
+
+Lo que no puede saber sin red está al final de `REPORT.md`.
+
+En CI lo corre `.github/workflows/deploy-pocket.yml`, sin secretos. Para ensayarlo basta con el Wasm
+compilado en local, porque el SHA-256 solo se compara con el de la imagen fijada en CI:
+
+```bash
+# Desde la raíz del repositorio.
+(cd contracts && stellar contract build --locked --package pocket --out-dir target/wasm)
+node tools/evidence/src/cli.ts deploy-pocket \
+  --wasm-dir contracts/target/wasm \
+  --release v0.0.0-ensayo.1 \
+  --commit "$(git rev-parse HEAD)" \
+  --build-image "$(bash contracts/scripts/build-wasm.sh --print-image)" \
+  --cli-version "$(bash contracts/scripts/build-wasm.sh --print-cli-version)" \
+  --build-command "$(bash contracts/scripts/build-wasm.sh --print-command)" \
+  --out "$HOME/ensayo-pocket"
+```
 
 ## Protección del entorno `testnet` (la configura el dueño del repositorio)
 
@@ -225,7 +294,7 @@ la cabecera del script.
 
 ```bash
 # Desde la raíz del repositorio.
-bash contracts/scripts/build-wasm.sh                      # deja los cinco Wasm en contracts/wasm-out/
+bash contracts/scripts/build-wasm.sh                      # deja los Wasm en contracts/wasm-out/
 stellar keys generate ensayo-operador                     # el deploy lo fondea con friendbot
 stellar keys generate ensayo-admin                        # el admin no firma nada en el despliegue
 export OPERATOR_SECRET="$(stellar keys secret ensayo-operador)"

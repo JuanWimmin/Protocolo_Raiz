@@ -68,13 +68,32 @@ export function resultCode(result: xdr.TransactionResult): string {
       const inner = op.tr.value as { type?: string } | null;
       return `operación ${i}: ${inner?.type ?? op.tr.type}`;
     });
-    return outer.type === "txFailed" && ops.length > 0 ? `${outer.type} (${ops.join(", ")})` : outer.type;
+    return !applied(result) && ops.length > 0 ? `${outer.type} (${ops.join(", ")})` : outer.type;
   }
   return outer.type;
 }
 
+/** Si se aplicó: lo dicen el código de la transacción y el de cada operación. */
 export function applied(result: xdr.TransactionResult): boolean {
-  return result.result.type === "txSuccess";
+  const outer = result.result;
+  return outer.type === "txSuccess" && outer.results.every((op) => op.type === "opInner" && (op.tr.value as { type?: string } | null)?.type?.endsWith("Success") === true);
+}
+
+/** El hash que lleva el resultado de una llamada: el de lo que devolvió y de sus eventos. Null si no es una llamada. */
+export function callHash(result: xdr.TransactionResult): string | null {
+  const op = result.result.type === "txSuccess" ? result.result.results[0] : undefined;
+  if (op?.type !== "opInner" || op.tr.type !== "invokeHostFunction") return null;
+  const call = op.tr.invokeHostFunctionResult;
+  return call.type === "invokeHostFunctionSuccess" ? toHex(call.success.value) : null;
+}
+
+/** Lo que una transacción de Soroban declara, y firma, que va a leer o escribir. */
+export function footprintOf(tx: Transaction): xdr.LedgerKey[] {
+  const envelope = tx.toEnvelope();
+  const ext = envelope.type === "envelopeTypeTx" ? envelope.v1.tx.ext : null;
+  if (ext?.type !== "sorobanData") return [];
+  const { readOnly, readWrite } = ext.sorobanData.resources.footprint;
+  return [...readOnly, ...readWrite];
 }
 
 export interface MetaParts {
@@ -191,6 +210,29 @@ export function symbolMap(val: xdr.ScVal): Array<[string, xdr.ScVal]> | null {
     out.push([key, entry.val]);
   }
   return out;
+}
+
+/**
+ * Un valor para leerlo: direcciones y textos, tal cual; bytes, en hexadecimal; los enteros de más de 32
+ * bits, como texto; un struct, como objeto, y una variante sin datos, como su nombre.
+ */
+export function decoded(val: xdr.ScVal): unknown {
+  switch (val.type) {
+    case "scvAddress":
+      return addressOf(val);
+    case "scvBytes":
+      return toHex(val.bytes.value);
+    case "scvVec": {
+      const items = val.vec ?? [];
+      return items.length === 1 && items[0]!.type === "scvSymbol" ? symbolOf(items[0]!) : items.map(decoded);
+    }
+    case "scvMap":
+      return Object.fromEntries((val.map ?? []).map((entry) => [String(decoded(entry.key)), decoded(entry.val)]));
+    default: {
+      const native: unknown = scValToNative(val);
+      return typeof native === "bigint" ? native.toString() : native;
+    }
+  }
 }
 
 /** Longitud de una dirección M… (muxed). */
@@ -740,7 +782,7 @@ export function entryAmount(entry: xdr.LedgerEntry): bigint | null {
 }
 
 /** El saldo de la entrada; null si es una entrada `Balance` sin un campo amount i128. */
-function amountOf(data: xdr.LedgerEntryData): bigint | null {
+export function amountOf(data: xdr.LedgerEntryData): bigint | null {
   if (data.type === "account") return BigInt(data.account.balance.toString());
   if (data.type === "trustline") return BigInt(data.trustLine.balance.toString());
   if (data.type === "contractData") {

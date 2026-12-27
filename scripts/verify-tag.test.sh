@@ -103,6 +103,13 @@ deployments_json() {
 manifest_json() {
   printf '{\n  "schema": "raiz-manifest/1",\n  "network": "testnet",\n  "networkPassphrase": "Test SDF Network ; September 2015",\n  "release": "%s",\n  "commit": "%040d",\n  "build": {\n    "image": "docker.io/stellar/stellar-cli@sha256:%064d",\n    "cliVersion": "30.0.1",\n    "command": "cd contracts && stellar contract build --locked"\n  },\n  "payments": [\n    {\n      "name": "pago con aporte"\n    }\n  ],\n  "keyClassesSha256": "%064d"\n}\n' "$1" 0 0 0
 }
+# deployments.pocket.json y evidence/s3/d1/manifest.json, los del despliegue de `pocket`.
+pocket_deployment_json() {
+  printf '{\n  "schema": "raiz-pocket-deployment/1",\n  "network": "testnet",\n  "networkPassphrase": "Test SDF Network ; September 2015",\n  "release": "%s",\n  "id": "CDDD",\n  "wasmHash": "%064d",\n  "pool": "CCCC",\n  "asset": {\n    "contract": "CAAA",\n    "code": "USDC",\n    "issuer": "GBBB"\n  }\n}\n' "$1" 0
+}
+pocket_manifest_json() {
+  printf '{\n  "schema": "raiz-pocket-evidence/1",\n  "network": "testnet",\n  "networkPassphrase": "Test SDF Network ; September 2015",\n  "release": "%s",\n  "commit": "%040d",\n  "asset": {\n    "contract": "CAAA"\n  },\n  "poolRelease": "v0.5.0-alpha.1"\n}\n' "$1" 0
+}
 # El deployments.json de v1, que es el que hay en main hasta el despliegue de v2: no lleva release.
 deployments_v1_json() {
   printf '{\n  "network": "testnet",\n  "admin": "GAAA",\n  "pool": "CCCC",\n  "protocol_fee_bps": 50\n}\n'
@@ -158,10 +165,11 @@ rejects() {
   expect_eq "si $what, no vale: no escribe salidas del paso" "" "$outputs"
 }
 
-# accepts <qué> <tag> <rama> <tipo> <versión> <prerelease> <origen de la versión> <commit>: vale.
-# Sale con 0, sin errores, dice tag, tipo, versión, commit y firma, y deja las cinco salidas.
+# accepts <qué> <tag> <rama> <tipo> <versión> <prerelease> <origen de la versión> <commit>
+# [<despliegue>]: vale. Sale con 0, sin errores, dice tag, tipo, versión, commit y firma, y deja las
+# seis salidas.
 accepts() {
-  local what="$1" tag="$2" main="$3" kind="$4" version="$5" prerelease="$6" source="$7" commit="$8"
+  local what="$1" tag="$2" main="$3" kind="$4" version="$5" prerelease="$6" source="$7" commit="$8" deployment="${9:-}"
   run "$tag" "$main"
   expect_code "$what: sale con 0" 0
   expect_eq "$what: no escribe errores" "" "$err"
@@ -170,8 +178,8 @@ accepts() {
   expect_in "$what: dice la versión y de dónde sale" "versión:  $version ($source)" "$out"
   expect_in "$what: dice el commit y que está en la rama principal" "commit:   $commit (está en $main)" "$out"
   expect_match "$what: dice quién firma y con qué llave" 'firma:    Good "git" signature for mantenedora with ED25519 key SHA256:' "$out"
-  expect_eq "$what: deja en las salidas del paso tag (sin la v), version, commit, prerelease y kind" \
-    "tag=${tag#v}"$'\n'"version=$version"$'\n'"commit=$commit"$'\n'"prerelease=$prerelease"$'\n'"kind=$kind" "$outputs"
+  expect_eq "$what: deja en las salidas del paso tag (sin la v), version, commit, prerelease, kind y deployment" \
+    "tag=${tag#v}"$'\n'"version=$version"$'\n'"commit=$commit"$'\n'"prerelease=$prerelease"$'\n'"kind=$kind"$'\n'"deployment=$deployment" "$outputs"
 }
 
 # --- Las llaves, de usar y tirar.
@@ -278,6 +286,37 @@ release_variant v0.5.0-alpha.12 "$(deployments_json v0.5.0-alpha.12)" "$(manifes
 deployments_json v0.5.0-alpha.1 > "$(at deployments.json)"
 manifest_json v0.5.0-alpha.1 > "$(at manifest.json)"
 commit_all "el despliegue otra vez"
+
+# Despliegues de `pocket`, sobre un commit que sigue trayendo el de v2 (v0.5.0-alpha.1).
+# pocket_variant <tag> <deployments.pocket.json> <evidence/s3/d1/manifest.json o "-" para borrarlo>
+pocket_variant() {
+  printf '%s\n' "$2" > "$(at deployments.pocket.json)"
+  if [ "$3" = "-" ]; then
+    rm -f "$repo/evidence/s3/d1/manifest.json"
+  else
+    printf '%s\n' "$3" > "$(at evidence/s3/d1/manifest.json)"
+  fi
+  commit_all "despliegue de pocket ($1)"
+  signed_tag "$1" mantenedora "$last"
+}
+pocket_variant v0.6.0-alpha.1 "$(pocket_deployment_json v0.6.0-alpha.1)" "$(pocket_manifest_json v0.6.0-alpha.1)"
+pocket_released="$last"
+signed_tag v0.6.0-alpha.2 mantenedora "$pocket_released"  # ni la release de v2 ni la de pocket
+signed_tag v0.6.0-beta.2 mantenedora "$pocket_released"   # la app, sobre un commit con los dos despliegues
+pocket_variant v0.6.0-alpha.3 "$(pocket_deployment_json v0.6.0-alpha.3)" "$(pocket_manifest_json v0.6.0-alpha.9)"
+pocket_variant v0.6.0-alpha.4 "$(pocket_deployment_json v0.6.0-alpha.4)" -
+pocket_variant v0.6.0-alpha.5 "$(pocket_deployment_json v0.6.0-alpha.5 | sed 's/^  "id": /  "release": "v6.6.6",\n  "id": /')" "$(pocket_manifest_json v0.6.0-alpha.5)"
+# Un despliegue de v2 posterior al de pocket, con el deployments.pocket.json bien y sin su release, y
+# dos despliegues que dicen la misma.
+pocket_deployment_json v0.6.0-alpha.1 | sed '/^  "release": /d' > "$(at deployments.pocket.json)"
+release_variant v0.6.0-alpha.8 "$(deployments_json v0.6.0-alpha.8)" "$(manifest_json v0.6.0-alpha.8)"
+pocket_deployment_json v0.6.0-alpha.1 > "$(at deployments.pocket.json)"
+pocket_manifest_json v0.6.0-alpha.1 > "$(at evidence/s3/d1/manifest.json)"
+release_variant v0.6.0-alpha.6 "$(deployments_json v0.6.0-alpha.6)" "$(manifest_json v0.6.0-alpha.6)"
+v2_after_pocket="$last"
+pocket_deployment_json v0.6.0-alpha.7 > "$(at deployments.pocket.json)"
+pocket_manifest_json v0.6.0-alpha.7 > "$(at evidence/s3/d1/manifest.json)"
+release_variant v0.6.0-alpha.7 "$(deployments_json v0.6.0-alpha.7)" "$(manifest_json v0.6.0-alpha.7)"
 tip="$last"
 
 # Como en el workflow, o peor: HEAD en un commit de fuera de la rama principal, y en la carpeta de
@@ -300,7 +339,7 @@ expect_in "en la carpeta de trabajo, la lista de llaves trae la de otra persona"
 # la rama principal.
 deployed="el tag es la release de deployments.json y de manifest.json"
 app="la app la toma del tag al compilar"
-accepts "un alpha, que es la release del despliegue" v0.5.0-alpha.1 main alpha 0.5.0 true "$deployed" "$released"
+accepts "un alpha, que es la release del despliegue" v0.5.0-alpha.1 main alpha 0.5.0 true "$deployed" "$released" v2
 accepts "una beta, que toma su versión del tag" v0.5.0-beta.1 main beta 0.5.0 true "$app" "$released"
 accepts "una candidata" v0.5.0-rc.1 main rc 0.5.0 true "$app" "$released"
 accepts "la versión final, que no es un prelanzamiento" v0.5.0 main final 0.5.0 false "$app" "$released"
@@ -351,6 +390,24 @@ rejects "su deployments.json lleva un \\u en un texto, aunque no sea un escape" 
   "y sin ningún \\u en todo el archivo" v0.5.0-alpha.10 main
 rejects "su manifest.json lleva dos veces la clave release" \
   "no se puede leer sin ambigüedad el campo \"release\" de manifest.json en el commit del tag v0.5.0-alpha.12" v0.5.0-alpha.12 main
+
+# El alpha de `pocket`: su commit trae también el despliegue de v2, y la release dice cuál de los dos es.
+accepts "un alpha de pocket, que es la release de su despliegue" v0.6.0-alpha.1 main alpha 0.6.0 true \
+  "el tag es la release de deployments.pocket.json y de evidence/s3/d1/manifest.json" "$pocket_released" pocket
+accepts "un alpha de v2 sobre un commit que ya trae el de pocket" v0.6.0-alpha.6 main alpha 0.6.0 true "$deployed" "$v2_after_pocket" v2
+accepts "una beta sobre un commit con los dos despliegues" v0.6.0-beta.2 main beta 0.6.0 true "$app" "$pocket_released"
+rejects "es un alpha que no es la release de ninguno de los dos despliegues" \
+  "el tag v0.6.0-alpha.2 no corresponde a la release v0.5.0-alpha.1 de deployments.json en su commit, ni a la v0.6.0-alpha.1 de deployments.pocket.json" v0.6.0-alpha.2 main
+rejects "es un alpha de pocket y su manifiesto dice otra release" \
+  "el tag v0.6.0-alpha.3 no corresponde a la release v0.6.0-alpha.9 de evidence/s3/d1/manifest.json en su commit" v0.6.0-alpha.3 main
+rejects "es un alpha de pocket sin su manifiesto" \
+  "no hay evidence/s3/d1/manifest.json en el commit del tag v0.6.0-alpha.4: un alpha es un despliegue, y su commit trae deployments.pocket.json y evidence/s3/d1/" v0.6.0-alpha.4 main
+rejects "su deployments.pocket.json lleva dos veces la clave release" \
+  "no se puede leer sin ambigüedad el campo \"release\" de deployments.pocket.json en el commit del tag v0.6.0-alpha.5" v0.6.0-alpha.5 main
+rejects "es un alpha de v2 y el deployments.pocket.json de su commit no lleva release" \
+  "el deployments.pocket.json del commit del tag v0.6.0-alpha.8 no lleva el campo \"release\": un alpha se etiqueta sobre el commit que trae el despliegue que deja deploy-pocket" v0.6.0-alpha.8 main
+rejects "los dos despliegues de su commit dicen esa release" \
+  "la release v0.6.0-alpha.7 es la de deployments.json y también la de deployments.pocket.json" v0.6.0-alpha.7 main
 
 # La versión de una beta, una candidata o la final: la app la toma del tag al compilar (9.2), así
 # que el script no lee nada de la app; en el repositorio de prueba ni siquiera hay app.
@@ -413,7 +470,7 @@ git init -q -b main "$repo" || die "git init (real)"
 g config core.autocrlf false
 # Como los guarda git: con `* text=auto`, sin CRLF aunque la copia de trabajo sea de Windows.
 sed 's/\r$//' "$root/allowed_signers" > "$(at allowed_signers)"
-for file in deployments.json manifest.json; do
+for file in deployments.json manifest.json deployments.pocket.json evidence/s3/d1/manifest.json; do
   if [ -f "$root/$file" ]; then sed 's/\r$//' "$root/$file" > "$(at "$file")"; fi
 done
 commit_all "los archivos de este repositorio"
@@ -442,6 +499,15 @@ elif [[ "$real_release" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+$ ]]; then
   expect_in "con el deployments.json y el manifest.json de este repositorio, lee la release" "tag:      $real_release" "$out"
 else
   ko "la release del deployments.json de este repositorio es un alpha" "es $real_release: el despliegue de contratos se etiqueta como alpha (D-49)"
+fi
+
+# Y el de `pocket`, cuando lo haya.
+if [ -f "$repo/deployments.pocket.json" ]; then
+  pocket_release="$(sed -n 's/^  "release": "\([^"]*\)",$/\1/p' "$repo/deployments.pocket.json" | head -n 1)"
+  signed_tag "$pocket_release" mantenedora "$real"
+  run "$pocket_release" main
+  expect_code "con el despliegue de pocket de este repositorio, el alpha de su release vale" 0
+  expect_in "con el despliegue de pocket de este repositorio, dice cuál de los dos es" "deployment=pocket" "$outputs"
 fi
 
 echo

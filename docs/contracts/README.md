@@ -2,7 +2,7 @@
 
 **Solo testnet, sin auditoría de seguridad, no apto para dinero real.**
 
-Los cinco contratos Soroban de v2, `pocket`, el del pago diferido, y una biblioteca común, en el workspace de `contracts/`: Rust 1.97.1 y soroban-sdk 30.0.0. `pocket` está en desarrollo y todavía no se ha desplegado. Esta carpeta describe el código de `main`. Si algo de aquí no coincide con el código, manda el código. Cómo encajan los contratos con la app y con el relayer está en [architecture.md](../architecture.md).
+Los cinco contratos Soroban de v2, `pocket`, el del pago diferido, y una biblioteca común, en el workspace de `contracts/`: Rust 1.97.1 y soroban-sdk 30.0.0. El pago diferido está en desarrollo: la app y el relayer todavía no usan `pocket`. Esta carpeta describe el código de `main`. Si algo de aquí no coincide con el código, manda el código. Cómo encajan los contratos con la app y con el relayer está en [architecture.md](../architecture.md).
 
 ## Qué hace cada contrato
 
@@ -50,6 +50,8 @@ En [`deployments.json`](../../deployments.json), en la raíz del repo. El archiv
 
 Lo escribe el workflow [`deploy-testnet`](../../.github/workflows/deploy-testnet.yml), que abre un PR con él, con `manifest.json` y con `evidence/e2/`. Al llegar el de v2, el de v1 se conserva como `deployments.v1.json`. Cómo se comprueba un despliegue está en [deployment.md](../deployment.md#comprobar-los-contratos).
 
+El de `pocket` va aparte, en `deployments.pocket.json`, que deja en una rama el workflow [`deploy-pocket`](../../.github/workflows/deploy-pocket.yml), con `evidence/s3/d1/`. Mientras ese archivo no exista, `pocket` no está desplegado.
+
 ## Compilar y probar
 
 ```bash
@@ -61,7 +63,7 @@ stellar contract build --locked --out-dir target/wasm  # los Wasm optimizados, c
 - El Wasm optimizado es el de `--out-dir`. Con `--out-dir`, el de `target/wasm32v1-none/release/` queda sin optimizar y tiene otro SHA-256 (detalle en [roles.md](roles.md#b-actualizar-un-contrato)).
 - Lo que despliega en testnet el workflow `deploy-testnet` no sale de esa orden, y tiene otro SHA-256: compila con `contracts/scripts/build-wasm.sh`, en la imagen de stellar-cli 30.0.1 fijada por digest y con el toolchain de la imagen. `verify-build` (`.github/workflows/evidence.yml`) recompila el commit del manifiesto y compara los SHA-256.
 - El job `wasm` de CI (`.github/workflows/contracts.yml`) publica el tamaño y el SHA-256 de cada uno, y falla si alguno pasa de su presupuesto (`contracts/wasm-budget.txt`).
-- Los vectores compartidos están en `contracts/vectors/`: `payment_v2.json`, `events.json` y `errors.json`, para el relayer y la app, y `storage_keys.json`, para `tools/ttl`. Los del pago diferido, en `contracts/vectors/pocket/`.
+- Los vectores compartidos están en `contracts/vectors/`: `payment_v2.json`, `events.json` y `errors.json`, para el relayer y la app, y `storage_keys.json`, para `tools/ttl`. Los del pago diferido, en `contracts/vectors/pocket/`: `envelope-v1.json`, para firmar y leer sobres y recibos, y `contract-v1.json`, lo que hace el contrato al abrir, cobrar y reembolsar, para comprobar la evidencia de su despliegue.
 - El inventario de claves para `tools/ttl` está en `contracts/key-classes.json`. El de `pocket`, en `contracts/vectors/pocket/key-classes.json`.
 
 ## Documentos

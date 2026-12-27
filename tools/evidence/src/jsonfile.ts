@@ -6,6 +6,8 @@ export function toCanonicalJson(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
 
+export const NOT_CANONICAL = "no está en la forma canónica (JSON con dos espacios, LF, salto de línea final y las claves en el orden del esquema)";
+
 export function writeCanonicalJson(path: string, value: unknown): void {
   writeFileSync(path, toCanonicalJson(value), "utf8");
 }

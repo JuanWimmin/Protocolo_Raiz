@@ -1,0 +1,253 @@
+# Despliegue de `pocket`, el contrato del pago diferido, en testnet, con su manifiesto y su evidencia
+# (plan del SOW 3, D-S3-06). No cambia nada de v2: usa el Pool que dice manifest.json.
+#
+# Manual: Actions → deploy-pocket → Run workflow, desde main y con la release. Tres jobs, cada uno con
+# el mínimo permiso y ninguno con secretos:
+#   build   compila en la imagen fijada (contracts/scripts/build-wasm.sh), comprueba el presupuesto de
+#           tamaño y atesta la procedencia de pocket.wasm.
+#   deploy  corre `deploy-pocket` de tools/evidence: despliega, abre un bolsillo, cobra un sobre desde
+#           una tercera cuenta, espera al final del plazo (unos 6 minutos) y reembolsa. Crea las cuentas
+#           que usa y no guarda sus claves. Del admin solo necesita la dirección, que está en
+#           manifest.json.
+#   branch  deja deployments.pocket.json y evidence/s3/d1/ en una rama nueva,
+#           deploy/pocket-<release>-<run_id>-<intento>, y, en el resumen, el enlace para abrir el PR. Lo
+#           abre una persona: en este repositorio Actions no puede, y así sus checks arrancan solos.
+#
+# Solo corre desde main: evidence.yml no acepta la atestación de un Wasm compilado en otra rama.
+name: deploy-pocket
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Release que se despliega: vX.Y.Z-alpha.N (por ejemplo v0.6.0-alpha.1)"
+        required: true
+        type: string
+
+permissions: {}
+
+# Nunca dos despliegues a la vez: el segundo espera a que termine el primero.
+concurrency:
+  group: deploy-pocket
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      # actions/attest: el token OIDC para el certificado de Sigstore y guardar la atestación.
+      id-token: write
+      attestations: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Los mismos que contracts.yml: versión exacta y SHA-256 del binario publicado en
+      # https://github.com/stellar/stellar-cli/releases.
+      STELLAR_CLI_VERSION: "30.0.1"
+      STELLAR_CLI_SHA256: "48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f"
+    outputs:
+      image: ${{ steps.build.outputs.image }}
+      cli-version: ${{ steps.build.outputs.cli-version }}
+      command: ${{ steps.build.outputs.command }}
+      sha256: ${{ steps.build.outputs.sha256 }}
+    steps:
+      - name: Comprobar la entrada
+        env:
+          RELEASE: ${{ inputs.release }}
+        run: |
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "::error::deploy-pocket se lanza desde main: la atestación de otra rama no vale"
+            exit 1
+          fi
+          # Un despliegue se etiqueta como alpha (D-49), y cada uno con su propio tag.
+          if ! [[ "${RELEASE}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+$ ]]; then
+            echo "::error::release tiene que ser vX.Y.Z-alpha.N (por ejemplo v0.6.0-alpha.1)"
+            exit 1
+          fi
+          found="$(git ls-remote --tags "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" "refs/tags/${RELEASE}")"
+          if [ -n "${found}" ]; then
+            echo "::error::el tag ${RELEASE} ya existe: este despliegue necesita otra release"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # stellar contract build --image corre `cargo metadata` en el anfitrión; la compilación usa el
+      # Rust de la imagen.
+      - name: Instalar el toolchain fijado
+        working-directory: contracts
+        run: rustup toolchain install --no-self-update
+
+      - name: Instalar stellar-cli (versión y SHA-256 fijos)
+        run: bash contracts/scripts/install-stellar-cli.sh
+
+      - name: Compilar en la imagen fijada
+        id: build
+        # Como root: lo explica la cabecera de build-wasm.sh.
+        run: |
+          sudo -E env "PATH=${PATH}" bash contracts/scripts/build-wasm.sh
+          {
+            echo "image=$(bash contracts/scripts/build-wasm.sh --print-image)"
+            echo "cli-version=$(bash contracts/scripts/build-wasm.sh --print-cli-version)"
+            echo "command=$(bash contracts/scripts/build-wasm.sh --print-command)"
+            echo "sha256=$(cd contracts/wasm-out && sha256sum -- pocket.wasm)"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Presupuesto de tamaño
+        run: |
+          {
+            echo "### Wasm compilados en la imagen fijada (commit \`${GITHUB_SHA}\`)"
+            echo
+          } >> "${GITHUB_STEP_SUMMARY}"
+          bash contracts/scripts/wasm-size.sh contracts/wasm-out contracts/wasm-budget.txt | tee -a "${GITHUB_STEP_SUMMARY}"
+
+      - name: Atestar la procedencia de pocket.wasm
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: contracts/wasm-out/pocket.wasm
+
+      - name: Guardar pocket.wasm
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wasm
+          path: contracts/wasm-out/pocket.wasm
+          if-no-files-found: error
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Sin caché en un despliegue: npm ci baja lo que fija el package-lock.json.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: tools/evidence/.nvmrc
+          package-manager-cache: false
+
+      - name: Instalar la herramienta (sin scripts de instalación)
+        working-directory: tools/evidence
+        run: npm ci --ignore-scripts
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wasm
+          path: ${{ runner.temp }}/wasm
+
+      - name: Comprobar que es el Wasm que compiló y atestó build
+        env:
+          SHA256: ${{ needs.build.outputs.sha256 }}
+        run: |
+          cd "${RUNNER_TEMP}/wasm"
+          printf '%s\n' "${SHA256}" | sha256sum --check --strict
+
+      - name: Desplegar en testnet
+        working-directory: tools/evidence
+        env:
+          RELEASE: ${{ inputs.release }}
+          BUILD_IMAGE: ${{ needs.build.outputs.image }}
+          CLI_VERSION: ${{ needs.build.outputs.cli-version }}
+          BUILD_COMMAND: ${{ needs.build.outputs.command }}
+        run: |
+          node src/cli.ts deploy-pocket \
+            --wasm-dir "${RUNNER_TEMP}/wasm" \
+            --release "${RELEASE}" \
+            --commit "${GITHUB_SHA}" \
+            --build-image "${BUILD_IMAGE}" \
+            --cli-version "${CLI_VERSION}" \
+            --build-command "${BUILD_COMMAND}" \
+            --out "${RUNNER_TEMP}/salida"
+
+      - name: Guardar lo que escribió la herramienta
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: salida
+          path: |
+            ${{ runner.temp }}/salida/deployments.pocket.json
+            ${{ runner.temp }}/salida/evidence/
+          if-no-files-found: error
+
+      # Si se detuvo a mitad, lo escrito hasta ahí (carpeta .deploy-parcial-…) sirve para ver qué pasó.
+      # No es evidencia válida y no va a ninguna rama. También si alguien cancela el job o si agota su
+      # timeout-minutes: failure() solo no cubre esos casos.
+      - name: Guardar lo escrito hasta el fallo
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: salida-parcial
+          path: ${{ runner.temp }}/salida/
+          include-hidden-files: true
+          if-no-files-found: ignore
+
+  branch:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # subir la rama
+    defaults:
+      run:
+        shell: bash
+    env:
+      RELEASE: ${{ inputs.release }}
+      # El intento, porque repetir la ejecución entera es otro despliegue y run_id no cambia.
+      BRANCH: deploy/pocket-${{ inputs.release }}-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      # Con credenciales: este job sube la rama. No ejecuta nada que venga del despliegue; solo copia sus
+      # archivos.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: salida
+          path: ${{ runner.temp }}/salida
+
+      - name: Subir los archivos del despliegue en una rama nueva
+        run: |
+          git check-ref-format --branch "${BRANCH}" > /dev/null
+          git switch --create "${BRANCH}"
+          cp "${RUNNER_TEMP}/salida/deployments.pocket.json" deployments.pocket.json
+          rm -rf evidence/s3/d1
+          mkdir -p evidence/s3
+          cp -R "${RUNNER_TEMP}/salida/evidence/s3/d1" evidence/s3/d1
+          git add -A -- deployments.pocket.json evidence/s3/d1
+          git status --short
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet --message "deploy(testnet): pocket ${RELEASE} — deployments.pocket.json y evidencia (ejecución ${GITHUB_RUN_ID})"
+          git push origin "${BRANCH}"
+
+      # El enlace abre el PR con el título y el texto ya puestos.
+      - name: Dejar en el resumen el enlace para abrir el PR
+        run: |
+          repo="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          title="deploy(testnet): pocket ${RELEASE}"
+          body="$(cat <<FIN_CUERPO
+          Despliegue de \`pocket\` en testnet, release \`${RELEASE}\`, compilado y desplegado desde el commit ${GITHUB_SHA} por la ejecución ${repo}/actions/runs/${GITHUB_RUN_ID}.
+
+          - \`deployments.pocket.json\`: la dirección del contrato, el hash de su Wasm, y el Pool y el activo que usa.
+          - \`evidence/s3/d1/\`: cada transacción tal como la devolvió la red, el manifiesto y \`REPORT.md\`, el informe, con los eventos, los saldos y el estado de cada paso.
+
+          Se comprueba sin red con \`npm run verify-pocket -- --check\`, en \`tools/evidence\`. El CI hace lo mismo y, además, recompila ese commit, compara el SHA-256 y verifica la atestación.
+          FIN_CUERPO
+          )"
+          query="$(jq -rn --arg title "${title}" --arg body "${body}" '"expand=1&title=\($title | @uri)&body=\($body | @uri)"')"
+          {
+            echo "### \`pocket\` está desplegado"
+            echo
+            echo "- [El informe](${repo}/blob/${BRANCH}/evidence/s3/d1/REPORT.md): qué se hizo y con qué saldos."
+            echo "- [Abrir el pull request](${repo}/compare/main...${BRANCH}?${query}): ya lleva el título y el texto. Con él, el CI comprueba la evidencia."
+          } >> "${GITHUB_STEP_SUMMARY}"

@@ -19,7 +19,7 @@ Una red de pagos a comercios sobre **Stellar**. Quien paga puede añadir un **ap
 | [`raiz-relayer`](https://github.com/JuanWimmin/raiz-relayer) | El servicio (TypeScript, Fastify) que firma por quien opera: registra comercios, emite credenciales con un código de invitación y reparte USDC de prueba. Guarda un diario y un índice de eventos en SQLite |
 
 ```
-contracts/      5 contratos de v2, pocket (pago diferido, sin desplegar) y raiz-common (biblioteca); vectors/, key-classes.json
+contracts/      5 contratos de v2, pocket (pago diferido) y raiz-common (biblioteca); vectors/, key-classes.json
 android/        la app: Kotlin, Compose, Hilt. data/ habla con la red; ui/ son las pantallas
 tools/          evidence (despliegue), ttl, metric, seed, acceptance (índice de evidencia) y pocket-vectors. Node 24
 scripts/        verificadores (APK, tag, documentos, textos) y evidencia del teléfono. deploy_testnet.sh y seed_testnet.sh son de la v1
@@ -27,7 +27,7 @@ docs/           la documentación. docs/contracts/ es la referencia de los contr
 evidence/       la evidencia por entregable; de index.json salen EVIDENCE.md y EVIDENCE.en.md
 fixtures/       el territorio de muestra, La Candelaria
 landing/        raizapp.xyz. Se publica a mano en el repositorio JuanWimmin.github.io
-deployments.json, manifest.json   el despliegue de v2. deployments.v1.json es el de la v1
+deployments.json, manifest.json   el despliegue de v2. deployments.v1.json es el de la v1; deployments.pocket.json, cuando exista, el de pocket
 ```
 
 ## Qué leer según lo que vayas a tocar
@@ -158,4 +158,4 @@ La usa quien tenga la app 0.4.0. Sus contratos están en [`deployments.v1.json`]
 
 ## Sub-agentes y comandos de `.claude/`
 
-Son anteriores a v2 y no están al día: usan los nombres, la especificación y los scripts de la v1. `/test-contracts` sigue sirviendo. **No uses `/deploy-testnet` ni `/seed-testnet`**: corren los scripts de v1. Los de v2 son los workflows `deploy-testnet` y `seed-territory`, y los lanza una persona.
+Son anteriores a v2 y no están al día: usan los nombres, la especificación y los scripts de la v1. `/test-contracts` sigue sirviendo. **No uses `/deploy-testnet` ni `/seed-testnet`**: corren los scripts de v1. Los de v2 son los workflows `deploy-testnet`, `deploy-pocket` y `seed-territory`, y los lanza una persona.

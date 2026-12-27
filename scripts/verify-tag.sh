@@ -18,15 +18,18 @@
 #      principal, no del tag: un tag no puede traer consigo la llave que lo da por bueno.
 #   4. Lo firmado es ese tag: el objeto firmado lleva ese mismo nombre y apunta a un commit. La
 #      firma de un alpha, una beta o una candidata no vale para otro tag.
-#   5. Si es un alpha, dice la versión de su commit: un alpha es el despliegue de los contratos,
-#      y el tag es el campo "release" de deployments.json y de manifest.json. Una beta, una
-#      candidata o la final son de la app, que toma del tag su versionName y su versionCode al
-#      compilar (plan, 9.2): su commit no tiene una versión que comparar.
+#   5. Si es un alpha, dice la versión de su commit: un alpha es un despliegue de contratos, y el
+#      tag es el campo "release" de los dos archivos que deja. En el de los cinco contratos de v2
+#      son deployments.json y manifest.json; en el de `pocket`, deployments.pocket.json y
+#      evidence/s3/d1/manifest.json. Una beta, una candidata o la final son de la app, que toma
+#      del tag su versionName y su versionCode al compilar (plan, 9.2): su commit no tiene una
+#      versión que comparar.
 #   6. El commit del tag está en la rama principal.
 #
 # Sale con 0 si todo se cumple, con 1 en cuanto algo no y con 2 si falta el tag. En GitHub
 # Actions deja en las salidas del paso: tag (sin la v), version (X.Y.Z), commit, prerelease
-# (true salvo en la final) y kind (alpha, beta, rc o final).
+# (true salvo en la final), kind (alpha, beta, rc o final) y deployment (v2 o pocket; vacío si no
+# es un alpha).
 set -euo pipefail
 # Lo que se compara aquí son bytes: el veredicto no depende del idioma de quien comprueba.
 export LC_ALL=C
@@ -44,7 +47,7 @@ fail() {
   exit 1
 }
 
-# Lee el campo "release" de deployments.json o de manifest.json sin un lector de JSON (aquí solo
+# Lee el campo "release" de uno de los archivos de un despliegue sin un lector de JSON (aquí solo
 # hay git y ssh-keygen): da por buena solo la forma en que los escribe tools/evidence
 # (JSON.stringify con dos espacios) y, ante cualquier otra, no dice nada y sale con 1.
 #   - La primera línea es "{".
@@ -74,6 +77,28 @@ json_release() {
     fi
   done <<< "$text"
   return 1
+}
+
+# read_release <archivo>: deja en $release la que dice ese archivo en el commit del tag. $brings es lo
+# que trae su despliegue y $by, el workflow que lo deja.
+read_release() {
+  local file="$1" content brings="deployments.json, manifest.json y evidence/e2/" by=deploy-testnet
+  case "$file" in
+    deployments.pocket.json | evidence/s3/d1/*)
+      brings="deployments.pocket.json y evidence/s3/d1/"
+      by=deploy-pocket
+      ;;
+  esac
+  if ! content="$(git cat-file blob "$commit:$file" 2> /dev/null)"; then
+    fail "no hay $file en el commit del tag $tag: un alpha es un despliegue, y su commit trae $brings"
+  fi
+  case "$content" in
+    *'"release"'*) ;;
+    *) fail "el $file del commit del tag $tag no lleva el campo \"release\": un alpha se etiqueta sobre el commit que trae el despliegue que deja $by" ;;
+  esac
+  if ! release="$(json_release "$content")"; then
+    fail "no se puede leer sin ambigüedad el campo \"release\" de $file en el commit del tag $tag: tiene que estar como lo escribe tools/evidence, con \"release\" una sola vez en el archivo, en su línea de primer nivel y antes de cualquier objeto o lista, y sin ningún \\u en todo el archivo"
+  fi
 }
 
 form='^v([0-9]+\.[0-9]+\.[0-9]+)(-(alpha|beta|rc)\.[0-9]+)?$'
@@ -168,25 +193,35 @@ if [ "$type_line" != "type commit" ] || [ -z "$commit" ] || [ "$points_to" != "o
   fail "el tag $tag no apunta a un commit: lo firmado tiene que ser el commit de la versión, no otro tag ni un archivo"
 fi
 
+deployment=""
 if [ "$kind" = alpha ]; then
-  # Un alpha es el despliegue: los dos archivos que deja deploy-testnet dicen su release.
-  for file in deployments.json manifest.json; do
-    if ! content="$(git cat-file blob "$commit:$file" 2> /dev/null)"; then
-      fail "no hay $file en el commit del tag $tag: un alpha es un despliegue, y su commit trae deployments.json, manifest.json y evidence/e2/"
+  # Un alpha es un despliegue: el de los cinco contratos de v2 o el de `pocket`. Un commit posterior al
+  # de pocket trae los dos, y es el alpha del que diga su release.
+  deployment=v2
+  files=(deployments.json manifest.json)
+  other=""
+  if git cat-file -e "$commit:deployments.pocket.json" 2> /dev/null; then
+    read_release deployments.pocket.json
+    pocket_release="$release"
+    if [ "$pocket_release" = "$tag" ]; then
+      read_release deployments.json
+      if [ "$release" = "$tag" ]; then
+        fail "la release $tag es la de deployments.json y también la de deployments.pocket.json, en el mismo commit: cada despliegue lleva su propio tag"
+      fi
+      deployment=pocket
+      files=(deployments.pocket.json evidence/s3/d1/manifest.json)
+    else
+      other=", ni a la $pocket_release de deployments.pocket.json"
     fi
-    case "$content" in
-      *'"release"'*) ;;
-      *) fail "el $file del commit del tag $tag no lleva el campo \"release\": un alpha se etiqueta sobre el commit que trae el despliegue de v2 que deja deploy-testnet" ;;
-    esac
-    if ! release="$(json_release "$content")"; then
-      fail "no se puede leer sin ambigüedad el campo \"release\" de $file en el commit del tag $tag: tiene que estar como lo escribe tools/evidence, con \"release\" una sola vez en el archivo, en su línea de primer nivel y antes de cualquier objeto o lista, y sin ningún \\u en todo el archivo"
-    fi
+  fi
+  for file in "${files[@]}"; do
+    read_release "$file"
     if [ "$release" != "$tag" ]; then
-      fail "el tag $tag no corresponde a la release $release de $file en su commit"
+      fail "el tag $tag no corresponde a la release $release de $file en su commit$other"
     fi
   done
   version="$base"
-  source="el tag es la release de deployments.json y de manifest.json"
+  source="el tag es la release de ${files[0]} y de ${files[1]}"
 else
   # Una beta, una candidata o la final son de la app, que toma del tag su versionName y su
   # versionCode al compilar (android-release.yml, plan 9.2): no hay nada del commit que comparar.
@@ -214,5 +249,6 @@ if [ -n "${GITHUB_OUTPUT:-}" ]; then
     echo "commit=$commit"
     echo "prerelease=$prerelease"
     echo "kind=$kind"
+    echo "deployment=$deployment"
   } >> "$GITHUB_OUTPUT"
 fi

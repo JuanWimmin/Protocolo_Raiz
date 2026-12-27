@@ -103,6 +103,9 @@ ABSENT = (
     "evidence/e3/",
     "evidence/e4/",
     "android/app/src/main/assets/deployments.v2.json",
+    # Las escribe el despliegue de `pocket` (deploy-pocket).
+    "deployments.pocket.json",
+    "evidence/s3/",
     # No se versionan: el token de Mapbox de cada persona y lo que deja compilar los contratos.
     "android/local.properties",
     "contracts/target/",
@@ -365,7 +368,7 @@ def usage_of(tree, folder):
             elif not re.match(r"\[?--", line):
                 options = None               # lo que sigue ya no es la continuación de una orden
             if options is not None:
-                options.update(re.findall(r"--[a-z][a-z-]*", line))
+                options.update(re.findall(r"--[a-z][a-z0-9-]*", line))
     return usage
 
 
@@ -740,7 +743,7 @@ SAMPLE = {
     "tools/foo/package.json": "{\"scripts\": {\"verify\": \"node src/cli.ts check\", \"test\": \"vitest run\"}}\n",
     "tools/foo/package-lock.json": "{}\n",
     "tools/foo/src/cli.ts": "const USAGE = `Uso:\n  node src/cli.ts check  --manifest M [--strict]\n"
-                            "                         [--rpc-url URL]\n  node src/cli.ts plan   --out CARPETA\n\n"
+                            "                         [--v2-url URL]\n  node src/cli.ts plan   --out CARPETA\n\n"
                             "  --lejos  No es de ninguna orden.`;\n",
     ".github/workflows/ci.yml": "name: ci\non:\n  pull_request:\njobs:\n  a:\n    steps: []\n",
     ".github/workflows/deploy.yml": "name: deploy\non:\n  workflow_dispatch:\n    inputs:\n      release:\n"
@@ -835,7 +838,7 @@ CASES = (
     ("opción que npm run pasa a la CLI", console("cd tools/foo", "npm run verify -- --strict", "npm run verify -- --nada"),
      ["opción `--nada` en `check`"]),
     # CLI de tools/
-    ("órdenes de una CLI", console("node tools/foo/src/cli.ts check --manifest tools/foo/foo.json [--rpc-url URL] [--strict]",
+    ("órdenes de una CLI", console("node tools/foo/src/cli.ts check --manifest tools/foo/foo.json [--v2-url URL] [--strict]",
                                    "node tools/foo/src/cli.ts plan --out plan/"), []),
     ("ruta de una CLI desde la raíz", console("cd tools/foo", "node src/cli.ts check --manifest tools/foo/foo.json"), []),
     ("orden que la CLI no tiene", console("node tools/foo/src/cli.ts borrar"), ["orden `borrar`"]),

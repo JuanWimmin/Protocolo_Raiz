@@ -10,6 +10,7 @@ releases inmutables) y D-49 (una sola línea de versiones para contratos y app).
 | Tag | Qué es | Qué tiene que decir su commit | Qué hace `release` |
 |---|---|---|---|
 | `v0.5.0-alpha.1` (E2) | El despliegue de los contratos en testnet | La `release` de `deployments.json` y de `manifest.json` es el tag | Comprueba el tag, la evidencia y los Wasm, y deja un Release en borrador |
+| `v0.6.0-alpha.1` | El despliegue de `pocket`, el contrato del pago diferido, en testnet | La `release` de `deployments.pocket.json` y de `evidence/s3/d1/manifest.json` es el tag | Lo mismo, con su evidencia y su Wasm |
 | `v0.5.0-beta.1` (E3), `v0.5.0-rc.1` (E4), `v0.5.0`, `v0.5.1` | La app | Trae el despliegue de v2 (`manifest.json` y `deployments.json`) y las notas de la versión: `docs/notas-0.5.0.md`, que comparten la beta, la candidata y la final de la 0.5.0, y `docs/notas-0.5.1.md`. La app toma del tag su `versionName` y su `versionCode` al compilar (plan, 9.2) | Solo comprueba el tag: el APK y su Release son de `android-release.yml` |
 
 Hace falta `git` 2.34 o posterior con `ssh-keygen`. Los ejemplos usan `v0.5.0-alpha.1` y
@@ -49,11 +50,17 @@ no que siga siendo de fiar.
 
 Un alpha se etiqueta cuando el PR que abre `deploy-testnet` ya está en `main`: su commit trae
 `deployments.json`, `manifest.json` y `evidence/e2/`, y la `release` de los dos JSON es el tag.
-Una beta, una candidata o la final, cuando `main` tiene lo que va en esa versión: la app toma la
-suya del tag al compilar.
+El de `pocket`, cuando ya está el PR de la rama que deja `deploy-pocket`, con
+`deployments.pocket.json` y `evidence/s3/d1/`. Cada despliegue lleva su propio tag. Una beta, una
+candidata o la final, cuando `main` tiene lo que va en esa versión: la app toma la suya del tag al
+compilar.
+
+El `verify-tag.sh` que corre es el de tu carpeta, así que primero se pone al día con `main`: uno
+anterior no conoce el despliegue de `pocket` y rechaza su tag.
 
 ```bash
 git fetch origin "+refs/heads/main:refs/remotes/origin/main"
+git switch main && git merge --ff-only refs/remotes/origin/main
 git tag -s v0.5.0-alpha.1 -m "RAÍZ 0.5.0-alpha.1" refs/remotes/origin/main
 bash scripts/verify-tag.sh v0.5.0-alpha.1     # antes de empujarlo
 git push origin refs/tags/v0.5.0-alpha.1
@@ -78,7 +85,10 @@ porque el objeto firmado se llama de otra manera.
    Wasm, recompilados como en `verify-build` de `evidence.yml` (el commit y la imagen del
    manifiesto, como root), dan los SHA-256 del manifiesto; y cada uno tiene la atestación de
    `deploy-testnet` ejecutado desde `main`. Reúne los adjuntos y `SHA256SUMS`.
-4. `draft`: el Release **en borrador**, marcado como prelanzamiento, con esos adjuntos y notas que
+4. `pocket`: en el alpha de `pocket`, lo mismo que `alpha` con `deployments.pocket.json`,
+   `evidence/s3/d1/`, `verify-pocket --check` y la atestación de `deploy-pocket`. Su Wasm lo
+   recompila antes el job `pocket-build`.
+5. `draft`: el Release **en borrador**, marcado como prelanzamiento, con esos adjuntos y notas que
    enlazan el REPORT, el manifiesto y el commit. Es el único job que puede escribir en el
    repositorio. Lo publica una persona; si se repite la pasada, el borrador anterior se sustituye.
 
@@ -169,7 +179,8 @@ el registro, y dice si pasa. Borra el registro del dispositivo: no es para un te
 ## Comprobar una versión sin GitHub
 
 **El tag.** Desde la copia de la rama principal, como queda al clonar, y no después de hacer
-`git checkout` del tag: la copia del script que trae el tag la escribe quien lo crea.
+`git checkout` del tag: la copia del script que trae el tag la escribe quien lo crea. En un clon que
+ya tenías, después del `git fetch`: `git switch main && git merge --ff-only refs/remotes/origin/main`.
 
 ```bash
 git clone https://github.com/<dueño>/Protocolo_Raiz && cd Protocolo_Raiz
@@ -180,10 +191,10 @@ bash scripts/verify-tag.sh v0.5.0-alpha.1
 Sale con 0 solo si el tag tiene una de las formas de D-49, es anotado, su única firma es SSH y de
 una llave del `allowed_signers` de la rama principal (no del tag), lo firmado es ese tag y apunta a
 un commit de la rama principal y, en un alpha, ese commit dice la versión: la `release` de los dos
-JSON. Los lee sin un lector de JSON: si no puede leer la versión sin ambigüedad, falla y dice por
-qué. Lo que prueba es que quien tiene la
-clave secreta de una llave de la lista firmó ese tag sobre ese commit; no prueba quién controla el
-repositorio, porque quien puede escribir en `main` puede cambiar la lista.
+JSON de su despliegue. Los lee sin un lector de JSON: si no puede leer la versión sin ambigüedad,
+falla y dice por qué. Lo que prueba es que quien tiene la clave secreta de una llave de la lista
+firmó ese tag sobre ese commit; no prueba quién controla el repositorio, porque quien puede escribir
+en `main` puede cambiar la lista.
 
 **Los adjuntos de un alpha.** Se descargan del Release a una carpeta junto al clon, desde su
 página o con `gh release download`. Todo lo que sigue se corre desde la raíz del clon: `git
@@ -214,6 +225,22 @@ Y que los cinco Wasm son los del manifiesto (con `jq`):
 (cd ../release-v0.5.0-alpha.1 && jq -r '.contracts | to_entries[] | "\(.value.wasmSha256)  \(.key).wasm"' manifest.json | sha256sum --check)
 ```
 
+En el alpha de `pocket` cambian los archivos, y el Wasm es uno solo:
+
+```bash
+gh release download v0.6.0-alpha.1 --repo <dueño>/Protocolo_Raiz --dir ../release-v0.6.0-alpha.1
+t=refs/tags/v0.6.0-alpha.1
+mkdir ../rehechos-pocket
+git cat-file blob "$t:deployments.pocket.json" > ../rehechos-pocket/deployments.pocket.json
+git cat-file blob "$t:evidence/s3/d1/manifest.json" > ../rehechos-pocket/manifest.json
+git cat-file blob "$t:evidence/s3/d1/REPORT.md" > ../rehechos-pocket/REPORT.md
+git cat-file blob "$t:contracts/vectors/pocket/key-classes.json" > ../rehechos-pocket/key-classes.json
+git -c core.autocrlf=false -c core.eol=lf -c tar.umask=0002 \
+  archive --format=tar --output=../rehechos-pocket/evidence-s3-d1.tar "$t" evidence/s3/d1
+(cd ../rehechos-pocket && grep -v '\.wasm$' ../release-v0.6.0-alpha.1/SHA256SUMS | sha256sum --check)
+(cd ../release-v0.6.0-alpha.1 && jq -j '"\(.wasmHash)  pocket.wasm"' deployments.pocket.json | sha256sum --check)
+```
+
 El tar sale igual en cualquier máquina: `git archive` de un commit pone a cada entrada la fecha
 del commit y dueño root, guarda el commit en la cabecera y no comprime; y la orden fija el fin de
 línea, que si no dependería de la configuración de git de cada uno. Los Wasm se pueden
@@ -223,8 +250,9 @@ recompilar con `contracts/scripts/build-wasm.sh` en el commit que nombra el mani
 
 Con GitHub, además: `gh attestation verify pool.wasm --repo <dueño>/Protocolo_Raiz
 --signer-workflow <dueño>/Protocolo_Raiz/.github/workflows/deploy-testnet.yml --source-ref
-refs/heads/main` para cada Wasm, y `gh release verify v0.5.0-alpha.1` y
-`gh release verify-asset v0.5.0-alpha.1 <archivo>` para el Release.
+refs/heads/main` para cada Wasm (el de `pocket` lo firma `deploy-pocket.yml`), y
+`gh release verify v0.5.0-alpha.1` y `gh release verify-asset v0.5.0-alpha.1 <archivo>` para el
+Release.
 
 ## Releases inmutables
 
