@@ -1,5 +1,5 @@
-# Índice de evidencia del SOW 2 (plan, 10.4; E4, V1): evidence/index.json y las páginas EVIDENCE.md
-# y EVIDENCE.en.md que salen de él. No usa secretos.
+# Índice de evidencia de los SOW 2 y 3 (plan del SOW 2, 10.4; E4, V1): evidence/index.json y las
+# páginas EVIDENCE.md y EVIDENCE.en.md que salen de él. No usa secretos.
 #
 #   index   en cada pull request y en cada push a main, sin red. Tests de tools/acceptance y `check`:
 #           el índice trae todas las filas que pide el SOW, sus rutas existen y las páginas son las
@@ -95,7 +95,7 @@ jobs:
 
       - name: Instalar las herramientas que usan las órdenes
         run: |
-          for tool in evidence metric ttl; do
+          for tool in evidence metric ttl pocket-vectors; do
             (cd "tools/${tool}" && npm ci --ignore-scripts)
           done
 

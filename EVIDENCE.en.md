@@ -1,14 +1,16 @@
 <!-- Generado de evidence/index.json por tools/acceptance (`node src/cli.ts render`). No se edita a mano. -->
 
-# RAÍZ SOW 2 evidence
+# RAÍZ evidence
 
 [Español](EVIDENCE.md)
 
 > Testnet only, unaudited, not fit for real money.
 
-One row per check in the SOW 2 acceptance table (section 6.1). CI re-checks the “Automatic” rows with the commands listed under each table. The “Person” rows need someone to look at them.
+One row per check in the acceptance table of each SOW (section 6.1). CI re-checks the “Automatic” rows with the commands listed under each table. The “Person” rows need someone to look at them.
 
-## E1 · Durable relayer state and residency by invitation code
+## SOW 2
+
+### E1 · Durable relayer state and residency by invitation code
 
 Repository [JuanWimmin/raiz-relayer](https://github.com/JuanWimmin/raiz-relayer) · version [`v0.4.0`](https://github.com/JuanWimmin/raiz-relayer/releases/tag/v0.4.0) · commit [`aed197e02c4694351f30f71f8d2cb6e7bf2ac507`](https://github.com/JuanWimmin/raiz-relayer/commit/aed197e02c4694351f30f71f8d2cb6e7bf2ac507)
 
@@ -83,7 +85,7 @@ Expected result: it is on testnet and succeeded
 
 </details>
 
-## E2 · v2 contracts
+### E2 · v2 contracts
 
 Repository [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_Raiz) · version [`v0.5.0-alpha.1`](https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.5.0-alpha.1) · commit [`a8cf664bb601bb912b1e3e5ac2107562a210f844`](https://github.com/JuanWimmin/Protocolo_Raiz/commit/a8cf664bb601bb912b1e3e5ac2107562a210f844)
 
@@ -95,7 +97,7 @@ Repository [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_R
 | E2.4 | Two testnet payments, without a contribution and with 2%: the merchant receives P and the fund receives c, in the events and in the balances | [Both payments, with their events and balances (in Spanish)](evidence/e2/REPORT.md)<br>[Payment with the 2%](https://stellar.expert/explorer/testnet/tx/9f02fee8dd2be3db099c86ffb316f45f1cdc2e14a99dfcb7e1c584f86df6da6c)<br>[Payment without a contribution](https://stellar.expert/explorer/testnet/tx/8f200af1757cc0d5e66b09ab650c5dd169b97777ab18459ae4dfb662b553b60d) | Automatic |
 | E2.5 | Every storage key is listed with its durability and life cycle | [Keys and TTL](docs/contracts/keys.md)<br>[Classes declared by the code](contracts/key-classes.json) | Automatic: the links open |
 
-**v2 contracts on testnet** (`Test SDF Network ; September 2015`):
+**Contracts on testnet** (`Test SDF Network ; September 2015`):
 
 - pool: [`CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N`](https://stellar.expert/explorer/testnet/contract/CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N)
 - governance: [`CAH4G6PX3GIKUJ5XQ3XOCQ5SV4VL4VFFUQXPDESCDIU5MQDWSAESFYVS`](https://stellar.expert/explorer/testnet/contract/CAH4G6PX3GIKUJ5XQ3XOCQ5SV4VL4VFFUQXPDESCDIU5MQDWSAESFYVS)
@@ -164,7 +166,7 @@ Expected result: both are on testnet and succeeded
 
 </details>
 
-## E3 · Territory-ready app
+### E3 · Territory-ready app
 
 Repository [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_Raiz) · version [`v0.5.0-beta.1`](https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.5.0-beta.1) · commit [`57d41a824d27ee029e9e4aececcc35aafb2a140a`](https://github.com/JuanWimmin/Protocolo_Raiz/commit/57d41a824d27ee029e9e4aececcc35aafb2a140a)
 
@@ -239,7 +241,7 @@ Expected result: the script's transactions are on testnet and succeeded
 
 </details>
 
-## E4 · Documentation, TTL tool and release candidate
+### E4 · Documentation, TTL tool and release candidate
 
 Repository [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_Raiz) · version [`v0.5.0-rc.1`](https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.5.0-rc.1) · commit [`6ae61b64c083825932f052b756cd07ff38c16605`](https://github.com/JuanWimmin/Protocolo_Raiz/commit/6ae61b64c083825932f052b756cd07ff38c16605)
 
@@ -321,12 +323,115 @@ Expected result: the transactions of the steps are on testnet and succeeded
 
 </details>
 
+## SOW 3
+
+### D1 · Deferred payment contract and its specification
+
+Repository [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_Raiz) · version [`v0.6.0-alpha.1`](https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.6.0-alpha.1) · commit [`82f32c067e970268537a4c69dbdd1c4345a9702f`](https://github.com/JuanWimmin/Protocolo_Raiz/commit/82f32c067e970268537a4c69dbdd1c4345a9702f)
+
+| | What is checked | Where it is | How it is checked |
+|---|---|---|---|
+| D1.1 | The signed tag resolves to the commit's SHA | [Release `v0.6.0-alpha.1`](https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.6.0-alpha.1)<br>[`release` run](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/52187536194) | Automatic |
+| D1.2 | CI is green and lists the 52 `pocket` tests. Conservation: `conservation_over_random_sequences`. One redemption per key: `key_redeems_once`. Two merchants with envelopes of the same key: `two_merchants_one_paid_status_shows_winner`. Replay: `replay_other_pocket`, `replay_other_contract` and `replay_other_network`. Tampering: `tampered_merchant`, `tampered_amount`, `tampered_flag` and `tampered_key_index`. Cap: `amount_over_cap_rejected`. Expiry: `redeem_after_redeem_until` and `refund_at_redeem_until`. Contribution vectors: `contribution_vectors_v2` | [`contracts` run. Its summary lists the tests, and GitHub shows it to signed-in users](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/52047009195)<br>[The code of the tests](contracts/pocket/src/test)<br>[How to run them (in Spanish)](docs/contracts/README.md) | Automatic |
+| D1.3 | The specification is published, and its vectors give the same bytes in Node, in the contract (Rust, `envelope_fixture_v1_matches`) and in the app (Kotlin, `PocketVectorsTest`) | [Specification (in Spanish)](docs/protocol/pocket-envelope-v1.md)<br>[Vectors](contracts/vectors/pocket/envelope-v1.json)<br>[`pocket-vectors` run, in Node](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/52047009240)<br>[`android` run, in Kotlin](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/52047009199) | Automatic |
+| D1.4 | The deployment manifest and the key inventory are at their path, and the deployed Wasm comes from the code | [`deployments.pocket.json`](deployments.pocket.json)<br>[Manifest](evidence/s3/d1/manifest.json)<br>[Key inventory](contracts/vectors/pocket/key-classes.json)<br>[What each contract stores and for how long (in Spanish)](docs/contracts/keys.md)<br>[`evidence` run, which rebuilds the Wasm](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/52047009428) | Automatic |
+| D1.5 | On testnet, an open pocket, an envelope redeemed by a third account and a refund after the deadline, with their events and the balances before and after of the payer, the merchant, the fund and the contract | [All three, with their events and balances (in Spanish)](evidence/s3/d1/REPORT.md)<br>[Opening the pocket](https://stellar.expert/explorer/testnet/tx/10e98dd3a993f81e1a3e209440c81c753fb8aa111c2f796c73eb574a596e9162)<br>[Redeeming an envelope](https://stellar.expert/explorer/testnet/tx/ba18111ee8301d52a56fa805cf8b90c2a5d7c360127bcee7e0c60486a975e4c7)<br>[Refunding the rest](https://stellar.expert/explorer/testnet/tx/9331390a33648c2bd8ede615f92fa12ce4aa989196dd85decf12ece67068c389) | Automatic |
+
+**Contracts on testnet** (`Test SDF Network ; September 2015`):
+
+- pocket: [`CB3DKXZDCHI4PPX2FOPRXAEOJ3CJMDJ6EPXOURMI7H7ZAYRKWWHCKKZ3`](https://stellar.expert/explorer/testnet/contract/CB3DKXZDCHI4PPX2FOPRXAEOJ3CJMDJ6EPXOURMI7H7ZAYRKWWHCKKZ3)
+
+<details>
+<summary>Commands to repeat it</summary>
+
+**D1.1**, from `Protocolo_Raiz`:
+
+```bash
+bash scripts/verify-tag.sh v0.6.0-alpha.1
+```
+
+Expected result: a key in `allowed_signers` signs it, it points to that commit on `main`, and it is the version in `deployments.pocket.json` and in its manifest (`82f32c067e970268537a4c69dbdd1c4345a9702f`)
+
+**D1.1**, from `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts release --repo JuanWimmin/Protocolo_Raiz --tag v0.6.0-alpha.1
+```
+
+Expected result: the Release is published and immutable, and its files match the SHA-256 sums it publishes
+
+**D1.2**, from `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts run --repo JuanWimmin/Protocolo_Raiz --id 52047009195 --workflow contracts.yml --commit 82f32c067e970268537a4c69dbdd1c4345a9702f --job test --job 'wasm (tamaño y SHA-256)'
+```
+
+Expected result: the run is green and belongs to that commit
+
+**D1.3**, from `Protocolo_Raiz/tools/pocket-vectors`:
+
+```bash
+node src/cli.ts check
+```
+
+Expected result: the published file is, byte for byte, the one the code produces; offline
+
+**D1.3**, from `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts run --repo JuanWimmin/Protocolo_Raiz --id 52047009240 --workflow pocket-vectors.yml --commit 82f32c067e970268537a4c69dbdd1c4345a9702f --job pocket-vectors
+```
+
+Expected result: the run is green and belongs to that commit
+
+**D1.3**, from `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts run --repo JuanWimmin/Protocolo_Raiz --id 52047009199 --workflow android.yml --commit 82f32c067e970268537a4c69dbdd1c4345a9702f --job 'test (tests JVM)'
+```
+
+Expected result: the run is green and belongs to that commit
+
+**D1.4**, from `Protocolo_Raiz/tools/evidence`:
+
+```bash
+node src/cli.ts verify-pocket --check
+```
+
+Expected result: the ID derives from the deployer and its salt, and the hash from the Wasm's bytes; offline (`todo cuadra`)
+
+**D1.4**, from `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts run --repo JuanWimmin/Protocolo_Raiz --id 52047009428 --workflow evidence.yml --commit 82f32c067e970268537a4c69dbdd1c4345a9702f --job evidence --job 'verify-build de pocket / compilar y comparar'
+```
+
+Expected result: the Wasm, rebuilt in the pinned image, gives the hash in the manifest
+
+**D1.5**, from `Protocolo_Raiz/tools/evidence`:
+
+```bash
+node src/cli.ts verify-pocket --check
+```
+
+Expected result: the events, the balances and the envelope's signature are recomputed from the archived transactions; offline (`todo cuadra`)
+
+**D1.5**, from `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts tx 10e98dd3a993f81e1a3e209440c81c753fb8aa111c2f796c73eb574a596e9162 ba18111ee8301d52a56fa805cf8b90c2a5d7c360127bcee7e0c60486a975e4c7 9331390a33648c2bd8ede615f92fa12ce4aa989196dd85decf12ece67068c389
+```
+
+Expected result: all three are on testnet and succeeded
+
+</details>
+
 ## How to repeat all of it
 
 You need Node 24, Python 3, `git`, `bash` and a signed-in `gh`.
 Clone both repositories into the same folder, with their tags, and run this from `Protocolo_Raiz`:
 
 ```bash
-for tool in evidence metric ttl; do (cd tools/$tool && npm ci --ignore-scripts); done
+for tool in evidence metric ttl pocket-vectors; do (cd tools/$tool && npm ci --ignore-scripts); done
 node tools/acceptance/src/cli.ts verify --relayer ../raiz-relayer
 ```

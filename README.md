@@ -3,7 +3,7 @@
 
 > ⚠️ **Solo testnet, sin auditoría, no apta para dinero real.**
 
-🌐 [raizapp.xyz](https://raizapp.xyz) · 📦 [Versiones y APK](https://github.com/JuanWimmin/Protocolo_Raiz/releases) · ✅ [Evidencia del SOW 2](EVIDENCE.md) ([in English](EVIDENCE.en.md)) · 📚 [Documentación](docs/README.md) ([in English](docs/README.en.md)) · 🎤 [Entrevistas a comercios y residentes (Drive)](https://drive.google.com/drive/folders/1vd_3RpL_2eZphFwEavG5rx7ZF3PYScdp?usp=sharing) · 📽️ [Video demo (oct-2026, app 0.4.0)](https://www.youtube.com/watch?v=9nmfjS9q7GQ)
+🌐 [raizapp.xyz](https://raizapp.xyz) · 📦 [Versiones y APK](https://github.com/JuanWimmin/Protocolo_Raiz/releases) · ✅ [Evidencia](EVIDENCE.md) ([in English](EVIDENCE.en.md)) · 📚 [Documentación](docs/README.md) ([in English](docs/README.en.md)) · 🎤 [Entrevistas a comercios y residentes (Drive)](https://drive.google.com/drive/folders/1vd_3RpL_2eZphFwEavG5rx7ZF3PYScdp?usp=sharing) · 📽️ [Video demo (oct-2026, app 0.4.0)](https://www.youtube.com/watch?v=9nmfjS9q7GQ)
 
 **RAÍZ** es una red de pagos turísticos sobre **Stellar**. Quien visita paga al comercio en USDC y puede añadir un **aporte del 2 %**, que va a un **fondo del territorio**. Los residentes con credencial proponen en qué se gasta ese fondo y votan, y un contrato paga lo que aprueban. Los pagos, los votos y las ejecuciones quedan en la cadena, a la vista de cualquiera.
 
@@ -104,7 +104,7 @@ El fondo usa el USDC de prueba de Blend, el que acepta su pool. No es dinero y n
 
 ## 5. Comprobarlo ✅
 
-[EVIDENCE.md](EVIDENCE.md) tiene una fila por cada cosa que pide el SOW 2, con su prueba y la orden que la vuelve a comprobar. Estas tres órdenes no necesitan ninguna clave:
+[EVIDENCE.md](EVIDENCE.md) tiene una fila por cada cosa que piden los SOW 2 y 3, con su prueba y la orden que la vuelve a comprobar. Estas tres órdenes no necesitan ninguna clave:
 
 ```bash
 # La evidencia de los dos despliegues, v2 y pocket: hashes, direcciones y saldos, sin red
@@ -232,7 +232,7 @@ Lo que RAÍZ **no** hace ni garantiza está en [docs/limits.md](docs/limits.md) 
 
 - **SOW Instaward** (sep–oct 2026), cerrado: el relayer sacó la clave del admin del APK, cada ejecución del fondo enlaza a su transacción y la app deposita con SEP-10 y SEP-24. [Evidencia](docs/evidencia_sow/README.md).
 - **SOW 2** (dic 2026): contratos v2 con credenciales por invitación, aporte que se puede apagar, eventos sin la dirección de quien paga, consentimiento de comercios, app en dos idiomas, y despliegues y versiones que cualquiera puede comprobar. [Evidencia](EVIDENCE.md).
-- **SOW 3**, en curso: pagar sin señal. El contrato `pocket` ya está en testnet, con [su especificación](docs/protocol/pocket-envelope-v1.md) y [su informe](evidence/s3/d1/REPORT.md). Faltan la parte del relayer y la de la app.
+- **SOW 3**, en curso: pagar sin señal. El contrato `pocket` ya está en testnet, con [su especificación](docs/protocol/pocket-envelope-v1.md) y [su informe](evidence/s3/d1/REPORT.md). Faltan la parte del relayer y la de la app. La prueba de cada entregable, en [EVIDENCE.md](EVIDENCE.md#sow-3).
 
 El roadmap a largo plazo es **F1–F6**, en la propuesta de protocolo de ahorro ([`docs/NuevaPropuesta/`](docs/NuevaPropuesta)): **F1** Blend directo ✅ → **F2** Cadena de Barrio (círculos de ahorro) → **F3** custodia de enjambre y atestación vecinal → **F4** metas, retos y sorteo → **F5** enjambre frontera → **F6** voto secreto.
 

@@ -465,6 +465,126 @@
           "complementary": true
         }
       ]
+    },
+    {
+      "id": "D1",
+      "title": { "es": "Contrato del pago diferido y su especificación", "en": "Deferred payment contract and its specification" },
+      "repo": "JuanWimmin/Protocolo_Raiz",
+      "tag": "v0.6.0-alpha.1",
+      "commit": "82f32c067e970268537a4c69dbdd1c4345a9702f",
+      "rows": [
+        {
+          "id": "D1.1",
+          "claim": { "es": "El tag firmado resuelve al SHA del commit", "en": "The signed tag resolves to the commit's SHA" },
+          "links": [
+            { "text": { "es": "Release `v0.6.0-alpha.1`", "en": "Release `v0.6.0-alpha.1`" }, "to": "https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.6.0-alpha.1" },
+            { "text": { "es": "Run de `release`", "en": "`release` run" }, "to": "https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/52187536194" }
+          ],
+          "checks": [
+            {
+              "in": "Protocolo_Raiz",
+              "run": ["bash", "scripts/verify-tag.sh", "v0.6.0-alpha.1"],
+              "output": "82f32c067e970268537a4c69dbdd1c4345a9702f",
+              "expect": { "es": "lo firma una llave de `allowed_signers`, apunta a ese commit de `main` y es la versión de `deployments.pocket.json` y de su manifiesto", "en": "a key in `allowed_signers` signs it, it points to that commit on `main`, and it is the version in `deployments.pocket.json` and in its manifest" }
+            },
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "release", "--repo", "JuanWimmin/Protocolo_Raiz", "--tag", "v0.6.0-alpha.1"],
+              "expect": { "es": "el Release está publicado, es inmutable y sus adjuntos tienen los SHA-256 que publica", "en": "the Release is published and immutable, and its files match the SHA-256 sums it publishes" }
+            }
+          ]
+        },
+        {
+          "id": "D1.2",
+          "claim": { "es": "El CI está en verde y nombra los 52 tests de `pocket`. Conservación: `conservation_over_random_sequences`. Un cobro por llave: `key_redeems_once`. Dos comercios con sobres de la misma llave: `two_merchants_one_paid_status_shows_winner`. Repetición: `replay_other_pocket`, `replay_other_contract` y `replay_other_network`. Alteración: `tampered_merchant`, `tampered_amount`, `tampered_flag` y `tampered_key_index`. Tope: `amount_over_cap_rejected`. Plazos: `redeem_after_redeem_until` y `refund_at_redeem_until`. Vectores del aporte: `contribution_vectors_v2`", "en": "CI is green and lists the 52 `pocket` tests. Conservation: `conservation_over_random_sequences`. One redemption per key: `key_redeems_once`. Two merchants with envelopes of the same key: `two_merchants_one_paid_status_shows_winner`. Replay: `replay_other_pocket`, `replay_other_contract` and `replay_other_network`. Tampering: `tampered_merchant`, `tampered_amount`, `tampered_flag` and `tampered_key_index`. Cap: `amount_over_cap_rejected`. Expiry: `redeem_after_redeem_until` and `refund_at_redeem_until`. Contribution vectors: `contribution_vectors_v2`" },
+          "links": [
+            { "text": { "es": "Run de `contracts`. Su resumen nombra los tests, y GitHub lo enseña con sesión iniciada", "en": "`contracts` run. Its summary lists the tests, and GitHub shows it to signed-in users" }, "to": "https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/52047009195" },
+            { "text": { "es": "El código de los tests", "en": "The code of the tests" }, "to": "contracts/pocket/src/test" },
+            { "text": { "es": "Cómo correrlos", "en": "How to run them (in Spanish)" }, "to": "docs/contracts/README.md" }
+          ],
+          "checks": [
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "run", "--repo", "JuanWimmin/Protocolo_Raiz", "--id", "52047009195", "--workflow", "contracts.yml", "--commit", "82f32c067e970268537a4c69dbdd1c4345a9702f", "--job", "test", "--job", "wasm (tamaño y SHA-256)"],
+              "expect": { "es": "el run está en verde y es de ese commit", "en": "the run is green and belongs to that commit" }
+            }
+          ]
+        },
+        {
+          "id": "D1.3",
+          "claim": { "es": "La especificación está publicada, y sus vectores dan los mismos bytes en Node, en el contrato (Rust, `envelope_fixture_v1_matches`) y en la app (Kotlin, `PocketVectorsTest`)", "en": "The specification is published, and its vectors give the same bytes in Node, in the contract (Rust, `envelope_fixture_v1_matches`) and in the app (Kotlin, `PocketVectorsTest`)" },
+          "links": [
+            { "text": { "es": "Especificación", "en": "Specification (in Spanish)" }, "to": "docs/protocol/pocket-envelope-v1.md" },
+            { "text": { "es": "Vectores", "en": "Vectors" }, "to": "contracts/vectors/pocket/envelope-v1.json" },
+            { "text": { "es": "Run de `pocket-vectors`, en Node", "en": "`pocket-vectors` run, in Node" }, "to": "https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/52047009240" },
+            { "text": { "es": "Run de `android`, en Kotlin", "en": "`android` run, in Kotlin" }, "to": "https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/52047009199" }
+          ],
+          "checks": [
+            {
+              "in": "Protocolo_Raiz/tools/pocket-vectors",
+              "run": ["node", "src/cli.ts", "check"],
+              "expect": { "es": "el archivo publicado es, byte a byte, el que sale del código; sin red", "en": "the published file is, byte for byte, the one the code produces; offline" }
+            },
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "run", "--repo", "JuanWimmin/Protocolo_Raiz", "--id", "52047009240", "--workflow", "pocket-vectors.yml", "--commit", "82f32c067e970268537a4c69dbdd1c4345a9702f", "--job", "pocket-vectors"],
+              "expect": { "es": "el run está en verde y es de ese commit", "en": "the run is green and belongs to that commit" }
+            },
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "run", "--repo", "JuanWimmin/Protocolo_Raiz", "--id", "52047009199", "--workflow", "android.yml", "--commit", "82f32c067e970268537a4c69dbdd1c4345a9702f", "--job", "test (tests JVM)"],
+              "expect": { "es": "el run está en verde y es de ese commit", "en": "the run is green and belongs to that commit" }
+            }
+          ]
+        },
+        {
+          "id": "D1.4",
+          "claim": { "es": "El manifiesto del despliegue y el inventario de claves están en su ruta, y el Wasm desplegado sale del código", "en": "The deployment manifest and the key inventory are at their path, and the deployed Wasm comes from the code" },
+          "links": [
+            { "text": { "es": "`deployments.pocket.json`", "en": "`deployments.pocket.json`" }, "to": "deployments.pocket.json" },
+            { "text": { "es": "Manifiesto", "en": "Manifest" }, "to": "evidence/s3/d1/manifest.json" },
+            { "text": { "es": "Inventario de claves", "en": "Key inventory" }, "to": "contracts/vectors/pocket/key-classes.json" },
+            { "text": { "es": "Qué guarda cada contrato y cuánto vive", "en": "What each contract stores and for how long (in Spanish)" }, "to": "docs/contracts/keys.md" },
+            { "text": { "es": "Run de `evidence`, que recompila el Wasm", "en": "`evidence` run, which rebuilds the Wasm" }, "to": "https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/52047009428" }
+          ],
+          "checks": [
+            {
+              "in": "Protocolo_Raiz/tools/evidence",
+              "run": ["node", "src/cli.ts", "verify-pocket", "--check"],
+              "output": "todo cuadra",
+              "expect": { "es": "el ID sale del desplegador y su salt, y la huella, de los bytes del Wasm; sin red", "en": "the ID derives from the deployer and its salt, and the hash from the Wasm's bytes; offline" }
+            },
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "run", "--repo", "JuanWimmin/Protocolo_Raiz", "--id", "52047009428", "--workflow", "evidence.yml", "--commit", "82f32c067e970268537a4c69dbdd1c4345a9702f", "--job", "evidence", "--job", "verify-build de pocket / compilar y comparar"],
+              "expect": { "es": "el Wasm, recompilado en la imagen fijada, da la huella del manifiesto", "en": "the Wasm, rebuilt in the pinned image, gives the hash in the manifest" }
+            }
+          ]
+        },
+        {
+          "id": "D1.5",
+          "claim": { "es": "En testnet, un bolsillo abierto, un sobre cobrado por una tercera cuenta y un reembolso pasado el plazo, con sus eventos y los saldos de antes y después del pagador, el comercio, el fondo y el contrato", "en": "On testnet, an open pocket, an envelope redeemed by a third account and a refund after the deadline, with their events and the balances before and after of the payer, the merchant, the fund and the contract" },
+          "links": [
+            { "text": { "es": "Las tres, con sus eventos y sus saldos", "en": "All three, with their events and balances (in Spanish)" }, "to": "evidence/s3/d1/REPORT.md" },
+            { "text": { "es": "Abrir el bolsillo", "en": "Opening the pocket" }, "to": "https://stellar.expert/explorer/testnet/tx/10e98dd3a993f81e1a3e209440c81c753fb8aa111c2f796c73eb574a596e9162" },
+            { "text": { "es": "Cobrar un sobre", "en": "Redeeming an envelope" }, "to": "https://stellar.expert/explorer/testnet/tx/ba18111ee8301d52a56fa805cf8b90c2a5d7c360127bcee7e0c60486a975e4c7" },
+            { "text": { "es": "Reembolsar lo que queda", "en": "Refunding the rest" }, "to": "https://stellar.expert/explorer/testnet/tx/9331390a33648c2bd8ede615f92fa12ce4aa989196dd85decf12ece67068c389" }
+          ],
+          "checks": [
+            {
+              "in": "Protocolo_Raiz/tools/evidence",
+              "run": ["node", "src/cli.ts", "verify-pocket", "--check"],
+              "output": "todo cuadra",
+              "expect": { "es": "los eventos, los saldos y la firma del sobre se recalculan desde las transacciones archivadas; sin red", "en": "the events, the balances and the envelope's signature are recomputed from the archived transactions; offline" }
+            },
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "tx", "10e98dd3a993f81e1a3e209440c81c753fb8aa111c2f796c73eb574a596e9162", "ba18111ee8301d52a56fa805cf8b90c2a5d7c360127bcee7e0c60486a975e4c7", "9331390a33648c2bd8ede615f92fa12ce4aa989196dd85decf12ece67068c389"],
+              "expect": { "es": "las tres están en testnet y salieron bien", "en": "all three are on testnet and succeeded" }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

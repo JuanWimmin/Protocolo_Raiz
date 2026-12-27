@@ -1,5 +1,5 @@
 /**
- * Índice de evidencia del SOW 2 (evidence/index.json).
+ * Índice de evidencia de los SOW 2 y 3 (evidence/index.json).
  *
  *   node src/cli.ts render                      escribe EVIDENCE.md y EVIDENCE.en.md
  *   node src/cli.ts check                       sin red: el índice vale y las páginas están al día
@@ -14,10 +14,10 @@ import { parseArgs } from "node:util";
 import { AcceptanceError, describeError } from "./errors.ts";
 import { type EvidenceIndex, isUrl, readIndex } from "./index-file.ts";
 import { checkClaims, checkRelease, checkRun, checkTransactions, type Remote } from "./remote.ts";
-import { type Contracts, type Language, PAGES, render } from "./render.ts";
+import { type Contracts, type Deployments, type Language, PAGES, render } from "./render.ts";
 import { type Checkouts, folderOf, summary, verify } from "./verify.ts";
 
-export const USAGE = `Índice de evidencia del SOW 2 de RAÍZ (evidence/index.json).
+export const USAGE = `Índice de evidencia de los SOW 2 y 3 de RAÍZ (evidence/index.json).
 
 Uso:
   node src/cli.ts render
@@ -28,7 +28,8 @@ Uso:
   node src/cli.ts claims  --repo DUEÑO/REPO --tag TAG --commit SHA
   node src/cli.ts tx      HASH…
 
-  render   Genera EVIDENCE.md y EVIDENCE.en.md del índice y de deployments.json.
+  render   Genera EVIDENCE.md y EVIDENCE.en.md del índice, de deployments.json y de
+           deployments.pocket.json.
   check    Sin red: el índice tiene la forma de su esquema y todas las filas que pide el SOW, sus
            rutas y los archivos de sus órdenes existen, y las dos páginas son las que salen de él.
   verify   Comprueba los enlaces y corre las órdenes de cada fila. Una fila pendiente es un fallo,
@@ -85,17 +86,23 @@ function required(values: Values, name: string): string {
   return value;
 }
 
-/** Los IDs de v2 de `deployments.json`; nada mientras el archivo sea el de v1. */
-function contractsOf(root: string): Contracts | null {
-  const path = join(root, "deployments.json");
-  if (!existsSync(path)) return null;
-  const file = JSON.parse(readFileSync(path, "utf8")) as { schema?: string; networkPassphrase?: string; contracts?: Record<string, { id: string }> };
-  if (file.schema !== "raiz-deployments/2" || file.contracts === undefined || file.networkPassphrase === undefined) return null;
-  return { passphrase: file.networkPassphrase, ids: Object.entries(file.contracts).map(([name, { id }]) => [name, id] as const) };
+/** Los contratos de cada despliegue: los de v2 en el E2 (nada mientras `deployments.json` sea el de v1) y `pocket` en el D1. */
+function deploymentsOf(root: string): Deployments {
+  const read = <T>(name: string, schema: string): (T & { networkPassphrase: string }) | null => {
+    const path = join(root, name);
+    const file = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null;
+    return file?.schema === schema ? file : null;
+  };
+  const v2 = read<{ contracts: Record<string, { id: string }> }>("deployments.json", "raiz-deployments/2");
+  const pocket = read<{ id: string }>("deployments.pocket.json", "raiz-pocket-deployment/1");
+  const found: Record<string, Contracts> = {};
+  if (v2 !== null) found["E2"] = { passphrase: v2.networkPassphrase, ids: Object.entries(v2.contracts).map(([name, { id }]) => [name, id] as const) };
+  if (pocket !== null) found["D1"] = { passphrase: pocket.networkPassphrase, ids: [["pocket", pocket.id]] };
+  return found;
 }
 
 const pages = (root: string, index: EvidenceIndex): Array<[path: string, content: string]> =>
-  (Object.keys(PAGES) as Language[]).map((language) => [PAGES[language], render(index, language, contractsOf(root))]);
+  (Object.keys(PAGES) as Language[]).map((language) => [PAGES[language], render(index, language, deploymentsOf(root))]);
 
 /** Lo que se puede comprobar sin red. Devuelve lo que está mal. */
 export function offline(root: string, checkouts: Checkouts): string[] {
