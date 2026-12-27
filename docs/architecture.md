@@ -88,13 +88,13 @@ Una firma autoriza una transacción en la red. La única excepción de esta tabl
 | El artesano de un premio | `Rewards.claim_redemption`, para marcar un canje como entregado. La app no lo ofrece | En su wallet |
 | La cuenta del operador | El alta de territorios, comercios y premios; la baja de comercios; las credenciales de los territorios sin admin propio; y los movimientos del fondo entre el Pool y el adaptador | En el servidor del relayer |
 | El admin de un territorio | Las credenciales de su territorio, en lugar del operador. Es un rol opcional, que nombra el admin | La decide quien tenga ese rol |
-| El admin | `upgrade` en los cinco contratos, `set_operator`, `set_territory_admin`, `set_cushion_bps` y `claim_blnd` | En frío: nunca en CI ni en el relayer |
+| El admin | `upgrade` en los cinco contratos y en `pocket`, `set_operator`, `set_territory_admin`, `set_cushion_bps` y `claim_blnd` | En frío: nunca en CI ni en el relayer |
 | Una llave del operador | Peticiones HTTP al relayer, nunca transacciones. Cada llave sirve para una sola cosa: invitaciones (`invites`), alta de territorios y baja de comercios (`registry`) o revocación de credenciales (`credentials`) | En el equipo de la persona que la usa. El relayer solo tiene la clave pública |
 | Cualquiera | `Governance.tally` y `Treasury.execute_proposal`, que no piden ningún rol | En su wallet |
 
 Tres consecuencias que conviene tener claras:
 
-- Quien tenga la clave del admin puede cambiar el código de los cinco contratos, sin retardo ni segunda firma.
+- Quien tenga la clave del admin puede cambiar el código de los cinco contratos y el de `pocket`, sin retardo ni segunda firma. Con eso alcanza el fondo de cada territorio y lo que haya en los bolsillos abiertos.
 - Quien emite las credenciales decide quién vota. Donde no hay admin de territorio, es la cuenta del operador.
 - El fondo solo sale por una propuesta aprobada: la cuenta del operador no puede pagar de él. Pero quien controle esa cuenta puede emitir credenciales a direcciones suyas y aprobar con ellas una propuesta. Qué se puede hacer entonces está en [Un relayer comprometido](contracts/roles.md#un-relayer-comprometido).
 

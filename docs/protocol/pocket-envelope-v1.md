@@ -6,7 +6,7 @@ Con el pago diferido, una persona sin señal paga a un comercio sin señal. Ante
 
 Este documento fija los formatos, byte a byte, y las reglas: qué se firma, qué hace el contrato `pocket` y qué comprueba el comercio. Los vectores de prueba están en [`contracts/vectors/pocket/envelope-v1.json`](../../contracts/vectors/pocket/envelope-v1.json) y los genera [`tools/pocket-vectors`](../../tools/pocket-vectors).
 
-**Estado:** versión 1. El contrato está escrito y probado; cuando está desplegado en testnet, su dirección es la de `deployments.pocket.json`, en la raíz del repositorio. La pasarela y las pantallas de la app están en construcción.
+**Estado:** versión 1. El contrato está desplegado en testnet: su dirección está en [`deployments.pocket.json`](../../deployments.pocket.json), y lo que se probó con él en la red, en [su informe](../../evidence/s3/d1/REPORT.md). La pasarela y las pantallas de la app están en construcción.
 
 El recorrido completo:
 
@@ -370,7 +370,9 @@ La lista de llaves vistas se guarda y sobrevive a los reinicios. Solo sabe lo qu
 
 Ninguna de estas comprobaciones sabe cuánto costaba la compra. Si todo pasa, la app muestra el monto que recibe el comercio, el nivel y hasta cuándo se puede cobrar, y la persona confirma que el monto es el de la venta. Después guarda el sobre como una promesa firmada, no como dinero confirmado.
 
-**Con señal**, el comercio cobra en el momento. Se mantienen las comprobaciones 1 a 4, la de la firma y la del tope, con la clave y el tope que da `status` en lugar de los del recibo. Comprueba además que la llave siga `Unused` y que no haya pasado `redeem_until`. Sobran el recibo, el margen, la estimación y la lista de llaves vistas. Tampoco aquí hay dinero hasta que se confirma `redeem`.
+**Con señal**, el comercio cobra en el momento. Se mantienen las comprobaciones 1 a 4, la de la firma, la del tope y la de la lista de llaves vistas, con la clave y el tope que da `status` en lugar de los del recibo. Comprueba además que la llave siga `Unused` y que no haya pasado `redeem_until`. Sobran el recibo, el margen y la estimación. Tampoco aquí hay dinero hasta que se confirma `redeem`.
+
+La llave se anota en la lista al aceptar el sobre, antes de enviar `redeem`, también con señal. Si no, el mismo QR podría pagar dos ventas en un solo teléfono, una con señal y otra sin ella, y en la cadena solo entraría un pago. Reintentar el cobro de un sobre ya aceptado no pasa otra vez por la lista.
 
 ### 9.2 Qué ledger es ahora
 

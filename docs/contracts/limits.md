@@ -17,7 +17,7 @@ Son ocho de los quince de [limits.md](../limits.md), con las mismas palabras.
 
 Lo que hay detrás de cada una:
 
-- la clave del admin y el operador, en [roles.md](roles.md);
+- la clave del admin, que también puede cambiar el código de `pocket`, y el operador, en [roles.md](roles.md);
 - el alquiler y el archivado, en [ttl.md](../ttl.md) y en [keys.md](keys.md);
 - los eventos, en [reference.md](reference.md).
 
