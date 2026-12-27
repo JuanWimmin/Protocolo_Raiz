@@ -1,0 +1,112 @@
+{
+  "schema": "raiz-pocket-evidence/1",
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "release": "v0.6.0-alpha.1",
+  "commit": "bdb6d4f74935f32d9065586a6f6164fcd7ca97a7",
+  "build": {
+    "image": "docker.io/stellar/stellar-cli@sha256:64719baf40d73d2eaada518b3e8e71612324716fb199966a4d82ee602af05fe3",
+    "cliVersion": "30.0.1",
+    "command": "cd contracts && stellar contract build --locked --image docker.io/stellar/stellar-cli@sha256:64719baf40d73d2eaada518b3e8e71612324716fb199966a4d82ee602af05fe3 --out-dir wasm-out"
+  },
+  "deployer": "GDOE2I6OWOWH6BRIOLXT67MZFVJB373YIWGLVMZRVYXNTCYVDY2PKOLY",
+  "admin": "GA7MJL66BUIV7YFCAFHCIXMZXCTMITH4DBZXOOOOJRMKSDEHEKHX73IC",
+  "asset": {
+    "contract": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+    "code": "USDC",
+    "issuer": "GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56"
+  },
+  "pool": "CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N",
+  "rewards": "CAVS33D7LB56FXQBHMVLNKSOKMZBOTHNFC2QXGXWNJXPE2OSKJXHULWQ",
+  "poolRelease": "v0.5.0-alpha.1",
+  "contract": {
+    "id": "CB3DKXZDCHI4PPX2FOPRXAEOJ3CJMDJ6EPXOURMI7H7ZAYRKWWHCKKZ3",
+    "salt": "f5520f5233d06f36e1c99b10b80d63cf854614a196fb72556aa73b6de4f8cf59",
+    "wasmSha256": "fa130dcf73fe06884b23425442614f4a520a454cb3a2c263025c739120bdff04",
+    "wasmSize": 15121
+  },
+  "payer": "GACMMKIYN5RJIIMHQ4XV7EGVBSQXZISAH7UZQ3M5S4VJ3XV6RYTHQ3TB",
+  "collector": "GDMZ5EKWPE4YTMKK244AXSBK5X4XIIHS6KITV7TIV4XVLEHJJO7TF3HS",
+  "merchant": {
+    "address": "GCDHWMQ7GKW3T2BPULKHOP3VZB26T4P7FKH4G4NKS7RXCATN76VY7TRC",
+    "territory": "acada1e77fe236a686887b36bd14d022a342767cded2d678840ba9225b445006"
+  },
+  "pocket": {
+    "id": "b17a3af203b493ca36de7570b06009a721768ee63bbc7224535515ea8ed97ad5",
+    "publicKeys": [
+      "046b1565147e6c3cf3b0711035daedb6afbc0278921dc15832c5ca6e4cd170de8ff76dd65591722ffb046486fe05018c8a7dd269080cac9a16dda237b804ec73f1",
+      "044155af9c61f7ff431b227269064e1fa7884185422195e58d7366db9be86603159a7bb413df7c943ef8341d88a96b7a6ba3c9534f01bf55c49e2c282549a155da"
+    ],
+    "cap": "200000000",
+    "validUntil": 6462664,
+    "redeemUntil": 6462676,
+    "attestationHash": "53ff2349f52a8bbe88854b98b7f1b53c0c7866516af56bd67a277ed94f0bce22"
+  },
+  "envelope": {
+    "keyIndex": 0,
+    "amount": "123456789",
+    "contribute": true,
+    "signature": "e29ffc355e1e42997b05986c095bd8c6f16562d98a615bfcaedb966e5fe40968494077a15d6ef120fb8d94aeab3a5581fb15f18d9160d0754ed2b6e01cd224f6"
+  },
+  "readings": [
+    {
+      "after": "open-pocket",
+      "ledger": 6462605,
+      "merchant": "123456789",
+      "pool": "9829135"
+    },
+    {
+      "after": "refund-pocket",
+      "ledger": 6462678,
+      "merchant": "246913578",
+      "pool": "12298270"
+    }
+  ],
+  "transactions": [
+    {
+      "file": "01-upload-pocket.json",
+      "name": "upload-pocket",
+      "hash": "ce1b5029026c27d948914545cd2569e93bb651b509c1d15174e6602967e532de"
+    },
+    {
+      "file": "02-deploy-pocket.json",
+      "name": "deploy-pocket",
+      "hash": "bfc04ca7151d7477cd9bab5e6c38e4d1b5de3acc8b365b7b28f1f363a2bc281a"
+    },
+    {
+      "file": "03-faucet-payer.json",
+      "name": "faucet-payer",
+      "hash": "4ff88800c7a9aabb7a2c970df5085004208c565f406369263835580956bd9646"
+    },
+    {
+      "file": "04-open-pocket.json",
+      "name": "open-pocket",
+      "hash": "10e98dd3a993f81e1a3e209440c81c753fb8aa111c2f796c73eb574a596e9162"
+    },
+    {
+      "file": "05-status-open.json",
+      "name": "status-open",
+      "hash": "6108606bf1edf85ce3eebb908f03518c47036d100a6025be5772cd3a3eeaed6c"
+    },
+    {
+      "file": "06-redeem-envelope.json",
+      "name": "redeem-envelope",
+      "hash": "ba18111ee8301d52a56fa805cf8b90c2a5d7c360127bcee7e0c60486a975e4c7"
+    },
+    {
+      "file": "07-status-redeemed.json",
+      "name": "status-redeemed",
+      "hash": "1883dad54771c35c1e0576f90cb57e4ad825773141c90d7d2718ead7e91aad7a"
+    },
+    {
+      "file": "08-refund-pocket.json",
+      "name": "refund-pocket",
+      "hash": "9331390a33648c2bd8ede615f92fa12ce4aa989196dd85decf12ece67068c389"
+    },
+    {
+      "file": "09-status-refunded.json",
+      "name": "status-refunded",
+      "hash": "aae6d19c023f4cee57f12b9a840d0d59fbcc1d55144f6859e2119317f2250e8b"
+    }
+  ]
+}
