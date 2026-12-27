@@ -1,0 +1,737 @@
+{
+  "schema": "raiz-vectors/pocket-envelope/1",
+  "notes": [
+    "Generado por tools/pocket-vectors. No se edita a mano: node src/cli.ts write. La especificación es docs/protocol/pocket-envelope-v1.md.",
+    "Los bytes van en hexadecimal; los montos, como texto, en la unidad mínima del activo.",
+    "Las claves privadas son SHA-256(\"raiz/vectors/pocket/key/<índice>\") y, como semilla Ed25519 del operador, SHA-256(\"raiz/vectors/pocket/operator\"). Son públicas: no protegen nada.",
+    "signatureDer es la firma como la daría el Keystore, con s sin normalizar (RFC 6979). signature es la que se envía: r ‖ s con s en la mitad baja.",
+    "envelopes.invalid: message es el que rearma quien verifica, con los campos que se presentan en este bolsillo, y la llave de keyIndex no lo firmó con signature. signed dice qué se firmó de verdad y con qué llave; null si la firma está mal formada.",
+    "containers.invalid: el comercio containers.reader, con la clave operatorKey, rechaza cada uno por reason. Los nombres son los de la especificación.",
+    "attestation.bundle: los certificados son bytes de relleno, no certificados de verdad."
+  ],
+  "constants": {
+    "maxKeys": 16,
+    "maxWindowLedgers": 120960,
+    "minRedeemWindowLedgers": 34560,
+    "refundMarginLedgers": 518400,
+    "contributionBps": 200
+  },
+  "pocket": {
+    "networkPassphrase": "Test SDF Network ; September 2015",
+    "networkId": "cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472",
+    "contract": "CD7U2YHLFCWHM5ZPHE2HINVXJ5BGXRPWTNG2DU6E3SEBX7KMAG5EUAM3",
+    "pocketId": "97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de7",
+    "asset": "CA7HZAMNDIEZP4XKD7SGI25TLL5DP234BRBVCRKIIIARU6NCHC37UTDD",
+    "cap": "260000000",
+    "validUntil": 5017280,
+    "redeemUntil": 5051840,
+    "publicKeys": [
+      "043d5cadb0cbc2f16c842e863b22bb2894f78f68c2c7ef86abaecaa00e2345b4d102724b1412a46aa84fe11b31f5297f4251904947d9e77062843909c2f379b0bd",
+      "04f83ad868f4ab0a03dbaba1e62edd048415968a0dde23068d5351510e1ff21e9435a543a20046ef01585ae89284560c0bba319311e194a115e51411d596863460",
+      "0421ce52b11d6ab460661a892317614ee241c90f0ca48f3b22124d34803250299e56194ca3bae40c2139734ccefca3d4da38bf12724aca3dc25435ddaab3b6d116",
+      "040a32117f07c38604f6a0ae8df335e03200ab8a5c0e64189df7da11282969831b1a670d0d7e855a31b55ab4f9fad71b542a34614566fea34425c2bbe9a107ab8f",
+      "042660441ddedbd8ea47ab8c34e7999b45ee5c64187806c215b58689bdad7feb7a33cb779198b1ac4c1e4acf99fb1a9a0304ec8bcd3ad4d32fd5c231a5ac3c1ece",
+      "04a89e35dc65c0d0494c7377383523a458388f21596d0f86bb3c7cb1586660baa6adbff2207b2fff02226edb07385b5c1505df47c77134e50930c3cac1fda40d74",
+      "048f75f944c2a6dc77b47ae2b62a414f70c415e8fce0d58e86fd1063b373570e91da885c774a9299dc7384720afc798af293d4cfd1eb9d77169b0415e810eb9f43",
+      "04a46284807a61c959e14f0ff6c57fd764f74c1ad60a7f1d4f7b651063316f35406440782510a208337c2cfb6449920ccdf122d30f004329560aa5de495d2ddfb1",
+      "04abc5916d35d25a2b3443a3de4f2a45ae41c959935e71adeaf1620dbf678ddc4057815d322e3b0944649efbab6490dcdf6d0d57273a23899ed87cd3d501c387e8",
+      "04e8debabab5215a8c36cbaf2471a2808852f025befe7da0727809f9fbfa9f36634efe7e26f4f929070d8e67251010d5a83ecd96340db07c356b0bc54b3f1839fc",
+      "040bcb3cc3c7d6883c6e47f253a2b4f9bff75d397c34246c9a2acf8040aa3f0c2d86c079cf09740a7564afce1cb5f0cdb22826bb94d8f1055e09c6907df2dc7693",
+      "04d7670d6df350d0ee5d52fc56cfb2b7942f0f99000878a95217e62d9614c3c94358fb180bf04ecd74826aee093d62757538151863d5fe08186dd71c0b6a0116d2",
+      "04a0714ca797e2399a0772c9a25d700a49cee8d415a26f918870abdaf490d6f4c92fead55c3ee4b683beaf42bdf2628dbe72f0e385727cbee1426267649be9d78f",
+      "04690ef265b56a7a2fe17b988a73fd65584b9641a54ddd2a8ffbd3dc9ac6b26bb52d2e6d63f566d25a698903a96ab41a7ad510f0daf7a47d1489eeeabffdf54526",
+      "04dfa6b289a684ff2535a831a0dbda53031330e1ac1175cab5a7df6e0fb33fb9e2784a4ba2cc5dfa8a3241f7ec2245e339c1d51ecb1f72a80b2d623c5300ba7e26",
+      "0437fb742013bf6c9c7be22c5ac9b97d2156ee94668ae9bb73cd8e88a87904ab3268449ea2a85356933c5a3c33846b4d34a76af5fd85cdd5211e0f0cecfb2f98a1"
+    ]
+  },
+  "attestation": {
+    "challenge": "0b027729e1462fcde024f3e5fd14d01a8af9c3d5ff19ee2537aeca2a426da765",
+    "bundle": {
+      "chains": [
+        [
+          "3003020101",
+          "3003020102"
+        ],
+        [
+          "3003020103"
+        ]
+      ],
+      "bytes": "5241495a2f504f434b45542f42554e444c452f7631000000020000000200000005300302010100000005300302010200000001000000053003020103",
+      "sha256": "306cf419fc8c45defff90bc1822713ab899a52f8cc329df74e1ffa8ab33c776b"
+    }
+  },
+  "operatorKey": "GDWGK7XNBT277OPJ2VHRADMUA5RLWBY7A3YTLIRARYOFC4MBZZ7EX4OV",
+  "envelopes": {
+    "valid": [
+      {
+        "name": "account_with_contribution",
+        "keyIndex": 0,
+        "merchant": "GBQ5EGCMRZPGRGTCFF7AMNDKKJJDAB3NMO6KUAQVLN6OYIKZB7YP25UP",
+        "amount": "125000000",
+        "contribute": true,
+        "contribution": "2500000",
+        "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000000000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000773594001",
+        "digest": "88a4bfa1c9d0b1a468682ce7c76f7b281a76be60863c42b6ff3a62eb266b7e26",
+        "signatureDer": "304502207d270d1b62a9535940d2494491f227d1fa217151b41df2d1e37b42ccfb1ca5a5022100b906cfbe940cd5048e4b2d2318bdd41b28b48aa0c129a4393ebde2aa813223c8",
+        "signature": "7d270d1b62a9535940d2494491f227d1fa217151b41df2d1e37b42ccfb1ca5a546f930406bf32afc71b4d2dce7422be49432700ce5edfa4bb4fbe8187b310189",
+        "receipt": {
+          "level": "A",
+          "observedLedger": 5000003,
+          "statement": "5241495a2f504f434b45542f524543454950542f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de700000012000000013e7c818d1a0997f2ea1fe4646bb35afa37eb7c0c4351454842011a79a238b7fa00000000043d5cadb0cbc2f16c842e863b22bb2894f78f68c2c7ef86abaecaa00e2345b4d102724b1412a46aa84fe11b31f5297f4251904947d9e77062843909c2f379b0bd0000000000000000000000000f7f4900004c8ec0004d15c001004c4b43",
+          "signature": "604afb2adab94e72d5fc181acf35f6f69d542e54b2a8aa0de775f6474a8d07280d6e68fb572969c4219ea227111b37c3f32cb2a59ca41db52741e86de6c53800"
+        },
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "smallest_amount_without_contribution",
+        "keyIndex": 1,
+        "merchant": "GBQ5EGCMRZPGRGTCFF7AMNDKKJJDAB3NMO6KUAQVLN6OYIKZB7YP25UP",
+        "amount": "1",
+        "contribute": false,
+        "contribution": "0",
+        "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000100000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000000000100",
+        "digest": "a694f339f42984b0107fa7b58d817b374e0d2813e37de8f4c0cb53c99d8609af",
+        "signatureDer": "3046022100b268462882e99067561a7798baa04fef59f239fca7e027c2980a366118a65377022100ce2e966e7d6ba368dbdbc73e22c973fcc272911fada44eda8af79461fadf746c",
+        "signature": "b268462882e99067561a7798baa04fef59f239fca7e027c2980a366118a6537731d1699082945c98242438c1dd368c02fa74698df9734faa68c236610183b0e5",
+        "receipt": {
+          "level": "B",
+          "observedLedger": 5000003,
+          "statement": "5241495a2f504f434b45542f524543454950542f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de700000012000000013e7c818d1a0997f2ea1fe4646bb35afa37eb7c0c4351454842011a79a238b7fa0000000104f83ad868f4ab0a03dbaba1e62edd048415968a0dde23068d5351510e1ff21e9435a543a20046ef01585ae89284560c0bba319311e194a115e51411d5968634600000000000000000000000000f7f4900004c8ec0004d15c002004c4b43",
+          "signature": "6160e33bbf3150c086012a819fca469809e91d62374f915a3bf32138f0230426e5304e203eed88ebbc00ad03d549fead3545167cef0c01213a42337b599fc30e"
+        },
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wEAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAAAAAAQCyaEYogumQZ1Yad5i6oE_vWfI5_KfgJ8KYCjZhGKZTdzHRaZCClFyYJCQ4wd02jAL6dGmN-XNPqmjCNmEBg7Dl-DrYaPSrCgPbq6HmLt0EhBWWig3eIwaNU1FRDh_yHpQ1pUOiAEbvAVha6JKEVgwLujGTEeGUoRXlFBHVloY0YAAAAAAPf0kAAEyOwABNFcACAExLQ4HOfkthYOM7vzFQwIYBKoGfykaYCekdYjdPkVo78yE48CMEJuUwTiA-7YjrvACtA9VJ_q01RRZ87wwBITpCM3tZn8MO"
+      },
+      {
+        "name": "contract_at_the_cap",
+        "keyIndex": 2,
+        "merchant": "CCFT3YAVB6DFJFZCRNCBVHXHQGKF7WFRT6ZFKD62DJRJJK4PGOG72323",
+        "amount": "260000000",
+        "contribute": true,
+        "contribution": "5200000",
+        "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000200000012000000018b3de0150f865497228b441a9ee781945fd8b19fb2550fda1a6294ab8f338dfd0000000000000000000000000f7f490001",
+        "digest": "241f74463895f560c1470140ac78db780ba1714e3c7b4a1c56df710bb08cfd9e",
+        "signatureDer": "3046022100b97ffdd49c63678fd89f22c9f07535d08d2748072f5639018d74a16d83cee4c3022100b55e1d92805c05ff6ba4eee6285857d87b9306b103046155df874ca261f67f73",
+        "signature": "b97ffdd49c63678fd89f22c9f07535d08d2748072f5639018d74a16d83cee4c34aa1e26c7fa3fa01945b1119d7a7a8274153f3fca4133d2f14327e209a6ca5de",
+        "receipt": {
+          "level": "A",
+          "observedLedger": 5000003,
+          "statement": "5241495a2f504f434b45542f524543454950542f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de700000012000000013e7c818d1a0997f2ea1fe4646bb35afa37eb7c0c4351454842011a79a238b7fa000000020421ce52b11d6ab460661a892317614ee241c90f0ca48f3b22124d34803250299e56194ca3bae40c2139734ccefca3d4da38bf12724aca3dc25435ddaab3b6d1160000000000000000000000000f7f4900004c8ec0004d15c001004c4b43",
+          "signature": "61b1d78750ea7e0b9f0a0bc3527394d860bf4b518e9643a046d23b35010d40512e212e2eb22a1869c54966cd9610b0c1efec831ff2cda812a615279c846ac80e"
+        },
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wIBiz3gFQ-GVJcii0QanueBlF_YsZ-yVQ_aGmKUq48zjf0AAAAAD39JAAG5f_3UnGNnj9ifIsnwdTXQjSdIBy9WOQGNdKFtg87kw0qh4mx_o_oBlFsRGdenqCdBU_P8pBM9LxQyfiCabKXeIc5SsR1qtGBmGokjF2FO4kHJDwykjzsiEk00gDJQKZ5WGUyjuuQMITlzTM78o9TaOL8SckrKPcJUNd2qs7bRFgAAAAAPf0kAAEyOwABNFcABAExLQ4HOfkthsdeHUOp-C58KC8NSc5TYYL9LUY6WQ6BG0js1AQ1AUS4hLi6yKhhpxUlmzZYQsMHv7IMf8s2oEqYVJ5yEasgO"
+      },
+      {
+        "name": "contribution_rounds_to_zero",
+        "keyIndex": 3,
+        "merchant": "GBQ5EGCMRZPGRGTCFF7AMNDKKJJDAB3NMO6KUAQVLN6OYIKZB7YP25UP",
+        "amount": "49",
+        "contribute": true,
+        "contribution": "0",
+        "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000300000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000000003101",
+        "digest": "c023eb0116c4ae93678ce8022396b84bbbe66c056ee871bc0cfb4347004aa54d",
+        "signatureDer": "30450220219c006d7bbba9f7c2c357f3704e5761ed1c1f57f754ca7c737758c04b810edd022100deff26102d28e2173ff8ae0f4f7cfb019e3dc2f021fb0daeb7c8cf65e571b66b",
+        "signature": "219c006d7bbba9f7c2c357f3704e5761ed1c1f57f754ca7c737758c04b810edd2100d9eed2d71de9c00751f0b08304fe1ea937bd851c90d63bf0fb5d16f16ee6",
+        "receipt": {
+          "level": "B",
+          "observedLedger": 5000003,
+          "statement": "5241495a2f504f434b45542f524543454950542f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de700000012000000013e7c818d1a0997f2ea1fe4646bb35afa37eb7c0c4351454842011a79a238b7fa00000003040a32117f07c38604f6a0ae8df335e03200ab8a5c0e64189df7da11282969831b1a670d0d7e855a31b55ab4f9fad71b542a34614566fea34425c2bbe9a107ab8f0000000000000000000000000f7f4900004c8ec0004d15c002004c4b43",
+          "signature": "287b413edf372f2bf24c3292e4bcf94158797c61d03fc0e210df51b85c0e79e756cff942ba43db7369532858271b0bd1642ac693e8eddccf31af8fc016af8c0f"
+        },
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wMAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAAAAAMQEhnABte7up98LDV_NwTldh7RwfV_dUynxzd1jAS4EO3SEA2e7S1x3pwAdR8LCDBP4eqTe9hRyQ1jvw-10W8W7mCjIRfwfDhgT2oK6N8zXgMgCrilwOZBid99oRKClpgxsaZw0NfoVaMbVatPn61xtUKjRhRWb-o0QlwrvpoQerjwAAAAAPf0kAAEyOwABNFcACAExLQ4HOfksoe0E-3zcvK_JMMpLkvPlBWHl8YdA_wOIQ31G4XA5551bP-UK6Q9tzaVMoWCcbC9FkKsaT6O3czzGvj8AWr4wP"
+      },
+      {
+        "name": "last_key_index",
+        "keyIndex": 15,
+        "merchant": "CCFT3YAVB6DFJFZCRNCBVHXHQGKF7WFRT6ZFKD62DJRJJK4PGOG72323",
+        "amount": "10000000",
+        "contribute": false,
+        "contribution": "0",
+        "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000f00000012000000018b3de0150f865497228b441a9ee781945fd8b19fb2550fda1a6294ab8f338dfd0000000000000000000000000098968000",
+        "digest": "0c99420c28e4f2d0bf9b8d12a6a007a8fc9ac42fdf591b5d5fa04c2cc028d27a",
+        "signatureDer": "3045022100b44178b2c530ea73600df3a1e3b3aaeb4bef1b0cb7cfe3d5cd536c568d5896d7022057316c3c45ce95c703bd93ec76a0086e9b0b133402d5ede5dbd943a9f394efd1",
+        "signature": "b44178b2c530ea73600df3a1e3b3aaeb4bef1b0cb7cfe3d5cd536c568d5896d757316c3c45ce95c703bd93ec76a0086e9b0b133402d5ede5dbd943a9f394efd1",
+        "receipt": {
+          "level": "A",
+          "observedLedger": 5000003,
+          "statement": "5241495a2f504f434b45542f524543454950542f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de700000012000000013e7c818d1a0997f2ea1fe4646bb35afa37eb7c0c4351454842011a79a238b7fa0000000f0437fb742013bf6c9c7be22c5ac9b97d2156ee94668ae9bb73cd8e88a87904ab3268449ea2a85356933c5a3c33846b4d34a76af5fd85cdd5211e0f0cecfb2f98a10000000000000000000000000f7f4900004c8ec0004d15c001004c4b43",
+          "signature": "a0ccec1fd69a5a4d47d44f387252cdbcc89c2114fc11a42c7fb6bfdbd5af8e7098b959c4266fd0c54f6e6eac6453373d97ebe13ed62b51238639b239aa027f07"
+        },
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95w8Biz3gFQ-GVJcii0QanueBlF_YsZ-yVQ_aGmKUq48zjf0AAAAAAJiWgAC0QXiyxTDqc2AN86Hjs6rrS-8bDLfP49XNU2xWjViW11cxbDxFzpXHA72T7HagCG6bCxM0AtXt5dvZQ6nzlO_RN_t0IBO_bJx74ixaybl9IVbulGaK6btzzY6IqHkEqzJoRJ6iqFNWkzxaPDOEa000p2r1_YXN1SEeDwzs-y-YoQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfkugzOwf1ppaTUfUTzhyUs28yJwhFPwRpCx_tr_b1a-OcJi5WcQmb9DFT25urGRTNz2X6-E-1itRI4Y5sjmqAn8H"
+      }
+    ],
+    "invalid": [
+      {
+        "name": "other_version",
+        "why": "Se firmó con el dominio de otra versión.",
+        "keyIndex": 0,
+        "merchant": "GBQ5EGCMRZPGRGTCFF7AMNDKKJJDAB3NMO6KUAQVLN6OYIKZB7YP25UP",
+        "amount": "125000000",
+        "contribute": true,
+        "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000000000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000773594001",
+        "signature": "4816a460b06417ccb1309db63ef8d8bdd6da4005f8a1c86ae99fe4d575d897b562db2d06bec5fce42930ce47aa9a38aa0c576c0ee42373a188598f1e23748c4b",
+        "signed": {
+          "keyIndex": 0,
+          "message": "5241495a2f504f434b45542f454e56454c4f50452f7632cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000000000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000773594001"
+        }
+      },
+      {
+        "name": "other_network",
+        "why": "Se firmó para la red pública.",
+        "keyIndex": 0,
+        "merchant": "GBQ5EGCMRZPGRGTCFF7AMNDKKJJDAB3NMO6KUAQVLN6OYIKZB7YP25UP",
+        "amount": "125000000",
+        "contribute": true,
+        "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000000000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000773594001",
+        "signature": "3625e10ebafcdf45a0732119a03a15e9bae2a3d7a7166be8cc11d9680662696203d09aaa0a5be1afc79b8a7fe915040bfdbccd8e7f4c7849072edd079d6b159d",
+        "signed": {
+          "keyIndex": 0,
+          "message": "5241495a2f504f434b45542f454e56454c4f50452f76317ac33997544e3175d266bd022439b22cdb16508c01163f26e5cb2a3e1045a9790000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000000000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000773594001"
+        }
+      },
+      {
+        "name": "other_contract",
+        "why": "Se firmó para otro contrato.",
+        "keyIndex": 0,
+        "merchant": "GBQ5EGCMRZPGRGTCFF7AMNDKKJJDAB3NMO6KUAQVLN6OYIKZB7YP25UP",
+        "amount": "125000000",
+        "contribute": true,
+        "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000000000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000773594001",
+        "signature": "e115ab2abe612d870293659e6c36f0494445ba13bb7902556af0442b6653a6b91b4729566bba784aacfafc15fbbcce2a1e866191ef87d37bd6b3de67fcb596bc",
+        "signed": {
+          "keyIndex": 0,
+          "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd47200000012000000015deb35a8b30ba5f3f55639305431c7da3769954ee7bcbb69544f452788dfd75c97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000000000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000773594001"
+        }
+      },
+      {
+        "name": "other_pocket",
+        "why": "Se firmó para otro bolsillo.",
+        "keyIndex": 0,
+        "merchant": "GBQ5EGCMRZPGRGTCFF7AMNDKKJJDAB3NMO6KUAQVLN6OYIKZB7YP25UP",
+        "amount": "125000000",
+        "contribute": true,
+        "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000000000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000773594001",
+        "signature": "8e94bbf680f8b6092dc2cd81d974f82e205f5919d69a28bf45d7dd11298c330845f5ef8f05c8953cd079ff009ec466468d6c426937148682b6327e87de946018",
+        "signed": {
+          "keyIndex": 0,
+          "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4aa5a8b96be08f922be359f8a3ff361ff37fd7455b259de4d05f414e3e22d7adc40000000000000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000773594001"
+        }
+      },
+      {
+        "name": "other_key",
+        "why": "El sobre de la llave 0 se presenta con el índice 1.",
+        "keyIndex": 1,
+        "merchant": "GBQ5EGCMRZPGRGTCFF7AMNDKKJJDAB3NMO6KUAQVLN6OYIKZB7YP25UP",
+        "amount": "125000000",
+        "contribute": true,
+        "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000100000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000773594001",
+        "signature": "7d270d1b62a9535940d2494491f227d1fa217151b41df2d1e37b42ccfb1ca5a546f930406bf32afc71b4d2dce7422be49432700ce5edfa4bb4fbe8187b310189",
+        "signed": {
+          "keyIndex": 0,
+          "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000000000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000773594001"
+        }
+      },
+      {
+        "name": "wrong_signer",
+        "why": "El mensaje dice llave 0 y lo firma la llave 1.",
+        "keyIndex": 0,
+        "merchant": "GBQ5EGCMRZPGRGTCFF7AMNDKKJJDAB3NMO6KUAQVLN6OYIKZB7YP25UP",
+        "amount": "125000000",
+        "contribute": true,
+        "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000000000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000773594001",
+        "signature": "bf0b564209df5576e20a8d80d9e50233e9d2eef36b7cd67740fc7423d846025d5f50e2fc2227c78db45bac6d55d7ec807b0f1c48fbe27da2bba3be9759f94d62",
+        "signed": {
+          "keyIndex": 1,
+          "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000000000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000773594001"
+        }
+      },
+      {
+        "name": "tampered_merchant",
+        "why": "Se cambia el comercio.",
+        "keyIndex": 0,
+        "merchant": "CCFT3YAVB6DFJFZCRNCBVHXHQGKF7WFRT6ZFKD62DJRJJK4PGOG72323",
+        "amount": "125000000",
+        "contribute": true,
+        "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000000000012000000018b3de0150f865497228b441a9ee781945fd8b19fb2550fda1a6294ab8f338dfd0000000000000000000000000773594001",
+        "signature": "7d270d1b62a9535940d2494491f227d1fa217151b41df2d1e37b42ccfb1ca5a546f930406bf32afc71b4d2dce7422be49432700ce5edfa4bb4fbe8187b310189",
+        "signed": {
+          "keyIndex": 0,
+          "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000000000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000773594001"
+        }
+      },
+      {
+        "name": "tampered_amount",
+        "why": "Se cambia el monto en una unidad.",
+        "keyIndex": 0,
+        "merchant": "GBQ5EGCMRZPGRGTCFF7AMNDKKJJDAB3NMO6KUAQVLN6OYIKZB7YP25UP",
+        "amount": "125000001",
+        "contribute": true,
+        "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000000000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000773594101",
+        "signature": "7d270d1b62a9535940d2494491f227d1fa217151b41df2d1e37b42ccfb1ca5a546f930406bf32afc71b4d2dce7422be49432700ce5edfa4bb4fbe8187b310189",
+        "signed": {
+          "keyIndex": 0,
+          "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000000000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000773594001"
+        }
+      },
+      {
+        "name": "tampered_contribute",
+        "why": "Se apaga el aporte.",
+        "keyIndex": 0,
+        "merchant": "GBQ5EGCMRZPGRGTCFF7AMNDKKJJDAB3NMO6KUAQVLN6OYIKZB7YP25UP",
+        "amount": "125000000",
+        "contribute": false,
+        "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000000000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000773594000",
+        "signature": "7d270d1b62a9535940d2494491f227d1fa217151b41df2d1e37b42ccfb1ca5a546f930406bf32afc71b4d2dce7422be49432700ce5edfa4bb4fbe8187b310189",
+        "signed": {
+          "keyIndex": 0,
+          "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000000000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000773594001"
+        }
+      },
+      {
+        "name": "high_s",
+        "why": "La misma firma con s en la mitad alta (n − s): la red no la admite.",
+        "keyIndex": 0,
+        "merchant": "GBQ5EGCMRZPGRGTCFF7AMNDKKJJDAB3NMO6KUAQVLN6OYIKZB7YP25UP",
+        "amount": "125000000",
+        "contribute": true,
+        "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000000000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000773594001",
+        "signature": "7d270d1b62a9535940d2494491f227d1fa217151b41df2d1e37b42ccfb1ca5a5b906cfbe940cd5048e4b2d2318bdd41b28b48aa0c129a4393ebde2aa813223c8",
+        "signed": null
+      },
+      {
+        "name": "zero_signature",
+        "why": "Una firma de ceros.",
+        "keyIndex": 0,
+        "merchant": "GBQ5EGCMRZPGRGTCFF7AMNDKKJJDAB3NMO6KUAQVLN6OYIKZB7YP25UP",
+        "amount": "125000000",
+        "contribute": true,
+        "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000000000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000773594001",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "signed": null
+      },
+      {
+        "name": "r_is_zero",
+        "why": "r vale cero.",
+        "keyIndex": 0,
+        "merchant": "GBQ5EGCMRZPGRGTCFF7AMNDKKJJDAB3NMO6KUAQVLN6OYIKZB7YP25UP",
+        "amount": "125000000",
+        "contribute": true,
+        "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000000000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000773594001",
+        "signature": "000000000000000000000000000000000000000000000000000000000000000046f930406bf32afc71b4d2dce7422be49432700ce5edfa4bb4fbe8187b310189",
+        "signed": null
+      },
+      {
+        "name": "s_is_zero",
+        "why": "s vale cero.",
+        "keyIndex": 0,
+        "merchant": "GBQ5EGCMRZPGRGTCFF7AMNDKKJJDAB3NMO6KUAQVLN6OYIKZB7YP25UP",
+        "amount": "125000000",
+        "contribute": true,
+        "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000000000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000773594001",
+        "signature": "7d270d1b62a9535940d2494491f227d1fa217151b41df2d1e37b42ccfb1ca5a50000000000000000000000000000000000000000000000000000000000000000",
+        "signed": null
+      },
+      {
+        "name": "r_is_the_order",
+        "why": "r es el orden de la curva.",
+        "keyIndex": 0,
+        "merchant": "GBQ5EGCMRZPGRGTCFF7AMNDKKJJDAB3NMO6KUAQVLN6OYIKZB7YP25UP",
+        "amount": "125000000",
+        "contribute": true,
+        "message": "5241495a2f504f434b45542f454e56454c4f50452f7631cee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd4720000001200000001ff4d60eb28ac76772f39347436b74f426bc5f69b4da1d3c4dc881bfd4c01ba4a97e209aaa213195e4948cbb010dc9107630243ec1dea9399ffcc5341cd403de70000000000000012000000000000000061d2184c8e5e689a62297e06346a525230076d63bcaa02155b7cec21590ff0fd0000000000000000000000000773594001",
+        "signature": "ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc63255146f930406bf32afc71b4d2dce7422be49432700ce5edfa4bb4fbe8187b310189",
+        "signed": null
+      }
+    ]
+  },
+  "der": {
+    "valid": [
+      {
+        "name": "shortest",
+        "der": "3006020101020101",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000001"
+      },
+      {
+        "name": "longest",
+        "der": "3046022100ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632550022100ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632550",
+        "signature": "ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc6325500000000000000000000000000000000000000000000000000000000000000001"
+      },
+      {
+        "name": "s_is_half_the_order",
+        "der": "302502010502207fffffff800000007fffffffffffffffde737d56d38bcf4279dce5617e3192a8",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000057fffffff800000007fffffffffffffffde737d56d38bcf4279dce5617e3192a8"
+      },
+      {
+        "name": "s_is_just_above_half",
+        "der": "302502010502207fffffff800000007fffffffffffffffde737d56d38bcf4279dce5617e3192a9",
+        "signature": "00000000000000000000000000000000000000000000000000000000000000057fffffff800000007fffffffffffffffde737d56d38bcf4279dce5617e3192a8"
+      }
+    ],
+    "invalid": [
+      {
+        "name": "empty",
+        "der": ""
+      },
+      {
+        "name": "wrong_sequence_tag",
+        "der": "3106020101020101"
+      },
+      {
+        "name": "truncated",
+        "der": "30060201010201"
+      },
+      {
+        "name": "trailing_byte",
+        "der": "300602010102010100"
+      },
+      {
+        "name": "sequence_length_too_long",
+        "der": "3007020101020101"
+      },
+      {
+        "name": "third_integer",
+        "der": "3009020101020101020101"
+      },
+      {
+        "name": "single_integer",
+        "der": "3003020101"
+      },
+      {
+        "name": "long_form_length",
+        "der": "308106020101020101"
+      },
+      {
+        "name": "wrong_integer_tag",
+        "der": "3006030101020101"
+      },
+      {
+        "name": "oversized_integer",
+        "der": "3027022201000000000000000000000000000000000000000000000000000000000000000000020101"
+      },
+      {
+        "name": "empty_integer",
+        "der": "30050200020101"
+      },
+      {
+        "name": "negative_integer",
+        "der": "3006020180020101"
+      },
+      {
+        "name": "leading_zero_not_needed",
+        "der": "300702020001020101"
+      },
+      {
+        "name": "leading_zero_before_7f",
+        "der": "30070202007f020101"
+      },
+      {
+        "name": "r_is_zero",
+        "der": "3006020100020101"
+      },
+      {
+        "name": "s_is_zero",
+        "der": "3006020101020100"
+      },
+      {
+        "name": "r_is_the_order",
+        "der": "3026022100ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551020101"
+      },
+      {
+        "name": "s_is_the_order",
+        "der": "3026020101022100ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551"
+      }
+    ]
+  },
+  "containers": {
+    "reader": "GBQ5EGCMRZPGRGTCFF7AMNDKKJJDAB3NMO6KUAQVLN6OYIKZB7YP25UP",
+    "invalid": [
+      {
+        "name": "empty",
+        "reason": "format",
+        "why": "Nada.",
+        "container": ""
+      },
+      {
+        "name": "v0_prefix",
+        "reason": "format",
+        "why": "El prefijo del prototipo v0.",
+        "container": "raiz:sobre:1:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "truncated",
+        "reason": "format",
+        "why": "Faltan los últimos 3 bytes.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3m"
+      },
+      {
+        "name": "trailing_bytes",
+        "reason": "format",
+        "why": "Sobran 3 bytes.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgAAAAA"
+      },
+      {
+        "name": "padded",
+        "reason": "format",
+        "why": "Con relleno de base64.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTg="
+      },
+      {
+        "name": "standard_base64",
+        "reason": "format",
+        "why": "Con un carácter de base64 que no es de base64url.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTg+"
+      },
+      {
+        "name": "inner_space",
+        "reason": "format",
+        "why": "Con un espacio dentro.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9pt odPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "leading_space",
+        "reason": "format",
+        "why": "Con un espacio delante.",
+        "container": " raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "trailing_newline",
+        "reason": "format",
+        "why": "Con un salto de línea al final.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA\n"
+      },
+      {
+        "name": "key_index_16",
+        "reason": "field",
+        "why": "Un índice que ningún bolsillo tiene.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95xAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "unknown_merchant_kind",
+        "reason": "field",
+        "why": "El comercio no es ni cuenta ni contrato.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wACYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "zero_amount",
+        "reason": "field",
+        "why": "Monto cero.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAAAAAAAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "negative_amount",
+        "reason": "field",
+        "why": "Un monto que no cabe en 63 bits.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P2AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "unknown_contribute",
+        "reason": "field",
+        "why": "El aporte no es ni 0 ni 1.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAJ9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "zero_cap",
+        "reason": "field",
+        "why": "Tope cero.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAAAAAAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "negative_cap",
+        "reason": "field",
+        "why": "Un tope que no cabe en 63 bits.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvYAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "level_zero",
+        "reason": "field",
+        "why": "Un nivel que no existe.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcAAAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "level_three",
+        "reason": "field",
+        "why": "Un nivel que no existe.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcADAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "other_contract",
+        "reason": "contract",
+        "why": "De otro contrato, o de otra red: el identificador del contrato depende de ella.",
+        "container": "raiz:sobre:2:Xes1qLMLpfP1VjkwVDHH2jdplU7nvLtpVE9FJ4jf11yX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "other_merchant",
+        "reason": "merchant",
+        "why": "Un sobre bueno, para otro comercio.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wABiz3gFQ-GVJcii0QanueBlF_YsZ-yVQ_aGmKUq48zjf0AAAAAB3NZQAEHs_92xTacizOnuSxHQH0YSLIBRh7DALO2Y5vZJi607zuwfM9f2N5i8tclK8W6NV2-r6wWDwqNmjqnKps4ekmvPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "merchant_of_another_kind",
+        "reason": "merchant",
+        "why": "Un sobre bueno para un contrato que tiene los mismos 32 bytes que este comercio, que es una cuenta.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wABYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAHSosccipEn5bqffo2CP0ZrklCNbLKCPSN9igWLTizKrzMp0xS3vt95zchHBZXzoZUBxxSbQuRHlkEDKGTk5LAnPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "unknown_operator_key",
+        "reason": "operator_key",
+        "why": "El recibo lo firma una llave que la app no trae.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ6Ni6HHcCHIhEbYGppdQxwMQ5FdqBvlm-AcxpY3DpI9dpwQ-y16U3i7jzurxaIPVX7fiXd8R_Y14iNVGlU6pf3xsAb0A"
+      },
+      {
+        "name": "receipt_with_borrowed_hint",
+        "reason": "receipt",
+        "why": "El recibo lo firma otra llave, con la pista de la del operador.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfkvcCHIhEbYGppdQxwMQ5FdqBvlm-AcxpY3DpI9dpwQ-y16U3i7jzurxaIPVX7fiXd8R_Y14iNVGlU6pf3xsAb0A"
+      },
+      {
+        "name": "receipt_of_another_version",
+        "reason": "receipt",
+        "why": "El recibo lleva el dominio de otra versión.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfksoe8-XzGfWXU8iIIv6jwV8Rw8xXOm_xcWQhhh0JjneL-OMJWq2GjTtHDXTEsTvMCIBA0VFTDKJq45WQl_h9eoK"
+      },
+      {
+        "name": "receipt_of_another_network",
+        "reason": "receipt",
+        "why": "El recibo es de otra red.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfksvVzZ2BA7aZFS0HbAUFs3sjEZC0RCAK8-DcscYKFxvq4oBVIluHnhlfRoXSkdh-6UDboEb5yk5gEUG5yOM4tgI"
+      },
+      {
+        "name": "receipt_of_another_contract",
+        "reason": "receipt",
+        "why": "El recibo es de otro contrato.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfkvvhG8oIpFRDdXBeWbodFkQTmhx1mRixJ2jW6xIY34Le7-4mfBJUAwXFAkgOG_86r4g9bgO7nkQcFD38PUHzs4J"
+      },
+      {
+        "name": "receipt_of_another_pocket",
+        "reason": "receipt",
+        "why": "El recibo es de otro bolsillo.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktfrhF99x4qm29OSJ-8qbeMhONLH6ls7UkKQZxgx0v9euzWIuFEch8b2MJ8XLoviDzxT1tzVQKmNd9pX5a-KQwG"
+      },
+      {
+        "name": "receipt_of_another_asset",
+        "reason": "receipt",
+        "why": "El recibo es de otro activo.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfkufPPKKCuzUrci4AkupM7O5eXBnyENn_j6qH2n1q96PxsqqkPjtkYSde9nv5z0ETT6B-bba9BPkTFCy_Gtwum8G"
+      },
+      {
+        "name": "receipt_of_another_index",
+        "reason": "receipt",
+        "why": "El recibo es de otro índice.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfkubTqDRowrkSLDhsQe_OyhKXgiDES-vylQWWonOWQJ4sGWbukS9kWYL3tvVEMBq4cVR52k1wL8PM7u7Kos0OqgM"
+      },
+      {
+        "name": "receipt_of_another_key",
+        "reason": "receipt",
+        "why": "El recibo es de otra clave pública.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfku-jZ8xccftx-Z-KcLkx4WXWp9GCOMShltSsO1ommHuefuN4Ck5nX5zr_bwrO_QEeWF6GUIgJw0pgJhmNSGhd8D"
+      },
+      {
+        "name": "receipt_with_lower_cap",
+        "reason": "receipt",
+        "why": "El recibo es de un tope menor que el que dice el contenedor.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfkso3c2TRTaoweTGXivEHyccUIbKsXbUvqVB_NWXj3FhEU6aZbp7yCTrvq7UOceUISSXNQ85Twok-rE2japUZMoF"
+      },
+      {
+        "name": "receipt_with_earlier_valid_until",
+        "reason": "receipt",
+        "why": "El recibo es de un plazo menor para pagar.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktWuINKT_BghhT2q_ee5Fd0ZjZRz92r73p8fSModaGlk_xMxARZFq__g5foD0GbdFAyesi5XRASaS_t6epVXswK"
+      },
+      {
+        "name": "receipt_with_earlier_redeem_until",
+        "reason": "receipt",
+        "why": "El recibo es de un plazo menor para cobrar.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfkvA1W8-craSVAUJuT3HtUynNUMzrFnBJ4PEDICbzPfAy8-GdtdGanhWhFYxnXqvDjH9SfWHoY4H1-aqOJeeBIIA"
+      },
+      {
+        "name": "receipt_with_worse_level",
+        "reason": "receipt",
+        "why": "El recibo es de nivel B y el contenedor dice A.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfkt3QyubGcXWjYXEF_4YqgBol94FPXu3irUC90RmXYq-cTcIQ-QplJJ_0oE61nPZ1vhaEaRDoE2vrEa-nDfY3vgN"
+      },
+      {
+        "name": "receipt_of_another_ledger",
+        "reason": "receipt",
+        "why": "El recibo se hizo en otro ledger.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfkubz5MEW43nnC78gDvvy9K3fQp9vvyVXz0LV4umIDmAr_UT9LOA34fpO1GknaqgsqQl8LW3zKr7jhM_AUTwoPQC"
+      },
+      {
+        "name": "tampered_amount",
+        "reason": "signature",
+        "why": "Se cambia el monto.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQQF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "tampered_contribute",
+        "reason": "signature",
+        "why": "Se apaga el aporte.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAB9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "high_s",
+        "reason": "signature",
+        "why": "La firma lleva s en la mitad alta: el contrato no la pagaría.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpbkGz76UDNUEjkstIxi91BsotIqgwSmkOT694qqBMiPIPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "public_key_off_the_curve",
+        "reason": "signature",
+        "why": "El recibo es bueno, pero la clave de ese bolsillo no es un punto de la curva.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvgAAAAAPf0kAAEyOwABNFcABAExLQ4HOfks0rhMDzucBUBa5h2WdVcUnVBDBCqhB1evNenG5kQuxAyliDUu6yYql_qG6rgBkybjBU7OMuAyb_QrAiBnE6DMD"
+      },
+      {
+        "name": "amount_over_cap",
+        "reason": "cap",
+        "why": "Bien firmado, pero por más del tope.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAD39JAQEiDw-t8Nfgx2SH68Tiu4U1oR3XWQaSFONlA3m2zdOhjiUuOwQWRRJE7uzBMZ-HEjxZUSu7mk3mMV5EG6Dnz6VWPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "short_redeem_window",
+        "reason": "window",
+        "why": "El bolsillo deja un ledger menos del mínimo para cobrar.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFb8BAExLQ4HOfkvA1W8-craSVAUJuT3HtUynNUMzrFnBJ4PEDICbzPfAy8-GdtdGanhWhFYxnXqvDjH9SfWHoY4H1-aqOJeeBIIA"
+      },
+      {
+        "name": "redeem_until_before_valid_until",
+        "reason": "window",
+        "why": "Los plazos están al revés. Ningún bolsillo los tiene así.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABMjr8BAExLQ4HOfktg829qCtRtXD4HuH2P1KewVMiYhTFgfU6SN0kNFI7QxOudb2HlcJrzJabuczQ8sPckVszaT7Ljv8Y0-O0jjwYO"
+      },
+      {
+        "name": "other_contract_with_bad_level",
+        "reason": "field",
+        "why": "Un nivel que no existe, y de otro contrato.",
+        "container": "raiz:sobre:2:Xes1qLMLpfP1VjkwVDHH2jdplU7nvLtpVE9FJ4jf11yX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQAF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcAAAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "other_contract_and_merchant",
+        "reason": "contract",
+        "why": "De otro contrato y para otro comercio.",
+        "container": "raiz:sobre:2:Xes1qLMLpfP1VjkwVDHH2jdplU7nvLtpVE9FJ4jf11yX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wABiz3gFQ-GVJcii0QanueBlF_YsZ-yVQ_aGmKUq48zjf0AAAAAB3NZQAEHs_92xTacizOnuSxHQH0YSLIBRh7DALO2Y5vZJi607zuwfM9f2N5i8tclK8W6NV2-r6wWDwqNmjqnKps4ekmvPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "other_merchant_and_operator_key",
+        "reason": "merchant",
+        "why": "Para otro comercio, y con el recibo de una llave que la app no trae.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wABiz3gFQ-GVJcii0QanueBlF_YsZ-yVQ_aGmKUq48zjf0AAAAAB3NZQAEHs_92xTacizOnuSxHQH0YSLIBRh7DALO2Y5vZJi607zuwfM9f2N5i8tclK8W6NV2-r6wWDwqNmjqnKps4ekmvPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ6Ni6HHcCHIhEbYGppdQxwMQ5FdqBvlm-AcxpY3DpI9dpwQ-y16U3i7jzurxaIPVX7fiXd8R_Y14iNVGlU6pf3xsAb0A"
+      },
+      {
+        "name": "tampered_receipt_and_amount",
+        "reason": "receipt",
+        "why": "Se cambian el nivel, que firma el operador, y el monto, que firma la llave.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAB3NZQQF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcACAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "tampered_amount_over_cap",
+        "reason": "signature",
+        "why": "Se cambia el monto por uno que pasa del tope.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAD39JAQF9Jw0bYqlTWUDSSUSR8ifR-iFxUbQd8tHje0LM-xylpUb5MEBr8yr8cbTS3OdCK-SUMnAM5e36S7T76Bh7MQGJPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFcABAExLQ4HOfktgSvsq2rlOctX8GBrPNfb2nVQuVLKoqg3ndfZHSo0HKA1uaPtXKWnEIZ6iJxEbN8PzLLKlnKQdtSdB6G3mxTgA"
+      },
+      {
+        "name": "over_cap_with_short_window",
+        "reason": "cap",
+        "why": "Bien firmado, por más del tope y sin margen para cobrar.",
+        "container": "raiz:sobre:2:_01g6yisdncvOTR0NrdPQmvF9ptNodPE3Igb_UwBukqX4gmqohMZXklIy7AQ3JEHYwJD7B3qk5n_zFNBzUA95wAAYdIYTI5eaJpiKX4GNGpSUjAHbWO8qgIVW3zsIVkP8P0AAAAAD39JAQEiDw-t8Nfgx2SH68Tiu4U1oR3XWQaSFONlA3m2zdOhjiUuOwQWRRJE7uzBMZ-HEjxZUSu7mk3mMV5EG6Dnz6VWPVytsMvC8WyELoY7IrsolPePaMLH74arrsqgDiNFtNECcksUEqRqqE_hGzH1KX9CUZBJR9nncGKEOQnC83mwvQAAAAAPf0kAAEyOwABNFb8BAExLQ4HOfkvA1W8-craSVAUJuT3HtUynNUMzrFnBJ4PEDICbzPfAy8-GdtdGanhWhFYxnXqvDjH9SfWHoY4H1-aqOJeeBIIA"
+      }
+    ]
+  }
+}

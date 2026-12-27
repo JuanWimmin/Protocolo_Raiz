@@ -1,0 +1,49 @@
+# CI de tools/pocket-vectors (SOW 3, D1). No usa secretos ni toca ninguna red.
+#
+#   pocket-vectors   typecheck y tests de los vectores del pago diferido v1: que
+#                    contracts/vectors/pocket/envelope-v1.json es, byte a byte, el que sale del
+#                    código, y que cada vector pasa o falla por lo que dice, con las firmas
+#                    comprobadas por otra biblioteca que la que las hizo.
+#
+# Corre en cada pull request y en cada push a main, sin filtro de rutas, como metric.yml.
+name: pocket-vectors
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pocket-vectors-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  pocket-vectors:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: tools/pocket-vectors
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: tools/pocket-vectors/.nvmrc
+
+      - name: Instalar dependencias (sin scripts de instalación)
+        run: npm ci --ignore-scripts
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Tests
+        run: npm test
