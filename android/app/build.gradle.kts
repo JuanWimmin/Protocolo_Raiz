@@ -195,6 +195,10 @@ android {
                 test.inputs.files("../../deployments.json")
                     .withPropertyName("publishedDeployments")
                     .withPathSensitivity(PathSensitivity.RELATIVE)
+                // Los vectores del pago diferido, que PocketVectorsTest lee de su sitio, sin copia.
+                test.inputs.files("../../contracts/vectors/pocket/envelope-v1.json")
+                    .withPropertyName("pocketVectors")
+                    .withPathSensitivity(PathSensitivity.RELATIVE)
                 // Vale para todos los tests JVM, aunque solo los de Robolectric usan el jar: así lo baja
                 // cualquier job del CI que corra tests, también el que escribe la caché de Gradle.
                 test.jvmArgumentProviders.add(RobolectricOffline(robolectricAndroid))

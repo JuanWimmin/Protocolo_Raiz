@@ -434,6 +434,8 @@ npm test
 node src/cli.ts check
 ```
 
+Los leen también los tests del contrato (`envelope_fixture_v1_matches`) y los de la app (`PocketVectorsTest`).
+
 ## 12. Versiones
 
 Un cambio en los bytes de un mensaje cambia su dominio, y un cambio en el contenedor cambia el número de su prefijo. Quien lee rechaza lo que no conoce. El prefijo `raiz:sobre:1:` es el del prototipo de octubre de 2026, que no es compatible con este documento.
