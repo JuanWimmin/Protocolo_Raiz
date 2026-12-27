@@ -10,7 +10,9 @@ use rewards::RewardsContract;
 use serde_json::Value;
 use soroban_sdk::{
     testutils::{Ledger as _, MockAuth, MockAuthInvoke},
-    token, Address, Bytes, BytesN, Env, IntoVal, InvokeError, String, Symbol, Vec,
+    token,
+    xdr::Asset,
+    Address, Bytes, BytesN, Env, IntoVal, InvokeError, String, Symbol, Vec,
 };
 
 /// El ledger en el que se abre el bolsillo de los vectores.
@@ -61,7 +63,9 @@ pub struct World {
     pub admin: Address,
     pub pocket: Address,
     pub pool: Address,
+    pub rewards: Address,
     pub usdc: Address,
+    asset: Asset,
     pub territory: BytesN<32>,
     /// Es un contrato, como la wallet passkey de la app: `mock_auths` no admite cuentas.
     pub payer: Address,
@@ -106,8 +110,6 @@ impl World {
         PoolContractClient::new(&env, &pool)
             .register_territory(&territory, &String::from_str(&env, stage::TERRITORY_NAME));
         let account_merchant = stage::account(&env, "pocket/merchant");
-        stage::open_account(&env, &account_merchant);
-        stage::open_trustline(&env, &account_merchant, &asset);
         let contract_merchant = stage::contract(&env, "pocket/merchant-contract");
 
         // Desde aquí, nadie firma nada que el test no pida.
@@ -118,12 +120,15 @@ impl World {
             admin,
             pocket,
             pool,
+            rewards,
             usdc,
+            asset,
             territory,
             payer,
             account_merchant,
             contract_merchant,
         };
+        world.open_account(&world.account_merchant);
         world.verify(&world.account_merchant);
         world.verify(&world.contract_merchant);
         world
@@ -151,6 +156,12 @@ impl World {
         let result = call(PoolContractClient::new(&self.env, &self.pool));
         self.env.mock_auths(&[]);
         result
+    }
+
+    /// Una cuenta `G…` tiene que existir y aceptar el activo antes de poder recibirlo.
+    pub fn open_account(&self, account: &Address) {
+        stage::open_account(&self.env, account);
+        stage::open_trustline(&self.env, account, &self.asset);
     }
 
     pub fn verify(&self, merchant: &Address) {
