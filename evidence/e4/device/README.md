@@ -1,6 +1,6 @@
 # La versión candidata en un teléfono
 
-La `v0.5.0-rc.1`, instalada desde el APK de su Release en un teléfono de verdad, con cuentas nuevas y contra los contratos v2 de testnet. Se hizo el 18 de diciembre de 2026.
+La `v0.5.0-rc.1`, instalada desde el APK de su Release en un teléfono de verdad, con cuentas nuevas y contra los contratos v2 de testnet. Se hizo entre el 18 de diciembre de 2026 y el 27 de diciembre de 2026.
 
 > No lista para producción; no apta para pagos con valor real; sin auditoría de seguridad; solo testnet.
 
@@ -20,7 +20,7 @@ Lo leyó del teléfono [`scripts/device-evidence.ps1`](../../../scripts/device-e
 
 ## Guion y resultados
 
-Los pasos 1 a 8 son los de la [lista de punta a punta](../../../docs/checklist-rc.md). Los toques los hizo un programa conectado por USB, sobre la app tal como se publica. Se detiene si la pantalla no enseña el texto esperado, así que los textos entre comillas aparecieron. La hora es la del final de cada paso, después de su transacción.
+Los pasos 1 a 9 son los de la [lista de punta a punta](../../../docs/checklist-rc.md). Los toques los hizo un programa conectado por USB, sobre la app tal como se publica. Se detiene si la pantalla no enseña el texto esperado, así que los textos entre comillas aparecieron. La hora es la del final de cada paso, después de su transacción.
 
 | Paso | Qué se hizo | Qué pasó | Terminó (UTC) |
 |---|---|---|---|
@@ -33,6 +33,7 @@ Los pasos 1 a 8 son los de la [lista de punta a punta](../../../docs/checklist-r
 | 6 | Canjear un código nuevo | "¡Ya eres residente!" y "La credencial ya figura en la red." | 2026-12-18 21:11:19 |
 | 7 | Proponer un gasto de 0,05 USDC, con tres días de votación | "¡Propuesta publicada!" | 2026-12-18 21:12:25 |
 | 8 | Votar a favor | "Tu voto quedó on-chain" y "Quórum alcanzado" | 2026-12-18 21:12:59 |
+| 9 | Ejecutar con la tesorería la propuesta #2, que se creó y se votó en la [pasada con la beta](../../e3/device/README.md), porque votar dura al menos tres días | "Ejecutada: la tesorería pagó al beneficiario." En Transparencia sale la ejecución, con su enlace | 2026-12-27 00:50:59 |
 
 La cuenta de la lista es [`GDODZ67A…4HH4OZ`](https://stellar.expert/explorer/testnet/account/GDODZ67APLT53WDL6JEVPRGLGLZUFCSTK3OTQUWWQF4UXAXNA64HH4OZ). Es de usar y tirar, del equipo.
 
@@ -50,6 +51,7 @@ El rechazo de un código usado también se prueba solo, sin teléfono: en el rel
 | 2026-12-18 21:11:10 | La credencial de residente; la firma quien opera el relayer | – | [`eba7f5d2…eb57c4`](https://stellar.expert/explorer/testnet/tx/eba7f5d263a9e9c90908db9946078a4684bcf53d601138da93f3a37329eb57c4) |
 | 2026-12-18 21:12:10 | Propuesta de gasto | Pide 0,05 USDC | [`e82eade3…bbb3af`](https://stellar.expert/explorer/testnet/tx/e82eade3f669d03c813cbcf2452a6f3b2a8cd84a071eb693cd7f74245bbbb3af) |
 | 2026-12-18 21:12:45 | Voto a favor | – | [`56cd9a2a…ab727e`](https://stellar.expert/explorer/testnet/tx/56cd9a2a7e6358da27a346b43b5680058084a13962de9acc4994eb2dbfab727e) |
+| 2026-12-27 00:49:50 | La tesorería paga la propuesta #2, aprobada | 0,05 USDC | [`c5fb34ab…c105c1`](https://stellar.expert/explorer/testnet/tx/c5fb34abf9d13d5d14718b6bec03c6869e4aeac27b9b4463cefb8e583cc105c1) |
 
 El monto es USDC de prueba. El beneficiario y los comercios son cuentas de muestra.
 
@@ -92,14 +94,29 @@ De cada una se recortó la barra de estado del teléfono, que enseña avisos per
 <td valign="top" width="210"><img src="capturas/14-voto.png" width="200" alt="El voto, en la cadena"><br>El voto, en la cadena</td>
 </tr></table>
 
+### Ejecución
+
+<table><tr>
+<td valign="top" width="210"><img src="capturas/15-ejecucion.png" width="200" alt="La tesorería pagó al beneficiario"><br>La tesorería pagó al beneficiario</td>
+<td valign="top" width="210"><img src="capturas/16-transparencia.png" width="200" alt="La ejecución, en Transparencia"><br>La ejecución, en Transparencia</td>
+</tr></table>
+
+## Video
+
+[La lista entera, en 1 minuto y 44 segundos](lista-de-punta-a-punta.mp4), con subtítulos en español e inglés.
+
+- Los tramos lentos van acelerados, y la pantalla dice cuánto. El pago de la tesorería va sin cortes y a velocidad real.
+- No sale la barra de estado del teléfono. Las 12 palabras de la cuenta tampoco: la app no deja grabarlas.
+- Los dos códigos de invitación que se leen enteros ya están usados, y cada código sirve una sola vez.
+
 ## Lo que no se probó, y límites
 
 - **Un solo teléfono.** Un Motorola moto g04 con Android 14. En un emulador solo se comprueba que el APK instala y arranca ([cómo](../../../docs/release.md)).
 - **Instalada encima de la beta.** No se desinstaló la beta: la candidata se instaló encima, como la recibe quien ya tiene la beta, y conservó la sesión que había abierta. Después se cerró esa sesión dentro de la app, y la lista empezó en la pantalla de bienvenida.
 - **Passkeys.** La lista usa una frase semilla, porque la hoja de passkeys del sistema enseña el correo de la cuenta de Google. Con la candidata no se probó la passkey: respecto a la beta solo cambian dos textos, y con la beta sí se probó ([su pasada](../../e3/device/README.md)).
-- **El mapa.** Desde el 18 de diciembre, La Candelaria tiene un décimo comercio registrado con la ubicación por defecto del mapa, que está en Cartagena. Al elegir el territorio, el mapa abarca Cartagena y Bogotá, y a esa distancia los cuadros de 110 metros no se ven. El programa acercó el mapa con toques dobles hasta los cuadros de Bogotá. Una persona tendría que acercarlo con los dedos.
+- **El mapa.** Durante los pagos, La Candelaria tenía un comercio registrado con la ubicación por defecto del mapa, que está en Cartagena. Al elegir el territorio, el mapa abarcaba Cartagena y Bogotá, y a esa distancia los cuadros de 110 metros no se ven. El programa acercó el mapa con toques dobles hasta los cuadros de Bogotá. Una persona tendría que acercarlo con los dedos. Ese comercio ya se dio de baja, pero después se registraron otros dos fuera de Bogotá, y el mapa sigue abriendo igual de lejos.
 - **La ubicación.** Android no preguntó: en este teléfono el permiso quedó denegado desde la pasada con la beta. No se probó dando el permiso.
-- **La ejecución de la propuesta.** Votar dura al menos tres días, así que el paso 9 todavía no se hizo. La propuesta #3 de esta pasada cierra el 21 de diciembre. El 20 se ejecutará con la candidata la #2, que se creó y se votó en la pasada con la beta, y se añadirá aquí.
+- **La ejecución de la propuesta.** Votar dura al menos tres días, así que el paso 9 se hizo más de una semana después que los demás, con el mismo teléfono y el mismo APK. Ejecutó la propuesta #2, que se creó y se votó en la pasada con la beta. La #3, la del paso 7, también cerró aprobada y sigue sin ejecutar.
 - **El depósito con un anchor.** No está en esta lista. Lo que se midió, y lo que depende de terceros, está en [sus límites](../../../docs/sep10-sep24-limits.md).
 - **Personas.** Los toques los hizo un programa, y las cuentas, los comercios y sus pagos son del equipo. No dice si alguien entiende la app ni cuánto tarda en usarla.
 - **Lector de pantalla.** No se usó TalkBack. Que los controles tengan nombre lo comprueban los tests de la app.

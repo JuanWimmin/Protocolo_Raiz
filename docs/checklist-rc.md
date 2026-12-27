@@ -38,7 +38,7 @@ El quórum es el 30 % de los residentes que había al crear la propuesta, redond
 
 ## Resultados
 
-Los pasos 1 a 8 se hicieron el 18 de diciembre en un Motorola moto g04 con Android 14. Las capturas, los datos del teléfono y lo que no se probó están en [`evidence/e4/device`](../evidence/e4/device/README.md). La votación dura al menos tres días: el paso 9 se completa cuando cierre.
+Los nueve pasos se hicieron en un Motorola moto g04 con Android 14. Las capturas, los datos del teléfono y lo que no se probó están en [`evidence/e4/device`](../evidence/e4/device/README.md). La votación dura al menos tres días, así que el paso 9 ejecutó la propuesta de la pasada con la beta.
 
 | # | Versión de la app | Fecha (UTC) | Transacción |
 |---|---|---|---|
@@ -50,6 +50,6 @@ Los pasos 1 a 8 se hicieron el 18 de diciembre en un Motorola moto g04 con Andro
 | 6 | 0.5.0-rc.1 | 2026-12-18 21:11 | [`eba7f5d2…eb57c4`](https://stellar.expert/explorer/testnet/tx/eba7f5d263a9e9c90908db9946078a4684bcf53d601138da93f3a37329eb57c4) |
 | 7 | 0.5.0-rc.1 | 2026-12-18 21:12 | [`e82eade3…bbb3af`](https://stellar.expert/explorer/testnet/tx/e82eade3f669d03c813cbcf2452a6f3b2a8cd84a071eb693cd7f74245bbbb3af) |
 | 8 | 0.5.0-rc.1 | 2026-12-18 21:12 | [`56cd9a2a…ab727e`](https://stellar.expert/explorer/testnet/tx/56cd9a2a7e6358da27a346b43b5680058084a13962de9acc4994eb2dbfab727e) |
-| 9 | pendiente | pendiente | pendiente |
+| 9 | 0.5.0-rc.1 | 2026-12-27 00:50 | [`c5fb34ab…c105c1`](https://stellar.expert/explorer/testnet/tx/c5fb34abf9d13d5d14718b6bec03c6869e4aeac27b9b4463cefb8e583cc105c1). Es la propuesta #2, la que se creó con la 0.5.0-beta.1 el 2026-12-17 16:41 ([`3c5ab272…95c5e7`](https://stellar.expert/explorer/testnet/tx/3c5ab27254b80c0e48421a0413ac5ee5473c22c8d5a2bf95b1ebc6d82095c5e7)) y se votó ese día ([`eee0001c…5f591d`](https://stellar.expert/explorer/testnet/tx/eee0001c7f4190b96f373192e68fc6a69c466137b5dfc398bc29336d435f591d)) |
 
 La app enlaza la transacción de cada pago, propuesta, voto y ejecución en Stellar Expert. Las del paso 3 salen en la página de la cuenta, y la del paso 6, en la del contrato Governance, porque la firma quien opera el relayer.

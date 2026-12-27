@@ -249,8 +249,8 @@ Repositorio [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_
 | E4.2 | El CI de la herramienta de TTL está en verde, incluidos los casos de fallo y la completitud del manifiesto | [Run de `ttl`, en el commit de la beta](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50037830034)<br>[La herramienta y sus pruebas](tools/ttl/README.md) | Automática |
 | E4.3 | Su ejecución en testnet tiene transacciones de extensión | [Informe: plan, envío y huellas](evidence/e4/ttl/REPORT.md)<br>[La transacción: 24 entradas hasta 120 días](https://stellar.expert/explorer/testnet/tx/c84c3533a1810a7dc1cc6c04994a653c6c94e4e08e00eca78e32924f720664c3)<br>[Manifiesto de claves](tools/ttl/ttl-manifest.json)<br>[La orden, paso a paso](tools/ttl/README.md)<br>[Run de `ttl-testnet`](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50013691625) | Automática |
 | E4.4 | La versión candidata, con su tag firmado y sus notas, pasa `verify-apk` | [Release `v0.5.0-rc.1`](https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.5.0-rc.1)<br>[Run de `android-release`: construyó, firmó y atestiguó el APK](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50122311552)<br>[Run de `verify-apk` sobre el Release](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/50385199958) | Automática |
-| E4.5 | La versión candidata pasa la lista de punta a punta en un teléfono: pago, invitación, propuesta, voto y ejecución | [La lista, con la transacción de cada paso](docs/checklist-rc.md)<br>[El teléfono, los resultados y las capturas](evidence/e4/device/README.md) | **Pendiente**: los pasos 1 a 8 están hechos; falta el 9, ejecutar la propuesta, porque la votación dura tres días |
-| E4.6 | Video de la lista, con subtítulos en español e inglés *(complementaria)* |  | **Pendiente**: se graba con la lista |
+| E4.5 | La versión candidata pasa la lista de punta a punta en un teléfono: pago, invitación, propuesta, voto y ejecución | [La lista, con la transacción de cada paso](docs/checklist-rc.md)<br>[El teléfono, los resultados y las capturas](evidence/e4/device/README.md)<br>[La ejecución de la propuesta](https://stellar.expert/explorer/testnet/tx/c5fb34abf9d13d5d14718b6bec03c6869e4aeac27b9b4463cefb8e583cc105c1) | Automática<br>Persona: lo que se ve en el teléfono solo lo puede mirar alguien |
+| E4.6 | Video de la lista, con subtítulos en español e inglés *(complementaria)* | [El video, de 1 minuto y 44 segundos](evidence/e4/device/lista-de-punta-a-punta.mp4)<br>[Qué se aceleró y qué no sale](evidence/e4/device/README.md) | Persona: un video solo lo puede mirar alguien |
 
 <details>
 <summary>Órdenes para repetirlo</summary>
@@ -310,6 +310,14 @@ node src/cli.ts run --repo JuanWimmin/Protocolo_Raiz --id 50385199958 --workflow
 ```
 
 Resultado esperado: las comprobaciones de `verify-apk` están en verde sobre ese commit
+
+**E4.5**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts tx 7ff9b91ee7bc543f1186e0e89fe909fa11fce4e7c62475ac08df465517e4dfa2 9f2b26073e9c33053c0a6ee4b80b1d38066ad0d1c14c929fbc55c1e5021b56dc 9e3d0eb04c8df6a75a78750b3b8b0f7257bb608875decc7662ed1ff818c0b3df b77e9039f7bd50f6f4d6cc3e3efda54157da742c651e9a35eae3a97c34c884e9 be867bcff5de568dd03e6e3983edc8658fc5f54e14d5ef8df610d0405354d009 eba7f5d263a9e9c90908db9946078a4684bcf53d601138da93f3a37329eb57c4 e82eade3f669d03c813cbcf2452a6f3b2a8cd84a071eb693cd7f74245bbbb3af 56cd9a2a7e6358da27a346b43b5680058084a13962de9acc4994eb2dbfab727e c5fb34abf9d13d5d14718b6bec03c6869e4aeac27b9b4463cefb8e583cc105c1
+```
+
+Resultado esperado: las transacciones de los pasos están en testnet y tuvieron éxito
 
 </details>
 
