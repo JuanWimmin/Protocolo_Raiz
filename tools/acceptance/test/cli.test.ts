@@ -35,7 +35,7 @@ const order = (script: string, repositoryName = "Protocolo_Raiz"): Partial<Row> 
 describe("check", () => {
   it("pasa con las páginas al día y falla si alguien las edita a mano", async () => {
     const root = await ready({});
-    expect(await cli(root, ["check"])).toMatchObject({ code: 0, out: expect.stringContaining("30 filas, 30 pendientes") });
+    expect(await cli(root, ["check"])).toMatchObject({ code: 0, out: expect.stringContaining("34 filas, 34 pendientes") });
     writeFileSync(join(root, "EVIDENCE.en.md"), `${readFileSync(join(root, "EVIDENCE.en.md"), "utf8")}\nañadido`);
     expect(await cli(root, ["check"])).toMatchObject({ code: 1, err: expect.stringContaining("EVIDENCE.en.md no es el que sale del índice") });
   });

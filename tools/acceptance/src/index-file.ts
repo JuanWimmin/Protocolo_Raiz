@@ -61,7 +61,7 @@ export interface EvidenceIndex {
 }
 
 /** Los entregables de cada SOW, en el orden de la página. Los del 3 entran según se entregan. */
-export const SOWS: Readonly<Record<string, readonly string[]>> = { "SOW 2": ["E1", "E2", "E3", "E4"], "SOW 3": ["D1"] };
+export const SOWS: Readonly<Record<string, readonly string[]>> = { "SOW 2": ["E1", "E2", "E3", "E4"], "SOW 3": ["D1", "D2"] };
 
 /**
  * Las verificaciones que pide la sección 6.1 de cada SOW (la tabla de aceptación del día 28 y la
@@ -108,6 +108,12 @@ export const REQUIRED: Readonly<Record<string, Readonly<Record<string, string>>>
     "D1.3": "la especificación y sus vectores, iguales en Node, Rust y Kotlin",
     "D1.4": "el manifiesto del despliegue y el inventario de claves",
     "D1.5": "abrir, cobrar por una tercera cuenta y reembolsar en testnet, con eventos y saldos",
+  },
+  D2: {
+    "D2.1": "el tag del relayer resuelve al SHA del commit; la imagen, con su digest",
+    "D2.2": "el run de CI en verde, con sus tests: reinicio, idempotencia, cuenta que paga la comisión y verificador",
+    "D2.3": "un cobro enviado por el relayer y otro por la CLI, en testnet",
+    "D2.4": "la salida del verificador para las llaves de los teléfonos de prueba",
   },
 };
 

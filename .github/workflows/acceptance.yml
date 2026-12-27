@@ -98,6 +98,7 @@ jobs:
           for tool in evidence metric ttl pocket-vectors; do
             (cd "tools/${tool}" && npm ci --ignore-scripts)
           done
+          (cd ../raiz-relayer && npm ci --ignore-scripts)
 
       - name: verify
         env:

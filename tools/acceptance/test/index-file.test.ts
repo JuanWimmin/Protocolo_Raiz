@@ -28,7 +28,7 @@ describe("el índice", () => {
 
   it("no vale si falta una fila que pide el SOW, si sobra o si están en otro orden", () => {
     expect(problems((index) => index.deliverables[0]!.rows.pop())).toContain("E1.rows: tienen que ser E1.1");
-    expect(problems((index) => index.deliverables.pop())).toContain("deliverables: tienen que ser E1, E2, E3, E4, D1");
+    expect(problems((index) => index.deliverables.pop())).toContain("deliverables: tienen que ser E1, E2, E3, E4, D1, D2");
     expect(problems((index) => index.deliverables[1]!.rows.reverse())).toContain("E2.rows");
   });
 

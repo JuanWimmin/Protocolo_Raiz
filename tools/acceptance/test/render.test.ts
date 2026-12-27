@@ -38,7 +38,7 @@ describe("la página de evidencia", () => {
 
   it("cada SOW tiene su apartado, con sus entregables debajo", () => {
     const headings = (language: "es" | "en") => render(index, language, {}).split("\n").filter((line) => /^##+ (SOW|E\d|D\d)/.test(line)).map((line) => line.split(" · ")[0]);
-    const expected = ["## SOW 2", "### E1", "### E2", "### E3", "### E4", "## SOW 3", "### D1"];
+    const expected = ["## SOW 2", "### E1", "### E2", "### E3", "### E4", "## SOW 3", "### D1", "### D2"];
     expect(headings("es")).toEqual(expected);
     expect(headings("en")).toEqual(expected);
   });

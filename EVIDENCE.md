@@ -426,6 +426,94 @@ Resultado esperado: las tres están en testnet y salieron bien
 
 </details>
 
+### D2 · Pasarela, verificador de atestaciones y recibos del operador
+
+Repositorio [JuanWimmin/raiz-relayer](https://github.com/JuanWimmin/raiz-relayer) · versión [`v0.6.0`](https://github.com/JuanWimmin/raiz-relayer/releases/tag/v0.6.0) · commit [`f68d3a1db6618879e5ee883b7557f222fb615070`](https://github.com/JuanWimmin/raiz-relayer/commit/f68d3a1db6618879e5ee883b7557f222fb615070)
+
+| | Qué se comprueba | Dónde está | Cómo se comprueba |
+|---|---|---|---|
+| D2.1 | El tag firmado resuelve al SHA del commit, y la imagen publicada tiene su digest y su procedencia | [Release `v0.6.0`](https://github.com/JuanWimmin/raiz-relayer/releases/tag/v0.6.0)<br>[Run de `release`](https://github.com/JuanWimmin/raiz-relayer/actions/runs/52201680945)<br>[Digest de la imagen](https://github.com/JuanWimmin/raiz-relayer/releases/download/v0.6.0/image-digest.txt) | Automática |
+| D2.2 | El CI está en verde con los tests que nombra el SOW. Reinicio a mitad de un cobro: `restart_mid_settlement_resumes_once`. El mismo sobre, repetido o a la vez: `duplicate_and_concurrent_same_envelope`. Otro sobre de una llave ya cobrada: `conflicting_envelope_reports_conflict`. Sobres inválidos, sin gastar comisión: `local_rejects_before_any_fee`. Carrera con otra cuenta: `race_with_other_submitter_single_payment`. Pasarela sin XLM: `fee_source_failure_then_other_gateway_settles`. Recibos negados: `receipt_refused_not_on_chain` y `receipt_refused_substitutions`. Verificador: `attest_vectors_*`, con una raíz de prueba, y `attest_real_chain_*`, con las cadenas de los teléfonos | [Run de `ci`](https://github.com/JuanWimmin/raiz-relayer/actions/runs/52190246447)<br>[Resultados de los tests, en JUnit](https://github.com/JuanWimmin/raiz-relayer/releases/download/v0.6.0/junit.xml)<br>[Modelo de amenazas, con el test de cada afirmación](https://github.com/JuanWimmin/raiz-relayer/blob/f68d3a1db6618879e5ee883b7557f222fb615070/docs/threat-model.md)<br>[Informe de afirmaciones](https://github.com/JuanWimmin/raiz-relayer/releases/download/v0.6.0/claims-report.json)<br>[Vectores del verificador](https://github.com/JuanWimmin/raiz-relayer/blob/f68d3a1db6618879e5ee883b7557f222fb615070/docs/vectors/raiz-attest-v1.json) | Automática |
+| D2.3 | En testnet, dos sobres del mismo bolsillo: uno lo cobró el relayer y otro, la orden `raiz-relayer redeem`, desde una tercera cuenta | [El que cobró el relayer](https://stellar.expert/explorer/testnet/tx/7a1b7907f584ff62afe59a0b40302b3c92cc87561cc763dff6d044934e19cbb9)<br>[El que cobró la CLI](https://stellar.expert/explorer/testnet/tx/d60afc20842a61f7808a52f425932626f24d6f5d150ccc235fbcbfcfa9d4ae53)<br>[El bolsillo, los dos sobres y quién pagó cada comisión](evidence/s3/d2/settlements.json) | Automática |
+| D2.4 | La salida del verificador, en JSON, para una llave de cada teléfono de prueba: moto g04, nivel B; Samsung Galaxy Tab S10 FE, nivel B; OPPO CPH2759, nivel A | [Cómo se hizo y cómo se repite](https://github.com/JuanWimmin/raiz-relayer/blob/f68d3a1db6618879e5ee883b7557f222fb615070/docs/evidencia/attest_2026-12-26/README.md)<br>[moto g04](https://github.com/JuanWimmin/raiz-relayer/blob/f68d3a1db6618879e5ee883b7557f222fb615070/docs/evidencia/attest_2026-12-26/moto-g04.json)<br>[Samsung Galaxy Tab S10 FE](https://github.com/JuanWimmin/raiz-relayer/blob/f68d3a1db6618879e5ee883b7557f222fb615070/docs/evidencia/attest_2026-12-26/samsung-tab-s10-fe.json)<br>[OPPO CPH2759](https://github.com/JuanWimmin/raiz-relayer/blob/f68d3a1db6618879e5ee883b7557f222fb615070/docs/evidencia/attest_2026-12-26/oppo-cph2759.json)<br>[Qué comprueba el verificador](https://github.com/JuanWimmin/raiz-relayer/blob/f68d3a1db6618879e5ee883b7557f222fb615070/docs/attestation.md) | Automática |
+
+<details>
+<summary>Órdenes para repetirlo</summary>
+
+**D2.1**, desde `raiz-relayer`:
+
+```bash
+bash scripts/verify-tag.sh v0.6.0
+```
+
+Resultado esperado: lo firma una llave de `allowed_signers` y apunta a ese commit de `main` (`f68d3a1db6618879e5ee883b7557f222fb615070`)
+
+**D2.1**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts release --repo JuanWimmin/raiz-relayer --tag v0.6.0
+```
+
+Resultado esperado: el Release está publicado, es inmutable y sus adjuntos tienen los SHA-256 que publica
+
+**D2.1**, desde `raiz-relayer`:
+
+```bash
+gh attestation verify oci://ghcr.io/juanwimmin/raiz-relayer@sha256:53ae46672832a2c7aa6af7a88f861b0fc668f6925da272b2c109a5af3560bf4e --repo JuanWimmin/raiz-relayer --signer-workflow JuanWimmin/raiz-relayer/.github/workflows/release.yml --source-ref refs/tags/v0.6.0
+```
+
+Resultado esperado: la procedencia de la imagen la firma ese workflow, para ese tag
+
+**D2.2**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts run --repo JuanWimmin/raiz-relayer --id 52190246447 --workflow ci.yml --commit f68d3a1db6618879e5ee883b7557f222fb615070 --job 'typecheck + test' --job 'docker build'
+```
+
+Resultado esperado: el run está en verde y es de ese commit
+
+**D2.2**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts claims --repo JuanWimmin/raiz-relayer --tag v0.6.0 --commit f68d3a1db6618879e5ee883b7557f222fb615070
+```
+
+Resultado esperado: cada afirmación del modelo de ese commit tiene un test que pasó
+
+**D2.3**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts tx 7a1b7907f584ff62afe59a0b40302b3c92cc87561cc763dff6d044934e19cbb9 d60afc20842a61f7808a52f425932626f24d6f5d150ccc235fbcbfcfa9d4ae53
+```
+
+Resultado esperado: las dos están en testnet y salieron bien
+
+**D2.4**, desde `raiz-relayer`:
+
+```bash
+node node_modules/tsx/dist/cli.mjs src/cli.ts attest verify docs/evidencia/attest_2026-12-26/moto-g04.bundle --challenge c4b9531e67444e89ff6c8e8cbd10cee993ca9fc4f7c3ecf8fb8320882e1079ca --app com.raiz.sondeo:5f86cdccf5b1b5436cb943c4431650c7d183943ae76ce30013e2e364268ba36a --at 2026-12-27T03:21:23.965Z --revocation-list docs/evidencia/attest_2026-12-26/revocation-list.json
+```
+
+Resultado esperado: nivel B, con la fecha y la lista de revocación del informe; pide "npm ci" en esa carpeta (`"result": "B"`)
+
+**D2.4**, desde `raiz-relayer`:
+
+```bash
+node node_modules/tsx/dist/cli.mjs src/cli.ts attest verify docs/evidencia/attest_2026-12-26/samsung-tab-s10-fe.bundle --challenge c4b9531e67444e89ff6c8e8cbd10cee993ca9fc4f7c3ecf8fb8320882e1079ca --app com.raiz.sondeo:5f86cdccf5b1b5436cb943c4431650c7d183943ae76ce30013e2e364268ba36a --at 2026-12-27T03:21:23.948Z --revocation-list docs/evidencia/attest_2026-12-26/revocation-list.json
+```
+
+Resultado esperado: nivel B, con la fecha y la lista de revocación del informe; pide "npm ci" en esa carpeta (`"result": "B"`)
+
+**D2.4**, desde `raiz-relayer`:
+
+```bash
+node node_modules/tsx/dist/cli.mjs src/cli.ts attest verify docs/evidencia/attest_2026-12-26/oppo-cph2759.bundle --challenge c4b9531e67444e89ff6c8e8cbd10cee993ca9fc4f7c3ecf8fb8320882e1079ca --app com.raiz.sondeo:5f86cdccf5b1b5436cb943c4431650c7d183943ae76ce30013e2e364268ba36a --at 2026-12-27T03:21:24.049Z --revocation-list docs/evidencia/attest_2026-12-26/revocation-list.json
+```
+
+Resultado esperado: nivel A, con la fecha y la lista de revocación del informe; pide "npm ci" en esa carpeta (`"result": "A"`)
+
+</details>
+
 ## Cómo repetirlo todo
 
 Hacen falta Node 24, Python 3, `git`, `bash` y `gh` con sesión iniciada.
