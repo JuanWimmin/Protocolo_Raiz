@@ -57,7 +57,19 @@ jobs:
       # Compila los Wasm dos veces (target/wasm y target/wasm-fixture) y corre
       # cargo test --workspace --locked.
       - name: Tests del workspace, con los Wasm compilados
-        run: bash scripts/test.sh
+        run: bash scripts/test.sh 2>&1 | tee "${RUNNER_TEMP}/tests.log"
+
+      # La página de la ejecución nombra uno a uno los tests del pago diferido, que en el registro van
+      # entre los de los otros contratos. Falla si no salen todos los que corrió cargo.
+      - name: Lista de los tests de pocket
+        run: |
+          awk '
+            /Running unittests .*\/pocket-/ { on = 1 }
+            on && /^running [0-9]+ tests/ { total = $2; print "### Tests de `pocket`, el contrato del pago diferido: " total "\n" }
+            on && /^test .* \.\.\. ok$/ { print "- `" $2 "`"; passed++ }
+            on && /^test result:/ { exit }
+            END { exit !(total > 0 && passed == total) }
+          ' "${RUNNER_TEMP}/tests.log" | tee -a "${GITHUB_STEP_SUMMARY}"
 
   # Compila los Wasm como se despliegan (stellar contract build, target wasm32v1-none,
   # optimizados) y publica tamaño y SHA-256 de cada uno. Falla si alguno supera su

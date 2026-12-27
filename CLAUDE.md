@@ -27,7 +27,7 @@ docs/           la documentación. docs/contracts/ es la referencia de los contr
 evidence/       la evidencia por entregable; de index.json salen EVIDENCE.md y EVIDENCE.en.md
 fixtures/       el territorio de muestra, La Candelaria
 landing/        raizapp.xyz. Se publica a mano en el repositorio JuanWimmin.github.io
-deployments.json, manifest.json   el despliegue de v2. deployments.v1.json es el de la v1; deployments.pocket.json, cuando exista, el de pocket
+deployments.json, manifest.json   el despliegue de v2. deployments.v1.json es el de la v1; deployments.pocket.json, el de pocket
 ```
 
 ## Qué leer según lo que vayas a tocar

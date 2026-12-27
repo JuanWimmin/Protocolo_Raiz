@@ -50,7 +50,7 @@ En [`deployments.json`](../../deployments.json), en la raíz del repo. El archiv
 
 Lo escribe el workflow [`deploy-testnet`](../../.github/workflows/deploy-testnet.yml), que abre un PR con él, con `manifest.json` y con `evidence/e2/`. Al llegar el de v2, el de v1 se conserva como `deployments.v1.json`. Cómo se comprueba un despliegue está en [deployment.md](../deployment.md#comprobar-los-contratos).
 
-El de `pocket` va aparte, en `deployments.pocket.json`, que deja en una rama el workflow [`deploy-pocket`](../../.github/workflows/deploy-pocket.yml), con `evidence/s3/d1/`. Mientras ese archivo no exista, `pocket` no está desplegado.
+El de `pocket` va aparte, en [`deployments.pocket.json`](../../deployments.pocket.json). Lo deja en una rama el workflow [`deploy-pocket`](../../.github/workflows/deploy-pocket.yml), con `evidence/s3/d1/` y [su informe](../../evidence/s3/d1/REPORT.md).
 
 ## Compilar y probar
 

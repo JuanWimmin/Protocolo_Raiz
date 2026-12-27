@@ -22,7 +22,7 @@ Nadie de fuera ha revisado el diseño ni el código. Si encuentras un fallo, [SE
 | El fondo de cada territorio | El territorio pierde su dinero | En el Pool. Lo que esté invertido, en Blend, a nombre del adaptador |
 | La wallet de una persona | Quien la tenga paga, propone y vota por ella | En su teléfono |
 | La credencial de residente | Es un voto en su territorio | En Governance |
-| La clave del admin | Quien la tenga cambia el código de los cinco contratos | En frío: nunca en CI ni en el relayer |
+| La clave del admin | Quien la tenga cambia el código de los cinco contratos y el de `pocket` | En frío: nunca en CI ni en el relayer |
 | La clave de la cuenta del operador | Quien la tenga registra comercios y, donde no hay admin propio, decide quién vota | En el servidor del relayer |
 | Las llaves del operador | Cada una deja pedir al relayer una clase de operación | En el equipo de quien la usa |
 
@@ -91,7 +91,7 @@ Qué hacer si pasa: [si la llave del operador se compromete](https://github.com/
 
 ### Quien tenga la clave del admin
 
-Puede cambiar el código de los cinco contratos, y con él cualquier regla de este documento: quién mueve el fondo, cuánto es el aporte o qué hace falta para aprobar una propuesta. También nombra al operador y al admin de cada territorio. Nada en los contratos lo retrasa ni pide otra firma. Lo que puede, función por función, está en [contracts/roles.md](contracts/roles.md#lo-que-puede-el-admin).
+Puede cambiar el código de los cinco contratos, y con él cualquier regla de este documento: quién mueve el fondo, cuánto es el aporte o qué hace falta para aprobar una propuesta. Puede cambiar también el de `pocket`, que guarda lo que haya en los bolsillos abiertos. Y nombra al operador y al admin de cada territorio. Nada en los contratos lo retrasa ni pide otra firma. Lo que puede, función por función, está en [contracts/roles.md](contracts/roles.md#lo-que-puede-el-admin).
 
 Por eso esa clave se guarda en frío, y el relayer no arranca con ella (TM-V2-06). Un cambio de código publica el evento `upgraded`: se ve, pero después.
 

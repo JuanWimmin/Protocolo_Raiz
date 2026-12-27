@@ -7,7 +7,7 @@
 
 **RAÍZ** es una red de pagos turísticos sobre **Stellar**. Quien visita paga al comercio en USDC y puede añadir un **aporte del 2 %**, que va a un **fondo del territorio**. Los residentes con credencial proponen en qué se gasta ese fondo y votan, y un contrato paga lo que aprueban. Los pagos, los votos y las ejecuciones quedan en la cadena, a la vista de cualquiera.
 
-Son una app Android nativa, cinco contratos Soroban en Rust y un servicio propio, [`raiz-relayer`](https://github.com/JuanWimmin/raiz-relayer), que firma las altas de comercios y las credenciales para que la app no lleve ninguna clave del proyecto.
+Son una app Android nativa, seis contratos Soroban en Rust y un servicio propio, [`raiz-relayer`](https://github.com/JuanWimmin/raiz-relayer), que firma las altas de comercios y las credenciales para que la app no lleve ninguna clave del proyecto.
 
 ---
 
@@ -64,6 +64,7 @@ Con más detalle, quién firma cada cosa y dónde queda cada dato: [docs/archite
 | **Treasury** | Comprueba que la propuesta pasó y la paga. No custodia nada | [`contracts/treasury`](contracts/treasury) |
 | **Rewards** | Puntos por aportar (1 por cada 0,01 USDC), premios y canjes | [`contracts/rewards`](contracts/rewards) |
 | **`yield_adapter`** | Pone a rendir en Blend v2 la parte ociosa del fondo. Cambiar de fuente es desplegar otro adaptador | [`contracts/yield_adapter`](contracts/yield_adapter) |
+| **`pocket`** | Pago diferido: paga a los comercios los sobres que alguien firmó sin señal, con fondos que bloqueó antes. En desarrollo: la app todavía no lo usa | [`contracts/pocket`](contracts/pocket), [especificación](docs/protocol/pocket-envelope-v1.md) |
 | **`raiz-relayer`** | Firma las altas de comercios y las credenciales, reparte USDC de prueba y publica un índice de eventos | [su repositorio](https://github.com/JuanWimmin/raiz-relayer) |
 | **Herramientas** | Desplegar con evidencia, mantener vivos los contratos, medir el aporte, sembrar un territorio | [`tools/`](tools) |
 
@@ -95,6 +96,8 @@ Hay dos despliegues en testnet, y no se mezclan:
 
 La v1 sigue en la red para quien use la 0.4.0. En la v1 el aporte se llamaba "Tip Barrio" y había una comisión del 0,5 %, que la v2 no tiene.
 
+`pocket` se despliega aparte, sobre el Pool de v2. Su dirección está en [`deployments.pocket.json`](deployments.pocket.json), y lo que se probó con él en la red, en [su informe](evidence/s3/d1/REPORT.md).
+
 El fondo usa el USDC de prueba de Blend, el que acepta su pool. No es dinero y no es el USDC del anchor de prueba; la app convierte uno en otro al depositar.
 
 ---
@@ -104,8 +107,8 @@ El fondo usa el USDC de prueba de Blend, el que acepta su pool. No es dinero y n
 [EVIDENCE.md](EVIDENCE.md) tiene una fila por cada cosa que pide el SOW 2, con su prueba y la orden que la vuelve a comprobar. Estas tres órdenes no necesitan ninguna clave:
 
 ```bash
-# La evidencia del despliegue: hashes, direcciones y saldos, sin red
-(cd tools/evidence && npm ci --ignore-scripts && npm run verify -- --check)
+# La evidencia de los dos despliegues, v2 y pocket: hashes, direcciones y saldos, sin red
+(cd tools/evidence && npm ci --ignore-scripts && npm run verify -- --check && npm run verify-pocket -- --check)
 
 # Todo el índice: firmas, atestaciones, workflows y transacciones
 (cd tools/acceptance && npm ci --ignore-scripts && node src/cli.ts verify --relayer ../../../raiz-relayer)
@@ -229,6 +232,7 @@ Lo que RAÍZ **no** hace ni garantiza está en [docs/limits.md](docs/limits.md) 
 
 - **SOW Instaward** (sep–oct 2026), cerrado: el relayer sacó la clave del admin del APK, cada ejecución del fondo enlaza a su transacción y la app deposita con SEP-10 y SEP-24. [Evidencia](docs/evidencia_sow/README.md).
 - **SOW 2** (dic 2026): contratos v2 con credenciales por invitación, aporte que se puede apagar, eventos sin la dirección de quien paga, consentimiento de comercios, app en dos idiomas, y despliegues y versiones que cualquiera puede comprobar. [Evidencia](EVIDENCE.md).
+- **SOW 3**, en curso: pagar sin señal. El contrato `pocket` ya está en testnet, con [su especificación](docs/protocol/pocket-envelope-v1.md) y [su informe](evidence/s3/d1/REPORT.md). Faltan la parte del relayer y la de la app.
 
 El roadmap a largo plazo es **F1–F6**, en la propuesta de protocolo de ahorro ([`docs/NuevaPropuesta/`](docs/NuevaPropuesta)): **F1** Blend directo ✅ → **F2** Cadena de Barrio (círculos de ahorro) → **F3** custodia de enjambre y atestación vecinal → **F4** metas, retos y sorteo → **F5** enjambre frontera → **F6** voto secreto.
 
@@ -251,9 +255,9 @@ Protocolo_Raiz/
 ├── tools/            # evidence (desplegar y verificar), ttl, metric, seed, acceptance y pocket-vectors
 ├── scripts/          # firma de versiones, revisión del APK, evidencia del teléfono; y los scripts de v1
 ├── docs/             # documentación; docs/README.md es el índice
-├── evidence/         # la evidencia del SOW 2, de la que sale EVIDENCE.md
+├── evidence/         # la evidencia por entregable, de la que sale EVIDENCE.md
 ├── landing/          # raizapp.xyz (se publica en un repositorio aparte)
-├── deployments.json  # direcciones de los contratos vigentes
+├── deployments.json  # direcciones de los contratos vigentes; la de pocket, en deployments.pocket.json
 └── manifest.json     # de qué commit salieron y la huella de cada Wasm
 ```
 

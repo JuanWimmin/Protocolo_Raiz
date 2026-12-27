@@ -90,6 +90,22 @@ jobs:
       - name: Tests JVM del módulo app
         run: bash ./gradlew :app:testDebugUnitTest
 
+      # La página de la ejecución nombra los tests de los vectores del pago diferido: Gradle no escribe
+      # en el registro los que pasan. Falla si no están o si alguno se saltó.
+      - name: Lista de los tests de PocketVectorsTest
+        run: |
+          python3 - app/build/test-results/testDebugUnitTest/TEST-com.raiz.app.data.pocket.PocketVectorsTest.xml <<'EOF' | tee -a "${GITHUB_STEP_SUMMARY}"
+          import sys
+          import xml.etree.ElementTree as ET
+
+          tests = ET.parse(sys.argv[1]).getroot().findall("testcase")
+          if not tests or any(len(test) for test in tests):
+              sys.exit("PocketVectorsTest no corrió entero")
+          print(f"### Tests de los vectores del pago diferido en la app: {len(tests)}\n")
+          for test in tests:
+              print(f"- {test.get('name')}")
+          EOF
+
       - name: Guardar el informe de tests
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
