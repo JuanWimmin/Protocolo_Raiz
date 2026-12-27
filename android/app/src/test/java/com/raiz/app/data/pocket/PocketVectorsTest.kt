@@ -9,6 +9,7 @@ import com.soneso.stellar.sdk.KeyPair
 import com.soneso.stellar.sdk.StrKey
 import java.io.File
 import java.security.MessageDigest
+import java.util.Base64
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -27,8 +28,8 @@ import org.junit.Test
  * Los formatos del pago diferido contra `contracts/vectors/pocket/envelope-v1.json`: los mismos vectores que
  * genera Node y que pasa el contrato. Se leen del repositorio, sin copia.
  *
- * Dos cosas del archivo no se miran aquí. El aporte (`contribution`), porque la app no lo calcula: se lo
- * pregunta al contrato. Y los límites que solo hace cumplir el contrato.
+ * Dos cosas del archivo no se miran aquí: el aporte (`contribution`), que este código no calcula, y los
+ * límites que solo hace cumplir el contrato.
  */
 class PocketVectorsTest {
 
@@ -136,8 +137,11 @@ class PocketVectorsTest {
         val reader = reader(containers.text("reader"))
         val rejected = containers.vectors("invalid")
         for (vector in rejected) {
+            val name = vector.text("name")
             val reason = EnvelopeCheck.Reason.valueOf(vector.text("reason").uppercase())
-            assertEquals(vector.text("name"), EnvelopeCheck.Rejected(reason), reader.check(vector.text("container")))
+            assertEquals(name, EnvelopeCheck.Rejected(reason), reader.check(vector.text("container")))
+            val unreadable = reason == EnvelopeCheck.Reason.FORMAT || reason == EnvelopeCheck.Reason.FIELD
+            assertEquals(name, unreadable, EnvelopeContainer.decode(vector.text("container")) == null)
         }
         val reasons = rejected.map { it.text("reason").uppercase() }.toSet()
         assertEquals("hay vectores de todos los motivos", EnvelopeCheck.Reason.entries.map { it.name }.toSet(), reasons)
@@ -155,6 +159,9 @@ class PocketVectorsTest {
                 EnvelopeSignature.fromDer(vector.text("der").hexToBytes())
             }
         }
+        // El largo de r en un byte que, leído con signo, sería negativo.
+        val longR = der.vectors("valid").first().text("der").hexToBytes().also { it[3] = Byte.MIN_VALUE }
+        assertThrows(IllegalArgumentException::class.java) { EnvelopeSignature.fromDer(longR) }
     }
 
     @Test
@@ -177,10 +184,33 @@ class PocketVectorsTest {
 
     // ── Lo que los vectores no pueden llevar ──────────────────────────────────────────────────
 
+    /** En Kotlin los bytes llevan signo. Los vectores lo prueban en el monto y el tope; aquí, los demás números. */
+    @Test
+    fun `un byte alto no se lee como un numero negativo`() = runTest {
+        val vector = valid.first()
+        val prefix = vector.text("container").substringBeforeLast(':') + ":"
+        val fields = Base64.getUrlDecoder().decode(vector.text("container").removePrefix(prefix))
+        val reasons = mapOf(
+            64 to EnvelopeCheck.Reason.FIELD, // índice de la llave
+            65 to EnvelopeCheck.Reason.FIELD, // tipo de comercio
+            106 to EnvelopeCheck.Reason.FIELD, // aporte
+            243 to EnvelopeCheck.Reason.RECEIPT, // valid_until
+            247 to EnvelopeCheck.Reason.RECEIPT, // redeem_until
+            251 to EnvelopeCheck.Reason.FIELD, // nivel
+            252 to EnvelopeCheck.Reason.RECEIPT, // ledger del recibo
+        )
+        for ((at, reason) in reasons) {
+            val changed = fields.clone().also { it[at] = -1 }
+            val text = prefix + Base64.getUrlEncoder().withoutPadding().encodeToString(changed)
+            assertEquals("byte $at", EnvelopeCheck.Rejected(reason), reader(vector.text("merchant")).check(text))
+        }
+    }
+
     /** Son 4 bytes: la app puede traer dos claves que los comparten, y el recibo lo firmó una. */
     @Test
     fun `dos claves del operador pueden tener el mismo key_id`() = runTest {
         val operatorKey = fixture.text("operatorKey")
+        // Con esta clave, los 32 bytes son un punto de ed25519. Con otra podrían no serlo, y el SDK fallaría.
         val twin = StrKey.encodeEd25519PublicKey(ByteArray(28) { 1 } + StrKey.decodeEd25519PublicKey(operatorKey).takeLast(4))
         assertEquals(OfflineReader.keyId(operatorKey), OfflineReader.keyId(twin))
         val vector = valid.first()
@@ -188,11 +218,15 @@ class PocketVectorsTest {
         assertTrue("$check", check is EnvelopeCheck.Accepted)
     }
 
-    /** La criptografía de la JVM no distingue estas claves y la de Android falla con ellas: por eso se prueban aparte. */
+    /**
+     * Con una clave que no es un punto, la criptografía de la JVM responde que no, pero la de Android falla. Y el
+     * primer byte no lo ve ninguna de las dos.
+     */
     @Test
     fun `una clave tiene que ser un punto de la curva, sin comprimir`() {
         for (key in publicKeys) assertNotNull(key, EnvelopeSignature.point(key))
-        val key = publicKeys.first()
+        val vector = valid.first()
+        val key = publicKeys[vector.number("keyIndex").toInt()]
         val bad = listOf(
             "05" + key.drop(2),
             "04" + key.takeLast(64) + key.drop(2).take(64),
@@ -203,7 +237,10 @@ class PocketVectorsTest {
             "04d7325d7646cd60d80a92738ceb345f844cffaf35841022cab176f692de8de1d7" +
                 "ffffffff00000001000000000000000000000001000000000000000000000004",
         )
-        for (each in bad) assertNull(each, EnvelopeSignature.point(each))
+        for (each in bad) {
+            assertNull(each, EnvelopeSignature.point(each))
+            assertFalse(each, EnvelopeSignature.verify(each, vector.text("message").hexToBytes(), vector.text("signature")))
+        }
     }
 
     @Test
@@ -226,11 +263,13 @@ class PocketVectorsTest {
         val container = checkNotNull(EnvelopeContainer.decode(valid.first().text("container")))
         val containers = listOf(
             container.copy(envelope = envelope.copy(keyIndex = 16)),
+            container.copy(envelope = envelope.copy(keyIndex = -1)),
             container.copy(envelope = envelope.copy(amount = 0)),
             container.copy(envelope = envelope.copy(merchant = multiplexed)),
             container.copy(signature = container.signature.drop(2)),
             container.copy(operatorKeyId = "00"),
             container.copy(receipt = container.receipt.copy(publicKey = "05" + container.receipt.publicKey.drop(2))),
+            container.copy(receipt = container.receipt.copy(publicKey = container.receipt.publicKey.drop(2))),
             container.copy(receipt = container.receipt.copy(validUntil = 1L shl 32)),
         )
         for (bad in containers) assertThrows("$bad", IllegalArgumentException::class.java) { bad.encode() }

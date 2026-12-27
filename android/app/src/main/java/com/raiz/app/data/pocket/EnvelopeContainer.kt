@@ -23,6 +23,7 @@ data class EnvelopeContainer(
     /** El texto del QR. */
     fun encode(): String {
         require(envelope.keyIndex in 0..MAX_KEY_INDEX) { "índice de llave ${envelope.keyIndex}" }
+        require(receipt.publicKey.startsWith(UNCOMPRESSED)) { "la clave pública no está sin comprimir" }
         val toContract = isContract(envelope.merchant)
         val merchant = when {
             toContract -> StrKey.decodeContract(envelope.merchant)
@@ -62,9 +63,9 @@ data class EnvelopeContainer(
         /** ¿Tiene [text] la forma de un sobre? Lo que diga dentro puede no valer. */
         fun hasFormat(text: String): Boolean = FORMAT.matches(text)
 
-        /** Lee un texto con la forma de un sobre, o `null` si algún campo no vale. No comprueba ninguna firma. */
+        /** Lo que dice [text], o `null` si no tiene la forma de un sobre o algún campo no vale. No mira ninguna firma. */
         fun decode(text: String): EnvelopeContainer? {
-            require(hasFormat(text)) { "no tiene la forma de un sobre" }
+            if (!hasFormat(text)) return null
             val fields = ByteBuffer.wrap(Base64.getUrlDecoder().decode(text.removePrefix(PREFIX)))
             fun take(size: Int): ByteArray = ByteArray(size).also { fields.get(it) }
             fun hex(size: Int): String = take(size).toHex()
