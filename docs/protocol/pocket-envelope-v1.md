@@ -187,7 +187,7 @@ Si el Pool no hace justo eso, el pago se deshace:
 
 - Si lo rechaza, el error que se ve es el suyo: 104 si el comercio no está verificado.
 - Si intenta mover otra cantidad, la red aborta la llamada, sin código 6xx, porque nadie la autorizó.
-- Si no intenta mover nada distinto pero devuelve otro aporte, `pocket` falla con 613.
+- Si mueve menos, `pocket` falla con 613. Lo mira en su propio saldo, antes y después de la llamada, y no en lo que devuelve el Pool. Por eso tampoco se cobra un sobre a nombre del propio contrato `pocket`: pagarse a sí mismo no mueve nada.
 
 ### 5.3 `refund`
 
@@ -233,7 +233,7 @@ Un comercio con otro sobre de la misma llave compara digests: si el de `Redeemed
 | 610 | `RedeemExpired` | Ya pasó `redeem_until` |
 | 611 | `RefundTooEarly` | Aún no ha pasado `redeem_until` |
 | 612 | `AlreadyRefunded` | El bolsillo ya se reembolsó |
-| 613 | `ContributionMismatch` | El Pool devolvió otro aporte |
+| 613 | `PaymentMismatch` | El Pool no movió justo el monto y su aporte |
 
 ### 5.6 Eventos
 
@@ -244,6 +244,7 @@ Ninguno lleva la dirección de quien paga.
 | `pocket_opened` | `pocket_id` | `asset`, `cap`, `keys` (cuántas), `locked`, `valid_until`, `redeem_until` |
 | `pocket_redeemed` | `pocket_id`, `merchant` | `key_index`, `amount`, `contribution`, `digest` |
 | `pocket_refunded` | `pocket_id` | `amount` |
+| `upgraded` | — | `wasm_hash` |
 
 En un cobro, el Pool emite también su evento de pago de v2, sin cambios.
 
@@ -400,9 +401,10 @@ Es una estimación, no un límite ni una prueba: la red tiene un objetivo entre 
 - **El recibo es la palabra del operador.** Si alguien roba su clave, puede firmar recibos de bolsillos que no existen. La app no deja de aceptarlos hasta que se actualiza.
 - **Privacidad.** El sobre no lleva el nombre ni la cuenta de quien paga, y `status` y los eventos de `pocket` tampoco. Pero `pocket_id` une entre sí los sobres de un bolsillo y lleva a la transacción que lo abrió, que es pública y sí muestra la cuenta. El contrato también la guarda, para poder reembolsar.
 - **Una llave pública mal formada.** El contrato no comprueba al abrir que sea un punto de la curva. Con una que no lo sea no se puede cobrar nada, y sus fondos vuelven con el reembolso.
-- **Un `pocket_id` ocupado.** Quien vea una transacción de `open` antes de que entre en un ledger puede usar su identificador primero. La apertura falla con 602 sin mover fondos, y la app empieza otra vez con otro identificador y otras llaves. Antes lee `status`: si las llaves, el tope, los plazos y `attestation_hash` son los suyos, lo que pasó es que su primera apertura sí entró y se perdió la respuesta.
+- **Un `pocket_id` ocupado.** Quien vea una transacción de `open` antes de que entre en un ledger puede adelantarse y usar su identificador, o copiar la apertura entera y pagarla. La de la app falla entonces con 602, sin mover fondos. Pero un 602 sale también si su primera apertura sí entró y se perdió la respuesta. Lo que distingue los dos casos es la cuenta que abrió, que está en el registro del bolsillo y se lee con `getLedgerEntries`. `status` no la da, y que coincida todo lo demás no prueba nada. Si es otra cuenta, la app empieza otra vez con otro identificador y otras llaves.
 - **Un reembolso que no entra.** Si la cuenta de quien abrió el bolsillo ya no acepta el activo, el reembolso falla. Se puede repetir cuando lo acepte.
 - **El admin.** Puede cambiar el código de `pocket` y el del Pool. Si el Pool pasara a cobrar otro porcentaje de aporte, los sobres con aporte de los bolsillos ya abiertos no se podrían cobrar.
+- **El emisor del activo.** Quien emite un activo en Stellar puede reservarse el poder de congelar o retirar saldos, también el de `pocket`. El del USDC de prueba que usa RAÍZ no lo tenía activado el 26 de diciembre de 2026, pero podría activarlo.
 - **Los puntos** que Rewards da por el aporte van al contrato `pocket`, que es el pagador que ve el Pool, y no a la persona.
 - **Fondos enviados sin `open`.** Lo que alguien transfiera directamente al contrato no pertenece a ningún bolsillo y se queda ahí.
 
