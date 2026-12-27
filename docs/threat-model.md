@@ -332,7 +332,7 @@ Esto lo dice el código o la documentación, y ningún test automático lo compr
 | El bloqueo de la app y cada firma con passkey piden huella, rostro o PIN | Se ha leído en el código |
 | Quien reinstale la app o cambie de teléfono vuelve a entrar en su wallet passkey, si su gestor de contraseñas conserva la passkey | Los tests simulan la passkey y la red. En testnet se probó desde un ordenador, también con una passkey simulada: [PR #58](https://github.com/JuanWimmin/Protocolo_Raiz/pull/58). En un teléfono solo se ha probado a cerrar la sesión y volver a entrar, [con la 0.5.0-beta.1](../evidence/e3/device/README.md#lo-que-no-se-probó-y-límites): falta hacerlo tras reinstalar la app |
 | La app se niega a firmar si el RPC pide además la firma de otra cuenta | Se ha leído en el código. Solo vale para las wallets de frase semilla |
-| Todas las conexiones van cifradas | Todas las direcciones son `https`. El test solo mira las del anchor, y la app no fija los certificados de ningún servicio |
+| Todas las conexiones van cifradas | Todas las direcciones son `https`. El test solo mira las del anchor, y la app no fija los certificados de ningún servicio. Desde la 0.6.0 solo cree a las autoridades que trae Android ([test](../android/app/src/test/java/com/raiz/app/privacy/NetworkTrustTest.kt)); hasta la 0.5.1, también a las instaladas en el teléfono |
 | El depósito con el anchor funciona de principio a fin | Se probó a mano, en un teléfono, con la versión 0.4.0 de la app: [qué se midió](sep10-sep24-limits.md#lo-que-se-midió) |
 
 Los límites de los contratos que no tienen test llevan una raya en la última columna de [contracts/limits.md](contracts/limits.md#del-código).
