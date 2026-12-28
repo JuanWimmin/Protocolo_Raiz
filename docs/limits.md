@@ -48,6 +48,18 @@ Después de un reinicio hay que desplegar los contratos otra vez y volver a dar 
 
 El evento de un pago no lleva la dirección de quien paga, así que los pagos a comercios que enseña la app son los que ella misma guardó. Se pierden al cerrar la sesión y al desinstalar la app. Con ellos vuelven a cero los comercios, los territorios y los aportes del RAÍZ Passport; el saldo y los puntos no cambian. Si Android cierra la app mientras se envía un pago, ese pago puede entrar y no quedar en el historial. El saldo sí lo refleja.
 
+## El pago sin señal
+
+Está en desarrollo, y tiene límites propios:
+
+- **El dinero se separa antes, con señal, y queda bloqueado.** Lo que sobre se recupera a los tres días, más o menos, y no antes.
+- **Hace falta un teléfono con Android 12 y las llaves en su hardware.** En algunos teléfonos es el hardware el que controla que cada llave se use una sola vez (nivel A); en otros, Android (nivel B). La app dice cuál es.
+- **Mientras el comercio no lo cobra, el pago es una promesa firmada.** Si no lo cobra a tiempo, ya no vale, y quien pagó puede recuperar ese dinero.
+- **Al reiniciar el teléfono sin señal, la app no sabe si el plazo para pagar ya pasó.** Lo avisa y deja pagar: quien lo comprueba es el comercio. Al volver la señal lo sabe otra vez.
+- **Quien tenga el teléfono desbloqueado puede pagar con el dinero separado,** también si la wallet es de passkey. Con el bloqueo biométrico de la app, que se enciende en Perfil, cada pago pide huella, rostro o PIN.
+- **Los puntos no llegan a la persona.** Se quedan en el contrato `pocket`.
+- **Al desinstalar la app hace falta el identificador del bolsillo** para pedir lo que sobre. La app lo enseña, y con él lo puede pedir cualquiera: siempre vuelve a la wallet que separó el dinero.
+
 ## Otras listas
 
 Hay dos listas más. Los límites de los contratos, con su valor y su test, están en [contracts/limits.md](contracts/limits.md). Los del depósito con el anchor de prueba están en [sep10-sep24-limits.md](sep10-sep24-limits.md).

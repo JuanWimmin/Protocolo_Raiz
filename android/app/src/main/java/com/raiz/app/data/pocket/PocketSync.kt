@@ -12,6 +12,7 @@ class PocketSync @Inject constructor(
     private val clock: LedgerClock,
     private val settler: EnvelopeSettler,
     private val signer: EnvelopeSigner,
+    private val keeper: PocketKeeper,
     private val scheduler: SettleScheduler,
 ) {
     /**
@@ -26,6 +27,7 @@ class PocketSync @Inject constructor(
             // Si la app se cierra a mitad, sigue el trabajo de fondo. Android lo olvida si alguien fuerza el cierre.
             if (settler.hasWork() == true) scheduler.ensure()
             settle()
+            keeper.refresh()
             while (true) {
                 delay(CLOCK_MILLIS)
                 clock.sync()

@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El pago sin señal de quien paga (ui/pocket), en español: separar dinero, pagar, el QR y los sobres. -->
+<resources>
+    <string name="pocket_home_title">Pagar sin señal · Mis sobres</string>
+    <string name="pocket_home_none">Separa dinero mientras tienes internet</string>
+    <plurals name="pocket_home_ready">
+        <item quantity="one">%1$d pago listo, de hasta %2$s</item>
+        <item quantity="many">%1$d pagos listos, de hasta %2$s cada uno</item>
+        <item quantity="other">%1$d pagos listos, de hasta %2$s cada uno</item>
+    </plurals>
+    <string name="pocket_home_doubtful">No sabemos si se separó el dinero</string>
+    <string name="pocket_home_no_receipts">Falta el recibo de RAÍZ</string>
+    <string name="pocket_home_rejected">Con este bolsillo no se puede pagar</string>
+    <string name="pocket_home_spent">No te quedan pagos listos</string>
+    <string name="pocket_home_late">Se acabó el plazo para pagar</string>
+    <string name="pocket_home_may_be_late">Quizá se acabó el plazo para pagar</string>
+    <string name="pocket_home_refund">Ya puedes recuperar %1$s</string>
+
+    <string name="pocket_back_home">Volver al inicio</string>
+    <string name="pocket_unlock_subtitle">Autoriza con huella, rostro o PIN</string>
+
+    <string name="pocket_times_pay">Puedes pagar hasta</string>
+    <string name="pocket_times_redeem">El comercio puede cobrar hasta</string>
+    <string name="pocket_times_refund">Puedes recuperar lo que sobre desde</string>
+    <string-array name="pocket_months">
+        <item>ene</item>
+        <item>feb</item>
+        <item>mar</item>
+        <item>abr</item>
+        <item>may</item>
+        <item>jun</item>
+        <item>jul</item>
+        <item>ago</item>
+        <item>sep</item>
+        <item>oct</item>
+        <item>nov</item>
+        <item>dic</item>
+    </string-array>
+    <string name="pocket_date">%1$d %2$s</string>
+    <string name="pocket_date_time">%1$s, %2$s</string>
+    <string name="pocket_the_hour_one">la %1$s</string>
+    <string name="pocket_the_hour">las %1$s</string>
+    <string name="pocket_since_today">hoy a %1$s</string>
+    <string name="pocket_since_yesterday">ayer a %1$s</string>
+    <string name="pocket_since_date">el %1$s a %2$s</string>
+    <string name="pocket_yesterday">ayer</string>
+
+    <string name="pocket_open_title">Pagar sin señal</string>
+    <string name="pocket_open_intro">Separa dinero ahora, mientras tienes internet. Después podrás pagar en un comercio aunque ninguno de los dos tenga señal.</string>
+    <string name="pocket_open_cap">Tope de cada pago</string>
+    <string name="pocket_open_count">Cuántos pagos</string>
+    <string name="pocket_open_less">Uno menos</string>
+    <string name="pocket_open_more">Uno más</string>
+    <string name="pocket_open_cost">Se separa ahora</string>
+    <plurals name="pocket_open_cost_note">
+        <item quantity="one">%1$s para el pago y %2$s por si aportas el 2 %%.</item>
+        <item quantity="many">%1$s para los pagos y %2$s por si aportas el 2 %%.</item>
+        <item quantity="other">%1$s para los pagos y %2$s por si aportas el 2 %%.</item>
+    </plurals>
+    <string name="pocket_open_asking">Preguntando al contrato…</string>
+    <string name="pocket_open_no_cap">Escribe el tope de cada pago.</string>
+    <string name="pocket_open_not_enough">Tu saldo no alcanza para separarlo.</string>
+    <string name="pocket_open_no_signal">Para separar dinero necesitas internet.</string>
+    <string name="pocket_open_retry">Reintentar</string>
+    <string name="pocket_open_times">Plazos, en hora aproximada</string>
+    <string name="pocket_open_note">Hasta entonces ese dinero no se puede usar para otra cosa.</string>
+    <string name="pocket_open_confirm">Separar %1$s</string>
+    <string name="pocket_open_confirm_blank">Separar dinero</string>
+    <string name="pocket_open_interrupted">Se cortó la red y no se separó ningún dinero. Vuelve a intentarlo.</string>
+    <string name="pocket_open_sending">Separando el dinero. Puede tardar un minuto: no cierres la app.</string>
+    <string name="pocket_open_again">Separar dinero otra vez</string>
+
+    <string name="pocket_ready_title">Listo para pagar sin señal</string>
+    <string name="pocket_ready_next">Tu próximo pago</string>
+    <string name="pocket_ready_up_to">Hasta %1$s</string>
+    <plurals name="pocket_ready_left">
+        <item quantity="one">Te queda %1$d pago.</item>
+        <item quantity="many">Te quedan %1$d pagos.</item>
+        <item quantity="other">Te quedan %1$d pagos.</item>
+    </plurals>
+    <string name="pocket_level_a">Nivel A</string>
+    <string name="pocket_level_a_title">Qué quiere decir nivel A</string>
+    <string name="pocket_level_a_text">La llave de este pago está en el hardware de tu teléfono, y es el hardware el que controla que se use una sola vez.</string>
+    <string name="pocket_level_b">Nivel B</string>
+    <string name="pocket_level_b_title">Qué quiere decir nivel B</string>
+    <string name="pocket_level_b_text">La llave de este pago está en el hardware de tu teléfono. Que se use una sola vez lo controla Android, no el hardware.</string>
+    <string name="pocket_ready_id">Identificador %1$s</string>
+    <string name="pocket_ready_copy">Copiar</string>
+    <string name="pocket_ready_copied">Copiado</string>
+    <string name="pocket_ready_pay">Pagar sin señal</string>
+
+    <string name="pocket_doubtful_title">No sabemos si se separó el dinero</string>
+    <string name="pocket_doubtful_text">La red no contestó. RAÍZ lo comprueba en cuanto haya señal. Si lo intentas otra vez, no se separa dos veces.</string>
+    <string name="pocket_doubtful_wait">La red no contestó. RAÍZ lo comprueba en cuanto haya señal. Para pagar con este bolsillo queda muy poco tiempo, o ninguno. Si el dinero no se separó, podrás empezar de nuevo más o menos un día después de haberlo pedido.</string>
+    <string name="pocket_doubtful_amount">Dinero que se pidió separar</string>
+    <string name="pocket_doubtful_still">La red sigue sin contestar. Vuelve a intentarlo en un rato.</string>
+    <string name="pocket_doubtful_retry">Volver a intentarlo</string>
+
+    <string name="pocket_no_receipts_title">Falta el recibo de RAÍZ</string>
+    <string name="pocket_no_receipts_text">El dinero ya está separado. Sin ese recibo, ningún comercio aceptaría tu pago sin señal.</string>
+    <string name="pocket_no_receipts_asking">RAÍZ está comprobando la llave de este teléfono. Tarda unos segundos.</string>
+    <string name="pocket_no_receipts_no_signal">Para pedir el recibo necesitas internet.</string>
+    <string name="pocket_no_receipts_retry">Pedir el recibo</string>
+
+    <string name="pocket_rejected_title">No puedes pagar con este bolsillo</string>
+    <string name="pocket_rejected_text">RAÍZ no dio por buena la llave de este teléfono. Sin ese recibo, ningún comercio la aceptaría sin señal.</string>
+    <string name="pocket_rejected_money">Tu dinero sigue en el contrato</string>
+    <string name="pocket_rejected_when">Podrás recuperarlo el %1$s, hacia %2$s. Antes no se puede.</string>
+    <string name="pocket_rejected_meanwhile">Mientras tanto puedes pagar con internet, con el saldo que te queda.</string>
+
+    <string name="pocket_refund_when">Hacia %1$s del %2$s podrás recuperar aquí lo que sobre.</string>
+    <string name="pocket_refund_now">Ya puedes recuperar lo que sobró.</string>
+    <string name="pocket_refund_button">Recuperar %1$s</string>
+    <string name="pocket_refund_sending">Recuperando el dinero. Puede tardar un minuto.</string>
+    <string name="pocket_refund_no_signal">Para recuperar el dinero necesitas internet.</string>
+    <string name="pocket_refund_unknown">La red no contestó. RAÍZ comprobará si el dinero ya volvió.</string>
+    <string name="pocket_refund_done">Ya tienes de vuelta %1$s.</string>
+    <string name="pocket_other_title">Bolsillo del %1$s</string>
+    <string name="pocket_other_promised">Todo lo que queda en él está prometido. Lo que no se cobre a tiempo lo podrás recuperar aquí.</string>
+
+    <string name="pocket_unsupported_title">Este teléfono no puede pagar sin señal</string>
+    <string name="pocket_unsupported_text">Hace falta Android 12 y que el teléfono guarde las llaves en su hardware. A este le falta algo de eso.</string>
+    <string name="pocket_unsupported_no_money">No se separó ningún dinero.</string>
+    <string name="pocket_unsupported_online">Puedes seguir pagando con internet, como siempre.</string>
+
+    <string name="pocket_sent_title">Mis sobres</string>
+    <string name="pocket_sent_none">Aún no has pagado con este bolsillo.</string>
+    <string name="pocket_sent_line">%1$s · %2$s</string>
+    <string name="pocket_sent_waiting">En camino</string>
+    <string name="pocket_sent_waiting_text">Firmado. Aún no consta que el comercio lo haya cobrado.</string>
+    <string name="pocket_sent_overdue">Plazo acabado</string>
+    <string name="pocket_sent_overdue_text">Ya no se puede cobrar. Con internet, RAÍZ mira si el comercio lo cobró a tiempo.</string>
+    <string name="pocket_sent_collected">Cobrado</string>
+    <string name="pocket_sent_collected_text">Confirmado en la red. Ver la transacción →</string>
+    <string name="pocket_sent_paid">Pagado</string>
+    <string name="pocket_sent_paid_text">El contrato dice que ya se pagó. Falta encontrar la transacción.</string>
+    <string name="pocket_sent_paid_lost_text">El contrato dice que ya se pagó. La red ya no guarda la transacción.</string>
+    <string name="pocket_sent_unfinished">Sin terminar</string>
+    <string name="pocket_sent_unfinished_text">No se llegó a firmar.</string>
+    <string name="pocket_sent_not_collected">No se cobró</string>
+    <string name="pocket_sent_expired_text">Se acabó el plazo. Ese dinero se recupera con lo que sobre.</string>
+    <string name="pocket_sent_lost_text">No se guardó la firma. Ese dinero se recupera con lo que sobre.</string>
+    <string name="pocket_sent_void_text">No se pudo cobrar. Ese dinero se recupera con lo que sobre.</string>
+    <string name="pocket_sent_sign">Firmar</string>
+    <string name="pocket_sent_discard">Descartar</string>
+
+    <string name="pocket_pay_title">Pagar</string>
+    <string name="pocket_pay_tag">Sin señal</string>
+    <string name="pocket_pay_who">¿A quién le pagas?</string>
+    <string name="pocket_pay_scan">Escanear el QR del comercio</string>
+    <string name="pocket_pay_list">Comercios de la lista guardada</string>
+    <string name="pocket_pay_no_list">Este teléfono no tiene guardada la lista de comercios. Escanea el QR del comercio.</string>
+    <string name="pocket_pay_listed">%1$s · de la lista guardada %2$s</string>
+    <string name="pocket_pay_change">Cambiar</string>
+    <string name="pocket_pay_unknown_title">No está en la lista de este teléfono</string>
+    <string name="pocket_pay_unknown_text">Sin señal no se puede saber si es un comercio de RAÍZ. Si no lo es, no podrá cobrar este pago.</string>
+    <string name="pocket_pay_unknown_accept">Quiero pagarle de todos modos</string>
+    <string name="pocket_pay_amount">Monto</string>
+    <string name="pocket_pay_over_cap">Con este bolsillo puedes pagar hasta %1$s cada vez.</string>
+    <string name="pocket_pay_contribute">Aportar al territorio</string>
+    <string name="pocket_pay_contribute_on">Se suma a lo que pagas. Sin señal no da puntos.</string>
+    <string name="pocket_pay_contribute_off">Apagado · sin aporte</string>
+    <string name="pocket_pay_to_merchant">Al comercio</string>
+    <string name="pocket_pay_contribution">Aporte (2 %)</string>
+    <string name="pocket_pay_total">Total a pagar</string>
+    <string name="pocket_pay_computed">Calculado en este teléfono. La cifra definitiva la da el contrato al cobrarse.</string>
+    <plurals name="pocket_pay_later">
+        <item quantity="one">El comercio lo cobra cuando vuelva la señal. Es el único pago que tienes listo.</item>
+        <item quantity="many">El comercio lo cobra cuando vuelva la señal. Tienes %1$d pagos listos.</item>
+        <item quantity="other">El comercio lo cobra cuando vuelva la señal. Tienes %1$d pagos listos.</item>
+    </plurals>
+    <string name="pocket_pay_no_clock">Este teléfono no sabe si el plazo para pagar ya pasó. Si pasó, el comercio no lo aceptará sin señal.</string>
+    <string name="pocket_pay_sign">Firmar y mostrar el QR</string>
+    <string name="pocket_pay_discard">Descartar este pago</string>
+    <string name="pocket_pay_none_title">No tienes pagos listos</string>
+    <string name="pocket_pay_none_text">Para pagar sin señal hay que separar el dinero antes, con internet.</string>
+    <string name="pocket_pay_late_text">Se acabó el plazo para pagar con tu bolsillo.</string>
+    <string name="pocket_pay_none_open">Ver mis sobres</string>
+
+    <string name="pocket_qr_title">Muéstrale este QR al comercio</string>
+    <string name="pocket_qr_description">Código QR del pago</string>
+    <string name="pocket_qr_to">para %1$s</string>
+    <string name="pocket_qr_contribution">y %1$s de aporte al territorio</string>
+    <string name="pocket_qr_late">Se acabó el plazo para pagar sin señal. El comercio todavía puede cobrarlo con internet, hasta el %1$s.</string>
+    <string name="pocket_qr_no_clock">Este teléfono no sabe si el plazo para pagar ya pasó. Si pasó, el comercio no lo aceptará sin señal, pero con internet todavía puede cobrarlo.</string>
+    <string name="pocket_qr_maybe_over">Según la hora de este teléfono, el plazo para cobrarlo pudo acabar ya. Con internet se sabrá.</string>
+    <string name="pocket_qr_promise_title">Es una promesa firmada</string>
+    <string name="pocket_qr_promise_text">Todavía no es dinero confirmado: lo será cuando el comercio la cobre.</string>
+    <string name="pocket_qr_saved">Ya está guardado. Puedes volver a enseñarlo desde Mis sobres.</string>
+    <string name="pocket_qr_done">Ya lo escaneó</string>
+
+    <string name="pocket_detail_title">Pago cobrado</string>
+    <string name="pocket_detail_signed">Firmado sin señal %1$s</string>
+    <string name="pocket_detail_contribution">Aporte</string>
+    <string name="pocket_detail_total">Total pagado</string>
+    <string name="pocket_detail_source">Son las cifras del contrato, leídas de la transacción.</string>
+    <string name="pocket_detail_differs">Este teléfono había calculado %1$s de aporte.</string>
+    <string name="pocket_detail_leftover">Puedes recuperar lo que sobra desde el %1$s</string>
+    <string name="pocket_detail_view_tx">Ver la transacción</string>
+    <string name="pocket_detail_other_title">Pago sin señal</string>
+    <string name="pocket_detail_missing">Este pago no está en este teléfono.</string>
+
+    <string name="pocket_logout_title">Tienes dinero sin terminar de mover</string>
+    <plurals name="pocket_logout_pockets">
+        <item quantity="one">Un bolsillo abierto con %2$s</item>
+        <item quantity="many">%1$d bolsillos abiertos, con %2$s en total</item>
+        <item quantity="other">%1$d bolsillos abiertos, con %2$s en total</item>
+    </plurals>
+    <string name="pocket_logout_doubtful">Quizá %1$s separados: la red no contestó</string>
+    <plurals name="pocket_logout_sent">
+        <item quantity="one">Un pago tuyo de %2$s que no consta como cobrado</item>
+        <item quantity="many">%1$d pagos tuyos que no constan como cobrados, %2$s en total</item>
+        <item quantity="other">%1$d pagos tuyos que no constan como cobrados, %2$s en total</item>
+    </plurals>
+    <plurals name="pocket_logout_received">
+        <item quantity="one">Un pago por cobrar de %2$s</item>
+        <item quantity="many">%1$d pagos por cobrar, %2$s en total</item>
+        <item quantity="other">%1$d pagos por cobrar, %2$s en total</item>
+    </plurals>
+    <string name="pocket_logout_text">Todo se queda guardado y cifrado en este teléfono. RAÍZ seguirá cobrando lo pendiente, y lo verás al volver a entrar con la misma wallet.</string>
+    <string name="pocket_logout_warning">Si desinstalas la app, se pierde lo que falta por cobrar.</string>
+    <string name="pocket_logout_stay">Quedarme</string>
+    <string name="pocket_logout_leave">Cerrar sesión</string>
+</resources>

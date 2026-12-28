@@ -6,6 +6,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import com.google.zxing.qrcode.encoder.Encoder
 
 /**
  * Genera un Bitmap con el código QR del contenido dado.
@@ -35,4 +36,26 @@ object QrUtils {
         }
         return bmp
     }
+
+    /**
+     * Para un contenido largo, como el de un pago sin señal: cada cuadro ocupa el mismo número entero de píxeles, el mayor que
+     * quepa en [maxPx]. Hay que pintarlo a su tamaño, sin estirarlo: con tantos cuadros, medio píxel de más en algunos basta
+     * para que una cámara no lo lea.
+     */
+    fun crisp(content: String, maxPx: Int): Bitmap {
+        val modules = Encoder.encode(content, ErrorCorrectionLevel.M).matrix
+        val count = modules.width + 2 * QUIET_ZONE
+        val scale = (maxPx / count).coerceAtLeast(1)
+        val side = count * scale
+        val pixels = IntArray(side * side) { i ->
+            val x = i % side / scale - QUIET_ZONE
+            val y = i / side / scale - QUIET_ZONE
+            val dark = x in 0 until modules.width && y in 0 until modules.height && modules.get(x, y).toInt() == 1
+            if (dark) Color.BLACK else Color.WHITE
+        }
+        return Bitmap.createBitmap(pixels, side, side, Bitmap.Config.ARGB_8888)
+    }
+
+    /** El borde blanco que pide la norma, en cuadros. */
+    private const val QUIET_ZONE = 4
 }

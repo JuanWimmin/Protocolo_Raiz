@@ -29,7 +29,7 @@ class PocketStatesTest {
     )
 
     private fun pocket(stage: PocketStage) =
-        SavedPocket(PAYER, POCKET, terms, createdAtMillis = 1, stage = stage, receipts = if (stage == READY) receipts else emptyList())
+        SavedPocket(PAYER, POCKET, terms, locked = 1_326_000_000, createdAtMillis = 1, stage = stage, receipts = if (stage == READY) receipts else emptyList())
 
     /** [TM-PKT-66] */
     @Test

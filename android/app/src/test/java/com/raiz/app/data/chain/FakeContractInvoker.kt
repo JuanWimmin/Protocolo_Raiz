@@ -84,6 +84,9 @@ class FakeContractInvoker : ContractInvoker {
         simulations[function] = answer
     }
 
+    /** La respuesta cargada para simular [function], para envolverla en otra. */
+    fun simulationOf(function: String): (ContractCall) -> ChainResult<SCValXdr> = simulations.getValue(function)
+
     fun simulateReturns(function: String, value: SCValXdr) = onSimulate(function) { ChainResult.Ok(value) }
 
     /** La simulación falla con `Error(Contract, #number)`, lanzado por [contractId] si se sabe. */

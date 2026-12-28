@@ -27,7 +27,7 @@ import org.junit.Test
 class PocketStoreTest {
     private val disk = FakePocketStorage()
     private val store = PocketStore(disk)
-    private val pocket = SavedPocket(PAYER, POCKET, terms, createdAtMillis = 1)
+    private val pocket = SavedPocket(PAYER, POCKET, terms, locked = 1_326_000_000, createdAtMillis = 1)
     private val received = ReceivedEnvelope(first, acceptedAtMillis = 2)
     private val sent = SentEnvelope(PAYER, POCKET, terms.pocketId, second.envelope, "Panadería", createdAtMillis = 3)
 
@@ -179,7 +179,8 @@ class PocketStoreTest {
             """"createdAtMillis":3,"signature":null,"lost":true,"settlement":{"type":"void","reason":"EXPIRED"}}"""
         disk.entries[pocket.key] = """{"type":"pocket","owner":"$PAYER","contract":"$POCKET","terms":{"pocketId":"${terms.pocketId}",""" +
             """"publicKeys":["${terms.publicKeys[0]}"],"cap":260000000,"validUntil":5017280,"redeemUntil":5051840,""" +
-            """"attestationHash":"${terms.attestationHash}"},"createdAtMillis":1,"stage":"REJECTED","receipts":[]}"""
+            """"attestationHash":"${terms.attestationHash}"},"locked":${pocket.locked},"createdAtMillis":1,"stage":"REJECTED",""" +
+            """"receipts":[],"contributionChanged":false}"""
         val records = store.records()
         assertEquals(0, records.unreadable)
         assertEquals(

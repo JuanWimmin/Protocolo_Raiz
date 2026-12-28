@@ -64,7 +64,7 @@ Con más detalle, quién firma cada cosa y dónde queda cada dato: [docs/archite
 | **Treasury** | Comprueba que la propuesta pasó y la paga. No custodia nada | [`contracts/treasury`](contracts/treasury) |
 | **Rewards** | Puntos por aportar (1 por cada 0,01 USDC), premios y canjes | [`contracts/rewards`](contracts/rewards) |
 | **`yield_adapter`** | Pone a rendir en Blend v2 la parte ociosa del fondo. Cambiar de fuente es desplegar otro adaptador | [`contracts/yield_adapter`](contracts/yield_adapter) |
-| **`pocket`** | Pago diferido: paga a los comercios los sobres que alguien firmó sin señal, con fondos que bloqueó antes. En desarrollo: la app todavía no lo usa | [`contracts/pocket`](contracts/pocket), [especificación](docs/protocol/pocket-envelope-v1.md) |
+| **`pocket`** | Pago diferido: paga a los comercios los sobres que alguien firmó sin señal, con fondos que bloqueó antes. En desarrollo: con la app se puede separar el dinero y pagar sin señal, y falta la parte de quien cobra | [`contracts/pocket`](contracts/pocket), [especificación](docs/protocol/pocket-envelope-v1.md) |
 | **`raiz-relayer`** | Firma las altas de comercios y las credenciales, reparte USDC de prueba y publica un índice de eventos. Del pago diferido, firma los recibos y cobra sobres | [su repositorio](https://github.com/JuanWimmin/raiz-relayer) |
 | **Herramientas** | Desplegar con evidencia, mantener vivos los contratos, medir el aporte, sembrar un territorio | [`tools/`](tools) |
 

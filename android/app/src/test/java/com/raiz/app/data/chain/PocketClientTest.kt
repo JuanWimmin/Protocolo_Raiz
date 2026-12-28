@@ -42,6 +42,8 @@ class PocketClientTest {
     private val vector = PocketFixtures.valid("account_with_contribution")
     private val envelope = PocketFixtures.envelopeOf(vector)
     private val digest = vector.text("digest")
+    /** Lo que separa la apertura de los vectores: cinco pagos de 26 USDC, con su aporte. */
+    private val LOCKED = 1_326_000_000L
     private val redemption = Redemption(envelope.merchant, envelope.keyIndex, envelope.amount, contribution = 2_500_000L, digest = digest)
 
     private suspend fun redeem() = client.redeem(signer, POCKET_ID, envelope, vector.text("signature"))
@@ -54,6 +56,8 @@ class PocketClientTest {
 
     private fun returned(function: String): SCValXdr = ScWrite.i128(PocketFixtures.call(function).text("returns").toLong())
 
+    private fun moved(payer: String) = listOf(TokenTransfer(V2Fixtures.ASSET, payer, POCKET, LOCKED))
+
     private fun <T> confirmed(value: T) = TxOutcome.Confirmed(value, TX_HASH, LEDGER)
 
     private fun codeOf(result: RaizResult<*>): RaizErrorCode? = (result as? RaizResult.Error)?.code
@@ -64,8 +68,9 @@ class PocketClientTest {
     @Test
     fun `open, redeem y refund salen byte a byte como contract-v1`() = runTest {
         fake.transactionConfirms(returned("open"), eventsOf("open"))
-        assertEquals(RaizResult.Success(PocketOpening.Sent(confirmed(1_326_000_000L))), client.open(kit, terms))
+        assertEquals(RaizResult.Success(PocketOpening.Sent(confirmed(1_326_000_000L))), client.open(kit, terms, LOCKED))
         assertEquals(recorded("open"), kit.calls.single().asXdr())
+        assertEquals(moved(PAYER), kit.calls.single().shown)
 
         fake.submitConfirms("redeem", returned("redeem"), eventsOf("redeem"))
         assertEquals(RaizResult.Success(confirmed(redemption)), redeem())
@@ -79,7 +84,8 @@ class PocketClientTest {
     @Test
     fun `con semilla y con passkey se manda lo mismo, y paga quien firma`() = runTest {
         fake.submitConfirms("open", returned("open"))
-        client.open(signer, terms)
+        client.open(signer, terms, LOCKED)
+        assertEquals("y lo único que sale de su cuenta es lo que se enseñó", moved(SIGNER), fake.calls.single().shown)
         val payer = "payer=" + ScWrite.address(SIGNER).toXdrBase64()
         assertEquals(recorded("open").replace("payer=" + ScWrite.address(PAYER).toXdrBase64(), payer), fake.calls.single().asXdr())
 
@@ -198,12 +204,12 @@ class PocketClientTest {
         val record = PocketFixtures.contract.obj("record")
         fake.onEntry = { _, _ -> ChainResult.Ok(scVal(record.text("value"))) }
         kit.answer = { SmartAccountSubmission.Failed(FakeContractInvoker.contractError(602, POCKET)) }
-        assertEquals(RaizResult.Success(PocketOpening.AlreadyMine), client.open(kit, terms))
+        assertEquals(RaizResult.Success(PocketOpening.AlreadyMine), client.open(kit, terms, LOCKED))
         val read = fake.records.single() as FakeContractInvoker.EntryRead
         assertEquals(POCKET to record.text("key"), read.contractId to read.key.toXdrBase64())
 
         fake.submitFails("open", 602, POCKET)
-        assertEquals(RaizErrorCode.POCKET_ID_TAKEN, codeOf(client.open(signer, terms)))
+        assertEquals(RaizErrorCode.POCKET_ID_TAKEN, codeOf(client.open(signer, terms, LOCKED)))
         assertEquals(RaizResult.Success(AtLedger(PAYER, LEDGER)), client.openedBy(POCKET_ID))
     }
 
@@ -233,7 +239,7 @@ class PocketClientTest {
         )
         for (answer in answers) {
             fake.onEntry = { _, _ -> answer }
-            assertEquals("$answer", RaizErrorCode.OUTCOME_UNKNOWN, codeOf(client.open(signer, terms)))
+            assertEquals("$answer", RaizErrorCode.OUTCOME_UNKNOWN, codeOf(client.open(signer, terms, LOCKED)))
         }
         // Que no esté solo vale para ese ledger: la apertura puede seguir en camino.
         fake.onEntry = { _, _ -> ChainResult.Ok(null) }
@@ -245,13 +251,13 @@ class PocketClientTest {
     @Test
     fun `una respuesta perdida no se repite a ciegas`() = runTest {
         for (function in listOf("open", "redeem", "refund")) fake.submitPending(function)
-        assertEquals(RaizResult.Success(PocketOpening.Sent(TxOutcome.Pending(TX_HASH))), client.open(signer, terms))
+        assertEquals(RaizResult.Success(PocketOpening.Sent(TxOutcome.Pending(TX_HASH))), client.open(signer, terms, LOCKED))
         assertEquals(RaizResult.Success(TxOutcome.Pending(TX_HASH)), redeem())
         assertEquals(RaizResult.Success(TxOutcome.Pending(TX_HASH)), client.refund(signer, POCKET_ID))
         assertEquals("cada una se envió una vez, y no se leyó nada más", 3, fake.records.size)
 
         kit.answer = { SmartAccountSubmission.Unknown("sin respuesta") }
-        assertEquals(RaizErrorCode.OUTCOME_UNKNOWN, codeOf(client.open(kit, terms)))
+        assertEquals(RaizErrorCode.OUTCOME_UNKNOWN, codeOf(client.open(kit, terms, LOCKED)))
         assertEquals(RaizErrorCode.OUTCOME_UNKNOWN, codeOf(client.refund(kit, POCKET_ID)))
         assertEquals(2, kit.calls.size)
         assertEquals(3, fake.records.size)
@@ -264,7 +270,7 @@ class PocketClientTest {
             override suspend fun settled(txHash: String) = Unit
         }
         for (function in listOf("open", "redeem", "refund")) fake.submitPending(function)
-        client.open(signer, terms, journal)
+        client.open(signer, terms, LOCKED, journal)
         client.redeem(signer, POCKET_ID, envelope, vector.text("signature"), journal)
         client.refund(signer, POCKET_ID, journal)
         assertEquals(listOf(true, true, true), fake.records.map { (it as FakeContractInvoker.Submitted).journaled })
@@ -355,8 +361,8 @@ class PocketClientTest {
             { without.config() },
             { without.status(POCKET_ID) },
             { without.quoteOpen(PAYER, terms) },
-            { without.open(signer, terms) },
-            { without.open(kit, terms) },
+            { without.open(signer, terms, LOCKED) },
+            { without.open(kit, terms, LOCKED) },
             { without.openedBy(POCKET_ID) },
             { without.redeem(signer, POCKET_ID, envelope, vector.text("signature")) },
             { without.redemption(TX_HASH, digest) },

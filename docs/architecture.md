@@ -58,14 +58,14 @@ flowchart TB
 
 | Pieza | Qué hace | Dónde está |
 |---|---|---|
-| App Android | Paga, registra comercios, canjea invitaciones, propone, vota, ejecuta propuestas, canjea premios y deposita con el anchor. Guarda la wallet de la persona | [`android/`](../android) |
+| App Android | Paga, con señal y sin ella, registra comercios, canjea invitaciones, propone, vota, ejecuta propuestas, canjea premios y deposita con el anchor. Guarda la wallet de la persona | [`android/`](../android) |
 | `raiz-relayer` | Firma las operaciones de la cuenta del operador. También publica un índice de eventos y la métrica del aporte. Del pago diferido, revisa los teléfonos, firma los recibos y cobra sobres | [Su repositorio](https://github.com/JuanWimmin/raiz-relayer) |
 | Pool | Cobra los pagos y guarda el fondo de cada territorio y el registro de territorios y comercios | [`contracts/pool`](../contracts/pool/src/lib.rs) |
 | Governance | Emite y revoca credenciales, y lleva las propuestas, los votos y el recuento | [`contracts/governance`](../contracts/governance/src/lib.rs) |
 | Treasury | Comprueba que una propuesta está aprobada y la paga del fondo | [`contracts/treasury`](../contracts/treasury/src/lib.rs) |
 | Rewards | Da puntos por los aportes y lleva los premios y sus canjes | [`contracts/rewards`](../contracts/rewards/src/lib.rs) |
 | `yield_adapter` | Deposita en Blend la parte del fondo que el operador invierte, y lleva la cuenta de cada territorio | [`contracts/yield_adapter`](../contracts/yield_adapter/src/lib.rs) |
-| `pocket` | Pago diferido: paga sobres firmados sin señal con fondos bloqueados antes. Está en desarrollo: la app todavía no lo usa | [`contracts/pocket`](../contracts/pocket/src/lib.rs), [especificación](protocol/pocket-envelope-v1.md) |
+| `pocket` | Pago diferido: paga sobres firmados sin señal con fondos bloqueados antes. Está en desarrollo: la app ya separa el dinero y paga, y falta la parte de quien cobra | [`contracts/pocket`](../contracts/pocket/src/lib.rs), [especificación](protocol/pocket-envelope-v1.md) |
 | RPC de Soroban y Horizon | Las dos puertas a la red. Por el RPC pasan los contratos y sus eventos; por Horizon, las cuentas clásicas y la conversión del depósito | Los de la Stellar Development Foundation para testnet |
 | Relayer de wallets passkey | Envía y paga las transacciones de una wallet passkey | Un servicio público; su dirección, en [`PasskeyWalletManager.kt`](../android/app/src/main/java/com/raiz/app/data/stellar/PasskeyWalletManager.kt) |
 | Anchor de prueba | Entrega USDC de prueba a cambio de un depósito simulado | [Qué hace y qué no](sep10-sep24-limits.md) |
@@ -82,7 +82,8 @@ Una firma autoriza una transacción en la red. La única excepción de esta tabl
 
 | Quién | Qué firma | Dónde está su clave |
 |---|---|---|
-| Quien paga | `Pool.pay_merchant`, su pago. `Rewards.redeem`, el canje de sus puntos por un premio | En su teléfono |
+| Quien paga | `Pool.pay_merchant`, su pago. `pocket.open`, el dinero que separa para pagar sin señal. `Rewards.redeem`, el canje de sus puntos por un premio | En su teléfono |
+| Las llaves de un bolsillo | Un pago sin señal cada una, y no firman nada más. No son la clave de la wallet, y se gastan al firmar | En el hardware de seguridad del teléfono de quien paga. De ahí no salen |
 | Quien reside | `Governance.create_proposal` y `Governance.vote`. Necesita una credencial del territorio | En su teléfono |
 | El comercio | Nada para cobrar. `Pool.deregister_merchant`, si quiere darse de baja por sí mismo: el contrato lo admite, pero la app no lo ofrece | En su teléfono |
 | El artesano de un premio | `Rewards.claim_redemption`, para marcar un canje como entregado. La app no lo ofrece | En su wallet |
@@ -114,6 +115,7 @@ Lo que está en la cadena es público y no se borra. Esta tabla recoge lo que m�
 | Dato | En la cadena | En el relayer | En el teléfono |
 |---|---|---|---|
 | Un pago | El comercio, el territorio, el precio y el aporte, en el evento `payment_v2`. Ese evento no dice quién pagó, pero sí lo dicen la transacción y los eventos del contrato del activo | El evento y el hash de la transacción, sin quién pagó | El recibo. Guarda hasta 200 por wallet |
+| Un pago sin señal | Hasta que se cobra, nada: solo el bolsillo del que sale, y quién lo abrió. Al cobrarse, lo mismo que otro pago, con `pocket` como quien paga, y el evento `pocket_redeemed` | Los recibos del bolsillo. Si lo cobró él, el digest del sobre y la transacción | El sobre firmado, en el teléfono de quien paga y en el de quien cobra |
 | Un comercio | Su dirección, su nombre si lo dio, la categoría, la celda del mapa y el hash del consentimiento | Su dirección, el territorio y el hash del consentimiento, en un registro que no se borra. El nombre y la celda, solo en la transacción firmada, que se borra 24 horas después de terminar | Su ficha, como estaba la última vez que se leyó la lista de comercios. La posición sin redondear no sale hacia el relayer ni hacia la cadena |
 | Una credencial | La dirección del residente, el territorio y la fecha | La invitación con la que se pidió y la dirección que la usó. No se borra | El territorio y la hora del canje |
 | Un código de invitación | No llega | Solo su hash | No se guarda |
@@ -122,7 +124,7 @@ Lo que está en la cadena es público y no se borra. Esta tabla recoge lo que m�
 | Las claves | No llegan | La de la cuenta del operador y la de los recibos del pago diferido, como secretos del servidor | La frase semilla, cifrada con una clave del Android Keystore. De una wallet passkey, solo el identificador de la credencial y la dirección. Las del pago sin señal no salen del Keystore: cada una firma un pago y desaparece |
 | La IP | No llega | Un seudónimo que cambia cada día. La IP no se guarda | No aplica |
 
-Cerrar la sesión de la app borra del teléfono la wallet, los recibos y el territorio. Lo demás se queda: entre otras cosas, la cuenta puente que usa una wallet passkey para depositar, porque podría tener dinero en camino. Desinstalar la app borra todo lo que guardó. La lista, archivo por archivo, está en el [inventario](data-inventory.md#el-teléfono).
+Cerrar la sesión de la app borra del teléfono la wallet, los recibos y el territorio. Lo demás se queda: entre otras cosas, lo del pago sin señal y la cuenta puente que usa una wallet passkey para depositar, porque podría haber dinero en camino. Desinstalar la app borra todo lo que guardó. La lista, archivo por archivo, está en el [inventario](data-inventory.md#el-teléfono).
 
 ## Los flujos que importan
 
@@ -135,6 +137,18 @@ Cerrar la sesión de la app borra del teléfono la wallet, los recibos y el terr
 5. El Pool publica `payment_v2`. La app saca de ese evento el recibo y lo guarda en el teléfono.
 
 Con un precio de menos de 50 stroops el aporte se redondea a cero y el pago vale igual. Código: [`PayViewModel.kt`](../android/app/src/main/java/com/raiz/app/ui/pay/PayViewModel.kt), [`PoolClient.kt`](../android/app/src/main/java/com/raiz/app/data/chain/PoolClient.kt) y `pay_merchant` en el [Pool](contracts/reference.md#pool).
+
+### Pago sin señal
+
+Está en desarrollo. Esto es lo que hace el teléfono de quien paga:
+
+1. **Con señal, separa el dinero.** La persona elige el tope de cada pago y cuántos quiere. La app comprueba primero que lo separado vaya a servir: que el relayer y los contratos sean los que conoce, que el aporte siga siendo el que calcula y que haya comercios a los que pagar. Crea una llave por pago en el hardware del teléfono y llama a `pocket.open`, que bloquea el tope y su aporte. Lo que se bloquea lo dice el contrato, y si al firmar pide otra cifra no se firma.
+2. **Pide los recibos.** La app manda al relayer los certificados de esas llaves. Si el relayer los da por buenos, firma un recibo por llave, y ya se puede pagar. Si no, el dinero queda en el contrato hasta el reembolso, y la app dice qué día vuelve.
+3. **Sin señal, firma un sobre.** La persona elige el comercio de la lista guardada o de su QR, escribe el monto y decide si aporta. El sobre se guarda antes de firmarlo, y el QR solo aparece cuando la firma también está guardada. El aporte que se ve lo calcula el teléfono, y la pantalla lo dice.
+4. **Al volver la señal, mira qué pasó.** Un pago sale como cobrado cuando el contrato lo dice y se ve su transacción. Desde entonces las cifras son las del contrato.
+5. **Pasado el plazo, recupera lo que sobró.** Son unos tres días desde que se abrió. Lo puede pedir cualquiera, y siempre vuelve a la wallet que lo separó.
+
+Código: [`PocketOpener.kt`](../android/app/src/main/java/com/raiz/app/data/pocket/PocketOpener.kt), [`EnvelopeSigner.kt`](../android/app/src/main/java/com/raiz/app/data/pocket/EnvelopeSigner.kt), [`PocketKeeper.kt`](../android/app/src/main/java/com/raiz/app/data/pocket/PocketKeeper.kt), las pantallas de [`ui/pocket/`](../android/app/src/main/java/com/raiz/app/ui/pocket) y la [especificación](protocol/pocket-envelope-v1.md).
 
 ### Invitación y credencial
 

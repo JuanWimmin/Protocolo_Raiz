@@ -26,7 +26,8 @@ import com.raiz.app.ui.theme.RaizWhite
 
 /**
  * Card blanca con el QR de un contenido (típicamente una Stellar address)
- * + un caption opcional debajo. La generación del bitmap se hace con
+ * + un caption opcional debajo, que es también lo que dice un lector de pantalla:
+ * el contenido son decenas de letras y números. La generación del bitmap se hace con
  * `remember(content)` para no rehacerla en cada recomposición.
  */
 @Composable
@@ -48,7 +49,7 @@ fun QrCard(
     ) {
         Image(
             bitmap = bitmap.asImageBitmap(),
-            contentDescription = stringResource(R.string.components_qr_description, content),
+            contentDescription = stringResource(R.string.components_qr_description, caption ?: content),
             modifier = Modifier
                 .size(sizeDp.dp)
                 .aspectRatio(1f),

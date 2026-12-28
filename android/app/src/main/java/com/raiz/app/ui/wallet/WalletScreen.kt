@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,6 +70,10 @@ import com.raiz.app.ui.i18n.NO_VALUE
 import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.resolve
 import com.raiz.app.ui.i18n.usdcText
+import com.raiz.app.ui.pocket.HomeLine
+import com.raiz.app.ui.pocket.OfflineHomeRow
+import com.raiz.app.ui.pocket.OfflineHomeViewModel
+import com.raiz.app.ui.qr.PayRequest
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizPurple
@@ -106,10 +112,16 @@ fun WalletScreen(
     onNavigateProposals: () -> Unit = {},
     onNavigateCobros: () -> Unit = {},
     onNavigateDeposit: () -> Unit = {},
+    /** Pagar sin señal · Mis sobres. */
+    onNavigatePocket: () -> Unit = {},
+    /** Se escaneó a un comercio sin señal y hay con qué pagarle: se le paga con un sobre. */
+    onPayOffline: (merchantAddress: String, amountStroops: Long?) -> Unit = { _, _ -> },
     currentRole: UserRole = UserRole.TOURIST,
     viewModel: WalletViewModel = hiltViewModel(),
+    offline: OfflineHomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
+    val offlineState by offline.state.collectAsState()
     var selectedTab by remember { mutableStateOf(RaizDestination.Home) }
     val context = LocalContext.current
     // Los textos del escáner se leen aquí: el resultado y la apertura llegan fuera de la composición.
@@ -125,28 +137,18 @@ fun WalletScreen(
         lifecycleOwner.lifecycle.addObserver(obs)
         onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
     }
+    LaunchedEffect(lifecycleOwner) { lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) { offline.look() } }
 
-    // Launcher para el escáner de QR de zxing-android-embedded.
-    // Distingue dos formatos:
-    //   1. Orden de cobro RAÍZ: `raiz:pay?to=<addr>&amount=<stroops>` → onPayMerchantConMonto
-    //      Acepta tanto G… (cuenta clásica) como C… (smart account passkey).
-    //   2. Dirección Stellar pelada G… o C… → onPayMerchant (cobro abierto)
+    // El escáner de zxing-android-embedded. Lo que hay en el QR lo lee PayRequest: una orden de cobro
+    // con su monto, o la dirección de un comercio. Sin contenido es que se cerró sin escanear.
     val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
-        val raw = result.contents?.trim().orEmpty()
-        val ordenDeCobro = parsearQrRaizPay(raw)
+        val content = result.contents.orEmpty()
+        val request = PayRequest.read(content)
         when {
-            // Orden de cobro con monto fijo (G… o C… aceptados en el campo `to`)
-            ordenDeCobro != null ->
-                onPayMerchantConMonto(ordenDeCobro.first, ordenDeCobro.second)
-            // Dirección Stellar pelada: G… cuenta clásica o C… smart account (passkey)
-            raw.isStellarAddress() -> onPayMerchant(raw)
-            // QR no reconocido
-            raw.isNotEmpty() -> Toast.makeText(
-                context,
-                invalidQrText,
-                Toast.LENGTH_SHORT,
-            ).show()
-            // raw vacío = el usuario canceló el escáner
+            request == null -> if (content.isNotBlank()) Toast.makeText(context, invalidQrText, Toast.LENGTH_SHORT).show()
+            offlineState.paysOffline -> onPayOffline(request.merchant, request.amount)
+            request.amount != null -> onPayMerchantConMonto(request.merchant, request.amount)
+            else -> onPayMerchant(request.merchant)
         }
     }
 
@@ -175,6 +177,7 @@ fun WalletScreen(
             is WalletUiState.Error -> WalletError(s.message, padding)
             is WalletUiState.Ready -> WalletReady(
                 state = s,
+                offlineLine = offlineState.line,
                 onScanAndPay = {
                     val opts = ScanOptions()
                         .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
@@ -188,69 +191,24 @@ fun WalletScreen(
                 onActivateUsdc = viewModel::activateUsdcTrustline,
                 onRequestUsdc = viewModel::requestUsdcFaucet,
                 onNavigateDeposit = onNavigateDeposit,
+                onNavigatePocket = onNavigatePocket,
                 contentPadding = padding,
             )
         }
     }
 }
 
-/**
- * Valida que el string es una dirección Stellar en formato Strkey base32.
- *
- * Un address Stellar válido mide exactamente 56 caracteres y comienza con:
- *   - 'G' para cuentas clásicas (ed25519 pública, keypair normal).
- *   - 'C' para contratos / smart accounts (ej. wallets passkey de Soneso).
- *
- * Regex equivalente: ^[GC][A-Z2-7]{55}$
- */
-private fun String.isStellarAddress(): Boolean =
-    length == 56 && (startsWith("G") || startsWith("C")) &&
-        all { it in 'A'..'Z' || it in '2'..'7' }
-
-/**
- * Formato de la orden de cobro RAÍZ que lee el escáner: el prefijo y los nombres de sus dos
- * parámetros. No es texto de la interfaz (lo escribe `CobrosUiState.qrContent` y no se muestra):
- * excepciones `const` en `android/i18n-exceptions.txt`.
- */
-private object PayRequestQr {
-    const val PREFIX = "raiz:pay?"
-    const val PARAM_TO = "to"
-    const val PARAM_AMOUNT = "amount"
-}
-
-/**
- * Parsea una URL de orden de cobro RAÍZ.
- *
- * Formato esperado: `raiz:pay?to=<addr>&amount=<stroops>`
- * El campo `to` acepta G… (cuenta clásica) y C… (smart account passkey).
- *
- * @return Pair(address, stroops) si el formato es válido y la dirección es
- *   Stellar (G o C, 56 chars base32); null en cualquier otro caso o monto ≤ 0.
- */
-private fun parsearQrRaizPay(raw: String): Pair<String, Long>? {
-    if (!raw.startsWith(PayRequestQr.PREFIX)) return null
-    val params = raw.removePrefix(PayRequestQr.PREFIX)
-        .split("&")
-        .mapNotNull { par ->
-            val kv = par.split("=", limit = 2)
-            if (kv.size == 2) kv[0] to kv[1] else null
-        }
-        .toMap()
-    // P7: acepta tanto G… como C… — un comerciante passkey tiene dirección C…
-    val to = params[PayRequestQr.PARAM_TO]?.takeIf { it.isStellarAddress() } ?: return null
-    val amount = params[PayRequestQr.PARAM_AMOUNT]?.toLongOrNull()?.takeIf { it > 0L } ?: return null
-    return to to amount
-}
-
 @Composable
 internal fun WalletReady(
     state: WalletUiState.Ready,
+    offlineLine: HomeLine,
     onScanAndPay: () -> Unit,
     onTransparencyTap: () -> Unit,
     onFundXlm: () -> Unit,
     onActivateUsdc: () -> Unit,
     onRequestUsdc: () -> Unit,
     onNavigateDeposit: () -> Unit,
+    onNavigatePocket: () -> Unit,
     contentPadding: PaddingValues,
 ) {
     val context = LocalContext.current
@@ -362,6 +320,8 @@ internal fun WalletReady(
                     )
                 }
             }
+
+            OfflineHomeRow(offlineLine, onNavigatePocket)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),

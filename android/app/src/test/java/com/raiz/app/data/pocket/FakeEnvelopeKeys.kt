@@ -23,6 +23,15 @@ class FakeEnvelopeKeys : EnvelopeKeys {
     /** El almacén no contesta. */
     var silent = false
 
+    /** ¿Tiene el teléfono lo que hace falta? */
+    var phoneIsGood = true
+
+    /** Lo que pasa justo antes de dar los certificados. */
+    var onCertificates: () -> Unit = {}
+
+    /** Lo que tarda en decir si una llave sigue ahí. */
+    var onLook: suspend () -> Unit = {}
+
     /** Lo que da en lugar de la firma, ya con la llave gastada. */
     var insteadOfSignature: (() -> RaizResult<ByteArray?>)? = null
 
@@ -32,7 +41,7 @@ class FakeEnvelopeKeys : EnvelopeKeys {
     /** Los bolsillos de los que queda alguna llave. */
     val pocketIds: Set<String> get() = pairs.keys.map { it.substringBefore('/') }.toSet()
 
-    override fun supported(): Boolean = true
+    override fun supported(): Boolean = phoneIsGood
 
     override suspend fun create(pocket: PocketRef, count: Int): RaizResult<List<String>> = answer {
         List(count) { index ->
@@ -42,11 +51,18 @@ class FakeEnvelopeKeys : EnvelopeKeys {
         }
     }
 
-    override suspend fun certificates(pocketId: String, count: Int): RaizResult<List<List<ByteArray>>> = answer {
-        List(count) { listOf(publicKey(pairs.getValue("$pocketId/$it")).toByteArray(), "raíz".toByteArray()) }
+    override suspend fun certificates(pocketId: String, count: Int): RaizResult<List<List<ByteArray>>> {
+        if (silent) return FAILED
+        onCertificates()
+        // Una llave gastada ya no está, y su certificado tampoco.
+        val present = List(count) { pairs["$pocketId/$it"] ?: return FAILED }
+        return RaizResult.Success(present.map { listOf(publicKey(it).toByteArray(), "raíz".toByteArray()) })
     }
 
-    override suspend fun isGone(pocketId: String, index: Int): Boolean = !silent && "$pocketId/$index" !in pairs
+    override suspend fun isGone(pocketId: String, index: Int): Boolean {
+        onLook()
+        return !silent && "$pocketId/$index" !in pairs
+    }
 
     override suspend fun sign(pocketId: String, index: Int, message: ByteArray): RaizResult<ByteArray?> {
         if (silent) return FAILED

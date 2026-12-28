@@ -540,15 +540,17 @@ class SorobanContractInvoker internal constructor(
         const val EVENTS_MAX_PAGES = 30
         const val EVENTS_PAGE_LIMIT = 100L
 
-        /** ¿Es un fallo transitorio de red? Nunca lo es un error de contrato. */
+        /**
+         * ¿Es un fallo transitorio de red? Nunca lo es un error de contrato. Sin internet no se resuelve el nombre del servidor, y
+         * Ktor lanza entonces [java.nio.channels.UnresolvedAddressException], que no es una `IOException` ni trae mensaje.
+         */
         internal fun isTransient(e: Throwable): Boolean {
             val message = e.message.orEmpty().lowercase()
             if ("error(contract" in message || "error(wasm" in message) return false
             return generateSequence(e) { it.cause }.take(8).any { t ->
                 val m = t.message.orEmpty().lowercase()
-                t is java.net.UnknownHostException ||
-                    t is java.net.ConnectException ||
-                    t is java.net.SocketTimeoutException ||
+                t is java.io.IOException ||
+                    t is java.nio.channels.UnresolvedAddressException ||
                     "unable to resolve" in m ||
                     "no address associated" in m ||
                     "failed to connect" in m ||

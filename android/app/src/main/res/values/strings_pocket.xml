@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El pago sin señal de quien paga (ui/pocket): separar dinero, pagar, el QR y los sobres. Los montos (%s) llegan ya
+     formateados con el idioma, y con su unidad si no se dice otra cosa.
+     Ningún texto puede decir que un sobre firmado es dinero, ni que el nivel B lo controla el hardware. -->
+<resources>
+    <!-- La fila de Inicio, y debajo lo que hay: nada separado todavía, o cómo está el bolsillo. -->
+    <string name="pocket_home_title">Offline payments · My envelopes</string>
+    <string name="pocket_home_none">Set money aside while you have internet</string>
+    <!-- %1$d: cuántos pagos quedan. %2$s: el tope de cada uno. -->
+    <plurals name="pocket_home_ready">
+        <item quantity="one">%1$d payment ready, up to %2$s</item>
+        <item quantity="other">%1$d payments ready, up to %2$s each</item>
+    </plurals>
+    <string name="pocket_home_doubtful">We can\'t tell if the money was set aside</string>
+    <string name="pocket_home_no_receipts">The RAÍZ receipt is missing</string>
+    <string name="pocket_home_rejected">You can\'t pay with this pocket</string>
+    <string name="pocket_home_spent">You have no payments ready</string>
+    <string name="pocket_home_late">The deadline to pay has passed</string>
+    <!-- El teléfono se reinició y no sabe en qué ledger va la red; por la hora, el plazo ya pasó. -->
+    <string name="pocket_home_may_be_late">The deadline to pay may have passed</string>
+    <string name="pocket_home_refund">You can take back %1$s now</string>
+
+    <string name="pocket_back_home">Back to home</string>
+    <!-- Debajo del título en el aviso de la huella o el PIN. -->
+    <string name="pocket_unlock_subtitle">Authorize with fingerprint, face or PIN</string>
+
+    <!-- Las tres horas de un bolsillo. Son aproximadas: la red cuenta en ledgers. -->
+    <string name="pocket_times_pay">You can pay until</string>
+    <string name="pocket_times_redeem">The merchant can collect until</string>
+    <string name="pocket_times_refund">You can take back what\'s left from</string>
+    <string-array name="pocket_months">
+        <item>Jan</item>
+        <item>Feb</item>
+        <item>Mar</item>
+        <item>Apr</item>
+        <item>May</item>
+        <item>Jun</item>
+        <item>Jul</item>
+        <item>Aug</item>
+        <item>Sep</item>
+        <item>Oct</item>
+        <item>Nov</item>
+        <item>Dec</item>
+    </string-array>
+    <!-- Un día. %1$d: el número; %2$s: el mes. -->
+    <string name="pocket_date">%1$d %2$s</string>
+    <!-- %1$s: el día; %2$s: la hora. -->
+    <string name="pocket_date_time">%1$s, %2$s</string>
+    <!-- La hora dentro de una frase. En español lleva artículo, y el de la una es otro. -->
+    <string name="pocket_the_hour_one">%1$s</string>
+    <string name="pocket_the_hour">%1$s</string>
+    <!-- Cuándo pasó algo, dentro de una frase. %1$s: la hora; en la última, el día y la hora. -->
+    <string name="pocket_since_today">today at %1$s</string>
+    <string name="pocket_since_yesterday">yesterday at %1$s</string>
+    <string name="pocket_since_date">on %1$s at %2$s</string>
+    <string name="pocket_yesterday">yesterday</string>
+
+    <!-- Separar dinero. -->
+    <string name="pocket_open_title">Pay offline</string>
+    <string name="pocket_open_intro">Set money aside now, while you have internet. Later you can pay a merchant even if neither of you has a signal.</string>
+    <string name="pocket_open_cap">Limit per payment</string>
+    <string name="pocket_open_count">How many payments</string>
+    <!-- Los botones de quitar y añadir un pago, para lectores de pantalla. -->
+    <string name="pocket_open_less">One fewer</string>
+    <string name="pocket_open_more">One more</string>
+    <string name="pocket_open_cost">Set aside now</string>
+    <!-- De dónde sale la cifra. %1$s y %2$s: dos números sin unidad, lo de los pagos y lo del aporte. -->
+    <plurals name="pocket_open_cost_note">
+        <item quantity="one">%1$s for the payment and %2$s in case you contribute the 2%%.</item>
+        <item quantity="other">%1$s for the payments and %2$s in case you contribute the 2%%.</item>
+    </plurals>
+    <string name="pocket_open_asking">Asking the contract…</string>
+    <string name="pocket_open_no_cap">Enter the limit per payment.</string>
+    <string name="pocket_open_not_enough">Your balance isn\'t enough to set this aside.</string>
+    <string name="pocket_open_no_signal">You need internet to set money aside.</string>
+    <string name="pocket_open_retry">Try again</string>
+    <string name="pocket_open_times">Deadlines, approximate times</string>
+    <string name="pocket_open_note">Until then you can\'t use that money for anything else.</string>
+    <!-- El botón. %1$s: lo que se separa; sin la cifra del contrato, el otro texto, que además titula el aviso de la huella. -->
+    <string name="pocket_open_confirm">Set aside %1$s</string>
+    <string name="pocket_open_confirm_blank">Set money aside</string>
+    <string name="pocket_open_interrupted">The connection dropped and no money was set aside. Try again.</string>
+    <string name="pocket_open_sending">Setting the money aside. It can take a minute: keep the app open.</string>
+    <!-- Con el bolsillo anterior gastado o vencido. -->
+    <string name="pocket_open_again">Set money aside again</string>
+
+    <!-- El bolsillo listo. -->
+    <string name="pocket_ready_title">Ready to pay offline</string>
+    <string name="pocket_ready_next">Your next payment</string>
+    <string name="pocket_ready_up_to">Up to %1$s</string>
+    <plurals name="pocket_ready_left">
+        <item quantity="one">You have %1$d payment left.</item>
+        <item quantity="other">You have %1$d payments left.</item>
+    </plurals>
+    <!-- El nivel que dio el operador al comprobar las llaves (especificación, sección 6). -->
+    <string name="pocket_level_a">Level A</string>
+    <string name="pocket_level_a_title">What level A means</string>
+    <string name="pocket_level_a_text">The key for this payment is in your phone\'s hardware, and it\'s the hardware that makes sure it is used only once.</string>
+    <string name="pocket_level_b">Level B</string>
+    <string name="pocket_level_b_title">What level B means</string>
+    <string name="pocket_level_b_text">The key for this payment is in your phone\'s hardware. Android, not the hardware, makes sure it is used only once.</string>
+    <!-- El identificador del bolsillo en la red, abreviado. -->
+    <string name="pocket_ready_id">Identifier %1$s</string>
+    <string name="pocket_ready_copy">Copy</string>
+    <string name="pocket_ready_copied">Copied</string>
+    <!-- También el botón que sale en Pagar cuando no hay red. -->
+    <string name="pocket_ready_pay">Pay offline</string>
+
+    <!-- Se mandó abrir el bolsillo y no se sabe si entró. -->
+    <string name="pocket_doubtful_title">We can\'t tell if the money was set aside</string>
+    <string name="pocket_doubtful_text">The network didn\'t answer. RAÍZ checks it as soon as there is a signal. If you try again, the money isn\'t set aside twice.</string>
+    <!-- En lugar del texto de arriba, desde una hora antes de que acabe el plazo para pagar. Dura hasta que la red dice que no se abrió, un día después de pedirlo. -->
+    <string name="pocket_doubtful_wait">The network didn\'t answer. RAÍZ checks it as soon as there is a signal. There is very little time left to pay with this pocket, or none. If the money wasn\'t set aside, you can start over about a day after you asked for it.</string>
+    <string name="pocket_doubtful_amount">Money you asked to set aside</string>
+    <string name="pocket_doubtful_still">The network is still not answering. Try again in a while.</string>
+    <string name="pocket_doubtful_retry">Try again</string>
+
+    <!-- Abierto y sin los recibos del operador. -->
+    <string name="pocket_no_receipts_title">The RAÍZ receipt is missing</string>
+    <string name="pocket_no_receipts_text">The money is already set aside. Without that receipt, no merchant would accept your payment offline.</string>
+    <string name="pocket_no_receipts_asking">RAÍZ is checking this phone\'s key. It takes a few seconds.</string>
+    <string name="pocket_no_receipts_no_signal">You need internet to ask for the receipt.</string>
+    <string name="pocket_no_receipts_retry">Ask for the receipt</string>
+
+    <!-- El operador no dio los recibos. -->
+    <string name="pocket_rejected_title">You can\'t pay with this pocket</string>
+    <string name="pocket_rejected_text">RAÍZ didn\'t accept this phone\'s key. Without that receipt, no merchant would accept it offline.</string>
+    <string name="pocket_rejected_money">Your money is still in the contract</string>
+    <!-- %1$s: el día; %2$s: la hora. -->
+    <string name="pocket_rejected_when">You can take it back on %1$s, around %2$s. Not before.</string>
+    <string name="pocket_rejected_meanwhile">Meanwhile you can pay online, with the balance you have left.</string>
+
+    <!-- Recuperar lo que sobra. %1$s: la hora; %2$s: el día. -->
+    <string name="pocket_refund_when">Around %1$s on %2$s you can take back what\'s left here.</string>
+    <string name="pocket_refund_now">You can take back what was left now.</string>
+    <string name="pocket_refund_button">Take back %1$s</string>
+    <string name="pocket_refund_sending">Taking the money back. It can take a minute.</string>
+    <string name="pocket_refund_no_signal">You need internet to get the money back.</string>
+    <string name="pocket_refund_unknown">The network did not answer. RAÍZ will check whether the money is already back.</string>
+    <string name="pocket_refund_done">You have %1$s back.</string>
+    <!-- Un bolsillo anterior en el que queda dinero. %1$s: el día en que se abrió. -->
+    <string name="pocket_other_title">Pocket from %1$s</string>
+    <!-- Si todo lo que queda en él se prometió a comercios que aún no lo cobran. -->
+    <string name="pocket_other_promised">Everything left in it is promised. Whatever isn\'t collected in time, you can take back here.</string>
+
+    <!-- Un teléfono que no puede guardar las llaves. -->
+    <string name="pocket_unsupported_title">This phone can\'t pay offline</string>
+    <string name="pocket_unsupported_text">It takes Android 12 and a phone that keeps the keys in its hardware. This one is missing some of that.</string>
+    <string name="pocket_unsupported_no_money">No money was set aside.</string>
+    <string name="pocket_unsupported_online">You can keep paying online, as always.</string>
+
+    <!-- Los pagos hechos sin señal, con el estado de cada uno. «Cobrado» solo si se leyó la transacción. -->
+    <string name="pocket_sent_title">My envelopes</string>
+    <string name="pocket_sent_none">You haven\'t paid with this pocket yet.</string>
+    <!-- %1$s: el comercio; %2$s: cuándo. -->
+    <string name="pocket_sent_line">%1$s · %2$s</string>
+    <string name="pocket_sent_waiting">In transit</string>
+    <string name="pocket_sent_waiting_text">Signed. Not confirmed as collected yet.</string>
+    <!-- Pasó el plazo para cobrarlo y este teléfono no ha tenido señal desde entonces: no se sabe si se cobró. -->
+    <string name="pocket_sent_overdue">Deadline passed</string>
+    <string name="pocket_sent_overdue_text">It can no longer be collected. With internet, RAÍZ checks whether the merchant collected it in time.</string>
+    <string name="pocket_sent_collected">Collected</string>
+    <string name="pocket_sent_collected_text">Confirmed on the network. See the transaction →</string>
+    <string name="pocket_sent_paid">Paid</string>
+    <string name="pocket_sent_paid_text">The contract says it was paid. We still have to find the transaction.</string>
+    <string name="pocket_sent_paid_lost_text">The contract says it was paid. The network no longer keeps the transaction.</string>
+    <string name="pocket_sent_unfinished">Not finished</string>
+    <string name="pocket_sent_unfinished_text">It was never signed.</string>
+    <string name="pocket_sent_not_collected">Not collected</string>
+    <string name="pocket_sent_expired_text">The deadline passed. You take that money back with what\'s left.</string>
+    <string name="pocket_sent_lost_text">The signature wasn\'t saved. You take that money back with what\'s left.</string>
+    <string name="pocket_sent_void_text">It couldn\'t be collected. You take that money back with what\'s left.</string>
+    <string name="pocket_sent_sign">Sign</string>
+    <string name="pocket_sent_discard">Discard</string>
+
+    <!-- Pagar sin señal. -->
+    <string name="pocket_pay_title">Pay</string>
+    <string name="pocket_pay_tag">Offline</string>
+    <!-- Elegir a quién: su QR, o la lista que se guardó la última vez que hubo señal. -->
+    <string name="pocket_pay_who">Who are you paying?</string>
+    <string name="pocket_pay_scan">Scan the merchant\'s QR</string>
+    <string name="pocket_pay_list">Merchants on the saved list</string>
+    <string name="pocket_pay_no_list">This phone has no saved list of merchants. Scan the merchant\'s QR.</string>
+    <!-- %1$s: la categoría; %2$s: cuándo se guardó la lista («hoy a las 9:40»). -->
+    <string name="pocket_pay_listed">%1$s · from the list saved %2$s</string>
+    <string name="pocket_pay_change">Change</string>
+    <string name="pocket_pay_unknown_title">Not on this phone\'s list</string>
+    <string name="pocket_pay_unknown_text">Without a signal there\'s no way to tell if it\'s a RAÍZ merchant. If it isn\'t, it can\'t collect this payment.</string>
+    <string name="pocket_pay_unknown_accept">I want to pay them anyway</string>
+    <string name="pocket_pay_amount">Amount</string>
+    <string name="pocket_pay_over_cap">With this pocket you can pay up to %1$s each time.</string>
+    <string name="pocket_pay_contribute">Contribute to the territory</string>
+    <!-- El interruptor, encendido y apagado. Los puntos de un sobre van al contrato, no a la persona. -->
+    <string name="pocket_pay_contribute_on">It is added to what you pay. Offline it gives no points.</string>
+    <string name="pocket_pay_contribute_off">Off · no contribution</string>
+    <string name="pocket_pay_to_merchant">To the merchant</string>
+    <string name="pocket_pay_contribution">Contribution (2%)</string>
+    <string name="pocket_pay_total">Total to pay</string>
+    <!-- Sin señal no se le puede preguntar al contrato: la app lo dice. -->
+    <string name="pocket_pay_computed">Worked out on this phone. The contract sets the final figure when it is collected.</string>
+    <plurals name="pocket_pay_later">
+        <item quantity="one">The merchant collects it when the signal is back. It\'s the only payment you have ready.</item>
+        <item quantity="other">The merchant collects it when the signal is back. You have %1$d payments ready.</item>
+    </plurals>
+    <!-- El teléfono se reinició y no ha vuelto a tener señal. -->
+    <string name="pocket_pay_no_clock">This phone can\'t tell if the deadline to pay has passed. If it has, the merchant won\'t accept it offline.</string>
+    <string name="pocket_pay_sign">Sign and show the QR</string>
+    <string name="pocket_pay_discard">Discard this payment</string>
+    <!-- No queda con qué pagar. -->
+    <string name="pocket_pay_none_title">You have no payments ready</string>
+    <string name="pocket_pay_none_text">To pay offline you have to set the money aside first, with internet.</string>
+    <string name="pocket_pay_late_text">The deadline to pay with your pocket has passed.</string>
+    <string name="pocket_pay_none_open">See my envelopes</string>
+
+    <!-- El QR de un pago firmado. -->
+    <string name="pocket_qr_title">Show this QR to the merchant</string>
+    <!-- Lo que dice un lector de pantalla. No lee el contenido del QR: son 445 caracteres. -->
+    <string name="pocket_qr_description">Payment QR code</string>
+    <string name="pocket_qr_to">to %1$s</string>
+    <string name="pocket_qr_contribution">and a %1$s contribution to the territory</string>
+    <!-- Pasó el plazo para pagar, pero no el de cobrar. %1$s: el día y la hora en que acaba ese. -->
+    <string name="pocket_qr_late">The deadline to pay offline has passed. The merchant can still collect it with internet, until %1$s.</string>
+    <!-- El teléfono se reinició y, por la hora, ese plazo ya pasó. -->
+    <string name="pocket_qr_no_clock">This phone can\'t tell if the deadline to pay has passed. If it has, the merchant won\'t accept it offline, but can still collect it with internet.</string>
+    <!-- Por la hora, también pudo pasar el de cobrar. -->
+    <string name="pocket_qr_maybe_over">By this phone\'s clock, the deadline to collect it may have passed. With internet we\'ll know.</string>
+    <string name="pocket_qr_promise_title">It\'s a signed promise</string>
+    <string name="pocket_qr_promise_text">It isn\'t confirmed money yet: it will be when the merchant collects it.</string>
+    <string name="pocket_qr_saved">It\'s already saved. You can show it again from My envelopes.</string>
+    <string name="pocket_qr_done">They\'ve scanned it</string>
+
+    <!-- Un pago cobrado, con lo que dice su transacción. -->
+    <string name="pocket_detail_title">Payment collected</string>
+    <!-- %1$s: cuándo («hoy a las 14:32»). -->
+    <string name="pocket_detail_signed">Signed offline %1$s</string>
+    <string name="pocket_detail_contribution">Contribution</string>
+    <string name="pocket_detail_total">Total paid</string>
+    <string name="pocket_detail_source">These are the contract\'s figures, read from the transaction.</string>
+    <!-- Solo si el contrato cobró otro aporte. -->
+    <string name="pocket_detail_differs">This phone had worked out a contribution of %1$s.</string>
+    <!-- %1$s: el día. -->
+    <string name="pocket_detail_leftover">You can take back what\'s left from %1$s</string>
+    <string name="pocket_detail_other_title">Offline payment</string>
+    <string name="pocket_detail_missing">This payment isn\'t on this phone.</string>
+    <string name="pocket_detail_view_tx">See the transaction</string>
+
+    <!-- Al cerrar sesión con dinero sin terminar de mover. %1$d: cuántos; %2$s: cuánto dinero. -->
+    <string name="pocket_logout_title">You have money that is still moving</string>
+    <plurals name="pocket_logout_pockets">
+        <item quantity="one">An open pocket with %2$s</item>
+        <item quantity="other">%1$d open pockets, with %2$s in total</item>
+    </plurals>
+    <!-- Se mandó separar y no se sabe si entró. %1$s: cuánto. -->
+    <string name="pocket_logout_doubtful">Maybe %1$s set aside: the network didn\'t answer</string>
+    <plurals name="pocket_logout_sent">
+        <item quantity="one">A %2$s payment of yours not confirmed as collected</item>
+        <item quantity="other">%1$d payments of yours not confirmed as collected, %2$s in total</item>
+    </plurals>
+    <plurals name="pocket_logout_received">
+        <item quantity="one">A %2$s payment to collect</item>
+        <item quantity="other">%1$d payments to collect, %2$s in total</item>
+    </plurals>
+    <string name="pocket_logout_text">Everything stays saved and encrypted on this phone. RAÍZ keeps collecting what is pending, and you\'ll see it when you come back with the same wallet.</string>
+    <!-- Solo si hay algún pago por cobrar. -->
+    <string name="pocket_logout_warning">If you uninstall the app, what is left to collect is lost.</string>
+    <string name="pocket_logout_stay">Stay</string>
+    <string name="pocket_logout_leave">Sign out</string>
+</resources>

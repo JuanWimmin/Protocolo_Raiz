@@ -50,6 +50,18 @@ After a reset, the contracts have to be deployed again and the territory registe
 
 A payment event does not carry the address of whoever paid, so the payments to merchants shown in the app are the ones it saved itself. They are lost when you sign out and when the app is uninstalled. The merchants, territories and contributions on the RAÍZ Passport go back to zero with them; the balance and the points do not change. If Android closes the app while a payment is being sent, that payment may go through and never appear in the history. The balance does reflect it.
 
+## Offline payments
+
+They are under development, and have limits of their own:
+
+- **The money is set aside beforehand, online, and stays locked.** Whatever is left can be recovered after about three days, not before.
+- **The phone needs Android 12 and has to keep the keys in its hardware.** On some phones the hardware makes sure each key is used only once (level A); on others, Android does (level B). The app says which one applies.
+- **Until the merchant collects it, the payment is a signed promise.** If it is not collected in time it is no longer valid, and whoever paid can take that money back.
+- **After restarting the phone with no signal, the app cannot tell whether the deadline to pay has passed.** It warns about it and lets the person pay: the merchant is the one who checks it. Once the signal is back, it can tell again.
+- **Anyone holding the unlocked phone can pay with the money set aside,** even if the wallet uses a passkey. With the app's biometric lock, which is turned on in Profile, every payment asks for fingerprint, face or PIN.
+- **The person does not get the points.** They stay in the `pocket` contract.
+- **After uninstalling the app you need the pocket identifier** to ask for whatever is left. The app shows it, and anyone can ask with it: the money always goes back to the wallet that set it aside.
+
 ## Other lists
 
 There are two more lists. The limits of the contracts, each with its value and its test, are in [contracts/limits.md](contracts/limits.md). The limits of the deposit with the test anchor are in [sep10-sep24-limits.md](sep10-sep24-limits.md).
