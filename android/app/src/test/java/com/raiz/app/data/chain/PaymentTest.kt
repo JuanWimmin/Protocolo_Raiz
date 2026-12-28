@@ -1,6 +1,7 @@
 package com.raiz.app.data.chain
 
 import com.ionspin.kotlin.bignum.integer.BigInteger
+import com.raiz.app.data.chain.PaymentVectors.quoted
 import com.raiz.app.data.chain.V2Fixtures.ASSET
 import com.raiz.app.data.chain.V2Fixtures.MERCHANT
 import com.raiz.app.data.chain.V2Fixtures.PAYER
@@ -92,7 +93,7 @@ class PaymentTest {
 
             // El pago lo firma una cuenta G…: el C… del vector paga por el kit (SmartAccountPaymentTest).
             fake.submitConfirms("pay_merchant", returnedXdr, events = listOf(eventOf(case)))
-            val paid = pool.payMerchant(FakeSigner(SIGNER), arg(case, "merchant"), price, contribute)
+            val paid = pool.payMerchant(FakeSigner(SIGNER), PaymentVectors.quote(case))
             val fields = case.obj("event").obj("data").arr("fields").map { it.jsonObject }
                 .associate { it.getValue("name").str() to it.getValue("value").str() }
             val topics = case.obj("event").arr("topics").map { it.jsonObject }
@@ -136,7 +137,7 @@ class PaymentTest {
             .associate { (it.key as SCValXdr.Sym).value.value to it.`val` }.toMutableMap()
         data["contribution"] = amount(7L)
         fake.submitConfirms("pay_merchant", amount(7L), events = listOf(event.copy(data = V2Fixtures.structValue(data))))
-        val paid = pool.payMerchant(FakeSigner(SIGNER), MERCHANT, price, true) as RaizResult.Success
+        val paid = pool.payMerchant(FakeSigner(SIGNER), quoted(price, contribution = 7L)) as RaizResult.Success
         val confirmed = paid.data as TxOutcome.Confirmed
         assertEquals(7L, confirmed.value.returnedContribution)
         assertEquals(7L, confirmed.value.receipt!!.contribution)
@@ -146,7 +147,7 @@ class PaymentTest {
     fun aPendingPaymentIsNotAnError() = runTest {
         val journal = RecordingJournal()
         fake.submitPending("pay_merchant", txHash = "cd".repeat(32))
-        val result = pool.payMerchant(FakeSigner(SIGNER), MERCHANT, 42_000_000L, true, journal)
+        val result = pool.payMerchant(FakeSigner(SIGNER), quoted(), journal)
         assertEquals(RaizResult.Success(TxOutcome.Pending("cd".repeat(32))), result)
         assertEquals(listOf("signed ${"cd".repeat(32)}"), journal.entries)
     }
@@ -154,7 +155,7 @@ class PaymentTest {
     @Test
     fun aConfirmedPaymentWithoutItsEventHasNoReceiptButIsConfirmed() = runTest {
         fake.submitConfirms("pay_merchant", amount(840_000L), events = emptyList())
-        val result = pool.payMerchant(FakeSigner(SIGNER), MERCHANT, 42_000_000L, true)
+        val result = pool.payMerchant(FakeSigner(SIGNER), quoted())
         val expected = TxOutcome.Confirmed(PaymentResult(840_000L, null), FakeContractInvoker.TX_HASH, FakeContractInvoker.LEDGER)
         assertEquals(RaizResult.Success(expected), result)
     }
@@ -166,7 +167,7 @@ class PaymentTest {
         fake.simulateFails("pay_merchant", 13L, contractId = ASSET)
         assertEquals(RaizErrorCode.NO_TRUSTLINE, (pool.quotePayMerchant(PAYER, MERCHANT, 1L, true) as RaizResult.Error).code)
         fake.submitFails("pay_merchant", 104L, contractId = POOL)
-        val error = pool.payMerchant(FakeSigner(SIGNER), MERCHANT, 1L, true) as RaizResult.Error
+        val error = pool.payMerchant(FakeSigner(SIGNER), quoted(1L, contribution = 0L)) as RaizResult.Error
         assertEquals(RaizErrorCode.MERCHANT_NOT_FOUND, error.code)
         // El mensaje es la etiqueta de la operación: ningún texto del host llega al resultado.
         assertEquals("pool.pay_merchant", error.message)
@@ -175,7 +176,7 @@ class PaymentTest {
     @Test
     fun aPriceThatIsNotPositiveOrATotalThatOverflowsIsAnInvalidAmount() = runTest {
         assertEquals(RaizErrorCode.INVALID_AMOUNT, (pool.quotePayMerchant(PAYER, MERCHANT, 0L, true) as RaizResult.Error).code)
-        assertEquals(RaizErrorCode.INVALID_AMOUNT, (pool.payMerchant(FakeSigner(SIGNER), MERCHANT, -1L, true) as RaizResult.Error).code)
+        assertEquals(RaizErrorCode.INVALID_AMOUNT, (pool.payMerchant(FakeSigner(SIGNER), quoted(-1L)) as RaizResult.Error).code)
         assertTrue("sin llamadas con un precio no válido", fake.records.isEmpty())
         fake.simulateReturns("pay_merchant", amount(1L))
         assertEquals(RaizErrorCode.INVALID_AMOUNT, (pool.quotePayMerchant(PAYER, MERCHANT, Long.MAX_VALUE, true) as RaizResult.Error).code)
@@ -190,7 +191,7 @@ class PaymentTest {
     fun aContractSignerIsRefusedAtTheGateLikeTheRealOne() = runTest {
         fake.submitConfirms("pay_merchant", amount(840_000L))
         val signer = FakeSigner(PAYER)
-        val result = pool.payMerchant(signer, MERCHANT, 42_000_000L, true)
+        val result = pool.payMerchant(signer, quoted())
         assertEquals(RaizResult.Error(RaizErrorCode.UNAUTHORIZED, "pool.pay_merchant"), result)
         assertTrue("nada se envió", fake.calls.isEmpty())
         val refused = fake.records.single() as FakeContractInvoker.Refused

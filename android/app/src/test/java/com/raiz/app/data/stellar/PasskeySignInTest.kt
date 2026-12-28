@@ -2,6 +2,7 @@ package com.raiz.app.data.stellar
 
 import com.raiz.app.data.chain.V2Fixtures
 import com.raiz.app.data.model.RaizErrorCode
+import com.soneso.stellar.sdk.StrKey
 import com.soneso.stellar.sdk.smartaccount.core.WebAuthnException
 import com.soneso.stellar.sdk.smartaccount.oz.AllowCredential
 import com.soneso.stellar.sdk.smartaccount.oz.ConnectWalletResult
@@ -12,13 +13,11 @@ import com.soneso.stellar.sdk.smartaccount.oz.StoredSession
 import com.soneso.stellar.sdk.smartaccount.oz.WebAuthnAuthenticationResult
 import com.soneso.stellar.sdk.smartaccount.oz.WebAuthnProvider
 import com.soneso.stellar.sdk.smartaccount.oz.WebAuthnRegistrationResult
-import java.net.InetSocketAddress
-import java.net.ServerSocket
-import java.net.Socket
-import java.net.SocketException
 import java.util.Base64
-import kotlin.concurrent.thread
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -134,34 +133,12 @@ class PasskeySignInTest {
         val index = mutableListOf<String>()
         var lookups = 0
 
-        private val server = ServerSocket().apply { bind(InetSocketAddress("localhost", 0)) }
-        val url = "http://localhost:${server.localPort}"
-
-        init {
-            thread(isDaemon = true) {
-                try {
-                    while (true) server.accept().use(::answer)
-                } catch (e: SocketException) {
-                    // El test terminó y cerró el servidor.
-                }
-            }
+        private val server = LocalServer { path, body ->
+            if (path.startsWith("/api/lookup/")) lookup() else LocalServer.rpc(body) { _, params -> ledgerEntries(params!!) }
         }
+        val url = server.url
 
         override fun close() = server.close()
-
-        private fun answer(socket: Socket) {
-            val input = socket.getInputStream().buffered()
-            val head = StringBuilder()
-            while (!head.endsWith("\r\n\r\n")) head.append(input.read().also { if (it < 0) return }.toChar())
-            val length = LENGTH.find(head)?.groupValues?.get(1)?.toInt() ?: 0
-            val body = String(ByteArray(length) { input.read().toByte() })
-            val answer = (if (head.startsWith("GET /api/lookup/")) lookup() else ledgerEntries(body)).toByteArray()
-            socket.getOutputStream().apply {
-                write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${answer.size}\r\nConnection: close\r\n\r\n".toByteArray())
-                write(answer)
-                flush()
-            }
-        }
 
         private fun lookup(): String {
             lookups++
@@ -173,11 +150,11 @@ class PasskeySignInTest {
         }
 
         /** `getLedgerEntries` de la instancia de un contrato: tipo (4 bytes), clase de dirección (4) y contrato (32). */
-        private fun ledgerEntries(body: String): String {
-            val key = KEY.find(body)!!.groupValues[1]
-            val contract = com.soneso.stellar.sdk.StrKey.encodeContract(Base64.getDecoder().decode(key).copyOfRange(8, 40))
+        private fun ledgerEntries(params: JsonObject): String {
+            val key = params.getValue("keys").jsonArray.first().jsonPrimitive.content
+            val contract = StrKey.encodeContract(Base64.getDecoder().decode(key).copyOfRange(8, 40))
             val entries = if (contract in deployed) """{"key":"$key","xdr":"AAAA","lastModifiedLedgerSeq":1,"liveUntilLedgerSeq":5000}""" else ""
-            return """{"jsonrpc":"2.0","id":"${ID.find(body)!!.groupValues[1]}","result":{"entries":[$entries],"latestLedger":1000}}"""
+            return """{"entries":[$entries],"latestLedger":1000}"""
         }
     }
 
@@ -188,8 +165,5 @@ class PasskeySignInTest {
 
         /** Una firma ECDSA en DER, como la de un teléfono: r = 1, s = 1. La biblioteca lee su forma, no comprueba la firma. */
         val SIGNATURE = byteArrayOf(0x30, 6, 2, 1, 1, 2, 1, 1)
-        val LENGTH = Regex("content-length: *(\\d+)", RegexOption.IGNORE_CASE)
-        val ID = Regex("\"id\"\\s*:\\s*\"([^\"]*)\"")
-        val KEY = Regex("\"keys\"\\s*:\\s*\\[\\s*\"([^\"]+)\"")
     }
 }

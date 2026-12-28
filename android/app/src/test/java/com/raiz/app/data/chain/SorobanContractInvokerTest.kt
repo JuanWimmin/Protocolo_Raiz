@@ -1,6 +1,8 @@
 package com.raiz.app.data.chain
 
 import com.ionspin.kotlin.bignum.integer.BigInteger
+import com.raiz.app.data.chain.PaymentVectors.replacing
+import com.raiz.app.data.chain.V2Fixtures.ASSET
 import com.raiz.app.data.chain.V2Fixtures.MERCHANT
 import com.raiz.app.data.chain.V2Fixtures.PAYER
 import com.raiz.app.data.chain.V2Fixtures.POOL
@@ -14,14 +16,11 @@ import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.pocket.PocketFixtures
 import com.raiz.app.data.stellar.TxJournal
 import com.soneso.stellar.sdk.Address
-import com.soneso.stellar.sdk.KeyPair
 import com.soneso.stellar.sdk.Network
 import com.soneso.stellar.sdk.StrKey
 import com.soneso.stellar.sdk.Transaction
 import com.soneso.stellar.sdk.rpc.SorobanServer
 import com.soneso.stellar.sdk.scval.Scv
-import com.soneso.stellar.sdk.xdr.AccountEntryExtXdr
-import com.soneso.stellar.sdk.xdr.AccountEntryXdr
 import com.soneso.stellar.sdk.xdr.ContractDataDurabilityXdr
 import com.soneso.stellar.sdk.xdr.ContractDataEntryXdr
 import com.soneso.stellar.sdk.xdr.ContractEventBodyXdr
@@ -35,21 +34,17 @@ import com.soneso.stellar.sdk.xdr.HashXdr
 import com.soneso.stellar.sdk.xdr.Int64Xdr
 import com.soneso.stellar.sdk.xdr.LedgerEntryChangesXdr
 import com.soneso.stellar.sdk.xdr.LedgerEntryDataXdr
-import com.soneso.stellar.sdk.xdr.LedgerFootprintXdr
 import com.soneso.stellar.sdk.xdr.LedgerKeyContractDataXdr
 import com.soneso.stellar.sdk.xdr.LedgerKeyXdr
 import com.soneso.stellar.sdk.xdr.OperationMetaV2Xdr
 import com.soneso.stellar.sdk.xdr.SCAddressXdr
 import com.soneso.stellar.sdk.xdr.SCErrorXdr
 import com.soneso.stellar.sdk.xdr.SCValXdr
-import com.soneso.stellar.sdk.xdr.SequenceNumberXdr
-import com.soneso.stellar.sdk.xdr.SorobanResourcesXdr
-import com.soneso.stellar.sdk.xdr.SorobanTransactionDataExtXdr
-import com.soneso.stellar.sdk.xdr.SorobanTransactionDataXdr
+import com.soneso.stellar.sdk.xdr.SorobanAuthorizationEntryXdr
+import com.soneso.stellar.sdk.xdr.SorobanAuthorizedInvocationXdr
+import com.soneso.stellar.sdk.xdr.SorobanCredentialsXdr
 import com.soneso.stellar.sdk.xdr.SorobanTransactionMetaExtXdr
 import com.soneso.stellar.sdk.xdr.SorobanTransactionMetaV2Xdr
-import com.soneso.stellar.sdk.xdr.String32Xdr
-import com.soneso.stellar.sdk.xdr.ThresholdsXdr
 import com.soneso.stellar.sdk.xdr.TransactionMetaV4Xdr
 import com.soneso.stellar.sdk.xdr.TransactionMetaXdr
 import com.soneso.stellar.sdk.xdr.TransactionResultCodeXdr
@@ -185,40 +180,14 @@ class SorobanContractInvokerTest {
     private fun xdrOf(event: ContractEvent): String =
         "${event.contractId} ${event.topics.joinToString(",") { it.toXdrBase64() }} ${event.data.toXdrBase64()}"
 
-    private fun ledgerEntries(): String {
-        val account = LedgerEntryDataXdr.Account(
-            AccountEntryXdr(
-                accountId = KeyPair.fromAccountId(SIGNER).getXdrAccountId(),
-                balance = Int64Xdr(1_000_000_000L),
-                seqNum = SequenceNumberXdr(Int64Xdr(SEQUENCE)),
-                numSubEntries = Uint32Xdr(0u),
-                inflationDest = null,
-                flags = Uint32Xdr(0u),
-                homeDomain = String32Xdr(""),
-                thresholds = ThresholdsXdr(byteArrayOf(1, 0, 0, 0)),
-                signers = emptyList(),
-                ext = AccountEntryExtXdr.Void,
-            ),
-        ).toXdrBase64()
-        return """{"entries":[{"key":"AAAAAA==","xdr":"$account","lastModifiedLedgerSeq":900}],"latestLedger":$LATEST}"""
-    }
+    private fun ledgerEntries(): String =
+        """{"entries":[{"key":"AAAAAA==","xdr":"${accountEntryXdr(SIGNER, SEQUENCE)}","lastModifiedLedgerSeq":900}],"latestLedger":$LATEST}"""
 
     private fun latestLedger(): String =
         """{"id":"${"ab".repeat(32)}","protocolVersion":23,"sequence":$LATEST,"closeTime":$NOW}"""
 
-    private fun simulation(): String {
-        val data = SorobanTransactionDataXdr(
-            ext = SorobanTransactionDataExtXdr.Void,
-            resources = SorobanResourcesXdr(
-                footprint = LedgerFootprintXdr(readOnly = emptyList(), readWrite = emptyList()),
-                instructions = Uint32Xdr(1_000_000u),
-                diskReadBytes = Uint32Xdr(0u),
-                writeBytes = Uint32Xdr(0u),
-            ),
-            resourceFee = Int64Xdr(10_000L),
-        ).toXdrBase64()
-        return """{"transactionData":"$data","minResourceFee":10000,"results":[{"auth":[],"xdr":"${RETURNED.toXdrBase64()}"}],"latestLedger":$LATEST}"""
-    }
+    private fun simulation(): String =
+        """{"transactionData":"${sorobanDataXdr()}","minResourceFee":10000,"results":[{"auth":[],"xdr":"${RETURNED.toXdrBase64()}"}],"latestLedger":$LATEST}"""
 
     /** Las respuestas a los pasos de antes del envío: cuenta, hora de la red y simulación. */
     private fun beforeSending(request: Request): String? = when (request.method) {
@@ -454,6 +423,63 @@ class SorobanContractInvokerTest {
         val envelopes = requests.filter { it.method == "sendTransaction" }.map { it.params!!.getValue("transaction").jsonPrimitive.content }
         assertEquals(2, envelopes.size)
         assertEquals("el mismo sobre, firmado una vez", 1, envelopes.distinct().size)
+    }
+
+    // ── Lo que se enseñó es lo que se firma ─────────────────────────────────────────────────
+
+    /** El pago, con lo que vio quien paga: el precio al comercio y 840 000 stroops de aporte. */
+    private val shownCall = call.copy(
+        shown = listOf(TokenTransfer(ASSET, SIGNER, MERCHANT, 42_000_000L), TokenTransfer(ASSET, SIGNER, POOL, 840_000L)),
+    )
+
+    /** Lo que autoriza ese pago, como lo grabó el contrato. */
+    private val agreed = PaymentVectors.authorization(PaymentVectors.case("contribution-on"), payer = SIGNER)
+
+    /** La simulación, cuando pide a la cuenta fuente que autorice [asked]. */
+    private fun asking(asked: List<SorobanAuthorizedInvocationXdr>): String {
+        val entries = asked.joinToString(",") { "\"${SorobanAuthorizationEntryXdr(SorobanCredentialsXdr.Void, it).toXdrBase64()}\"" }
+        return simulation().replace("\"auth\":[]", "\"auth\":[$entries]")
+    }
+
+    @Test
+    fun aPaymentThatIsWhatWasShownIsSignedAndSent() = runTest {
+        val invoker = invoker { request ->
+            when (request.method) {
+                "simulateTransaction" -> asking(listOf(agreed))
+                "sendTransaction" -> sent("PENDING")
+                "getTransaction" -> success(eventsInMeta = false)
+                else -> beforeSending(request) ?: unexpected(request)
+            }
+        }
+        val signer = FakeSigner(SIGNER)
+        confirmedOf(invoker.submit(shownCall, signer, null))
+        assertEquals(1, signer.signatures)
+    }
+
+    /** Entre que se enseñó la cifra y se confirmó, el contrato cambió lo que cobra. */
+    @Test
+    fun ifTheNetworkAsksForAnythingElseNothingIsSigned() = runTest {
+        val dearer = agreed.replacing(ScWrite.i128(840_000L).toXdrBase64(), ScWrite.i128(2_100_000L))
+        val asked = mapOf(
+            "otro aporte" to listOf(dearer),
+            "otra transferencia" to listOf(agreed.copy(subInvocations = agreed.subInvocations + agreed.subInvocations.last())),
+            "lo mismo dos veces" to listOf(agreed, agreed),
+            "nada" to emptyList(),
+        )
+        for ((what, invocations) in asked) {
+            requests.clear()
+            val invoker = invoker { request ->
+                if (request.method == "simulateTransaction") asking(invocations) else beforeSending(request) ?: unexpected(request)
+            }
+            val journal = RecordingJournal()
+            val signer = FakeSigner(SIGNER)
+            val failure = failureOf(invoker.submit(shownCall, signer, journal))
+
+            assertTrue("$what: $failure", failure is ChainFailure.NotAsShown)
+            assertEquals(what, 0, signer.signatures)
+            assertTrue(what, journal.entries.isEmpty())
+            assertFalse(what, "sendTransaction" in methods())
+        }
     }
 
     @Test

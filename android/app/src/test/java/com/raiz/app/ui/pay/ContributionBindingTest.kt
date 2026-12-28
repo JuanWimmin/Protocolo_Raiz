@@ -17,6 +17,7 @@ import com.raiz.app.data.chain.TxOutcome
 import com.raiz.app.data.chain.V2Fixtures
 import com.raiz.app.data.chain.V2Fixtures.PAYER
 import com.raiz.app.data.chain.V2Fixtures.SIGNER
+import com.raiz.app.data.chain.isAsShown
 import com.soneso.stellar.sdk.scval.Scv
 import com.soneso.stellar.sdk.xdr.SCValXdr
 import com.soneso.stellar.sdk.xdr.toXdrBase64
@@ -34,8 +35,9 @@ import org.junit.Test
  * 2. los argumentos de la invocación que capturó la puerta falsa (la cotización y el pago de una
  *    cuenta G…) o la costura del kit (el pago de una wallet passkey): `contribute` y `price`,
  *    comparados con el vector y con la pantalla;
- * 3. el recibo, decodificado del evento del caso del vector que corresponde.
- * Si la pantalla dice una cosa y la invocación o el recibo otra, falla.
+ * 3. lo único que se podrá firmar en ese pago: la autorización que grabó el contrato, con lo que dice la pantalla;
+ * 4. el recibo, decodificado del evento del caso del vector que corresponde.
+ * Si la pantalla dice una cosa y la invocación, la firma o el recibo otra, falla.
  *
  * La puerta falsa contesta como el contrato de los vectores: busca el caso por el `price` y el
  * `contribute` que le llegan y devuelve su aporte y su evento. Si la app manda otro interruptor u otro
@@ -94,6 +96,8 @@ class ContributionBindingTest {
         assertEquals(7L, editing.contribution)
         assertEquals(42_000_007L, editing.total)
         vm.confirm()
+        val sent = fake.records.filterIsInstance<FakeContractInvoker.Submitted>().single().call
+        assertEquals("solo se firma el aporte de la pantalla", 7L, sent.shown?.last()?.amount)
         val paid = paidOf(vm)
         assertEquals(7L, paid.receipt.contribution)
         assertEquals(42_000_007L, paid.total)
@@ -166,7 +170,11 @@ class ContributionBindingTest {
         PaymentVectors.assertSentAsVector(sent, case, payer = payerArg)
         assertSameAsScreen(name, sent, screen)
 
-        // 3. El recibo: el del evento del caso, y dice lo mismo que la pantalla.
+        // 3. La firma: solo vale la autorización del caso, que mueve lo que dice la pantalla.
+        assertTrue(name, sent.isAsShown(PaymentVectors.authorization(case, payer = payerArg)))
+        assertEquals(name, screen.total, sent.shown?.sumOf { it.amount })
+
+        // 4. El recibo: el del evento del caso, y dice lo mismo que la pantalla.
         val paid = paidOf(vm)
         assertEquals(name, PaymentVectors.receipt(case, TX_HASH, LEDGER), paid.receipt)
         assertEquals(name, screen.price, paid.receipt.price)

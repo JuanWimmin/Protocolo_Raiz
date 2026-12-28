@@ -64,7 +64,7 @@ class InterfaceConformanceTest {
     )
 
     private val writes: List<Pair<String, suspend () -> RaizResult<*>>> = listOf(
-        "pool.pay_merchant" to { pool.payMerchant(signer, MERCHANT, 42_000_000L, true) },
+        "pool.pay_merchant" to { pool.payMerchant(signer, PaymentVectors.quoted()) },
         "governance.create_proposal" to {
             governance.createProposal(signer, TERRITORY, "Arreglar el parque", 3_000_000L, MERCHANT, 7L)
         },

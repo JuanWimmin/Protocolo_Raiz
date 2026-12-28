@@ -130,7 +130,7 @@ Cerrar la sesión de la app borra del teléfono la wallet, los recibos y el terr
 
 1. La app lee del Pool el comercio y lo enseña con su precio. El aporte viene encendido y se puede apagar.
 2. La app simula `pay_merchant` en el RPC. El aporte y el total que enseña son los que devuelve el contrato: en este pago, que se hace con señal, la app no los calcula.
-3. La persona autoriza el pago con su wallet. Lo que firma incluye el comercio, el precio y si hay aporte.
+3. La persona autoriza el pago con su wallet. Lo que firma incluye el comercio, el precio, si hay aporte y cuánto es. Si para entonces el contrato pide otro total, la app no firma, y hay que ver el nuevo antes de pagar.
 4. El Pool pasa el precio entero al comercio. Si hay aporte, pasa además el 2 % del precio al fondo, lo suma al territorio del comercio y pide a Rewards los puntos del pagador. No hay comisión de RAÍZ.
 5. El Pool publica `payment_v2`. La app saca de ese evento el recibo y lo guarda en el teléfono.
 

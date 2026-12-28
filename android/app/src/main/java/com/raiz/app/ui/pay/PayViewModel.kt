@@ -252,13 +252,13 @@ class PayViewModel @Inject constructor(
         _state.value = editing.copy(submitting = true)
 
         viewModelScope.launch {
-            withContext(NonCancellable) { pay(payer, activity, quote, editing.merchantName) }
+            withContext(NonCancellable) { pay(payer, activity, quote, editing) }
         }
     }
 
-    private suspend fun pay(payer: Payer, activity: Activity?, quote: PaymentQuote, merchantName: String) {
+    private suspend fun pay(payer: Payer, activity: Activity?, quote: PaymentQuote, editing: PayUiState.Editing) {
         val result = when (payer) {
-            is Payer.Account -> pool.payMerchant(payer.signer, merchantAddress, quote.price, quote.contribute)
+            is Payer.Account -> pool.payMerchant(payer.signer, quote)
             is Payer.SmartAccount -> {
                 val kit = payer.caller(activity)?.takeIf { it.accountId == payer.address }
                 if (kit == null) {
@@ -266,15 +266,20 @@ class PayViewModel @Inject constructor(
                     _state.value = PayUiState.Error(RaizErrorCode.UNAUTHORIZED)
                     return
                 }
-                pool.payMerchant(kit, merchantAddress, quote.price, quote.contribute)
+                pool.payMerchant(kit, quote)
             }
         }
         when (result) {
             is RaizResult.Error -> {
                 Log.w(TAG, "pago: no se completó: ${result.code} (${result.message})")
-                _state.value = if (result.code == RaizErrorCode.OUTCOME_UNKNOWN) PayUiState.OutcomeUnknown else PayUiState.Error(result.code)
+                _state.value = when (result.code) {
+                    RaizErrorCode.OUTCOME_UNKNOWN -> PayUiState.OutcomeUnknown
+                    // No se firmó nada. El total de la pantalla ya no vale: hay que pedir otro, y verlo, antes de pagar.
+                    RaizErrorCode.PAYMENT_CHANGED -> editing.copy(quote = QuoteState.Failed(result.code))
+                    else -> PayUiState.Error(result.code)
+                }
             }
-            is RaizResult.Success -> settle(result.data, merchantName)
+            is RaizResult.Success -> settle(result.data, editing.merchantName)
         }
     }
 

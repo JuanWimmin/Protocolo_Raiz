@@ -68,11 +68,15 @@ interface ContractInvoker {
  * Una llamada a una función de contrato. Los nombres de [args] no viajan (la invocación solo lleva
  * los valores, en orden): están para que los tests comparen cada argumento con la interfaz
  * exportada del contrato.
+ *
+ * [shown] es el dinero que mueve, si la pantalla se lo enseñó a quien la va a firmar. Si al firmarla la red pide mover
+ * otra cosa, no se firma ([ChainFailure.NotAsShown]).
  */
 data class ContractCall(
     val contractId: String,
     val function: String,
     val args: List<CallArg>,
+    val shown: List<TokenTransfer>? = null,
 )
 
 data class CallArg(val name: String, val value: SCValXdr)

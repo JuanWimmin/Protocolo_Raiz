@@ -159,6 +159,7 @@ object ContractErrors {
         }
         is ChainFailure.Host -> if (failure.type == "Auth") RaizErrorCode.UNAUTHORIZED else RaizErrorCode.SIMULATION_FAILED
         is ChainFailure.Rejected -> RaizErrorCode.UNKNOWN
+        is ChainFailure.NotAsShown -> RaizErrorCode.PAYMENT_CHANGED
         is ChainFailure.Cancelled -> RaizErrorCode.PASSKEY_CANCELLED
         is ChainFailure.Expired -> RaizErrorCode.NETWORK_ERROR
         is ChainFailure.Network -> RaizErrorCode.NETWORK_ERROR
