@@ -202,4 +202,13 @@ enum class RaizErrorCode {
 
     /** `AlreadyRefunded` (612). */
     POCKET_REFUNDED,
+
+    /** Este teléfono ya tiene guardado un sobre de esa llave. */
+    ENVELOPE_SEEN,
+
+    /** Lo guardado del pago sin señal no se puede leer. No quiere decir que no haya nada. */
+    OFFLINE_STORE_UNREADABLE,
+
+    /** El disco no confirmó el guardado: no se enseña ningún QR ni se acepta ningún sobre. */
+    OFFLINE_NOT_SAVED,
 }

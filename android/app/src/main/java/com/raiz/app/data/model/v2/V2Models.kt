@@ -1,6 +1,7 @@
 package com.raiz.app.data.model.v2
 
 import java.math.BigDecimal
+import kotlinx.serialization.Serializable
 
 // Modelos de RAÍZ v2, al lado de los de v1 (`data/model/RaizModels.kt`), que no se tocan porque
 // `ui/` los usa. Vocabulario de v2: territorio, comercio, pagador, aporte, credencial. Montos en
@@ -21,6 +22,7 @@ data class Territory(
  * sacar más de tres decimales: los grados se dan como decimales exactos de escala 3, y el modelo
  * no se construye a partir de grados (redondear al registrar es cosa de quien registra).
  */
+@Serializable
 data class GeoPointE3(val latE3: Int, val lngE3: Int) {
     init {
         require(latE3 in -LAT_E3_MAX..LAT_E3_MAX) { "lat_e3 fuera de rango: $latE3" }
@@ -40,6 +42,7 @@ data class GeoPointE3(val latE3: Int, val lngE3: Int) {
 }
 
 /** Un comercio (`MerchantData`). Un nombre vacío es válido (sección 4.2). */
+@Serializable
 data class Merchant(
     val address: String,
     val territoryId: String,

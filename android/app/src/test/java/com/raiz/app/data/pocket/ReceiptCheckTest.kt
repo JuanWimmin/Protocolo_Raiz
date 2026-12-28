@@ -150,7 +150,7 @@ class ReceiptCheckTest {
                 receiptSignature = receipt.signature,
             )
             val reader = OfflineReader(app.networkPassphrase, app.contract, app.asset, merchant, app.receiptKeys)
-            assertEquals(EnvelopeCheck.Accepted(container), reader.check(container.encode()))
+            assertEquals(EnvelopeCheck.Accepted(container), reader.check(container.encode(), mine.validUntil) { false })
         }
     }
 

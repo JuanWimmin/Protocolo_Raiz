@@ -41,6 +41,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * La puerta real, sobre el SDK 1.6.0 y el RPC de Soroban de la red del despliegue v2.
@@ -77,6 +79,7 @@ class SorobanContractInvoker internal constructor(
     constructor(deployments: DeploymentsV2Source) : this(deployments, { SorobanServer(it) })
 
     private val servers = ConcurrentHashMap<String, SorobanServer>()
+    private val turns = ConcurrentHashMap<String, Mutex>()
 
     override suspend fun simulate(call: ContractCall): ChainResult<AtLedger<SCValXdr>> = guard("simulate ${call.function}") {
         val connection = connection()
@@ -92,7 +95,14 @@ class SorobanContractInvoker internal constructor(
         }
     }
 
-    override suspend fun submit(
+    /**
+     * Uno a la vez por cuenta: dos a la vez llevarían el mismo número de secuencia, y la red solo admite uno. Pasa si la
+     * persona paga o vota mientras se cobran solos los sobres de su comercio.
+     */
+    override suspend fun submit(call: ContractCall, signer: TxSigner, journal: TxJournal?): ChainResult<TxOutcome<SubmittedCall>> =
+        turns.getOrPut(signer.accountId) { Mutex() }.withLock { send(call, signer, journal) }
+
+    private suspend fun send(
         call: ContractCall,
         signer: TxSigner,
         journal: TxJournal?,

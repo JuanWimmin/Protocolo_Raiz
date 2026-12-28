@@ -1,6 +1,7 @@
 package com.raiz.app.data.pocket
 
 import com.raiz.app.data.chain.toHex
+import kotlinx.serialization.Serializable
 
 /**
  * Un bolsillo concreto: en qué red, en qué contrato y cuál. [pocketId] son 32 bytes en hexadecimal.
@@ -14,6 +15,7 @@ data class PocketRef(val networkPassphrase: String, val contract: String, val po
 }
 
 /** Un sobre: con qué llave del bolsillo se paga, a quién, cuánto y si añade el aporte. */
+@Serializable
 data class Envelope(val keyIndex: Int, val merchant: String, val amount: Long, val contribute: Boolean) {
     /** Lo que firma la llave. Al Keystore se le da esto y no el digest: el SHA-256 lo calcula él. */
     fun message(pocket: PocketRef): ByteArray =

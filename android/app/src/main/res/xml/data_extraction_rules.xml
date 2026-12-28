@@ -10,15 +10,23 @@
           - stellar_smart_account_prefs.xml → lo que guarda la biblioteca de las wallets passkey. Va
             cifrado con una clave que no sale de este teléfono: en otro no se podría abrir, y fallarían
             crear la wallet y volver a entrar.
+          - raiz_pocket.xml  → los bolsillos y los sobres del pago sin señal (PocketStore). También
+            cifrado: en otro teléfono no se podría abrir.
+          - raiz_ledger.xml  → el último ledger y el reloj de este teléfono (LedgerClock). No es un
+            secreto, pero en otro no querría decir nada.
     -->
     <cloud-backup>
         <exclude domain="sharedpref" path="raiz_wallet.xml"/>
         <exclude domain="sharedpref" path="raiz_deposit.xml"/>
         <exclude domain="sharedpref" path="stellar_smart_account_prefs.xml"/>
+        <exclude domain="sharedpref" path="raiz_pocket.xml"/>
+        <exclude domain="sharedpref" path="raiz_ledger.xml"/>
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="raiz_wallet.xml"/>
         <exclude domain="sharedpref" path="raiz_deposit.xml"/>
         <exclude domain="sharedpref" path="stellar_smart_account_prefs.xml"/>
+        <exclude domain="sharedpref" path="raiz_pocket.xml"/>
+        <exclude domain="sharedpref" path="raiz_ledger.xml"/>
     </device-transfer>
 </data-extraction-rules>

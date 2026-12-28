@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.raiz.app.data.chain.DeploymentsV2Source
 import com.raiz.app.data.chain.PoolClient
 import com.raiz.app.data.chain.defaultTerritory
+import com.raiz.app.data.local.MerchantCache
+import com.raiz.app.data.local.listMerchants
 import com.raiz.app.data.model.MerchantCategory
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
@@ -116,6 +118,7 @@ data class BarrioMapUiState(
 class BarrioMapViewModel @Inject constructor(
     private val pool: PoolClient,
     private val deployments: DeploymentsV2Source,
+    private val savedMerchants: MerchantCache,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(BarrioMapUiState())
@@ -144,7 +147,7 @@ class BarrioMapViewModel @Inject constructor(
                 is TerritoryList.Ready -> {
                     // Lecturas independientes: en paralelo para no sumar latencias.
                     val listings = coroutineScope {
-                        read.territories.map { async { it.id to pool.listMerchants(it.id) } }.awaitAll().toMap()
+                        read.territories.map { async { it.id to pool.listMerchants(it.id, savedMerchants) } }.awaitAll().toMap()
                     }
                     _state.update { it.loaded(read.territories, listings) }
                 }

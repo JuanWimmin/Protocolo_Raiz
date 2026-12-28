@@ -14,11 +14,16 @@ sealed interface EnvelopeCheck {
 
     data class Rejected(val reason: Reason) : EnvelopeCheck
 
-    /**
-     * Los motivos de la especificación, en el orden en que se comprueban. Faltan los dos que dependen del teléfono,
-     * `expired` y `seen`: que el sobre no haya vencido y que no se haya visto antes.
-     */
-    enum class Reason { FORMAT, FIELD, CONTRACT, MERCHANT, OPERATOR_KEY, RECEIPT, SIGNATURE, CAP, WINDOW }
+    /** Los motivos de la especificación, en el orden en que se comprueban. */
+    enum class Reason {
+        FORMAT, FIELD, CONTRACT, MERCHANT, OPERATOR_KEY, RECEIPT, SIGNATURE, CAP, WINDOW,
+
+        /** Se acabó el plazo para pagar con él, o este teléfono no puede estimar en qué ledger va la red. */
+        EXPIRED,
+
+        /** Este teléfono ya aceptó un sobre de la misma llave. */
+        SEEN,
+    }
 }
 
 /** El comercio sin señal: su dirección y lo que trae la app. */
@@ -29,8 +34,11 @@ class OfflineReader(
     private val merchant: String,
     private val operatorKeys: List<String>,
 ) {
-    /** Comprueba el texto de un QR, sin red. Cuenta el primer motivo que falle. */
-    suspend fun check(text: String): EnvelopeCheck {
+    /**
+     * Comprueba el texto de un QR, sin red, y cuenta el primer motivo que falle. [ledger] es el de ahora según
+     * [LedgerClock], o `null` si no se puede estimar. [seen] dice si este teléfono ya aceptó un sobre de esa llave.
+     */
+    suspend fun check(text: String, ledger: Long?, seen: (EnvelopeContainer) -> Boolean): EnvelopeCheck {
         if (!EnvelopeContainer.hasFormat(text)) return Rejected(Reason.FORMAT)
         val container = EnvelopeContainer.decode(text) ?: return Rejected(Reason.FIELD)
         val envelope = container.envelope
@@ -48,6 +56,8 @@ class OfflineReader(
             !EnvelopeSignature.verify(receipt.publicKey, envelope.message(pocket), container.signature) -> Reason.SIGNATURE
             envelope.amount > receipt.cap -> Reason.CAP
             receipt.redeemUntil - receipt.validUntil < MIN_REDEEM_WINDOW -> Reason.WINDOW
+            ledger == null || ledger > receipt.validUntil -> Reason.EXPIRED
+            seen(container) -> Reason.SEEN
             else -> return Accepted(container)
         }
         return Rejected(reason)

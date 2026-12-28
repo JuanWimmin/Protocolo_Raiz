@@ -28,6 +28,7 @@ import com.raiz.app.data.chain.V2Fixtures.TERRITORY
 import com.raiz.app.data.chain.V2Fixtures.TREASURY
 import com.raiz.app.data.chain.argXdr
 import com.raiz.app.data.chain.asXdr
+import com.raiz.app.data.local.FakeMerchantCache
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.v2.ProposalStatus
@@ -75,6 +76,7 @@ class DashboardViewModelTest {
     val main = MainDispatcherRule(dispatcher)
 
     private val fake = FakeContractInvoker()
+    private val savedMerchants = FakeMerchantCache()
     private val seedWallet = WalletSigner.Account(FakeSigner(SIGNER))
 
     // Lo que hay en la red. Las listas se leen en cada llamada: un test las cambia entre lecturas.
@@ -118,6 +120,7 @@ class DashboardViewModelTest {
         wallet = FakeSignerWallet(signer),
         deployments = source,
         hashes = hashes,
+        savedMerchants = savedMerchants,
         nowSec = { NOW },
     )
 

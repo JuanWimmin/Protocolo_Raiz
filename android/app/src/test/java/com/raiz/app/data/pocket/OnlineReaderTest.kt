@@ -50,6 +50,9 @@ class OnlineReaderTest {
     private suspend fun check(text: String, merchant: String? = this.merchant): OnlineCheck =
         (reader.check(text, merchant) as RaizResult.Success).data
 
+    /** El sobre, si es que ya está pagado. */
+    private suspend fun paid(text: String): EnvelopeContainer? = (check(text) as? Paid)?.container
+
     private fun container(text: String) = checkNotNull(EnvelopeContainer.decode(text))
 
     /** El bolsillo recién abierto, con un campo cambiado. */
@@ -80,9 +83,9 @@ class OnlineReaderTest {
     @Test
     fun `cobrado con otro digest no es cobrado`() = runTest {
         network(statusAfter("redeem"))
-        assertEquals("el de este sobre", Paid(container(first.text("container"))), check(first.text("container")))
+        assertEquals("el de este sobre", container(first.text("container")), paid(first.text("container")))
         network(statusAfter("redeem"), ledger = redeemUntil + 1)
-        assertEquals("y lo sigue estando", Paid(container(first.text("container"))), check(first.text("container")))
+        assertEquals("y lo sigue estando", container(first.text("container")), paid(first.text("container")))
 
         val other = key(PocketFixtures.terms.publicKeys[0], ScWrite.symbol("Redeemed"), ScWrite.bytes32("00".repeat(32)))
         network(changed("keys", Scv.toVec(listOf(other))))
@@ -93,7 +96,7 @@ class OnlineReaderTest {
     fun `un bolsillo reembolsado ya no paga, y lo que pago antes sigue pagado`() = runTest {
         network(statusAfter("refund"), ledger = redeemUntil + 10)
         assertEquals(Rejected(Reason.REFUNDED), check(second.text("container")))
-        assertEquals(Paid(container(first.text("container"))), check(first.text("container")))
+        assertEquals(container(first.text("container")), paid(first.text("container")))
     }
 
     /** [TM-PKT-44] La clave, el tope y las llaves salen de la red: del recibo del QR no se cree nada. */
