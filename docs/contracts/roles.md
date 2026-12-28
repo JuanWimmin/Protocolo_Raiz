@@ -28,12 +28,13 @@ Además, dos contratos actúan como rol de otros:
 
 Lo comprueba `raiz_common::require_auth_of`, que lee la dirección guardada en el constructor: la llamada tiene que venir de ese contrato.
 
-La palabra "operador" nombra dos cosas distintas:
+La palabra "operador" nombra tres cosas distintas:
 
 - **la cuenta del operador**, el rol en cadena de esta página;
-- **las llaves del operador**, con las que una persona firma peticiones HTTP al relayer, nunca transacciones. Cada llave sirve para una sola cosa: invitaciones (`invites`), alta de territorios y baja de comercios (`registry`) o revocación de credenciales (`credentials`). Están explicadas en [el manual del relayer](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/operations.md#llaves-del-operador-y-sus-propósitos).
+- **las llaves del operador**, con las que una persona firma peticiones HTTP al relayer, nunca transacciones. Cada llave sirve para una sola cosa: invitaciones (`invites`), alta de territorios y baja de comercios (`registry`) o revocación de credenciales (`credentials`). Están explicadas en [el manual del relayer](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/operations.md#llaves-del-operador-y-sus-propósitos);
+- **la clave de los recibos**, que [la especificación del pago diferido](../protocol/pocket-envelope-v1.md) llama "clave del operador". Con ella el relayer firma que un bolsillo está en la cadena y qué nivel tiene cada llave. No firma transacciones ni mueve fondos.
 
-Son claves distintas, con custodias distintas. Rotar la cuenta del operador no cambia las llaves.
+Son claves distintas, con custodias distintas. Rotar la cuenta del operador no cambia las demás.
 
 ## Función por función
 
