@@ -36,6 +36,9 @@ sealed interface ChainFailure {
     /** La red rechazó el envío, o la transacción entró y falló sin un error de contrato reconocible. */
     data class Rejected(override val diagnostic: String) : ChainFailure
 
+    /** Lo que la red pide firmar no es lo que se le enseñó a la persona ([ContractCall.shown]): no se firmó nada. */
+    data class NotAsShown(override val diagnostic: String) : ChainFailure
+
     /** La persona canceló la firma (cerró el diálogo de la passkey): no se envió nada. */
     data class Cancelled(override val diagnostic: String) : ChainFailure
 

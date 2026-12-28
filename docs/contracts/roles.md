@@ -77,7 +77,7 @@ Nombrar a otro como `caller` o `issuer` no presta su rol: la dirección nombrada
 
 ## Lo que puede el admin
 
-- **`upgrade` en los cinco contratos.** Cambia el código, y con él cualquier regla: el aporte del 2 %, que es una constante del Pool; el quórum; quién puede mover el fondo. El estado y las referencias siguen (CT-UPG-06). Ver [reference.md](reference.md#común-a-los-cinco).
+- **`upgrade` en los cinco contratos.** Cambia el código, y con él cualquier regla: el aporte del 2 %, que es una constante del Pool; el quórum; quién puede mover el fondo. El estado y las referencias siguen (CT-UPG-06). Ver [reference.md](reference.md#común-a-los-cinco). La app solo firma un pago si autoriza dos cosas: el precio al comercio y el aporte al Pool. Si otro código del Pool pide algo más a quien paga, las apps instaladas no podrán pagar.
 - **`set_operator` en el Pool, Governance y Rewards.** Nombra al operador. El Treasury y el adaptador no tienen operador.
 - **`set_territory_admin` en Governance.** Nombra a la autoridad emisora de un territorio, es decir, a quien decide quién vota allí.
 - **`set_cushion_bps` en el Pool.** Fija el colchón, de 0 a 10 000 bps.

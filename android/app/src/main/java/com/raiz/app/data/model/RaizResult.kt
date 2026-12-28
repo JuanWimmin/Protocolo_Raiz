@@ -153,6 +153,9 @@ enum class RaizErrorCode {
     /** El precio se movió más de lo tolerado entre la cotización y el envío: hay que volver a cotizar. */
     QUOTE_EXPIRED,
 
+    /** Al ir a firmar un pago, el contrato ya no pedía el total que enseñó la pantalla. No se firmó nada. */
+    PAYMENT_CHANGED,
+
     /** La red rechazó la transacción por su vigencia (`tx_too_late` o `tx_too_early`): la hora del teléfono no es la de la red. */
     DEVICE_CLOCK_WRONG,
 

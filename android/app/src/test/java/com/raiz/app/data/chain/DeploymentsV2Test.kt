@@ -149,7 +149,7 @@ class DeploymentsV2Test {
             val fake = FakeContractInvoker()
             val pool = PoolClient(fake, loader)
             assertEquals(loaded, pool.config())
-            assertEquals(loaded, pool.payMerchant(FakeSigner(V2Fixtures.SIGNER), V2Fixtures.MERCHANT, 1L, true))
+            assertEquals(loaded, pool.payMerchant(FakeSigner(V2Fixtures.SIGNER), PaymentVectors.quoted()))
             assertEquals(loaded, GovernanceClient(fake, loader).vote(FakeSigner(V2Fixtures.SIGNER), 1L, true))
             assertTrue("sin despliegue no se llama a ningún contrato: ${fake.records}", fake.records.isEmpty())
         }

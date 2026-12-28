@@ -4,10 +4,17 @@ import com.raiz.app.data.chain.V2Fixtures.arr
 import com.raiz.app.data.chain.V2Fixtures.obj
 import com.raiz.app.data.chain.V2Fixtures.scVal
 import com.raiz.app.data.chain.V2Fixtures.str
+import com.raiz.app.data.model.v2.PaymentQuote
 import com.raiz.app.data.model.v2.PaymentReceipt
 import com.soneso.stellar.sdk.Address
+import com.soneso.stellar.sdk.xdr.InvokeContractArgsXdr
 import com.soneso.stellar.sdk.xdr.SCValXdr
+import com.soneso.stellar.sdk.xdr.SorobanAuthorizationEntryXdr
+import com.soneso.stellar.sdk.xdr.SorobanAuthorizedFunctionXdr
+import com.soneso.stellar.sdk.xdr.SorobanAuthorizedInvocationXdr
+import com.soneso.stellar.sdk.xdr.fromXdrBase64
 import com.soneso.stellar.sdk.xdr.toXdrBase64
+import java.util.Base64
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
@@ -52,6 +59,31 @@ object PaymentVectors {
     fun returned(case: JsonObject): Long = case.obj("returns").getValue("value").str().toLong()
 
     fun returnedXdr(case: JsonObject): SCValXdr = scVal(case.obj("returns").getValue("xdr").str())
+
+    /** El pago de ese caso, como lo enseña la pantalla. */
+    fun quote(case: JsonObject): PaymentQuote =
+        PaymentQuote(arg(case, "merchant"), price(case), returned(case), price(case) + returned(case), contribute(case))
+
+    /**
+     * Lo que autoriza quien paga, como lo grabó el contrato: la llamada y, dentro, sus transferencias. Con [payer], las de
+     * esa cuenta y no las del `C…` del vector.
+     */
+    fun authorization(case: JsonObject, payer: String? = null): SorobanAuthorizedInvocationXdr {
+        // El vector trae solo la invocación. Con cuatro ceros delante, las credenciales de la cuenta fuente, es una entrada entera.
+        val entry = ByteArray(4) + Base64.getDecoder().decode(case.getValue("authorization_xdr").str())
+        val recorded = SorobanAuthorizationEntryXdr.fromXdrBase64(Base64.getEncoder().encodeToString(entry)).rootInvocation
+        return if (payer == null) recorded else recorded.replacing(argXdr(case, "payer"), Address(payer).toSCVal())
+    }
+
+    /** La misma, con [new] donde ponía [old] (en XDR). */
+    fun SorobanAuthorizedInvocationXdr.replacing(old: String, new: SCValXdr): SorobanAuthorizedInvocationXdr {
+        val call = (function as SorobanAuthorizedFunctionXdr.ContractFn).value
+        val args = call.args.map { if (it.toXdrBase64() == old) new else it }
+        return SorobanAuthorizedInvocationXdr(
+            SorobanAuthorizedFunctionXdr.ContractFn(InvokeContractArgsXdr(call.contractAddress, call.functionName, args)),
+            subInvocations.map { it.replacing(old, new) },
+        )
+    }
 
     /** El evento `payment_v2` del caso, como lo entrega el RPC. */
     fun eventOf(case: JsonObject): ContractEvent {
@@ -98,6 +130,10 @@ object PaymentVectors {
             assertEquals("$label: $name", want, sent.value.toXdrBase64())
         }
     }
+
+    /** Un pago a [merchant] que la pantalla enseñó con este aporte. */
+    fun quoted(price: Long = 42_000_000L, contribution: Long = 840_000L, contribute: Boolean = true, merchant: String = V2Fixtures.MERCHANT) =
+        PaymentQuote(merchant, price, contribution, price + contribution, contribute)
 
     /** El valor de un argumento por su nombre. */
     fun ContractCall.argument(name: String): SCValXdr = args.single { it.name == name }.value

@@ -34,8 +34,10 @@ class LogAddressesTest {
     /** El mensaje de un fallo del kit trae la llamada entera. Lo recorta `KitOutcomes.describe`, que prueba `KitOutcomesTest`. */
     @Test
     fun losFallosDelKitNoSeEscribenTalCual() {
-        val calls = logCalls(File("src/main/java/com/raiz/app/data/stellar/PasskeyWalletManager.kt").readText())
-        assertTrue("solo ${calls.size} llamadas a Log", calls.size > 5)
+        val withTheKit = File("src/main/java/com/raiz/app/data/stellar").walkTopDown().filter { it.extension == "kt" }
+            .map { it.readText() }.filter { "sdk.smartaccount." in it }
+        val calls = withTheKit.flatMap { logCalls(it) }.toList()
+        assertTrue("solo ${calls.size} llamadas a Log", calls.size >= 5)
         assertEquals(emptyList<String>(), calls.filter { Regex("""\bmessage\b""").containsMatchIn(it) })
     }
 

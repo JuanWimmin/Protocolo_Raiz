@@ -66,6 +66,7 @@
     <string name="error_anchor_untrusted">The anchor did not pass a security check: do not trust this server.</string>
     <string name="error_no_liquidity">There is no liquidity on testnet to convert this USDC right now.</string>
     <string name="error_quote_expired">The price changed. Get a new quote.</string>
+    <string name="error_payment_changed">The total is no longer the one you saw. You haven\'t paid anything. Check the new total before paying.</string>
     <string name="error_device_clock_wrong">The network rejected the operation because of the time. Check the date and time on your phone and try again.</string>
     <string name="error_deposit_account_unreadable">Your deposit account on this phone could not be read. Try again later.</string>
     <string name="error_deposit_account_not_saved">Your deposit account could not be saved on this phone. Its storage may be full: free up some space and try again.</string>

@@ -117,49 +117,39 @@ class PoolClient @Inject constructor(
     }
 
     /**
-     * Paga a [merchant] desde la cuenta de [signer] (es el `payer`). Confirmado, devuelve el aporte
-     * que devolvió el contrato y el recibo armado con el evento `payment_v2` de esa transacción.
+     * Paga [quote], lo que enseñó la pantalla, desde la cuenta de [signer] (es el `payer`). Confirmado, devuelve el
+     * aporte que devolvió el contrato y el recibo armado con el evento `payment_v2` de esa transacción. Si el
+     * contrato ya no pide ese total no se firma nada: `PAYMENT_CHANGED`.
      *
      * [signer] tiene que ser una cuenta `G…` (wallet de frase semilla): con un `C…` la puerta devuelve
      * `UNAUTHORIZED` sin enviar nada. Una wallet passkey paga con el otro [payMerchant], por el kit de
      * smart accounts. [quotePayMerchant] cotiza con cualquier dirección, porque no firma.
      */
-    suspend fun payMerchant(
-        signer: TxSigner,
-        merchant: String,
-        price: Long,
-        contribute: Boolean,
-        journal: TxJournal? = null,
-    ): RaizResult<TxOutcome<PaymentResult>> {
-        if (price <= 0L) return RaizResult.Error(RaizErrorCode.INVALID_AMOUNT, "pool.pay_merchant")
+    suspend fun payMerchant(signer: TxSigner, quote: PaymentQuote, journal: TxJournal? = null): RaizResult<TxOutcome<PaymentResult>> {
+        if (quote.price <= 0L) return RaizResult.Error(RaizErrorCode.INVALID_AMOUNT, "pool.pay_merchant")
         return calls.submit(
             "pool.pay_merchant",
             signer,
             journal,
-            { payMerchantCall(it, signer.accountId, merchant, price, contribute) },
-        ) { confirmed, deployments -> paymentResult(confirmed, deployments, merchant) }
+            { paymentCall(it, signer.accountId, quote) },
+        ) { confirmed, deployments -> paymentResult(confirmed, deployments, quote.merchant) }
     }
 
     /**
-     * Paga a [merchant] desde una wallet passkey (C2): el `payer` es el smart account `C…` de
+     * Paga [quote] desde una wallet passkey (C2): el `payer` es el smart account `C…` de
      * [account], y el kit de smart accounts firma con la passkey y envía, con los argumentos de D-20.
      * El resultado sale de la transacción, leída por su hash: el aporte devuelto y el recibo de su
      * evento `payment_v2`, como en el pago de una cuenta `G…`. Si no se puede leer, decide lo que vio
      * el kit: aplicada, [TxOutcome.ConfirmedUnreadable]; sin veredicto, [TxOutcome.Pending]. Nunca se
      * repite.
      */
-    suspend fun payMerchant(
-        account: SmartAccountCaller,
-        merchant: String,
-        price: Long,
-        contribute: Boolean,
-    ): RaizResult<TxOutcome<PaymentResult>> {
-        if (price <= 0L) return RaizResult.Error(RaizErrorCode.INVALID_AMOUNT, "pool.pay_merchant")
+    suspend fun payMerchant(account: SmartAccountCaller, quote: PaymentQuote): RaizResult<TxOutcome<PaymentResult>> {
+        if (quote.price <= 0L) return RaizResult.Error(RaizErrorCode.INVALID_AMOUNT, "pool.pay_merchant")
         return calls.submitThrough(
             "pool.pay_merchant",
             account,
-            { payMerchantCall(it, account.accountId, merchant, price, contribute) },
-        ) { confirmed, deployments -> paymentResult(confirmed, deployments, merchant) }
+            { paymentCall(it, account.accountId, quote) },
+        ) { confirmed, deployments -> paymentResult(confirmed, deployments, quote.merchant) }
     }
 
     /**
@@ -282,6 +272,15 @@ class PoolClient @Inject constructor(
                 ScWrite.i128(price),
                 ScWrite.bool(contribute),
             )
+
+        /** El pago de [quote], con lo único que se puede firmar: el precio al comercio y el aporte de la pantalla al Pool. */
+        private fun paymentCall(deployments: DeploymentsV2, payer: String, quote: PaymentQuote): ContractCall {
+            val token = deployments.asset.contract
+            val price = TokenTransfer(token, payer, quote.merchant, quote.price)
+            val contribution = TokenTransfer(token, payer, deployments.contracts.pool.id, quote.contribution)
+            return payMerchantCall(deployments, payer, quote.merchant, quote.price, quote.contribute)
+                .copy(shown = listOfNotNull(price, contribution.takeIf { it.amount > 0L }))
+        }
 
         /** Un pago confirmado: el aporte que devolvió `pay_merchant` y el recibo de su evento. */
         private fun paymentResult(confirmed: TxOutcome.Confirmed<SubmittedCall>, deployments: DeploymentsV2, merchant: String) =

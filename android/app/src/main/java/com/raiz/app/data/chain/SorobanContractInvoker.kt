@@ -114,7 +114,7 @@ class SorobanContractInvoker internal constructor(
         val simulation = withNetworkRetry { server.simulateTransaction(unsigned) }
         val simulated = simulationValue(simulation)
         if (simulated is ChainResult.Failed) return simulated
-        foreignAuthorization(simulation)?.let { return ChainResult.Failed(it) }
+        refusalToSign(call, simulation)?.let { return ChainResult.Failed(it) }
         val prepared = server.prepareTransaction(unsigned, simulation)
         signer.sign(prepared)
         val txHash = prepared.hashHex()
@@ -345,14 +345,21 @@ class SorobanContractInvoker internal constructor(
     }
 
     /**
+     * Por qué no se firma lo que pide la simulación, o `null` si se puede.
+     *
      * Esta puerta firma solo como cuenta fuente. Si la simulación pide la autorización de otra
      * dirección (por ejemplo, una wallet passkey `C…` como `payer`), esa entrada necesitaría su
-     * propia firma: se devuelve un fallo de autorización antes de enviar nada.
+     * propia firma. Y si a quien firma se le enseñó lo que iba a mover, solo se firma eso.
      */
-    private fun foreignAuthorization(simulation: SimulateTransactionResponse): ChainFailure? {
+    private fun refusalToSign(call: ContractCall, simulation: SimulateTransactionResponse): ChainFailure? {
         val entries = simulation.results?.singleOrNull()?.parseAuth().orEmpty()
-        if (entries.none { it.credentials is SorobanCredentialsXdr.Address }) return null
-        return ChainFailure.Host("Auth", "la llamada pide la firma de una dirección que no es la cuenta fuente")
+        if (entries.any { it.credentials is SorobanCredentialsXdr.Address }) {
+            return ChainFailure.Host("Auth", "la llamada pide la firma de una dirección que no es la cuenta fuente")
+        }
+        if (call.shown != null && entries.singleOrNull()?.let { call.isAsShown(it.rootInvocation) } != true) {
+            return ChainFailure.NotAsShown("la simulación pide autorizar algo distinto de lo que se enseñó")
+        }
+        return null
     }
 
     private fun rejected(response: SendTransactionResponse, txHash: String): ChainFailure {

@@ -3,8 +3,8 @@ package com.raiz.app.data.chain
 import com.ionspin.kotlin.bignum.integer.BigInteger
 import com.raiz.app.data.chain.FakeContractInvoker.Companion.LEDGER
 import com.raiz.app.data.chain.FakeContractInvoker.Companion.TX_HASH
+import com.raiz.app.data.chain.PaymentVectors.quoted
 import com.raiz.app.data.chain.V2Fixtures.ASSET
-import com.raiz.app.data.chain.V2Fixtures.MERCHANT
 import com.raiz.app.data.chain.V2Fixtures.PAYER
 import com.raiz.app.data.chain.V2Fixtures.POOL
 import com.raiz.app.data.model.RaizErrorCode
@@ -31,7 +31,7 @@ class SmartAccountPaymentTest {
 
     private fun amount(value: Long): SCValXdr = Scv.toInt128(BigInteger.fromLong(value))
 
-    private suspend fun pay() = pool.payMerchant(kit, MERCHANT, 42_000_000L, true)
+    private suspend fun pay() = pool.payMerchant(kit, quoted())
 
     @Test
     fun theThreeStatesGoThroughTheKitAsTheVectorAndTheReceiptIsReadByHash() = runTest {
@@ -41,7 +41,7 @@ class SmartAccountPaymentTest {
             fake.records.clear()
             fake.transactionConfirms(PaymentVectors.returnedXdr(case), listOf(PaymentVectors.eventOf(case)))
 
-            val paid = pool.payMerchant(kit, MERCHANT, PaymentVectors.price(case), PaymentVectors.contribute(case))
+            val paid = pool.payMerchant(kit, PaymentVectors.quote(case))
 
             val result = PaymentResult(PaymentVectors.returned(case), PaymentVectors.receipt(case, TX_HASH, LEDGER))
             assertEquals(name, RaizResult.Success(TxOutcome.Confirmed(result, TX_HASH, LEDGER)), paid)
@@ -120,10 +120,10 @@ class SmartAccountPaymentTest {
         val missing = DeploymentsV2Source { RaizResult.Error(RaizErrorCode.NOT_FOUND, DeploymentsV2Loader.NO_DEPLOYMENT) }
         assertEquals(
             RaizResult.Error(RaizErrorCode.NOT_FOUND, DeploymentsV2Loader.NO_DEPLOYMENT),
-            PoolClient(fake, missing).payMerchant(kit, MERCHANT, 42_000_000L, true),
+            PoolClient(fake, missing).payMerchant(kit, quoted()),
         )
-        assertEquals(RaizErrorCode.INVALID_AMOUNT, (pool.payMerchant(kit, MERCHANT, 0L, true) as RaizResult.Error).code)
-        assertEquals(RaizErrorCode.INVALID_AMOUNT, (pool.payMerchant(kit, MERCHANT, -1L, true) as RaizResult.Error).code)
+        assertEquals(RaizErrorCode.INVALID_AMOUNT, (pool.payMerchant(kit, quoted(0L)) as RaizResult.Error).code)
+        assertEquals(RaizErrorCode.INVALID_AMOUNT, (pool.payMerchant(kit, quoted(-1L)) as RaizResult.Error).code)
         assertTrue(kit.calls.isEmpty())
         assertTrue(fake.records.isEmpty())
     }

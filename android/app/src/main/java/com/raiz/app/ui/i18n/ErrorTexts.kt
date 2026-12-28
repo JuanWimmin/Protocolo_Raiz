@@ -59,6 +59,7 @@ fun RaizErrorCode.textRes(): Int = when (this) {
     RaizErrorCode.ANCHOR_UNTRUSTED -> R.string.error_anchor_untrusted
     RaizErrorCode.NO_LIQUIDITY -> R.string.error_no_liquidity
     RaizErrorCode.QUOTE_EXPIRED -> R.string.error_quote_expired
+    RaizErrorCode.PAYMENT_CHANGED -> R.string.error_payment_changed
     RaizErrorCode.DEVICE_CLOCK_WRONG -> R.string.error_device_clock_wrong
     RaizErrorCode.DEPOSIT_ACCOUNT_UNREADABLE -> R.string.error_deposit_account_unreadable
     RaizErrorCode.DEPOSIT_ACCOUNT_NOT_SAVED -> R.string.error_deposit_account_not_saved

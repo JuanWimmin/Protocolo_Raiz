@@ -205,6 +205,31 @@ class PayViewModelTest {
         assertTrue(ready.canConfirm)
     }
 
+    /** Entre la cifra de la pantalla y la firma, el contrato cambió lo que cobra. */
+    @Test
+    fun ifTheTotalChangedNothingIsPaidAndTheNewOneHasToBeSeenFirst() {
+        val changed = ChainFailure.NotAsShown("otro aporte")
+        fake.onSubmit("pay_merchant") { _, _ -> ChainResult.Failed(changed) }
+        val kit = FakeSmartAccountCaller(PAYER) { SmartAccountSubmission.Failed(changed) }
+        for (payer in listOf(account, Payer.SmartAccount(PAYER) { kit })) {
+            PayFixtures.seed(fake)
+            fake.simulateReturns("pay_merchant", PayFixtures.amount(840_000L))
+            val vm = viewModel(payer)
+            vm.confirm()
+
+            val stopped = editingOf(vm)
+            assertEquals(QuoteState.Failed(RaizErrorCode.PAYMENT_CHANGED), stopped.quote)
+            assertNull("la cifra vieja ya no se enseña", stopped.total)
+            assertFalse(stopped.submitting)
+            assertFalse(stopped.canConfirm)
+
+            fake.simulateReturns("pay_merchant", PayFixtures.amount(2_100_000L))
+            vm.retryQuote()
+            assertEquals(44_100_000L, editingOf(vm).total)
+            assertTrue(editingOf(vm).canConfirm)
+        }
+    }
+
     @Test
     fun whileQuotingNothingCanBeAuthorizedAndAnOldQuoteIsNeverShown() {
         PayFixtures.seed(fake)

@@ -5,10 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.util.Log
 import com.raiz.app.BuildConfig
-import com.raiz.app.data.chain.ChainFailure
-import com.raiz.app.data.chain.ContractCall
 import com.raiz.app.data.chain.SmartAccountCaller
-import com.raiz.app.data.chain.SmartAccountSubmission
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.WalletAuthMethod
@@ -17,10 +14,8 @@ import com.raiz.app.data.model.abbreviated
 import com.soneso.stellar.sdk.smartaccount.AndroidStorageAdapter
 import com.soneso.stellar.sdk.smartaccount.AndroidWebAuthnProvider
 import com.soneso.stellar.sdk.smartaccount.core.SubmissionMethod
-import com.soneso.stellar.sdk.smartaccount.oz.ConnectWalletResult
 import com.soneso.stellar.sdk.smartaccount.oz.OZSmartAccountConfig
 import com.soneso.stellar.sdk.smartaccount.oz.OZSmartAccountKit
-import com.soneso.stellar.sdk.smartaccount.oz.OZWalletOperations
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -254,51 +249,7 @@ class PasskeyWalletManager @Inject constructor(
         if (!isAvailable) return null
         val credentialId = store.storedPasskeyCredentialId() ?: return null
         val contractId = store.storedPasskeyContractId() ?: return null
-        return KitSmartAccountCaller(activity, credentialId, contractId)
-    }
-
-    /**
-     * El kit de OpenZeppelin detrás de [SmartAccountCaller]: reconecta la sesión del smart account
-     * (`fresh = false`, `prompt = true`, como el voto) y hace la llamada con
-     * `transactionOperations.contractCall`, que simula, firma con la passkey, envía y espera. Lo que
-     * devuelve o lanza el kit se traduce en [KitOutcomes]; ningún texto del kit llega a la pantalla.
-     */
-    private inner class KitSmartAccountCaller(
-        private val activity: Activity,
-        private val credentialId: String,
-        override val accountId: String,
-    ) : SmartAccountCaller {
-        override suspend fun call(call: ContractCall): SmartAccountSubmission {
-            val result = try {
-                val kit = buildKit(activity)
-                val connected = kit.walletOperations.connectWallet(
-                    OZWalletOperations.ConnectWalletOptions(
-                        credentialId = credentialId,
-                        contractId   = accountId,
-                        fresh        = false,
-                        prompt       = true,
-                    ),
-                )
-                if (connected !is ConnectWalletResult.Connected || connected.contractId != accountId) {
-                    Log.w(TAG, "${call.function} con passkey: la sesión no es la de ${accountId.abbreviated()} (${connected?.javaClass?.simpleName})")
-                    return SmartAccountSubmission.Failed(
-                        ChainFailure.Host("Auth", "la passkey no conectó el smart account ${accountId.abbreviated()}"),
-                    )
-                }
-                kit.transactionOperations.contractCall(
-                    target     = call.contractId,
-                    targetFn   = call.function,
-                    targetArgs = call.args.map { it.value },
-                )
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (e: Exception) {
-                Log.w(TAG, "${call.function} con passkey: ${KitOutcomes.describe(e)}")
-                return KitOutcomes.thrown(e)
-            }
-            Log.i(TAG, "${call.function} con passkey: success=${result.success} hash=${result.hash} ledger=${result.ledger}")
-            return KitOutcomes.of(result)
-        }
+        return KitSmartAccountCaller(contractId, credentialId) { buildKit(activity) }
     }
 
     // ── Construcción del kit ──────────────────────────────────────────────

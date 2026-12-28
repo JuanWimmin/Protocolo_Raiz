@@ -54,6 +54,7 @@ internal object KitOutcomes {
     }
 
     fun thrown(e: Exception): SmartAccountSubmission = when (e) {
+        is RefusedToSign -> SmartAccountSubmission.Failed(e.failure)
         is WebAuthnException.Cancelled -> SmartAccountSubmission.Failed(ChainFailure.Cancelled("la persona canceló la passkey"))
         is WebAuthnException -> SmartAccountSubmission.Failed(ChainFailure.Host("Auth", "passkey: ${describe(e)}"))
         is TransactionException.SimulationFailed -> SmartAccountSubmission.Failed(
@@ -67,6 +68,12 @@ internal object KitOutcomes {
         // Sesión, wallet, credencial o firmante del smart account: no se pudo autorizar.
         is SmartAccountException -> SmartAccountSubmission.Failed(ChainFailure.Host("Auth", "kit: ${describe(e)}"))
         else -> SmartAccountSubmission.Unknown("kit: ${describe(e)}")
+    }
+
+    /** Lo mismo, si la passkey todavía no había firmado: no ha podido salir nada, y lo que falló fue la red. */
+    fun beforeSigning(e: Exception): SmartAccountSubmission {
+        val outcome = thrown(e)
+        return if (outcome is SmartAccountSubmission.Unknown) SmartAccountSubmission.Failed(ChainFailure.Network(outcome.diagnostic)) else outcome
     }
 
     /** El código del resultado de la red, si [error] es un `TransactionResult` en XDR. */
