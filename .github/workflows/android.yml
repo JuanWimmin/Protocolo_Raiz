@@ -17,6 +17,7 @@ on:
       - "android/**"
       - ".github/workflows/android.yml"
       - "scripts/check_ui_literals.py"
+      - "scripts/list_offline_tests.py"
       - "docs/consent/**"
       - "deployments.json"
       - "deployments.pocket.json"
@@ -27,6 +28,7 @@ on:
       - "android/**"
       - ".github/workflows/android.yml"
       - "scripts/check_ui_literals.py"
+      - "scripts/list_offline_tests.py"
       - "docs/consent/**"
       - "deployments.json"
       - "deployments.pocket.json"
@@ -93,21 +95,10 @@ jobs:
       - name: Tests JVM del módulo app
         run: bash ./gradlew :app:testDebugUnitTest
 
-      # La página de la ejecución nombra los tests de los vectores del pago diferido: Gradle no escribe
-      # en el registro los que pasan. Falla si no están o si alguno se saltó.
-      - name: Lista de los tests de PocketVectorsTest
-        run: |
-          python3 - app/build/test-results/testDebugUnitTest/TEST-com.raiz.app.data.pocket.PocketVectorsTest.xml <<'EOF' | tee -a "${GITHUB_STEP_SUMMARY}"
-          import sys
-          import xml.etree.ElementTree as ET
-
-          tests = ET.parse(sys.argv[1]).getroot().findall("testcase")
-          if not tests or any(len(test) for test in tests):
-              sys.exit("PocketVectorsTest no corrió entero")
-          print(f"### Tests de los vectores del pago diferido en la app: {len(tests)}\n")
-          for test in tests:
-              print(f"- {test.get('name')}")
-          EOF
+      # La página de la ejecución nombra uno a uno los tests del pago sin señal: Gradle no escribe en el
+      # registro los que pasan. Falla si falta una clase o si alguno se saltó.
+      - name: Lista de los tests del pago sin señal
+        run: python3 -I ../scripts/list_offline_tests.py app/build/test-results/testDebugUnitTest | tee -a "${GITHUB_STEP_SUMMARY}"
 
       # SecondSignatureTest firma dos veces con la misma llave, y para eso hace falta el hardware de un teléfono. Aquí
       # solo se compila; cómo se corre lo dice el propio test.
@@ -193,8 +184,9 @@ jobs:
   # Frontera de privacidad (plan 9.4): los tests JVM de com.raiz.app.privacy, sobre el invocador
   # falso y un cliente HTTP falso (Ktor MockEngine). Ninguna coordenada con más de tres decimales
   # hacia un contrato o el relayer, ningún nombre con el campo vacío, ningún pagador en los eventos
-  # de RAÍZ de los vectores y ningún identificador del aparato en las peticiones de la app. Lo que
-  # no cubren lo dice cada test. El job test también los corre; este los deja a la vista.
+  # de RAÍZ de los vectores ni en el QR de un pago sin señal, ningún identificador del aparato en las
+  # peticiones de la app, y ni un permiso más de los declarados. Lo que no cubren lo dice cada test.
+  # El job test también los corre; este los deja a la vista.
   privacy:
     name: privacy (frontera de privacidad)
     runs-on: ubuntu-24.04

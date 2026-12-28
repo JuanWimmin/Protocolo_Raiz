@@ -30,7 +30,7 @@ Estos documentos describen la versión 2.
 | [contracts/keys.md](contracts/keys.md) | Qué guarda cada contrato y cuánto vive |
 | [contracts/roles.md](contracts/roles.md) | Qué pueden el admin y el operador, cómo se cambia al operador y cómo se actualiza un contrato |
 | [contracts/limits.md](contracts/limits.md) | Los límites de los contratos, con su valor y su test |
-| [protocol/pocket-envelope-v1.md](protocol/pocket-envelope-v1.md) | La especificación del pago diferido, en construcción: qué se firma, qué hace el contrato `pocket` y qué comprueba el comercio sin señal |
+| [protocol/pocket-envelope-v1.md](protocol/pocket-envelope-v1.md) | La especificación del pago diferido: qué se firma, qué hace el contrato `pocket` y qué comprueba el comercio sin señal |
 | [relayer-api.md](relayer-api.md) | Las rutas del relayer, con sus errores y sus cupos. Es una copia, fijada a un commit de su repositorio |
 | [onboarding-territorio.md](onboarding-territorio.md) | Los pasos para poner un territorio, con sus comercios y sus residentes |
 | [consent/README.md](consent/README.md) | El consentimiento que acepta un comercio y cómo se publica una versión nueva |
@@ -40,6 +40,7 @@ Estos documentos describen la versión 2.
 | [deployment.md](deployment.md) | Del commit al despliegue de los contratos, el relayer y la app, y cómo comprobarlo |
 | [release.md](release.md) | Cómo se firma un tag y cómo se publica un Release |
 | [checklist-rc.md](checklist-rc.md) | El recorrido completo de la app en un teléfono, paso a paso, con la transacción de cada uno |
+| [checklist-offline.md](checklist-offline.md) | El pago sin señal con dos teléfonos en modo avión, paso a paso |
 | [notas-0.5.0.md](notas-0.5.0.md) | Las notas de la app 0.5.0, en español y en inglés: qué trae, cómo se instala y una prueba rápida |
 | [notas-0.5.1.md](notas-0.5.1.md) | Las notas de la app 0.5.1, que corrige la ubicación en el registro de comercios, en español y en inglés |
 | [notas-0.6.0.md](notas-0.6.0.md) | Las notas de la app 0.6.0, que paga sin señal, en español y en inglés |
