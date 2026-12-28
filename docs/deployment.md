@@ -104,15 +104,15 @@ Cómo se instala y se configura está en [su guía de despliegue](https://github
 
 ### Comprobar el relayer
 
-Desde un clon de su repositorio, con la versión que se quiera comprobar en lugar de `v0.5.0`:
+Desde un clon de su repositorio, con la versión que se quiera comprobar en lugar de `v0.6.0`:
 
 ```bash relayer
-bash scripts/verify-tag.sh v0.5.0
-gh release download v0.5.0 --repo JuanWimmin/raiz-relayer --dir release-v0.5.0
-gh attestation verify "oci://$(cat release-v0.5.0/image-digest.txt)" \
+bash scripts/verify-tag.sh v0.6.0
+gh release download v0.6.0 --repo JuanWimmin/raiz-relayer --dir release-v0.6.0
+gh attestation verify "oci://$(cat release-v0.6.0/image-digest.txt)" \
   --repo JuanWimmin/raiz-relayer \
   --signer-workflow JuanWimmin/raiz-relayer/.github/workflows/release.yml \
-  --source-ref refs/tags/v0.5.0
+  --source-ref refs/tags/v0.6.0
 ```
 
 Qué prueba cada paso, y cómo reconstruir la imagen, está en [su guía de comprobación](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/build.md).

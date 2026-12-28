@@ -59,7 +59,7 @@ flowchart TB
 | Pieza | Qué hace | Dónde está |
 |---|---|---|
 | App Android | Paga, registra comercios, canjea invitaciones, propone, vota, ejecuta propuestas, canjea premios y deposita con el anchor. Guarda la wallet de la persona | [`android/`](../android) |
-| `raiz-relayer` | Firma las operaciones de la cuenta del operador. También publica un índice de eventos y la métrica del aporte | [Su repositorio](https://github.com/JuanWimmin/raiz-relayer) |
+| `raiz-relayer` | Firma las operaciones de la cuenta del operador. También publica un índice de eventos y la métrica del aporte. Del pago diferido, revisa los teléfonos, firma los recibos y cobra sobres | [Su repositorio](https://github.com/JuanWimmin/raiz-relayer) |
 | Pool | Cobra los pagos y guarda el fondo de cada territorio y el registro de territorios y comercios | [`contracts/pool`](../contracts/pool/src/lib.rs) |
 | Governance | Emite y revoca credenciales, y lleva las propuestas, los votos y el recuento | [`contracts/governance`](../contracts/governance/src/lib.rs) |
 | Treasury | Comprueba que una propuesta está aprobada y la paga del fondo | [`contracts/treasury`](../contracts/treasury/src/lib.rs) |
@@ -119,7 +119,7 @@ Lo que está en la cadena es público y no se borra. Esta tabla recoge lo que m�
 | Un código de invitación | No llega | Solo su hash | No se guarda |
 | Propuestas y votos | Todo, también qué votó cada dirección | No los guarda | No los guarda |
 | Puntos y canjes de premios | Los puntos de cada pagador y sus canjes, con su dirección | No los guarda | No los guarda |
-| Las claves | No llegan | La de la cuenta del operador, como secreto del servidor | La frase semilla, cifrada con una clave del Android Keystore. De una wallet passkey, solo el identificador de la credencial y la dirección |
+| Las claves | No llegan | La de la cuenta del operador y la de los recibos del pago diferido, como secretos del servidor | La frase semilla, cifrada con una clave del Android Keystore. De una wallet passkey, solo el identificador de la credencial y la dirección |
 | La IP | No llega | Un seudónimo que cambia cada día. La IP no se guarda | No aplica |
 
 Cerrar la sesión de la app borra del teléfono la wallet, los recibos y el territorio. Lo demás se queda: entre otras cosas, la cuenta puente que usa una wallet passkey para depositar, porque podría tener dinero en camino. Desinstalar la app borra todo lo que guardó. La lista, archivo por archivo, está en el [inventario](data-inventory.md#el-teléfono).

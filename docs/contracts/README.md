@@ -2,7 +2,7 @@
 
 **Solo testnet, sin auditoría de seguridad, no apto para dinero real.**
 
-Los cinco contratos Soroban de v2, `pocket`, el del pago diferido, y una biblioteca común, en el workspace de `contracts/`: Rust 1.97.1 y soroban-sdk 30.0.0. El pago diferido está en desarrollo: la app y el relayer todavía no usan `pocket`. Esta carpeta describe el código de `main`. Si algo de aquí no coincide con el código, manda el código. Cómo encajan los contratos con la app y con el relayer está en [architecture.md](../architecture.md).
+Los cinco contratos Soroban de v2, `pocket`, el del pago diferido, y una biblioteca común, en el workspace de `contracts/`: Rust 1.97.1 y soroban-sdk 30.0.0. El pago diferido está en desarrollo: el relayer usa `pocket` desde su versión 0.6.0, y la app todavía no. Esta carpeta describe el código de `main`. Si algo de aquí no coincide con el código, manda el código. Cómo encajan los contratos con la app y con el relayer está en [architecture.md](../architecture.md).
 
 ## Qué hace cada contrato
 

@@ -71,14 +71,16 @@ Las transacciones de una wallet passkey las envía un servicio de terceros. No p
 
 ## El relayer
 
-El relayer firma en nombre del operador: registra comercios, da credenciales y reparte USDC de prueba. Los pagos y los votos no pasan por él.
+El relayer firma en nombre del operador: registra comercios, da credenciales y reparte USDC de prueba. Los pagos con señal y los votos no pasan por él. Del pago diferido firma los recibos, y puede cobrar sus sobres.
 
 | Qué guarda | Para qué | Cuánto dura |
 |---|---|---|
 | De la IP, un seudónimo que cambia cada día. La IP no se guarda | Repartir los cupos entre redes | El seudónimo, hasta el final del día. La sal con la que se calcula, dos días |
-| La petición: la dirección y, de un comercio, también el territorio, la categoría y el consentimiento | No hacer dos veces la misma operación | 24 horas desde que termina |
+| La petición: la dirección y, de un comercio, también el territorio, la categoría y el consentimiento. De un sobre, el bolsillo y la llave | No hacer dos veces la misma operación | 24 horas desde que termina |
 | La transacción firmada. La de un registro de comercio lleva además el nombre y la celda | Poder reenviarla | 24 horas desde que termina |
 | Las invitaciones: el hash del código, nunca el código, y la dirección que lo canjeó | Que cada código valga una vez | No se borra |
+| Los recibos del pago diferido: el bolsillo, el nivel de cada llave y la firma. El bolsillo lleva a la transacción que lo abrió, y con ella a la cuenta que puso los fondos. De los certificados del teléfono no guarda nada | Dar los mismos recibos si se vuelven a pedir | No se borra |
+| Los sobres que cobró: el digest de cada uno y la transacción, que dice el comercio y el monto | Responder lo mismo si se repite | No se borra |
 | La auditoría: qué hizo cada llave del operador, con la dirección del comercio o del residente. No lleva el nombre ni la celda | Saber quién hizo qué | No se borra |
 | El índice de eventos: pagos, pagos del fondo y credenciales. De un pago no guarda quién pagó | La métrica del aporte y la revisión de las credenciales | No se borra |
 | Los logs: la ruta, el seudónimo de la IP, el resultado y, en algunas líneas, una dirección | Entender un fallo | Lo que decida quien opera |
