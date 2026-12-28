@@ -7,10 +7,15 @@
           - raiz_wallet.xml  → frase semilla / referencia passkey de la wallet.
           - raiz_deposit.xml → cuentas de depósito de las wallets passkey (SecureWalletStore).
           - stellar_smart_account_prefs.xml → lo que guarda la biblioteca de las wallets passkey.
-        Los tres van cifrados con una clave del Android Keystore que no se exporta: copiados a otro
+          - raiz_pocket.xml  → los bolsillos y los sobres del pago sin señal (PocketStore).
+        Los cuatro van cifrados con una clave del Android Keystore que no se exporta: copiados a otro
         teléfono serían ilegibles (y romperían el arranque), así que se excluyen.
+          - raiz_ledger.xml  → el último ledger y el reloj de este teléfono (LedgerClock). No es un
+            secreto, pero en otro no querría decir nada.
     -->
     <exclude domain="sharedpref" path="raiz_wallet.xml"/>
     <exclude domain="sharedpref" path="raiz_deposit.xml"/>
     <exclude domain="sharedpref" path="stellar_smart_account_prefs.xml"/>
+    <exclude domain="sharedpref" path="raiz_pocket.xml"/>
+    <exclude domain="sharedpref" path="raiz_ledger.xml"/>
 </full-backup-content>

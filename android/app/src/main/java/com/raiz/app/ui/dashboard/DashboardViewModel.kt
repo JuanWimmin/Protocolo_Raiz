@@ -14,6 +14,8 @@ import com.raiz.app.data.chain.TxOutcome
 import com.raiz.app.data.chain.defaultTerritory
 import com.raiz.app.data.local.ExecutionHashStore
 import com.raiz.app.data.local.ExecutionHashes
+import com.raiz.app.data.local.MerchantCache
+import com.raiz.app.data.local.listMerchants
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.v2.Proposal
@@ -57,6 +59,7 @@ class DashboardViewModel internal constructor(
     private val wallet: SignerWallet,
     private val deployments: DeploymentsV2Source,
     private val hashes: ExecutionHashes,
+    private val savedMerchants: MerchantCache,
     private val nowSec: () -> Long,
 ) : ViewModel() {
 
@@ -68,7 +71,8 @@ class DashboardViewModel internal constructor(
         wallet: SignerWallet,
         deployments: DeploymentsV2Source,
         hashes: ExecutionHashStore,
-    ) : this(pool, governance, treasury, wallet, deployments, hashes, nowSec = { System.currentTimeMillis() / 1_000L })
+        savedMerchants: MerchantCache,
+    ) : this(pool, governance, treasury, wallet, deployments, hashes, savedMerchants, nowSec = { System.currentTimeMillis() / 1_000L })
 
     private val _state = MutableStateFlow(DashboardUiState())
     val state: StateFlow<DashboardUiState> = _state.asStateFlow()
@@ -236,7 +240,7 @@ class DashboardViewModel internal constructor(
         _state.update { it.copy(loading = true, error = null, approvedSearch = ApprovedSearch.SEARCHING) }
         val territory = async { pool.getTerritory(id) }
         val balance = async { pool.getPoolBalance(id).getOrNull() }
-        val merchants = async { pool.listMerchants(id).getOrNull() }
+        val merchants = async { pool.listMerchants(id, savedMerchants).getOrNull() }
         val active = async { governance.listActiveProposals(id).getOrNull() }
         val log = async { treasury.getExecutionLog(id).getOrNull() }
         val vaultShares = async { pool.getVaultShares(id).getOrNull() }

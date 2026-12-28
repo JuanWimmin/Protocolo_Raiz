@@ -39,7 +39,7 @@ import javax.inject.Singleton
 class SecureWalletStore @Inject constructor(
     @ApplicationContext context: Context,
 ) : ReceiptJournalStorage {
-    private val prefs: SharedPreferences by lazy { buildPrefs(context, FILE_NAME) }
+    private val prefs: SharedPreferences by lazy { encryptedPreferences(context, FILE_NAME) }
 
     /**
      * Segundo archivo cifrado (mismo esquema y misma clave maestra que [prefs]) para las
@@ -47,20 +47,7 @@ class SecureWalletStore @Inject constructor(
      * no lo toca, porque la semilla de una cuenta de depósito no la tiene nadie más y puede
      * haber dinero en tránsito en ella. Ver la sección "Cuenta de depósito" más abajo.
      */
-    private val depositPrefs: SharedPreferences by lazy { buildPrefs(context, DEPOSIT_FILE_NAME) }
-
-    private fun buildPrefs(context: Context, fileName: String): SharedPreferences {
-        val masterKey = MasterKey.Builder(context)
-            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-            .build()
-        return EncryptedSharedPreferences.create(
-            context,
-            fileName,
-            masterKey,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-        )
-    }
+    private val depositPrefs: SharedPreferences by lazy { encryptedPreferences(context, DEPOSIT_FILE_NAME) }
 
     // ── Wallet BIP-39 (seed phrase) ───────────────────────────────────────
 
@@ -400,4 +387,18 @@ class SecureWalletStore @Inject constructor(
         const val KEY_RECEIPTS = "receipts:"
         const val TAG = "RAIZ"
     }
+}
+
+/** Un archivo de preferencias cifrado: claves con AES-256-SIV y valores con AES-256-GCM. */
+internal fun encryptedPreferences(context: Context, fileName: String): SharedPreferences {
+    val masterKey = MasterKey.Builder(context)
+        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+        .build()
+    return EncryptedSharedPreferences.create(
+        context,
+        fileName,
+        masterKey,
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+    )
 }

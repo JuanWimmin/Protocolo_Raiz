@@ -41,9 +41,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizWhite
 import com.raiz.app.ui.theme.RaizYellow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -51,6 +55,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.raiz.app.data.model.UserRole
+import com.raiz.app.data.network.ConnectivityMonitor
+import com.raiz.app.data.pocket.PocketSync
 import com.raiz.app.data.security.AppLock
 import com.raiz.app.data.stellar.PasskeyWalletManager
 import com.raiz.app.data.stellar.WalletManager
@@ -86,6 +92,7 @@ import com.raiz.app.data.model.RoleContext
 import com.raiz.app.data.stellar.RoleResolver
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
@@ -97,6 +104,7 @@ import javax.inject.Inject
  *     con la nav correcta en reaperturas.
  *   - Pasar lambdas de WalletManager a RaizApp (setPreferredRole, logout…)
  *     sin exponer el objeto completo al composable.
+ *   - Poner al día el pago sin señal cada vez que la hay (PocketSync).
  */
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
@@ -105,6 +113,8 @@ class MainActivity : FragmentActivity() {
     @Inject lateinit var passkeyManager: PasskeyWalletManager
     @Inject lateinit var appLock: AppLock
     @Inject lateinit var roleResolver: RoleResolver
+    @Inject lateinit var pocketSync: PocketSync
+    @Inject lateinit var connectivity: ConnectivityMonitor
 
     /** true = la app está bloqueada y requiere desbloqueo ahora. */
     private var locked by mutableStateOf(false)
@@ -120,6 +130,14 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         locked = appLock.isActive() && walletManager.hasUsableWallet()
         opened = !locked
+        // El pago sin señal: mientras la app está a la vista, también bloqueada. No enseña nada. Si la wallet es de frase y del
+        // comercio, firma el cobro y paga su comisión, pero el dinero solo puede ir a ese comercio.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                // Comprueba firmas: no va en el hilo de la pantalla.
+                withContext(Dispatchers.Default) { pocketSync.follow(connectivity.online) }
+            }
+        }
         setContent {
             RaizTheme {
                 Box(modifier = Modifier.fillMaxSize()) {

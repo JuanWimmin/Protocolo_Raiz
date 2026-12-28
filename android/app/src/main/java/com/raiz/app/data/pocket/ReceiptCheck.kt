@@ -6,8 +6,10 @@ import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.relayer.PocketReceipts
 import com.soneso.stellar.sdk.KeyPair
 import javax.inject.Inject
+import kotlinx.serialization.Serializable
 
 /** Un recibo ya comprobado, con lo que falta para armar el QR de un sobre de esa llave. */
+@Serializable
 data class SignedReceipt(val receipt: Receipt, val operatorKeyId: String, val signature: String)
 
 /**

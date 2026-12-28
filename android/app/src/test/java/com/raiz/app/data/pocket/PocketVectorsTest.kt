@@ -66,6 +66,15 @@ class PocketVectorsTest {
     private fun reader(merchant: String, operatorKeys: List<String> = listOf(fixture.text("operatorKey"))) =
         OfflineReader(ref.networkPassphrase, ref.contract, pocket.text("asset"), merchant, operatorKeys)
 
+    /** En plazo, y con una llave que el teléfono no ha visto. */
+    private suspend fun OfflineReader.checkInTime(text: String) = check(text, pocket.number("validUntil")) { false }
+
+    /**
+     * Sin saber qué ledger es, y con una llave ya vista: lo que dice el QR se comprueba antes que lo que sabe el
+     * teléfono (`OfflineReaderPhoneTest`).
+     */
+    private suspend fun OfflineReader.checkOnly(text: String) = check(text, ledger = null) { true }
+
     /** [TM-PKT-19] El mensaje de cada sobre, byte a byte, y su firma: vale la buena y no vale ninguna de las malas. */
     @Test
     fun envelope_fixture_v1_matches() {
@@ -135,7 +144,7 @@ class PocketVectorsTest {
             assertEquals(
                 vector.text("name"),
                 EnvelopeCheck.Accepted(container),
-                reader(vector.text("merchant")).check(vector.text("container")),
+                reader(vector.text("merchant")).checkInTime(vector.text("container")),
             )
         }
     }
@@ -148,12 +157,14 @@ class PocketVectorsTest {
         for (vector in rejected) {
             val name = vector.text("name")
             val reason = EnvelopeCheck.Reason.valueOf(vector.text("reason").uppercase())
-            assertEquals(name, EnvelopeCheck.Rejected(reason), reader.check(vector.text("container")))
+            assertEquals(name, EnvelopeCheck.Rejected(reason), reader.checkOnly(vector.text("container")))
             val unreadable = reason == EnvelopeCheck.Reason.FORMAT || reason == EnvelopeCheck.Reason.FIELD
             assertEquals(name, unreadable, EnvelopeContainer.decode(vector.text("container")) == null)
         }
         val reasons = rejected.map { it.text("reason").uppercase() }.toSet()
-        assertEquals("hay vectores de todos los motivos", EnvelopeCheck.Reason.entries.map { it.name }.toSet(), reasons)
+        // Los otros dos dependen del reloj y de la memoria del teléfono: un vector no los puede llevar.
+        val ofThePhone = setOf(EnvelopeCheck.Reason.EXPIRED, EnvelopeCheck.Reason.SEEN)
+        assertEquals("hay vectores de todos los demás", (EnvelopeCheck.Reason.entries - ofThePhone).map { it.name }.toSet(), reasons)
     }
 
     @Test
@@ -211,7 +222,7 @@ class PocketVectorsTest {
         for ((at, reason) in reasons) {
             val changed = fields.clone().also { it[at] = -1 }
             val text = prefix + Base64.getUrlEncoder().withoutPadding().encodeToString(changed)
-            assertEquals("byte $at", EnvelopeCheck.Rejected(reason), reader(vector.text("merchant")).check(text))
+            assertEquals("byte $at", EnvelopeCheck.Rejected(reason), reader(vector.text("merchant")).checkOnly(text))
         }
     }
 
@@ -223,7 +234,7 @@ class PocketVectorsTest {
         val twin = StrKey.encodeEd25519PublicKey(ByteArray(28) { 1 } + StrKey.decodeEd25519PublicKey(operatorKey).takeLast(4))
         assertEquals(OfflineReader.keyId(operatorKey), OfflineReader.keyId(twin))
         val vector = valid.first()
-        val check = reader(vector.text("merchant"), listOf(twin, operatorKey)).check(vector.text("container"))
+        val check = reader(vector.text("merchant"), listOf(twin, operatorKey)).checkInTime(vector.text("container"))
         assertTrue("$check", check is EnvelopeCheck.Accepted)
     }
 

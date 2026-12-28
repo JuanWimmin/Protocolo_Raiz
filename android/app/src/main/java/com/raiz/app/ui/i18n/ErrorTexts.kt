@@ -76,6 +76,9 @@ fun RaizErrorCode.textRes(): Int = when (this) {
     RaizErrorCode.ENVELOPE_EXPIRED -> R.string.error_envelope_expired
     RaizErrorCode.REFUND_TOO_EARLY -> R.string.error_refund_too_early
     RaizErrorCode.POCKET_REFUNDED -> R.string.error_pocket_refunded
+    RaizErrorCode.ENVELOPE_SEEN -> R.string.error_envelope_seen
+    RaizErrorCode.OFFLINE_STORE_UNREADABLE -> R.string.error_offline_store_unreadable
+    RaizErrorCode.OFFLINE_NOT_SAVED -> R.string.error_offline_not_saved
 }
 
 /** El texto del código, para el estado de un ViewModel. */

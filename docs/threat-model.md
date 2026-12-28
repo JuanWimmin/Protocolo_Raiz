@@ -60,7 +60,7 @@ Con el teléfono desbloqueado:
 
 - **Si la wallet es de frase semilla, puede pagar, proponer y votar.** El bloqueo propio de la app viene apagado. Encendido, pide huella, rostro o PIN al abrir la app, al volver a ella y al confirmar un pago.
 - **Si la wallet es de passkey, el teléfono pide huella, rostro o PIN en cada firma.**
-- **Cerrar la sesión no lo borra todo.** Quedan la cuenta de depósito, con sus propias claves, y el identificador de la passkey con la dirección de su wallet. Con estos dos datos no se puede entrar ni firmar. Qué guarda el teléfono, archivo por archivo, está en el [inventario](data-inventory.md#el-teléfono).
+- **Cerrar la sesión no lo borra todo.** Quedan la cuenta de depósito, con sus propias claves, y el identificador de la passkey con la dirección de su wallet. Con estos dos datos no se puede entrar ni firmar. Quedan también los pagos sin señal de todas las wallets que han pasado por el teléfono: quién pagó, a qué comercio, cuánto y cuándo. Cada uno solo le paga a su comercio. Qué guarda el teléfono, archivo por archivo, está en el [inventario](data-inventory.md#el-teléfono).
 
 La app no vuelve a enseñar la frase semilla después de crearla. Al importar una, el teclado del teléfono ve las palabras. Contra un teléfono con root, la app no se defiende ni avisa.
 
@@ -241,6 +241,17 @@ Los tests están en este repositorio, en `android/app/src/test/`. Corren en cada
 | Una wallet passkey no usa nunca la clave de la frase semilla | [`una wallet passkey es su smart account y nunca pide la clave de la frase semilla`](../android/app/src/test/java/com/raiz/app/data/wallet/DeviceSignerWalletTest.kt), [`una wallet passkey sin su kit o con el de otra cuenta no escribe nada`](../android/app/src/test/java/com/raiz/app/data/wallet/DeviceSignerWalletTest.kt), [`aPasskeyWalletWithoutTheKitOfItsAccountUsesNoKey`](../android/app/src/test/java/com/raiz/app/ui/pay/PayViewModelTest.kt) | Qué autorizaciones firma la passkey |
 | Sin un despliegue de v2 en la app, ninguna operación llega a la red | [`withoutADeploymentNothingReachesTheNetwork`](../android/app/src/test/java/com/raiz/app/data/chain/SorobanContractInvokerTest.kt) | — |
 
+#### El pago sin señal
+
+| Qué se afirma | Test | Qué no mira |
+|---|---|---|
+| Lo que el disco no confirma no se da por guardado, y lo que no se entiende no se borra ni se pisa | [`si el disco falla no dice que guardo`](../android/app/src/test/java/com/raiz/app/data/pocket/PocketStoreTest.kt), [`lo que el disco no confirmo no aparece despues`](../android/app/src/test/java/com/raiz/app/data/pocket/PocketStoreTest.kt), [`lo que no se entiende no se da por vacio, ni se pisa`](../android/app/src/test/java/com/raiz/app/data/pocket/PocketStoreTest.kt) | Que se desinstale la app con algo por cobrar |
+| Un teléfono no acepta dos pagos de la misma llave, aunque cambie de wallet o se reinicie | [`una llave ya vista no se acepta otra vez, ni con otra wallet ni tras reiniciar`](../android/app/src/test/java/com/raiz/app/data/pocket/PocketStoreTest.kt), [`la misma llave no se acepta dos veces`](../android/app/src/test/java/com/raiz/app/data/pocket/OfflineReaderPhoneTest.kt) | Otro teléfono: sin señal no se pueden avisar |
+| Sin saber por qué ledger va la red no se acepta nada, y la estimación va siempre por delante | [`sin estimacion no se acepta`](../android/app/src/test/java/com/raiz/app/data/pocket/OfflineReaderPhoneTest.kt), [`redondea hacia arriba y suma doce`](../android/app/src/test/java/com/raiz/app/data/pocket/LedgerClockTest.kt), [`tras un reinicio no hay estimacion, aunque el reloj ya vaya por delante`](../android/app/src/test/java/com/raiz/app/data/pocket/LedgerClockTest.kt) | Un servidor que vaya más de un minuto atrasado |
+| Un pago está cobrado cuando lo dicen el contrato y la transacción, y no cuando lo dice el relayer | [`sin el pago en el contrato no hay cobro, aunque la transaccion exista`](../android/app/src/test/java/com/raiz/app/data/pocket/EnvelopeTrackerTest.kt), [`el relayer dice pagado y la red no, y no es cobrado`](../android/app/src/test/java/com/raiz/app/data/pocket/EnvelopeSettlerTest.kt), [`el hash de otra transaccion no es el del cobro`](../android/app/src/test/java/com/raiz/app/data/pocket/EnvelopeSettlerTest.kt) | Que mienta el servidor de la red |
+| Si la app se cierra a mitad de un cobro, no lo repite: antes de enviar lee el bolsillo | [`si la app muere entre enviar y anotar, no cobra dos veces`](../android/app/src/test/java/com/raiz/app/data/pocket/EnvelopeSettlerTest.kt), [`antes de cambiar de camino se lee el bolsillo`](../android/app/src/test/java/com/raiz/app/data/pocket/EnvelopeSettlerTest.kt) | — |
+| El cobro con la app cerrada espera a que haya señal y sigue pedido tras reiniciar | [`espera a que haya señal, y sigue pedido tras reiniciar`](../android/app/src/test/java/com/raiz/app/data/pocket/SettleSchedulerTest.kt) | Que el teléfono lo haga a tiempo: eso se ve en uno de verdad |
+
 #### La wallet y los recibos
 
 | Qué se afirma | Test | Qué no mira |
@@ -249,7 +260,7 @@ Los tests están en este repositorio, en `android/app/src/test/`. Corren en cada
 | Un error al importar no repite la frase | [`elErrorNoRepiteLaFrase`](../android/app/src/test/java/com/raiz/app/data/stellar/SeedPhraseTest.kt) | — |
 | Si el teléfono no guarda la wallet passkey, la app pide la passkey y entra en la wallet que sale de ella. Si no existe, dice que no hay cuenta | [`en una app recien instalada se pide la passkey, vale cualquiera de RAIZ y se entra a su wallet`](../android/app/src/test/java/com/raiz/app/data/stellar/PasskeySignInTest.kt), [`una passkey sin wallet lo dice`](../android/app/src/test/java/com/raiz/app/data/stellar/PasskeySignInTest.kt) | El selector de un teléfono: lo simula. Tampoco mira quién controla la wallet |
 | Al volver a entrar, la app no pregunta a ningún buscador de wallets | [`no se pregunta a ningun buscador de wallets`](../android/app/src/test/java/com/raiz/app/data/stellar/PasskeySignInTest.kt) | — |
-| Las reglas de copia de Android dejan fuera los tres archivos cifrados, que son los que guardan las wallets | [`ninguna copia lleva los archivos cifrados`](../android/app/src/test/java/com/raiz/app/privacy/BackupRulesTest.kt) | Si cada fabricante respeta esas reglas |
+| Las reglas de copia de Android dejan fuera los cuatro archivos cifrados y `raiz_ledger` | [`ninguna copia lleva los archivos cifrados`](../android/app/src/test/java/com/raiz/app/privacy/BackupRulesTest.kt) | Si cada fabricante respeta esas reglas |
 | Cada wallet solo ve sus recibos | [`eachAddressOnlySeesItsOwnReceipts`](../android/app/src/test/java/com/raiz/app/data/receipts/ReceiptJournalTest.kt) | — |
 
 #### El depósito con el anchor
@@ -342,7 +353,7 @@ Esto lo dice el código o la documentación, y ningún test automático lo compr
 | Los contratos v2 invierten en Blend y recuperan lo invertido | Los tests usan un Blend simulado. Contra el de testnet no se ha comprobado |
 | La frase semilla se guarda cifrada, con una clave que no sale del Android Keystore | Lo hace una biblioteca de Android, `security-crypto`, en una versión alfa |
 | Las wallets no entran en las copias de seguridad ni pasan a otro teléfono | Lo piden el manifiesto y dos archivos de reglas. Un test lee las reglas, pero ningún teléfono de ninguna marca se ha probado |
-| Cerrar la sesión borra la wallet del teléfono | Borra el archivo en el que está. Otros cuatro se quedan: [cuáles](data-inventory.md#el-teléfono) |
+| Cerrar la sesión borra la wallet del teléfono | Borra el archivo en el que está. Los demás se quedan: [cuáles](data-inventory.md#el-teléfono) |
 | El bloqueo de la app y cada firma con passkey piden huella, rostro o PIN | Se ha leído en el código |
 | Quien reinstale la app o cambie de teléfono vuelve a entrar en su wallet passkey, si su gestor de contraseñas conserva la passkey | Los tests simulan la passkey y la red. En testnet se probó desde un ordenador, también con una passkey simulada: [PR #58](https://github.com/JuanWimmin/Protocolo_Raiz/pull/58). En un teléfono solo se ha probado a cerrar la sesión y volver a entrar, [con la 0.5.0-beta.1](../evidence/e3/device/README.md#lo-que-no-se-probó-y-límites): falta hacerlo tras reinstalar la app |
 | La app se niega a firmar si el RPC pide además la firma de otra cuenta | Se ha leído en el código. Solo vale para las wallets de frase semilla |

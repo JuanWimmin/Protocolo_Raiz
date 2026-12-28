@@ -64,6 +64,8 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import java.io.IOException
 import java.util.Collections
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -480,6 +482,33 @@ class SorobanContractInvokerTest {
             assertTrue(what, journal.entries.isEmpty())
             assertFalse(what, "sendTransaction" in methods())
         }
+    }
+
+    /** El diario va antes que el envío: si no se pudo anotar qué transacción es, no se manda. */
+    @Test
+    fun whatTheJournalCannotWriteIsNotSent() = runTest {
+        val invoker = invoker { request -> beforeSending(request) ?: unexpected(request) }
+        val journal = object : TxJournal {
+            override suspend fun signed(txHash: String, validUntilSec: Long, sequence: Long) = throw IOException("el disco está lleno")
+            override suspend fun settled(txHash: String) = throw AssertionError("no hubo envío")
+        }
+        failureOf(invoker.submit(call, FakeSigner(SIGNER), journal))
+        assertFalse("sendTransaction" in methods())
+    }
+
+    /** El cobro automático de los sobres y lo que haga la persona a la vez salen de la misma cuenta. */
+    @Test
+    fun twoAtOnceFromTheSameAccountGoOneAfterTheOther() = runTest {
+        val invoker = invoker { request ->
+            when (request.method) {
+                "sendTransaction" -> sent("PENDING")
+                "getTransaction" -> success(eventsInMeta = false)
+                else -> beforeSending(request) ?: unexpected(request)
+            }
+        }
+        List(2) { async { confirmedOf(invoker.submit(call, FakeSigner(SIGNER), null)) } }.awaitAll()
+        val steps = methods().filter { it == "getLedgerEntries" || it == "getTransaction" }
+        assertEquals("la segunda lee su secuencia cuando la primera ya entró", steps.distinct() + steps.distinct(), steps)
     }
 
     @Test

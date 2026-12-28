@@ -83,4 +83,7 @@
     <string name="error_envelope_expired">The time to collect this payment has run out.</string>
     <string name="error_refund_too_early">You can\'t get the money back yet: payments from this pocket can still be collected.</string>
     <string name="error_pocket_refunded">The money in this pocket already went back to the wallet that opened it.</string>
+    <string name="error_envelope_seen">This phone already saved a payment made with that same key. Each key pays only once.</string>
+    <string name="error_offline_store_unreadable">Your saved offline payments can\'t be read right now. Nothing was deleted. Close the app and open it again.</string>
+    <string name="error_offline_not_saved">The phone couldn\'t save this, so nothing was done. Check that there\'s free space and try again.</string>
 </resources>

@@ -2,6 +2,7 @@ package com.raiz.app.data.pocket
 
 import com.raiz.app.data.chain.KeyState
 import com.raiz.app.data.chain.PocketClient
+import com.raiz.app.data.chain.PocketStatus
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.pocket.OnlineCheck.Paid
 import com.raiz.app.data.pocket.OnlineCheck.Payable
@@ -14,12 +15,15 @@ sealed interface OnlineCheck {
     /** Se puede cobrar ahora mismo. No hay dinero hasta que se confirma el cobro. */
     data class Payable(val container: EnvelopeContainer) : OnlineCheck
 
-    /** Este mismo sobre ya se cobró. Prueba un pago, no que sea de la venta de ahora: puede ser el QR de otro día. */
-    data class Paid(val container: EnvelopeContainer) : OnlineCheck
+    /**
+     * Este mismo sobre ya se cobró. Prueba un pago, no que sea de la venta de ahora: puede ser el QR de otro día.
+     * [pocket] es el bolsillo como lo da la red.
+     */
+    data class Paid(val container: EnvelopeContainer, val pocket: PocketStatus) : OnlineCheck
 
     data class Rejected(val reason: Reason) : OnlineCheck
 
-    /** En el orden en que se comprueban. Falta `seen`, que depende del teléfono, como en [EnvelopeCheck.Reason]. */
+    /** En el orden en que se comprueban. Falta `seen`: con señal se mira al guardarlo, en [EnvelopeSettler.accept]. */
     enum class Reason {
         FORMAT, FIELD, CONTRACT, MERCHANT,
 
@@ -51,12 +55,17 @@ class OnlineReader @Inject constructor(
      * rechazo. Sin [merchant] no se mira para quién es: es lo que hace quien ayuda a cobrar a otro.
      */
     suspend fun check(text: String, merchant: String?): RaizResult<OnlineCheck> {
+        if (!EnvelopeContainer.hasFormat(text)) return rejected(Reason.FORMAT)
+        val container = EnvelopeContainer.decode(text) ?: return rejected(Reason.FIELD)
+        return check(container, merchant)
+    }
+
+    /** Lo mismo con un sobre ya leído. */
+    suspend fun check(container: EnvelopeContainer, merchant: String?): RaizResult<OnlineCheck> {
         val app = when (val loaded = deployment.load()) {
             is RaizResult.Success -> loaded.data
             is RaizResult.Error -> return loaded
         }
-        if (!EnvelopeContainer.hasFormat(text)) return rejected(Reason.FORMAT)
-        val container = EnvelopeContainer.decode(text) ?: return rejected(Reason.FIELD)
         val envelope = container.envelope
         if (container.contract != app.contract) return rejected(Reason.CONTRACT)
         if (merchant != null && envelope.merchant != merchant) return rejected(Reason.MERCHANT)
@@ -70,7 +79,7 @@ class OnlineReader @Inject constructor(
         if (!EnvelopeSignature.verify(key.publicKey, envelope.message(ref), container.signature)) return rejected(Reason.SIGNATURE)
         if (envelope.amount > status.cap) return rejected(Reason.CAP)
         return when (val state = key.state) {
-            is KeyState.Redeemed -> if (state.digest == envelope.digest(ref)) RaizResult.Success(Paid(container)) else rejected(Reason.USED)
+            is KeyState.Redeemed -> if (state.digest == envelope.digest(ref)) RaizResult.Success(Paid(container, status)) else rejected(Reason.USED)
             KeyState.Refunded -> rejected(Reason.REFUNDED)
             // El cobro entraría, como pronto, en el ledger siguiente. El de la misma lectura, y no el último de la red: con
             // un servidor atrasado, un sobre cobrado a última hora parecería vencido.

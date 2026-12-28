@@ -114,7 +114,7 @@ Lo que está en la cadena es público y no se borra. Esta tabla recoge lo que m�
 | Dato | En la cadena | En el relayer | En el teléfono |
 |---|---|---|---|
 | Un pago | El comercio, el territorio, el precio y el aporte, en el evento `payment_v2`. Ese evento no dice quién pagó, pero sí lo dicen la transacción y los eventos del contrato del activo | El evento y el hash de la transacción, sin quién pagó | El recibo. Guarda hasta 200 por wallet |
-| Un comercio | Su dirección, su nombre si lo dio, la categoría, la celda del mapa y el hash del consentimiento | Su dirección, el territorio y el hash del consentimiento, en un registro que no se borra. El nombre y la celda, solo en la transacción firmada, que se borra 24 horas después de terminar | Nada. La posición sin redondear tampoco sale hacia el relayer ni hacia la cadena |
+| Un comercio | Su dirección, su nombre si lo dio, la categoría, la celda del mapa y el hash del consentimiento | Su dirección, el territorio y el hash del consentimiento, en un registro que no se borra. El nombre y la celda, solo en la transacción firmada, que se borra 24 horas después de terminar | Su ficha, como estaba la última vez que se leyó la lista de comercios. La posición sin redondear no sale hacia el relayer ni hacia la cadena |
 | Una credencial | La dirección del residente, el territorio y la fecha | La invitación con la que se pidió y la dirección que la usó. No se borra | El territorio y la hora del canje |
 | Un código de invitación | No llega | Solo su hash | No se guarda |
 | Propuestas y votos | Todo, también qué votó cada dirección | No los guarda | No los guarda |

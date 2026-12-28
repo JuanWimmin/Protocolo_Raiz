@@ -65,4 +65,7 @@
     <string name="error_envelope_expired">Se acabó el plazo para cobrar este pago.</string>
     <string name="error_refund_too_early">Todavía no puedes recuperar el dinero: sigue abierto el plazo para cobrar los pagos de este bolsillo.</string>
     <string name="error_pocket_refunded">El dinero de este bolsillo ya volvió a la wallet que lo abrió.</string>
+    <string name="error_envelope_seen">Este teléfono ya guardó un pago con esa misma llave. Cada llave paga una sola vez.</string>
+    <string name="error_offline_store_unreadable">Ahora no se pueden leer tus pagos sin señal guardados. No se borró nada. Cierra la app y vuelve a abrirla.</string>
+    <string name="error_offline_not_saved">El teléfono no pudo guardarlo, así que no se hizo nada. Mira si queda espacio y vuelve a intentarlo.</string>
 </resources>

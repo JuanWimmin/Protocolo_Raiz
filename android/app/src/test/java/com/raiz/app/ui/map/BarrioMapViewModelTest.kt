@@ -12,6 +12,7 @@ import com.raiz.app.data.chain.V2Fixtures.MERCHANT
 import com.raiz.app.data.chain.V2Fixtures.OTHER_MERCHANT
 import com.raiz.app.data.chain.V2Fixtures.SIGNER
 import com.raiz.app.data.chain.V2Fixtures.TERRITORY
+import com.raiz.app.data.local.FakeMerchantCache
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.v2.GeoCell
@@ -43,6 +44,7 @@ class BarrioMapViewModelTest {
     val main = MainDispatcherRule()
 
     private val fake = FakeContractInvoker()
+    private val savedMerchants = FakeMerchantCache()
 
     private val candelaria = GeoPointE3(4_598, -74_076)
     private val chorro = GeoPointE3(4_599, -74_072)
@@ -77,7 +79,7 @@ class BarrioMapViewModelTest {
             ),
         )
 
-    private fun viewModel(source: DeploymentsV2Source = V2Fixtures.source) = BarrioMapViewModel(PoolClient(fake, source), source)
+    private fun viewModel(source: DeploymentsV2Source = V2Fixtures.source) = BarrioMapViewModel(PoolClient(fake, source), source, savedMerchants)
 
     private val BarrioMapViewModel.ui: BarrioMapUiState get() = state.value
 
@@ -86,6 +88,7 @@ class BarrioMapViewModelTest {
     @Test
     fun `al abrir se ven los comercios de todos los territorios, cada uno en su celda`() {
         val vm = viewModel()
+        assertEquals("y quedan guardados para pagar sin señal", setOf(TERRITORY, OTHER_TERRITORY), savedMerchants.saved.keys)
         assertEquals(listOf(TerritoryChoice(TERRITORY, "La Candelaria"), TerritoryChoice(OTHER_TERRITORY, "Getsemaní")), vm.ui.territories)
         assertNull(vm.ui.selectedTerritoryId)
         assertEquals(mapOf(candelaria to listOf(MERCHANT), chorro to listOf(SIGNER), getsemani to listOf(OTHER_MERCHANT)), vm.shown())

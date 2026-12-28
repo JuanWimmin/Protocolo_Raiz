@@ -1,9 +1,12 @@
 package com.raiz.app.data.chain
 
+import kotlinx.serialization.Serializable
+
 /** La configuración del contrato `pocket`. [contributionBps]: el aporte, en puntos básicos (200 es el 2 %). */
 data class PocketConfig(val admin: String, val pool: String, val asset: String, val contributionBps: Long)
 
 /** Con qué se abre un bolsillo. Los plazos son ledgers, y el último de cada uno todavía vale. */
+@Serializable
 data class PocketTerms(
     /** 32 bytes al azar, en hexadecimal. */
     val pocketId: String,
