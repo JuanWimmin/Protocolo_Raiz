@@ -5,7 +5,9 @@ import com.raiz.app.data.local.MerchantCache
 import com.raiz.app.data.pocket.AndroidPhoneClock
 import com.raiz.app.data.pocket.DeviceLedgerMarkStorage
 import com.raiz.app.data.pocket.DevicePocketStorage
+import com.raiz.app.data.pocket.EnvelopeKeys
 import com.raiz.app.data.pocket.JobSettleScheduler
+import com.raiz.app.data.pocket.KeystoreEnvelopeKeys
 import com.raiz.app.data.pocket.LedgerMarkStorage
 import com.raiz.app.data.pocket.PhoneClock
 import com.raiz.app.data.pocket.PocketDeploymentLoader
@@ -28,6 +30,10 @@ abstract class PocketModule {
 
     @Binds
     abstract fun bindPocketStorage(impl: DevicePocketStorage): PocketStorage
+
+    @Binds
+    @Singleton
+    abstract fun bindEnvelopeKeys(impl: KeystoreEnvelopeKeys): EnvelopeKeys
 
     @Binds
     abstract fun bindPhoneClock(impl: AndroidPhoneClock): PhoneClock

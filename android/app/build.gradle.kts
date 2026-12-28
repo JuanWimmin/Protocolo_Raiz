@@ -139,6 +139,9 @@ android {
         }
         debug {
             isMinifyEnabled = false
+            // Otro nombre de app (`-Praiz.debug.suffix=.prueba`), para probar en un teléfono que ya tiene la publicada:
+            // esa va firmada con otra llave, y ponerle encima un build debug obligaría a desinstalarla.
+            providers.gradleProperty("raiz.debug.suffix").orNull?.let { applicationIdSuffix = it }
         }
     }
 
@@ -217,13 +220,14 @@ android {
     // Textos ES/EN (D-32). Una traducción que falta (MissingTranslation) o que sobra
     // (ExtraTranslation) rompe lint; ExtraTranslation ya es fatal por defecto, que además rompe
     // el lintVital del build release, y se deja así. Con -Praiz.lint.i18n=true (job `i18n` del
-    // CI) lint solo mira esas dos: el resto de avisos que ya tiene la app no lo rompen, y no hace
-    // falta un baseline que mantener. Sin la propiedad, lint corre como siempre.
+    // CI) lint solo mira esas dos y NewApi, que es llamar a algo que no existe en el Android más viejo
+    // que admite la app: el resto de avisos que ya tiene no lo rompen, y no hace falta un baseline que
+    // mantener. Sin la propiedad, lint corre como siempre.
     lint {
         error += "MissingTranslation"
         fatal += "ExtraTranslation"
         if (providers.gradleProperty("raiz.lint.i18n").orNull == "true") {
-            checkOnly += setOf("MissingTranslation", "ExtraTranslation")
+            checkOnly += setOf("MissingTranslation", "ExtraTranslation", "NewApi")
             // El detalle, en el log del CI: con textReport y sin textOutput, la tarea de lint
             // imprime el informe entero (documentación del DSL Lint de AGP).
             textReport = true
@@ -325,6 +329,10 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.compose.ui.test.junit4)
     robolectricAndroid(libs.robolectric.android)
+
+    // Lo que solo se puede probar en un teléfono (src/androidTest): el Keystore de verdad.
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }
 
 // Sin la llave del entorno, cualquier tarea que firme un release (el APK, el AAB y el APK universal que

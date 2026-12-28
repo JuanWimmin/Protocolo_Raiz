@@ -86,6 +86,9 @@ data class SentEnvelope(
 ) : PocketRecord {
     override val key: String get() = sentKey(contract, pocketId, envelope.keyIndex)
 
+    /** Guardado y sin firmar. La persona dice si lo firma o lo descarta. */
+    val unfinished: Boolean get() = signature == null && !lost && settlement == null
+
     /** Uno firmado lo puede tener ya el comercio. Uno perdido recuerda que su llave no sirve. */
     override val disposable: Boolean get() = signature == null && !lost
 

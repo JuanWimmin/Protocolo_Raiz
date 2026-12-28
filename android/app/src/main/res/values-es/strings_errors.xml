@@ -60,6 +60,9 @@
     <string name="error_pocket_id_taken">No se pudo separar el dinero: ese identificador ya lo usó otra cuenta. No se bloqueó nada. Vuelve a empezar.</string>
     <string name="error_attestation_rejected">RAÍZ no dio por buenas las llaves de este bolsillo, así que no puedes pagar con él.</string>
     <string name="error_receipts_untrusted">Esta app no reconoce los recibos de este bolsillo. Actualízala y vuelve a intentarlo.</string>
+    <string name="error_phone_not_supported">Este teléfono no puede pagar sin señal. Hace falta Android 12 y que guarde las llaves en su hardware. No se separó ningún dinero.</string>
+    <string name="error_keys_unavailable">El teléfono no pudo usar las llaves de tus pagos sin señal. No se movió ningún dinero. Vuelve a intentarlo.</string>
+    <string name="error_pocket_empty">Ya no te quedan pagos sin señal en este bolsillo. Para tener más, separa dinero cuando tengas internet.</string>
     <string name="error_envelope_invalid">Este pago no es válido y no se puede cobrar.</string>
     <string name="error_envelope_used">La llave de este pago ya se usó.</string>
     <string name="error_envelope_expired">Se acabó el plazo para cobrar este pago.</string>
