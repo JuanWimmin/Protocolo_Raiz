@@ -36,6 +36,7 @@ import com.soneso.stellar.sdk.xdr.SCValXdr
 import com.soneso.stellar.sdk.xdr.SorobanCredentialsXdr
 import com.soneso.stellar.sdk.xdr.TransactionMetaXdr
 import com.soneso.stellar.sdk.xdr.toXdrBase64
+import io.ktor.client.call.NoTransformationFoundException
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -541,8 +542,17 @@ class SorobanContractInvoker internal constructor(
         const val EVENTS_PAGE_LIMIT = 100L
 
         /**
+         * Los códigos con los que un servidor JSON-RPC dice que el fallo es suyo: el interno y los que reserva el estándar para
+         * cada servidor. `stellar-rpc` contesta -32004 cuando no le cabe otra simulación. Los demás hablan de la petición, y
+         * repetirla no sirve.
+         */
+        private const val INTERNAL_ERROR = -32603
+        private val SERVER_ERRORS = -32099..-32000
+
+        /**
          * ¿Es un fallo transitorio de red? Nunca lo es un error de contrato. Sin internet no se resuelve el nombre del servidor, y
-         * Ktor lanza entonces [java.nio.channels.UnresolvedAddressException], que no es una `IOException` ni trae mensaje.
+         * Ktor lanza entonces [java.nio.channels.UnresolvedAddressException], que no es una `IOException` ni trae mensaje. Y si lo que
+         * llega no es JSON, no contestó el RPC, sino lo que tiene delante: así es un 429 o un 503.
          */
         internal fun isTransient(e: Throwable): Boolean {
             val message = e.message.orEmpty().lowercase()
@@ -551,6 +561,8 @@ class SorobanContractInvoker internal constructor(
                 val m = t.message.orEmpty().lowercase()
                 t is java.io.IOException ||
                     t is java.nio.channels.UnresolvedAddressException ||
+                    t is NoTransformationFoundException ||
+                    t is SorobanRpcException && (t.errorCode == INTERNAL_ERROR || t.errorCode in SERVER_ERRORS) ||
                     "unable to resolve" in m ||
                     "no address associated" in m ||
                     "failed to connect" in m ||
