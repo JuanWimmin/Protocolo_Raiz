@@ -17,6 +17,11 @@
   "dependencies": {
     "@stellar/stellar-sdk": "17.5.0"
   },
+  "overrides": {
+    "@stellar/stellar-sdk": {
+      "axios": "1.22.0"
+    }
+  },
   "devDependencies": {
     "@types/node": "24.19.4",
     "typescript": "5.9.3",
