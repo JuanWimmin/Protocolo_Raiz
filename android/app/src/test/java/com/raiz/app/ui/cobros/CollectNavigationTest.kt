@@ -12,6 +12,7 @@ import com.raiz.app.a11y.ScreenRule
 import com.raiz.app.data.model.UserRole
 import com.raiz.app.data.pocket.PocketFixtures.POCKET_ID
 import com.raiz.app.ui.cobros.CollectSamples.waiting
+import com.raiz.app.ui.components.RaizDestination
 import com.raiz.app.ui.session.openTab
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -156,10 +157,10 @@ class CollectNavigationTest {
         start()
         go { openTab(Routes.COBROS) }
         go { showPromises(this) }
-        go { backToCobros(this, UserRole.MERCHANT) }
+        go { tabFromPromises(this, UserRole.MERCHANT, RaizDestination.Cobros) { openTab(Routes.COBROS) } }
         assertShown("cobros")
         go { showPromises(this) }
-        go { openTab(Routes.WALLET) }
+        go { tabFromPromises(this, UserRole.MERCHANT, RaizDestination.Home) { openTab(Routes.WALLET) } }
         assertShown("inicio")
         go { openTab(Routes.COBROS) }
         assertShown("por cobrar")

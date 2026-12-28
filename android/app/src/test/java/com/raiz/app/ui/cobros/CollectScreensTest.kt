@@ -448,6 +448,7 @@ class CollectScreensTest {
             "Son promesas firmadas, no dinero confirmado.", "En camino", "Sin respuesta", "Terminados", "Cobrado", "No se pudo cobrar", "hoy, 14:32",
         )
         assertTrue(top("Sin respuesta") < top("Terminados"))
+        for (state in listOf("Cobrado", "No se pudo cobrar")) assertTrue("«$state» va debajo, y una vez", top("Terminados") < top(state))
         screen.compose.onNode(hasText("En camino")).performClick()
         assertEquals(listOf(waiting), opened)
     }
