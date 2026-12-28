@@ -21,7 +21,8 @@ import javax.net.ssl.TrustManagerFactory
  *      Chrome y Play Services).
  *
  *   2. SSLContext default que confía en:
- *      - System CAs (lo normal)
+ *      - System CAs (lo normal). Las que instale el usuario, solo en depuración:
+ *        lo mismo dice res/xml/network_security_config.xml, que es lo que mira Ktor.
  *      - El intermediate de Sectigo R36 (res/raw/sectigo_intermediate.pem),
  *        porque el cert de soroban-testnet.stellar.org está firmado por esa
  *        intermediate y algunos OEMs (Vivo, Oppo) no la incluyen en sistema.
@@ -91,13 +92,7 @@ class RaizApplication : Application() {
         val merged = KeyStore.getInstance(KeyStore.getDefaultType())
         merged.load(null, null)
 
-        // Copia de los system CAs (alias-by-alias).
-        val sys = KeyStore.getInstance("AndroidCAStore").apply { load(null, null) }
-        val aliases = sys.aliases()
-        while (aliases.hasMoreElements()) {
-            val alias = aliases.nextElement()
-            sys.getCertificate(alias)?.let { merged.setCertificateEntry(alias, it) }
-        }
+        copyAuthorities(KeyStore.getInstance("AndroidCAStore").apply { load(null, null) }, merged, user = BuildConfig.DEBUG)
 
         // Sectigo intermediate manual
         val certFactory = CertificateFactory.getInstance("X.509")
@@ -110,5 +105,13 @@ class RaizApplication : Application() {
 
     private companion object {
         const val TAG = "RAIZ"
+    }
+}
+
+/** Copia las autoridades del almacén de Android, que las llama `system:…` o `user:…` según de dónde vengan. */
+internal fun copyAuthorities(android: KeyStore, into: KeyStore, user: Boolean) {
+    for (alias in android.aliases()) {
+        if (!alias.startsWith("system:") && !(user && alias.startsWith("user:"))) continue
+        android.getCertificate(alias)?.let { into.setCertificateEntry(alias, it) }
     }
 }

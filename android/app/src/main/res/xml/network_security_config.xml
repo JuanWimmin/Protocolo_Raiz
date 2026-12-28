@@ -1,16 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
     <!--
-      Base: system + user CAs, solo HTTPS. El cert custom de Sectigo
-      (necesario para soroban-testnet.stellar.org en algunos OEMs) se
-      añade vía SSLContext en RaizApplication.installSecurity(), porque
-      Ktor con engine CIO no usa el método hostname-aware del
-      TrustManager y eso choca con &lt;domain-config&gt;.
+      Base: solo HTTPS y solo las CA que trae Android. Con una CA instalada
+      en el teléfono se podría leer y cambiar lo que la app habla con la red:
+      vale únicamente en depuración. El cert custom de Sectigo (necesario
+      para soroban-testnet.stellar.org en algunos OEMs) se añade vía
+      SSLContext en RaizApplication.installSecurity(), porque Ktor con engine
+      CIO no usa el método hostname-aware del TrustManager y eso choca con
+      &lt;domain-config&gt;.
     -->
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
-            <certificates src="user" />
         </trust-anchors>
     </base-config>
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="user" />
+        </trust-anchors>
+    </debug-overrides>
 </network-security-config>
