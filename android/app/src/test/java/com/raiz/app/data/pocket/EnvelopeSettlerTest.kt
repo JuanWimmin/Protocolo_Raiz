@@ -489,18 +489,22 @@ class EnvelopeSettlerTest {
         assertFalse(settler.settle(received()))
         chain.onSimulate("status") { ChainResult.Failed(ChainFailure.Malformed("no se entiende")) }
         assertTrue("alguien contestó", settler.settle(received()))
-        assertEquals("y queda apuntado que mal", RaizErrorCode.PARSE_ERROR, received().problem)
+        val onScreen = received()
+        assertEquals("y queda apuntado que mal", RaizErrorCode.PARSE_ERROR, onScreen.problem)
 
         chain.simulateReturns("status", status())
         relayer = {
             collectedOnChain(first, TX)
             paid(TX)
         }
-        assertTrue(settler.settle(received()))
+        assertTrue(settler.settle(onScreen))
         assertEquals(Settlement.Collected(TX, LEDGER, CONTRIBUTION), received().settlement)
         assertEquals("el otro sigue igual", ReceivedEnvelope(second, phone.now), received(second))
-        assertTrue("ya cobrado, no hay nada que preguntar", settler.settle(received()))
-        assertEquals(listOf(0), posted)
+
+        // La pantalla puede tener la copia de antes de cobrarlo, y contestar un servidor atrasado, que lo ve sin cobrar.
+        chain.simulateReturns("status", status())
+        assertTrue(settler.settle(onScreen))
+        assertEquals("no se manda otra vez", listOf(0), posted)
     }
 
     @Test

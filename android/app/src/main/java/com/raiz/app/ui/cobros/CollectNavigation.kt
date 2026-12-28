@@ -21,8 +21,7 @@ internal fun NavGraphBuilder.collectScreens(nav: NavController, role: () -> User
     composable(Routes.PROMISES) {
         EnvelopeListScreen(
             onPromise = { showPromise(nav, it) },
-            // Guardar la pestaña con esta pantalla encima y volver a abrirla dejaría todo igual.
-            onTab = { if (it == RaizDestination.Cobros) backToCobros(nav, role()) else onTab(it) },
+            onTab = { tabFromPromises(nav, role(), it, onTab) },
             role = role(),
         )
     }
@@ -59,6 +58,10 @@ internal fun closeReceived(nav: NavController) = nav.popBackStack(Routes.RECEIVE
 
 /** Todos los pagos aceptados. Con dos toques seguidos se abre una vez, igual que [showPromise]. */
 internal fun showPromises(nav: NavController) = nav.navigate(Routes.PROMISES) { launchSingleTop = true }
+
+/** Cambia de pestaña desde la lista. A Cobros se vuelve: guardarla con la lista encima y volver a abrirla dejaría todo igual. */
+internal fun tabFromPromises(nav: NavController, role: UserRole, tab: RaizDestination, onTab: (RaizDestination) -> Unit) =
+    if (tab == RaizDestination.Cobros) backToCobros(nav, role) else onTab(tab)
 
 /** Cómo va un pago. Si se acaba de aceptar, ocupa el sitio de lo escaneado: volver atrás no puede ofrecer aceptarlo otra vez. */
 internal fun showPromise(nav: NavController, envelope: ReceivedEnvelope) =
