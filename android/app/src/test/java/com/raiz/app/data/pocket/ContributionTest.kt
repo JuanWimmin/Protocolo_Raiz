@@ -3,11 +3,14 @@ package com.raiz.app.data.pocket
 import com.raiz.app.data.chain.ChainFailure
 import com.raiz.app.data.chain.ChainResult
 import com.raiz.app.data.chain.FakeContractInvoker
+import com.raiz.app.data.chain.FakeContractInvoker.Companion.contractError
 import com.raiz.app.data.chain.PocketClient
 import com.raiz.app.data.chain.PoolClient
+import com.raiz.app.data.chain.ScRead
 import com.raiz.app.data.chain.ScWrite
 import com.raiz.app.data.chain.V2Fixtures
 import com.raiz.app.data.chain.V2Fixtures.MERCHANT
+import com.raiz.app.data.chain.V2Fixtures.OTHER_MERCHANT
 import com.raiz.app.data.chain.V2Fixtures.PAYER
 import com.raiz.app.data.chain.V2Fixtures.POOL
 import com.raiz.app.data.chain.V2Fixtures.arr
@@ -58,8 +61,13 @@ class ContributionTest {
         val root = File("src/main/java/com/raiz/app")
         val sources = root.walkTopDown().filter { it.extension == "kt" }.toList()
         assertTrue(sources.size > 100)
-        val using = sources.filter { Regex("""\bContribution\b""").containsMatchIn(it.readText().withoutComments()) }
-        assertEquals(setOf("data/pocket/Contribution.kt"), using.map { it.relativeTo(root).invariantSeparatorsPath }.toSet())
+        fun using(name: String) = sources
+            .filter { Regex("\\b$name\\b").containsMatchIn(it.readText().withoutComments()) }
+            .map { it.relativeTo(root).invariantSeparatorsPath }
+            .toSet()
+        assertEquals(setOf("data/pocket/Contribution.kt", "ui/pocket/OfflinePayViewModel.kt"), using("Contribution"))
+        val others = using("estimatedContribution").filterNot { it.startsWith("data/pocket/") || it.startsWith("ui/pocket/") }
+        assertEquals(emptyList<String>(), others)
     }
 
     private fun String.withoutComments(): String = replace(Regex("""/\*.*?\*/|//[^\n]*""", RegexOption.DOT_MATCHES_ALL), "")
@@ -125,7 +133,7 @@ class ContributionTest {
         val cap = PocketFixtures.terms.cap
         answerConfig()
         fake.simulateReturns("pay_merchant", ScWrite.i128(5_199_999L))
-        assertEquals(RaizResult.Success(Unit), check.beforeOpening(PAYER, MERCHANT, cap))
+        assertEquals(RaizResult.Success(Unit), check.beforeOpening(PAYER, listOf(MERCHANT), cap))
         val asked = fake.calls.last()
         assertEquals("pay_merchant", asked.function)
         val sent = asked.args.map { it.value }
@@ -134,7 +142,7 @@ class ContributionTest {
 
         for (other in listOf(5_199_998L, 5_200_000L, 0L)) {
             fake.simulateReturns("pay_merchant", ScWrite.i128(other))
-            assertEquals("$other", RaizErrorCode.CONTRIBUTION_CHANGED, codeOf(check.beforeOpening(PAYER, MERCHANT, cap)))
+            assertEquals("$other", RaizErrorCode.CONTRIBUTION_CHANGED, codeOf(check.beforeOpening(PAYER, listOf(MERCHANT), cap)))
         }
     }
 
@@ -142,11 +150,31 @@ class ContributionTest {
     fun `antes de abrir, un fallo que no es del aporte se cuenta como es`() = runTest {
         answerConfig()
         fake.simulateFails("pay_merchant", 10, V2Fixtures.ASSET)
-        assertEquals(RaizErrorCode.INSUFFICIENT_BALANCE, codeOf(check.beforeOpening(PAYER, MERCHANT, 260_000_000L)))
+        assertEquals(RaizErrorCode.INSUFFICIENT_BALANCE, codeOf(check.beforeOpening(PAYER, listOf(MERCHANT), 260_000_000L)))
+        fake.simulateFails("pay_merchant", 106, POOL)
+        val once = fake.calls.count { it.function == "pay_merchant" }
+        assertEquals(RaizErrorCode.INVALID_AMOUNT, codeOf(check.beforeOpening(PAYER, listOf(MERCHANT, OTHER_MERCHANT), 260_000_000L)))
+        assertEquals("con otro comercio saldría lo mismo", once + 1, fake.calls.count { it.function == "pay_merchant" })
         // Y si el porcentaje ya no es el 2 %, ni se pregunta.
         answerConfig(poolBps = 100)
         val before = fake.calls.size
-        assertEquals(RaizErrorCode.CONTRIBUTION_CHANGED, codeOf(check.beforeOpening(PAYER, MERCHANT, 260_000_000L)))
+        assertEquals(RaizErrorCode.CONTRIBUTION_CHANGED, codeOf(check.beforeOpening(PAYER, listOf(MERCHANT), 260_000_000L)))
         assertTrue(fake.calls.drop(before).all { it.function == "config" })
+    }
+
+    /** [TM-PKT-162] Uno solo dejaría a todo el mundo sin poder separar dinero. */
+    @Test
+    fun `si un comercio ya no puede cobrar, se pregunta por otro`() = runTest {
+        answerConfig()
+        val reasons = listOf(104L to POOL, 13L to V2Fixtures.ASSET, 11L to V2Fixtures.ASSET, 6L to V2Fixtures.ASSET, 10L to V2Fixtures.ASSET)
+        for ((number, contract) in reasons) {
+            fake.onSimulate("pay_merchant") { call ->
+                val merchant = ScRead.address(call.args.single { it.name == "merchant" }.value, "merchant")
+                if (merchant == OTHER_MERCHANT) ChainResult.Ok(ScWrite.i128(5_199_999)) else ChainResult.Failed(contractError(number, contract))
+            }
+            assertEquals("$number", RaizResult.Success(Unit), check.beforeOpening(PAYER, listOf(MERCHANT, OTHER_MERCHANT), 260_000_000))
+            assertTrue("$number", check.beforeOpening(PAYER, listOf(MERCHANT), 260_000_000) is RaizResult.Error)
+        }
+        assertEquals("sin comercios", RaizErrorCode.MERCHANT_NOT_FOUND, codeOf(check.beforeOpening(PAYER, emptyList(), 260_000_000)))
     }
 }

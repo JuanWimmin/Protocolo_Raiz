@@ -3,6 +3,7 @@ package com.raiz.app
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
@@ -70,9 +71,14 @@ import com.raiz.app.ui.governance.ProposalsScreen
 import com.raiz.app.ui.invite.RedeemInviteScreen
 import com.raiz.app.ui.map.BarrioMapScreen
 import com.raiz.app.ui.pay.PayScreen
+import com.raiz.app.ui.pocket.EnvelopeViewModel
+import com.raiz.app.ui.pocket.OfflinePayViewModel
+import com.raiz.app.ui.pocket.payOffline
+import com.raiz.app.ui.pocket.pocketScreens
 import com.raiz.app.ui.profile.ProfileScreen
 import com.raiz.app.ui.rewards.RewardsScreen
 import com.raiz.app.ui.security.LockGate
+import com.raiz.app.ui.security.LockState
 import com.raiz.app.ui.session.SessionRole
 import com.raiz.app.ui.session.backToHome
 import com.raiz.app.ui.session.closeSession
@@ -116,11 +122,7 @@ class MainActivity : FragmentActivity() {
     @Inject lateinit var pocketSync: PocketSync
     @Inject lateinit var connectivity: ConnectivityMonitor
 
-    /** true = la app está bloqueada y requiere desbloqueo ahora. */
-    private var locked by mutableStateOf(false)
-
-    /** true = ya se abrió una vez. Desde entonces, bloquearla solo la tapa ([LockGate]). */
-    private var opened by mutableStateOf(false)
+    private val lock: LockState by viewModels()
 
     /** true = mostrar la intro de arranque (se auto-descarta ~1.2 s después). */
     private var showIntro by mutableStateOf(true)
@@ -128,8 +130,9 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        locked = appLock.isActive() && walletManager.hasUsableWallet()
-        opened = !locked
+        lock.start(locks())
+        // Girar el teléfono no es arrancar.
+        showIntro = savedInstanceState == null
         // El pago sin señal: mientras la app está a la vista, también bloqueada. No enseña nada. Si la wallet es de frase y del
         // comercio, firma el cobro y paga su comisión, pero el dinero solo puede ir a ese comercio.
         lifecycleScope.launch {
@@ -143,8 +146,8 @@ class MainActivity : FragmentActivity() {
                 Box(modifier = Modifier.fillMaxSize()) {
 
                     LockGate(
-                        opened = opened,
-                        locked = locked,
+                        opened = lock.opened,
+                        locked = lock.locked,
                         onUnlock = ::requestUnlock,
                         onLeave = { moveTaskToBack(true) },
                     ) {
@@ -168,7 +171,7 @@ class MainActivity : FragmentActivity() {
                     // El contenido (SplashIntro) maneja su propio fade-in y scale-in;
                     // el AnimatedVisibility maneja el fade-out al descartarse.
                     AnimatedVisibility(
-                        visible = showIntro && !locked,
+                        visible = showIntro && !lock.locked,
                         enter = EnterTransition.None,
                         exit = fadeOut(animationSpec = tween(durationMillis = 300)),
                     ) {
@@ -176,7 +179,7 @@ class MainActivity : FragmentActivity() {
                     }
 
                     // Temporizador del intro: descarta después de 1.2 s (solo fuera del lock)
-                    if (!locked) {
+                    if (!lock.locked) {
                         LaunchedEffect(Unit) {
                             delay(1_200L)
                             showIntro = false
@@ -189,11 +192,11 @@ class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
-        // Re-bloquea al ir a segundo plano si el bloqueo aplica.
-        if (appLock.isActive() && walletManager.hasUsableWallet()) {
-            locked = true
-        }
+        lock.leave(locks(), turning = isChangingConfigurations)
     }
+
+    /** El bloqueo está activado y hay una wallet que proteger. */
+    private fun locks(): Boolean = appLock.isActive() && walletManager.hasUsableWallet()
 
     private fun requestUnlock() {
         val executor = ContextCompat.getMainExecutor(this)
@@ -203,8 +206,7 @@ class MainActivity : FragmentActivity() {
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     showIntro = false  // No mostrar la intro después de un desbloqueo
-                    opened = true
-                    locked = false
+                    lock.unlock()
                 }
                 // En error/cancelación queda bloqueado; el botón de LockScreen reintenta.
             },
@@ -443,9 +445,12 @@ private fun RaizApp(
                 onNavigateProposals = { goTo(Routes.PROPOSALS) },
                 onNavigateCobros    = { goTo(Routes.COBROS) },
                 onNavigateDeposit   = { nav.navigate(Routes.DEPOSIT) },
+                onNavigatePocket    = { nav.navigate(Routes.POCKET) },
+                onPayOffline        = { merchantAddress, amountStroops -> payOffline(nav, merchantAddress, amountStroops) },
                 currentRole = currentRole,
             )
         }
+        pocketScreens(nav)
         composable(Routes.DEPOSIT) {
             DepositScreen(onBack = { nav.popBackStack() })
         }
@@ -461,8 +466,16 @@ private fun RaizApp(
                     defaultValue = 0L
                 },
             ),
-        ) {
-            PayScreen(onDone = { nav.popBackStack() }, onHome = { nav.backToHome() })
+        ) { entry ->
+            PayScreen(
+                onDone = { nav.popBackStack() },
+                onHome = { nav.backToHome() },
+                // Sin señal no se pudo ni empezar: se paga a ese mismo comercio con un sobre.
+                onPayOffline = {
+                    nav.popBackStack()
+                    payOffline(nav, entry.arguments?.getString("merchant_address"), entry.arguments?.getLong("amount_stroops"))
+                },
+            )
         }
         composable(Routes.PROFILE) {
             ProfileScreen(
@@ -707,6 +720,14 @@ internal object Routes {
     const val DASHBOARD                  = "dashboard"
     const val YIELD                      = "yield"
     const val DEPOSIT                    = "deposit"
+
+    // Pago sin señal: el bolsillo con sus sobres, pagar, y el QR de un pago
+    const val POCKET                     = "pocket"
+    const val POCKET_PAY                 = "pocket/pay"
+    const val POCKET_PAY_ROUTE           = "$POCKET_PAY?${OfflinePayViewModel.ARG_MERCHANT}={${OfflinePayViewModel.ARG_MERCHANT}}" +
+        "&${OfflinePayViewModel.ARG_AMOUNT}={${OfflinePayViewModel.ARG_AMOUNT}}"
+    const val ENVELOPE                   = "envelope"
+    const val ENVELOPE_ROUTE             = "$ENVELOPE/{${EnvelopeViewModel.ARG_POCKET}}/{${EnvelopeViewModel.ARG_INDEX}}"
 
     // Registrar comerciante — dos rutas por contexto de origen
     const val BECOME_MERCHANT            = "become_merchant"

@@ -25,10 +25,16 @@ object UsdcFormat {
      * Solo el número. [minDecimals] es el mínimo de decimales que se muestran: con 0 se recortan
      * los ceros (5 y 4.5), con 3 se dejan (0.100).
      */
-    fun number(stroops: Long, locale: Locale, minDecimals: Int = 0): String {
+    fun number(stroops: Long, locale: Locale, minDecimals: Int = 0): String =
+        format(stroops, locale, minDecimals.coerceIn(0, MAX_DECIMALS), MAX_DECIMALS)
+
+    /** Con todos sus decimales, sin redondear. Es para el pago sin señal: lo que se firma se tiene que ver tal cual. */
+    fun exact(stroops: Long, locale: Locale): String = format(stroops, locale, 0, STROOP_DECIMALS)
+
+    private fun format(stroops: Long, locale: Locale, minDecimals: Int, maxDecimals: Int): String {
         val format = NumberFormat.getNumberInstance(locale).apply {
-            minimumFractionDigits = minDecimals.coerceIn(0, MAX_DECIMALS)
-            maximumFractionDigits = MAX_DECIMALS
+            minimumFractionDigits = minDecimals
+            maximumFractionDigits = maxDecimals
             roundingMode = RoundingMode.HALF_UP
         }
         return format.format(BigDecimal.valueOf(stroops, STROOP_DECIMALS))
@@ -47,3 +53,11 @@ fun usdcNumber(stroops: Long, minDecimals: Int = 0): String =
 @Composable
 fun usdcText(stroops: Long, minDecimals: Int = 0): String =
     stringResource(R.string.common_amount_usdc, usdcNumber(stroops, minDecimals))
+
+/** Como [usdcNumber], con todos los decimales ([UsdcFormat.exact]). */
+@Composable
+fun exactUsdcNumber(stroops: Long): String = UsdcFormat.exact(stroops, LocalConfiguration.current.locales[0])
+
+/** Como [usdcText], con todos los decimales ([UsdcFormat.exact]). */
+@Composable
+fun exactUsdcText(stroops: Long): String = stringResource(R.string.common_amount_usdc, exactUsdcNumber(stroops))

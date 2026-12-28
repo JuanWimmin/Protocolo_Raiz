@@ -30,8 +30,9 @@ interface LedgerMarkStorage {
 }
 
 /**
- * Qué ledger es ahora, sin preguntar a la red (especificación, sección 9.2). Es una estimación que va por delante de la
- * red a propósito: con ella, un comercio rechaza un sobre antes de tiempo y no después.
+ * Qué ledger es ahora, sin preguntar a la red. [estimate] va por delante de ella a propósito (especificación, sección 9.2):
+ * así, un comercio rechaza un sobre antes de tiempo y no después. [reached] va por detrás, para lo que no se puede hacer
+ * hasta que pasa un plazo.
  */
 @Singleton
 class LedgerClock @Inject constructor(
@@ -55,18 +56,30 @@ class LedgerClock @Inject constructor(
      * El ledger de ahora, o `null` si no se puede estimar: el teléfono se reinició desde la última vez que se supo, o
      * hace más de [MAX_AGE_MILLIS].
      */
-    fun estimate(): Long? {
+    fun estimate(): Long? = sinceMark()?.let { (mark, passed) ->
+        (mark.ledger + (passed + LEDGER_MILLIS - 1) / LEDGER_MILLIS + MARGIN).takeIf { passed <= MAX_AGE_MILLIS }
+    }
+
+    /**
+     * Un ledger por el que la red ya pasó, contando a su ritmo de siempre, o `null` si el teléfono se reinició. No caduca:
+     * los días sin señal solo hacen que se quede corto.
+     */
+    fun reached(): Long? = sinceMark()?.let { (mark, passed) -> mark.ledger + passed / USUAL_LEDGER_MILLIS }
+
+    /** Lo último que dio la red y cuánto hace, o `null` si el teléfono se reinició después. */
+    private fun sinceMark(): Pair<LedgerMark, Long>? {
         val mark = storage.read() ?: return null
         // El reloj vuelve a cero al arrancar. Mirar si va por detrás no basta: con el tiempo lo adelanta.
         if (phone.bootCount() != mark.bootCount) return null
-        val passed = phone.elapsedMillis() - mark.elapsedMillis
-        if (passed !in 0..MAX_AGE_MILLIS) return null
-        return mark.ledger + (passed + LEDGER_MILLIS - 1) / LEDGER_MILLIS + MARGIN
+        return (mark to phone.elapsedMillis() - mark.elapsedMillis).takeIf { (_, passed) -> passed >= 0 }
     }
 
     companion object {
-        /** Lo más rápido que puede ir la red. Hoy va a unos 5 segundos por ledger. */
+        /** Lo más rápido que puede ir la red. */
         const val LEDGER_MILLIS = 4_000L
+
+        /** A lo que va hoy. */
+        const val USUAL_LEDGER_MILLIS = 5_000L
 
         /** Un minuto, por lo que pueda ir atrasado el servidor que contestó. */
         const val MARGIN = 12L

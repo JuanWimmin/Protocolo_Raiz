@@ -44,19 +44,22 @@ class PocketClient @Inject constructor(
         return unlessMine(payer, terms.pocketId, quote, mine = null)
     }
 
-    /** Abre un bolsillo desde una cuenta `G…`. Lo que sobre vuelve a ella. */
-    suspend fun open(signer: TxSigner, terms: PocketTerms, journal: TxJournal? = null): RaizResult<PocketOpening> =
+    /**
+     * Abre un bolsillo desde una cuenta `G…`. Lo que sobre vuelve a ella. [locked] es lo que la pantalla dijo que se iba a
+     * separar: si el contrato pide otra cosa, no se firma (`PAYMENT_CHANGED`).
+     */
+    suspend fun open(signer: TxSigner, terms: PocketTerms, locked: Long, journal: TxJournal? = null): RaizResult<PocketOpening> =
         onPocket { d ->
-            val sent = calls.submit("pocket.open", signer, journal, { openCall(d, signer.accountId, terms) }) { confirmed, _ ->
+            val sent = calls.submit("pocket.open", signer, journal, { openCall(d, signer.accountId, terms, locked) }) { confirmed, _ ->
                 ScRead.amount(confirmed.value.returnValue, "open")
             }
             opening(signer.accountId, terms.pocketId, sent)
         }
 
     /** Lo mismo desde una wallet passkey. */
-    suspend fun open(account: SmartAccountCaller, terms: PocketTerms): RaizResult<PocketOpening> =
+    suspend fun open(account: SmartAccountCaller, terms: PocketTerms, locked: Long): RaizResult<PocketOpening> =
         onPocket { d ->
-            val sent = calls.submitThrough("pocket.open", account, { openCall(d, account.accountId, terms) }) { confirmed, _ ->
+            val sent = calls.submitThrough("pocket.open", account, { openCall(d, account.accountId, terms, locked) }) { confirmed, _ ->
                 ScRead.amount(confirmed.value.returnValue, "open")
             }
             opening(account.accountId, terms.pocketId, sent)
@@ -262,6 +265,10 @@ class PocketClient @Inject constructor(
             ScWrite.u32(terms.redeemUntil),
             ScWrite.bytes32(terms.attestationHash),
         )
+
+        private fun openCall(deployment: PocketDeployment, payer: String, terms: PocketTerms, locked: Long) =
+            openCall(deployment, payer, terms)
+                .copy(shown = listOf(TokenTransfer(deployment.asset, payer, deployment.contract, locked)))
 
         private fun redeemCall(deployment: PocketDeployment, pocketId: String, envelope: Envelope, signature: String) = REDEEM.call(
             deployment.contract,

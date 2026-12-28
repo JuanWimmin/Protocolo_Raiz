@@ -23,6 +23,12 @@ object Contribution {
     fun of(amount: Long): Long = Math.multiplyExact(amount, BPS) / RaizConstants.BPS_DENOMINATOR
 }
 
+/**
+ * El aporte de este pago, según la cuenta de la app. Solo vale para enseñarlo hasta que se cobre: desde entonces la cifra es
+ * la del contrato ([Settlement.Collected]).
+ */
+val Envelope.estimatedContribution: Long get() = if (contribute) Contribution.of(amount) else 0
+
 /** Con señal: ¿sigue siendo la cuenta de [Contribution] la de los contratos? */
 class ContributionCheck @Inject constructor(
     private val pocket: PocketClient,
@@ -56,19 +62,34 @@ class ContributionCheck @Inject constructor(
 
     /**
      * Antes de separar dinero: además de [rate], el Pool cobraría por un pago lo mismo que calcula la app. Se le pregunta
-     * por un stroop menos que el tope, que es un monto que hay que redondear. [merchant] puede ser cualquiera registrado.
+     * por un stroop menos que el tope, que es un monto que hay que redondear. [merchants] pueden ser cualesquiera registrados.
+     * Son varios porque uno que ya no puede cobrar hace fallar la pregunta, y eso no dice nada de quien paga.
      */
-    suspend fun beforeOpening(payer: String, merchant: String, cap: Long): RaizResult<Unit> {
+    suspend fun beforeOpening(payer: String, merchants: List<String>, cap: Long): RaizResult<Unit> {
         val rate = rate()
         if (rate is RaizResult.Error) return rate
         val amount = cap - 1
-        return when (val quote = pool.quotePayMerchant(payer, merchant, amount, contribute = true)) {
-            is RaizResult.Error -> quote
-            is RaizResult.Success -> if (quote.data.contribution == Contribution.of(amount)) rate else CHANGED
+        var problem = RaizResult.Error(RaizErrorCode.MERCHANT_NOT_FOUND, "no hay comercios")
+        for (merchant in merchants) {
+            when (val quote = pool.quotePayMerchant(payer, merchant, amount, contribute = true)) {
+                is RaizResult.Success -> return if (quote.data.contribution == Contribution.of(amount)) rate else CHANGED
+                is RaizResult.Error -> if (quote.code in OF_ONE_ACCOUNT) problem = quote else return quote
+            }
         }
+        // Si es de quien paga, da igual por qué comercio se pregunte: fallan todos con lo mismo.
+        return problem
     }
 
     private companion object {
         val CHANGED = RaizResult.Error(RaizErrorCode.CONTRIBUTION_CHANGED, "contribution")
+
+        /** Lo que responde el Pool cuando una de las dos cuentas no puede con el pago, sin decir cuál. */
+        val OF_ONE_ACCOUNT = setOf(
+            RaizErrorCode.MERCHANT_NOT_FOUND,
+            RaizErrorCode.NO_TRUSTLINE,
+            RaizErrorCode.NOT_FOUND,
+            RaizErrorCode.UNAUTHORIZED,
+            RaizErrorCode.INSUFFICIENT_BALANCE,
+        )
     }
 }

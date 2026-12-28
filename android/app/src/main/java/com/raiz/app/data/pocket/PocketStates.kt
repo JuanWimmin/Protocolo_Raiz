@@ -1,5 +1,7 @@
 package com.raiz.app.data.pocket
 
+import com.raiz.app.data.chain.PocketState
+import com.raiz.app.data.chain.PocketStatus
 import com.raiz.app.data.chain.PocketTerms
 import com.raiz.app.data.model.RaizErrorCode
 import kotlinx.serialization.SerialName
@@ -32,12 +34,19 @@ data class SavedPocket(
     val owner: String,
     val contract: String,
     val terms: PocketTerms,
+    /** Lo que sigue separado, la última vez que lo dijo la red. Hasta que se abre, lo que se aceptó separar. */
+    val locked: Long,
     val createdAtMillis: Long,
     val stage: PocketStage = PocketStage.OPENING,
     /** Uno por llave, en su orden. */
     val receipts: List<SignedReceipt> = emptyList(),
+    /** Los contratos ya no cobran el aporte que calcula la app: con él solo se paga sin aporte. */
+    val contributionChanged: Boolean = false,
 ) : PocketRecord {
     override val key: String get() = pocketKey(contract, terms.pocketId)
+
+    /** El nivel que se enseña: el más bajo de sus llaves. */
+    val level: AttestationLevel? get() = receipts.maxOfOrNull { it.receipt.level }
 
     /** En los demás hay dinero, o lo hubo. Y de este solo cuando se sabe que no entró ni puede entrar ya. */
     override val disposable: Boolean get() = stage == PocketStage.OPENING
@@ -54,7 +63,21 @@ data class SavedPocket(
     fun rejected(): SavedPocket = if (stage == PocketStage.OPEN) copy(stage = PocketStage.REJECTED) else this
 
     /** La red dice que se reembolsó. Que haya pasado el plazo no basta. */
-    fun refunded(): SavedPocket = copy(stage = PocketStage.REFUNDED)
+    fun refunded(): SavedPocket = copy(stage = PocketStage.REFUNDED, locked = 0)
+
+    /** Cómo está en la red. De uno que no se sabe si se abrió no dice nada: con ese identificador pudo abrirlo otra cuenta. */
+    fun seen(status: PocketStatus): SavedPocket = when {
+        stage == PocketStage.OPENING || stage == PocketStage.REFUNDED -> this
+        status.state == PocketState.REFUNDED -> refunded()
+        else -> copy(locked = status.remaining)
+    }
+
+    /** Lo que lleva el QR de [payment], que se hizo con este bolsillo. `null` si no está firmado. */
+    fun container(payment: SentEnvelope): EnvelopeContainer? {
+        val signature = payment.signature ?: return null
+        val receipt = receipts.getOrNull(payment.envelope.keyIndex) ?: return null
+        return EnvelopeContainer(contract, terms.pocketId, payment.envelope, signature, receipt.receipt, receipt.operatorKeyId, receipt.signature)
+    }
 
     /**
      * ¿Se puede pagar con él en el ledger [ledger]? Si no se sabe cuál es, sí: el que comprueba el plazo es el
@@ -88,6 +111,12 @@ data class SentEnvelope(
 
     /** Guardado y sin firmar. La persona dice si lo firma o lo descarta. */
     val unfinished: Boolean get() = signature == null && !lost && settlement == null
+
+    /** Firmado, y la red aún no ha dicho ni que se cobrara ni que ya no se pueda. */
+    val promised: Boolean get() = signature != null && settlement == null
+
+    /** ¿Falta saber algo de él? Si se cobró, o con qué transacción. */
+    val pending: Boolean get() = promised || settlement == Settlement.Paid(lost = false)
 
     /** Uno firmado lo puede tener ya el comercio. Uno perdido recuerda que su llave no sirve. */
     override val disposable: Boolean get() = signature == null && !lost

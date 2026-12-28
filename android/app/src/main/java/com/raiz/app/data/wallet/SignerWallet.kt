@@ -10,6 +10,8 @@ import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.stellar.PasskeyWalletManager
 import com.raiz.app.data.stellar.WalletManager
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Quién firma una operación con la wallet del teléfono (C5, a partir del pagador de C2):
@@ -47,6 +49,9 @@ sealed interface WalletSigner {
 interface SignerWallet {
     /** Quién firma con la wallet activa; `null` si no hay ninguna. */
     suspend fun signer(): WalletSigner?
+
+    /** La dirección de la wallet activa, sin su clave: con una frase semilla, sacarla en cada mirada tarda. */
+    suspend fun address(): String? = signer()?.address
 
     /**
      * El territorio (hexadecimal de 64) que confirmó el relayer cuando [address] canjeó su código de
@@ -112,7 +117,8 @@ class DeviceSignerWallet internal constructor(
     constructor(wallets: WalletManager, passkeys: PasskeyWalletManager) : this(
         isPasskey = wallets::isPasskeyWallet,
         accountId = wallets::currentAccountId,
-        seedSigner = { wallets.currentKeyPair()?.let(::KeyPairSigner) },
+        // Sacar la clave de las 12 palabras tarda: en el hilo de la pantalla se notaría.
+        seedSigner = { withContext(Dispatchers.Default) { wallets.currentKeyPair()?.let(::KeyPairSigner) } },
         kit = passkeys::smartAccountCaller,
         redeemed = wallets::recentResidentTerritory,
     )
@@ -124,6 +130,8 @@ class DeviceSignerWallet internal constructor(
         }
         return seedSigner()?.let { WalletSigner.Account(it) }
     }
+
+    override suspend fun address(): String? = accountId()
 
     override fun redeemedTerritory(address: String): String? = redeemed(address)
 }

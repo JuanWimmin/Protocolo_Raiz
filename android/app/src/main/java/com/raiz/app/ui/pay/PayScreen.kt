@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.SignalCellularOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -65,6 +66,8 @@ import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.resolve
 import com.raiz.app.ui.i18n.textRes
 import com.raiz.app.ui.i18n.usdcText
+import com.raiz.app.ui.pocket.MainButton
+import com.raiz.app.ui.pocket.OfflineHomeViewModel
 import com.raiz.app.ui.security.biometricConfirm
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGrayLight
@@ -92,9 +95,12 @@ import com.raiz.app.ui.util.busyLabel
 fun PayScreen(
     onDone: () -> Unit = {},
     onHome: () -> Unit = onDone,
+    onPayOffline: () -> Unit = {},
     viewModel: PayViewModel = hiltViewModel(),
+    offline: OfflineHomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
+    val offlineState by offline.state.collectAsState()
 
     // El Activity es necesario para que el Credential Manager pueda mostrar el
     // selector de passkey (WebAuthn). Se captura aquí (composable raíz del screen)
@@ -112,10 +118,14 @@ fun PayScreen(
         onConfirm = { viewModel.confirm(context as? Activity) },
         onDone = onDone,
         onHome = onHome,
+        onPayOffline = onPayOffline.takeIf { offlineState.canPay },
     )
 }
 
-/** La pantalla sin ViewModel: lo que muestra sale de [state]. Tras pagar se va a Inicio ([onHome]); tras un error, atrás ([onDone]). */
+/**
+ * La pantalla sin ViewModel: lo que muestra sale de [state]. Tras pagar se va a Inicio ([onHome]); tras un error, atrás
+ * ([onDone]) o, si no hubo señal ni para empezar y hay con qué, a pagar sin ella ([onPayOffline]).
+ */
 @Composable
 internal fun PayContent(
     state: PayUiState,
@@ -125,6 +135,7 @@ internal fun PayContent(
     onConfirm: () -> Unit,
     onDone: () -> Unit,
     onHome: () -> Unit,
+    onPayOffline: (() -> Unit)? = null,
 ) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
         when (val s = state) {
@@ -176,6 +187,7 @@ internal fun PayContent(
             is PayUiState.Error -> PayError(
                 text = s.text,
                 onDone = onDone,
+                onPayOffline = onPayOffline.takeIf { s.neverStarted },
                 contentPadding = padding,
             )
         }
@@ -675,6 +687,7 @@ private fun PayUnconfirmed(
 private fun PayError(
     text: UiText,
     onDone: () -> Unit,
+    onPayOffline: (() -> Unit)?,
     contentPadding: PaddingValues,
 ) {
     Column(
@@ -697,6 +710,10 @@ private fun PayError(
             color = RaizBlack.copy(alpha = 0.7f),
         )
         Spacer(modifier = Modifier.height(32.dp))
+        if (onPayOffline != null) {
+            MainButton(stringResource(R.string.pocket_ready_pay), onPayOffline, icon = Icons.Outlined.SignalCellularOff)
+            Spacer(modifier = Modifier.height(8.dp))
+        }
         Button(
             onClick = onDone,
             colors = ButtonDefaults.buttonColors(

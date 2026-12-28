@@ -22,7 +22,7 @@ import org.junit.Test
  */
 class DeviceSignerWalletTest {
 
-    private val noSeed: suspend () -> TxSigner? = { throw AssertionError("una wallet passkey nunca pide la clave de la frase semilla") }
+    private val noSeed: suspend () -> TxSigner? = { throw AssertionError("aquí no se pide la clave de la frase semilla") }
 
     private fun device(
         passkey: Boolean,
@@ -61,6 +61,14 @@ class DeviceSignerWalletTest {
     fun `sin wallet no hay quien firme`() = runTest {
         assertNull(device(passkey = false, accountId = null, seedSigner = { null }).signer())
         assertNull(device(passkey = true, accountId = null).signer())
+    }
+
+    /** Con una frase semilla, sacar la clave tarda. */
+    @Test
+    fun `para saber la direccion no se saca la clave`() = runTest {
+        assertEquals(SIGNER, device(passkey = false, accountId = SIGNER).address())
+        assertEquals(PAYER, device(passkey = true, accountId = PAYER).address())
+        assertNull(device(passkey = false, accountId = null).address())
     }
 
     @Test

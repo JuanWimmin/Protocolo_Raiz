@@ -91,8 +91,8 @@ const WelcomeTags\.SCREEN
 # Datos de muestra del preview de PassportCard en Android Studio: no llegan a la app.
 const PassportPreviewData\.ACCOUNT_TAG
 
-# Orden de cobro que lee el escáner de Inicio (WalletScreen.parsearQrRaizPay): su prefijo y los
-# nombres de sus dos parámetros. La escribe CobrosUiState.qrContent y no se muestra.
+# Orden de cobro que lee el escáner (PayRequest.read): su prefijo y los nombres de sus dos parámetros. La
+# escribe CobrosUiState.qrContent y no se muestra.
 const PayRequestQr\.PREFIX
 const PayRequestQr\.PARAM_TO
 const PayRequestQr\.PARAM_AMOUNT

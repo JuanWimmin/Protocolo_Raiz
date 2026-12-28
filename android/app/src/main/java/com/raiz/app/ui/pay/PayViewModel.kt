@@ -95,7 +95,12 @@ sealed interface PayUiState {
      * El pago no se hizo o no se puede empezar. [text] es lo que se muestra: por defecto, el texto
      * del código. El `message` técnico del error no llega aquí; queda en el registro.
      */
-    data class Error(val code: RaizErrorCode, val text: UiText = code.toUiText()) : PayUiState
+    data class Error(
+        val code: RaizErrorCode,
+        val text: UiText = code.toUiText(),
+        /** No se llegó a la red ni para empezar. Solo entonces se puede ofrecer pagar sin señal: nada ha podido salir. */
+        val neverStarted: Boolean = false,
+    ) : PayUiState
 }
 
 /** La simulación de `pay_merchant` que da el aporte antes de autorizar. */
@@ -147,7 +152,7 @@ class PayViewModel @Inject constructor(
                 is RaizResult.Success -> loaded.data
                 is RaizResult.Error -> {
                     Log.w(TAG, "pago: no se pudo cargar el comercio ${merchantAddress.abbreviated()}: ${loaded.code} (${loaded.message})")
-                    _state.value = PayUiState.Error(loaded.code)
+                    _state.value = PayUiState.Error(loaded.code, neverStarted = loaded.code == RaizErrorCode.NETWORK_ERROR)
                     return@launch
                 }
             }

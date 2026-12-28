@@ -40,13 +40,13 @@ class EnvelopeSignerTest {
 
     /** Un bolsillo listo para pagar. */
     private suspend fun ready(keys: Int = 1): SavedPocket {
-        val pocket = ok(signer.newPocket(PAYER, CAP, keys, latest = 100))
+        val pocket = ok(signer.newPocket(PAYER, CAP, keys, latest = 100, locked = 1))
         // Aquí los recibos solo cuentan para la etapa.
         return ok(store.update(pocket) { it.opened().withReceipts(emptyList()) })
     }
 
-    private suspend fun prepare(pocket: SavedPocket, amount: Long = 125_000_000): SentEnvelope =
-        ok(signer.prepare(pocket, MERCHANT, "Panadería", amount, contribute = true))
+    private suspend fun prepare(pocket: SavedPocket, amount: Long = 125_000_000, contribute: Boolean = true): SentEnvelope =
+        ok(signer.prepare(pocket, MERCHANT, "Panadería", amount, contribute))
 
     private suspend fun saved(payment: SentEnvelope): SentEnvelope? = ok(store.read()).sent.find { it.key == payment.key }
 
@@ -56,7 +56,7 @@ class EnvelopeSignerTest {
     /** [TM-PKT-77] */
     @Test
     fun `un bolsillo nuevo queda guardado antes de abrirse, con lo que hay que decirle al contrato`() = runTest {
-        val pocket = ok(signer.newPocket(PAYER, CAP, 3, latest = 100))
+        val pocket = ok(signer.newPocket(PAYER, CAP, 3, latest = 100, locked = 1))
         assertEquals(PocketStage.OPENING, pocket.stage)
         assertEquals(listOf(pocket), ok(PocketStore(disk).read()).pockets)
         assertEquals(PAYER to PocketFixtures.POCKET, pocket.owner to pocket.contract)
@@ -65,16 +65,16 @@ class EnvelopeSignerTest {
         assertEquals("y dos más para cobrar, lo menos que acepta un comercio", 100 + 17_280L + 34_560L, pocket.terms.redeemUntil)
         val certificates = ok(keys.certificates(pocket.terms.pocketId, 3))
         assertEquals(sha256(Attestation.bundle(certificates)).toHex(), pocket.terms.attestationHash)
-        assertFalse("cada bolsillo tiene su identificador", pocket.terms.pocketId == ok(signer.newPocket(PAYER, CAP, 1, 100)).terms.pocketId)
+        assertFalse("cada bolsillo tiene su identificador", pocket.terms.pocketId == ok(signer.newPocket(PAYER, CAP, 1, 100, 1)).terms.pocketId)
     }
 
     @Test
     fun `sin sus llaves, o sin poder guardarlo, no hay bolsillo que abrir`() = runTest {
         keys.silent = true
-        assertEquals(RaizErrorCode.KEYS_UNAVAILABLE, codeOf(signer.newPocket(PAYER, CAP, 1, 100)))
+        assertEquals(RaizErrorCode.KEYS_UNAVAILABLE, codeOf(signer.newPocket(PAYER, CAP, 1, 100, 1)))
         keys.silent = false
         disk.full = true
-        assertEquals(RaizErrorCode.OFFLINE_NOT_SAVED, codeOf(signer.newPocket(PAYER, CAP, 1, 100)))
+        assertEquals(RaizErrorCode.OFFLINE_NOT_SAVED, codeOf(signer.newPocket(PAYER, CAP, 1, 100, 1)))
     }
 
     /** [TM-PKT-78] La firma vale para el mensaje de la especificación, con la clave que tiene el contrato. */
@@ -224,10 +224,35 @@ class EnvelopeSignerTest {
         assertEquals(RaizErrorCode.POCKET_EMPTY, codeOf(signer.prepare(pocket, MERCHANT, null, 1, false)))
     }
 
+    /** [TM-PKT-163] La app sabe que su cuenta del aporte ya no es la del contrato: no firma una cifra que no es. */
+    @Test
+    fun `si el aporte cambia despues de apartar la llave, no se firma con el`() = runTest {
+        val pocket = ready()
+        val payment = prepare(pocket)
+        ok(store.update(pocket) { it.copy(contributionChanged = true) })
+        assertEquals(RaizErrorCode.CONTRIBUTION_CHANGED, codeOf(signer.sign(payment)))
+        assertTrue("sin gastar la llave", keys.signed.isEmpty() && checkNotNull(saved(payment)).unfinished)
+
+        assertEquals("se descarta", RaizResult.Success(Unit), signer.discard(payment))
+        assertNotNull("y sin aporte se paga", ok(signer.sign(prepare(pocket, contribute = false))).signature)
+    }
+
+    @Test
+    fun `lo que ya se firmo se guarda, aunque el aporte cambie despues`() = runTest {
+        val pocket = ready()
+        val payment = prepare(pocket)
+        disk.full = true
+        signer.sign(payment)
+        disk.full = false
+        ok(store.update(pocket) { it.copy(contributionChanged = true) })
+        assertNotNull(ok(signer.sign(payment)).signature)
+        assertEquals(1, keys.signed.size)
+    }
+
     /** [TM-PKT-88] Sin los recibos, ningún comercio sin señal aceptaría el pago. */
     @Test
     fun `solo se paga con un bolsillo que tiene sus recibos`() = runTest {
-        val pocket = ok(signer.newPocket(PAYER, CAP, 1, latest = 100))
+        val pocket = ok(signer.newPocket(PAYER, CAP, 1, latest = 100, locked = 1))
         for (step in listOf<(SavedPocket) -> SavedPocket>({ it }, { it.opened() }, { it.rejected() }, { it.refunded() })) {
             val now = ok(store.update(pocket, step))
             assertEquals("${now.stage}", 0, ok(signer.left(pocket)))

@@ -23,7 +23,16 @@ class PayA11yTest(private val sample: Sample<PayUiState>, language: AppLanguage)
 
     @Test
     fun `lo que se puede pulsar tiene texto o descripcion`() = screen.assertLabeled("pago", sample) { state ->
-        PayContent(state = state, onAmountChange = {}, onToggleContribution = {}, onRetryQuote = {}, onConfirm = {}, onDone = {}, onHome = {})
+        PayContent(
+            state = state,
+            onAmountChange = {},
+            onToggleContribution = {},
+            onRetryQuote = {},
+            onConfirm = {},
+            onDone = {},
+            onHome = {},
+            onPayOffline = {},
+        )
     }
 
     companion object {
@@ -80,6 +89,7 @@ class PayA11yTest(private val sample: Sample<PayUiState>, language: AppLanguage)
             Sample("pendiente de confirmar", controls = 2, PayUiState.Pending(TX_HASH)),
             Sample("no se sabe si salió", controls = 1, PayUiState.OutcomeUnknown),
             Sample("error", controls = 1, PayUiState.Error(RaizErrorCode.INSUFFICIENT_BALANCE)),
+            Sample("sin red para empezar", controls = 2, PayUiState.Error(RaizErrorCode.NETWORK_ERROR, neverStarted = true)),
         )
 
         @JvmStatic

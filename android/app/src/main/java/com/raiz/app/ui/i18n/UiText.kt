@@ -33,6 +33,9 @@ sealed interface UiText {
 
     /** Un monto en USDC con su unidad, como [usdcText]. */
     data class Usdc(val stroops: Long, val minDecimals: Int = 0) : UiText
+
+    /** Un monto con todos sus decimales, como [exactUsdcText]. */
+    data class ExactUsdc(val stroops: Long) : UiText
 }
 
 /** El texto en el idioma de la pantalla. */
@@ -42,6 +45,7 @@ fun UiText.resolve(): String = when (this) {
     is UiText.Resource -> if (args.isEmpty()) stringResource(id) else stringResource(id, *resolveArgs(args))
     is UiText.Plural -> pluralStringResource(id, quantity, *resolveArgs(formatArgs))
     is UiText.Usdc -> usdcText(stroops, minDecimals)
+    is UiText.ExactUsdc -> exactUsdcText(stroops)
 }
 
 /** Los argumentos listos para el formato: un `UiText` anidado pasa a su texto. */

@@ -46,9 +46,11 @@ object PayFixtures {
     fun amount(value: Long): SCValXdr = Scv.toInt128(BigInteger.fromLong(value))
 
     /** `MerchantData` del comercio de los vectores, en su territorio. */
-    val merchantValue: SCValXdr = V2Fixtures.structValue(
+    val merchantValue: SCValXdr = merchant(V2Fixtures.MERCHANT)
+
+    fun merchant(address: String): SCValXdr = V2Fixtures.structValue(
         mapOf(
-            "address" to ScWrite.address(V2Fixtures.MERCHANT),
+            "address" to ScWrite.address(address),
             "category" to Scv.toSymbol("cafe"),
             "consent" to Scv.toBytes(ByteArray(32) { 1 }),
             "lat_e3" to Scv.toInt32(4_598),

@@ -18,6 +18,7 @@ import com.raiz.app.data.receipts.PassportStats
 import com.raiz.app.data.stellar.ClassicAccountSnapshot
 import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.toUiText
+import com.raiz.app.ui.pocket.HomeLine
 import com.raiz.app.ui.wallet.AccountSetupStep.ACTIVATE_TRUSTLINE
 import com.raiz.app.ui.wallet.AccountSetupStep.DONE
 import com.raiz.app.ui.wallet.AccountSetupStep.FUND_XLM
@@ -44,16 +45,19 @@ class HomeTest {
         poolBalanceLabel = UiText.Resource(R.string.wallet_pool_offline),
     )
     private var usdcRequests = 0
+    private var pocketOpened = 0
 
-    private fun show(state: WalletUiState.Ready) = screen.show {
+    private fun show(state: WalletUiState.Ready, line: HomeLine = HomeLine.None) = screen.show {
         WalletReady(
             state = state,
+            offlineLine = line,
             onScanAndPay = {},
             onTransparencyTap = {},
             onFundXlm = {},
             onActivateUsdc = {},
             onRequestUsdc = { usdcRequests++ },
             onNavigateDeposit = {},
+            onNavigatePocket = { pocketOpened++ },
             contentPadding = PaddingValues(),
         )
     }
@@ -122,6 +126,14 @@ class HomeTest {
     fun `sin relayer configurado se dice y no se puede pedir`() {
         show(unread.copy(relayerConfigured = false).withAccount(0L, 0L, REQUEST_USDC))
         screen.compose.onNodeWithText(FAUCET).performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
+    fun `sin red tambien se ve la fila del pago sin señal, con los pagos que quedan`() {
+        show(unread, HomeLine.Ready(count = 5, cap = 260_000_000))
+        screen.compose.onNodeWithText("5 pagos listos, de hasta 26 USDC cada uno").performScrollTo().performClick()
+        assertEquals(1, pocketOpened)
+        assertEquals(1, count("Pagar sin señal · Mis sobres"))
     }
 
     @Test

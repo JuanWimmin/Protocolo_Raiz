@@ -63,9 +63,12 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import java.io.IOException
+import java.net.ServerSocket
 import java.util.Collections
+import kotlin.concurrent.thread
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -94,7 +97,8 @@ import org.junit.Test
  * simulación y el barrido de eventos (cursor repetido, error de retención y otro error del RPC).
  * Desde C2, también la lectura de una transacción por su hash (la que envía el kit de una wallet
  * passkey): confirmada con sus eventos, desconocida, fallida con su error y sin respuesta del RPC. Y las
- * dos lecturas del pago sin señal: el último ledger y una entrada guardada por un contrato.
+ * dos lecturas del pago sin señal: el último ledger y una entrada guardada por un contrato. Al final, con el
+ * cliente HTTP de la app: qué excepciones salen de verdad cuando no hay red.
  */
 class SorobanContractInvokerTest {
 
@@ -801,6 +805,37 @@ class SorobanContractInvokerTest {
 
         assertTrue("$failure", failure is ChainFailure.Rejected)
         assertEquals(1, methods().count { it == "getEvents" })
+    }
+
+    // ── Con el cliente HTTP de la app ───────────────────────────────────────────────────────
+
+    /** Lo que lanza el SDK, con su cliente de verdad, al preguntar una vez a [url]. */
+    private fun failureOfTheRealClient(url: String): Throwable =
+        checkNotNull(runBlocking { runCatching { SorobanServer(url).getLatestLedger() } }.exceptionOrNull())
+
+    /**
+     * [TM-PKT-207] Sin internet no se resuelve ningún nombre, y Ktor lanza entonces una excepción sin mensaje que no dice nada de la
+     * red. Si no se reconoce, la app habla de datos ilegibles y no ofrece pagar sin señal. `.invalid` no existe nunca (RFC 6761).
+     */
+    @Test
+    fun withoutDnsItIsANetworkFailure() {
+        val failure = failureOfTheRealClient("https://rpc.invalid")
+        assertTrue("$failure", SorobanContractInvoker.isTransient(failure))
+    }
+
+    @Test
+    fun aConnectionCutHalfwayIsANetworkFailure() {
+        ServerSocket(0).use { server ->
+            thread(isDaemon = true) { runCatching { while (true) server.accept().close() } }
+            val failure = failureOfTheRealClient("http://127.0.0.1:${server.localPort}")
+            assertTrue("$failure", SorobanContractInvoker.isTransient(failure))
+        }
+    }
+
+    /** Lo dice el contrato, aunque llegue envuelto en un fallo de la conexión. */
+    @Test
+    fun aContractErrorIsNeverANetworkFailure() {
+        assertFalse(SorobanContractInvoker.isTransient(IOException("HostError: Error(Contract, #608)")))
     }
 
     private companion object {

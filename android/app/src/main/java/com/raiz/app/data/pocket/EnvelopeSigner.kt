@@ -33,9 +33,9 @@ class EnvelopeSigner @Inject constructor(
 
     /**
      * Crea las llaves de un bolsillo nuevo de [owner] y lo guarda, todavía sin abrir: si la app se cierra a mitad, queda
-     * con qué averiguar si se abrió. [latest] es el ledger que acaba de dar la red.
+     * con qué averiguar si se abrió. [latest] es el ledger que acaba de dar la red, y [locked], lo que se aceptó separar.
      */
-    suspend fun newPocket(owner: String, cap: Long, count: Int, latest: Long): RaizResult<SavedPocket> = turn.withLock {
+    suspend fun newPocket(owner: String, cap: Long, count: Int, latest: Long, locked: Long): RaizResult<SavedPocket> = turn.withLock {
         val app = when (val loaded = deployment.load()) {
             is RaizResult.Success -> loaded.data
             is RaizResult.Error -> return loaded
@@ -54,10 +54,10 @@ class EnvelopeSigner @Inject constructor(
             publicKeys = publicKeys,
             cap = cap,
             validUntil = latest + PAY_WINDOW,
-            redeemUntil = latest + PAY_WINDOW + OfflineReader.MIN_REDEEM_WINDOW,
+            redeemUntil = latest + REDEEM_WINDOW,
             attestationHash = sha256(Attestation.bundle(certificates)).toHex(),
         )
-        store.add(SavedPocket(owner, app.contract, terms, phone.nowMillis()))
+        store.add(SavedPocket(owner, app.contract, terms, locked, phone.nowMillis()))
     }
 
     /** Cuántos pagos quedan en [pocket]. */
@@ -82,6 +82,7 @@ class EnvelopeSigner @Inject constructor(
         }
         val index = freeKeys(pocket, records).firstOrNull()
             ?: return RaizResult.Error(RaizErrorCode.POCKET_EMPTY, "no quedan llaves")
+        if (contribute && (records[pocket.key] as? SavedPocket)?.contributionChanged == true) return CONTRIBUTION_CHANGED
         val payment = SentEnvelope(
             owner = pocket.owner,
             contract = pocket.contract,
@@ -100,7 +101,7 @@ class EnvelopeSigner @Inject constructor(
 
     /**
      * Firma [payment], que ya está guardado, y guarda la firma. Si falla el disco se puede repetir, y sale la misma firma.
-     * Si la llave ya no está, el pago vuelve con [SentEnvelope.lost].
+     * Si la llave ya no está, el pago vuelve con [SentEnvelope.lost]. Uno con aporte no se firma si los contratos ya cobran otro.
      */
     suspend fun sign(payment: SentEnvelope): RaizResult<SentEnvelope> = turn.withLock {
         // Lo que empieza aquí termina, aunque se cierre la pantalla: la llave no firma otra vez.
@@ -118,6 +119,8 @@ class EnvelopeSigner @Inject constructor(
         val pocket = payment?.let { records[pocketKey(it.contract, it.pocketId)] as? SavedPocket }
         if (payment == null || pocket == null) return RaizResult.Error(RaizErrorCode.NOT_FOUND, "ese pago no está guardado")
         if (!payment.unfinished) return RaizResult.Success(payment)
+        // Pudo cambiar después de apartar la llave. Lo que ya está firmado, está firmado.
+        if (payment.envelope.contribute && pocket.contributionChanged && key !in unsaved) return CONTRIBUTION_CHANGED
 
         val signature = unsaved[key] ?: when (val signed = signature(payment, pocket)) {
             is RaizResult.Success -> signed.data ?: return store.update(payment) { it.keyGone() }
@@ -209,5 +212,10 @@ class EnvelopeSigner @Inject constructor(
     companion object {
         /** Un día a 5 segundos por ledger. Después, un comercio sin señal ya no acepta el pago. */
         const val PAY_WINDOW = 17_280L
+
+        /** Desde que se abre hasta el último ledger para cobrar. */
+        const val REDEEM_WINDOW = PAY_WINDOW + OfflineReader.MIN_REDEEM_WINDOW
+
+        private val CONTRIBUTION_CHANGED = RaizResult.Error(RaizErrorCode.CONTRIBUTION_CHANGED, "el aporte ya no es el que calcula la app")
     }
 }

@@ -90,6 +90,22 @@ class LedgerClockTest {
         assertNull(clock().estimate())
     }
 
+    /** [TM-PKT-158] Es para lo que no se puede hasta que pasa un plazo: no puede ir por delante, y no caduca. */
+    @Test
+    fun `el ledger por el que la red ya paso va por detras, y vale los dias que haga falta`() = runTest {
+        assertNull("sin haber tenido señal", clock().reached())
+        networkSays(1_000)
+        clock().sync()
+        val start = phone.elapsed
+        val threeDays = 3 * 24 * 60 * 60 * 1_000L
+        for ((passed, ledger) in listOf(0L to 1_000L, 4_999L to 1_000L, 5_000L to 1_001L, threeDays to 1_000L + 51_840)) {
+            phone.elapsed = start + passed
+            assertEquals("a los $passed ms", ledger, clock().reached())
+        }
+        phone.boots = 8
+        assertNull("tras un reinicio no se sabe", clock().reached())
+    }
+
     @Test
     fun `una lectura que falla no borra la anterior`() = runTest {
         networkSays(1_000)
@@ -105,5 +121,6 @@ class LedgerClockTest {
         clock().sync()
         phone.elapsed -= 1
         assertNull(clock().estimate())
+        assertNull(clock().reached())
     }
 }

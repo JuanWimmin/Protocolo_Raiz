@@ -79,7 +79,7 @@ El relayer firma en nombre del operador: registra comercios, da credenciales y r
 | La petición: la dirección y, de un comercio, también el territorio, la categoría y el consentimiento. De un sobre, el bolsillo y la llave | No hacer dos veces la misma operación | 24 horas desde que termina |
 | La transacción firmada. La de un registro de comercio lleva además el nombre y la celda | Poder reenviarla | 24 horas desde que termina |
 | Las invitaciones: el hash del código, nunca el código, y la dirección que lo canjeó | Que cada código valga una vez | No se borra |
-| Los recibos del pago diferido: el bolsillo, el nivel de cada llave y la firma. El bolsillo lleva a la transacción que lo abrió, y con ella a la cuenta que puso los fondos. De los certificados del teléfono no guarda nada | Dar los mismos recibos si se vuelven a pedir | No se borra |
+| Los recibos del pago diferido: el bolsillo, el nivel de cada llave y la firma. El bolsillo lleva a la transacción que lo abrió, y con ella a la cuenta que puso los fondos. Para darlos, la app le manda los certificados de las llaves del bolsillo, que dicen con qué versión de Android y con qué app se crearon. De ellos no guarda nada | Dar los mismos recibos si se vuelven a pedir | No se borra |
 | Los sobres que cobró: el digest de cada uno y la transacción, que dice el comercio y el monto | Responder lo mismo si se repite | No se borra |
 | La auditoría: qué hizo cada llave del operador, con la dirección del comercio o del residente. No lleva el nombre ni la celda | Saber quién hizo qué | No se borra |
 | El índice de eventos: pagos, pagos del fondo y credenciales. De un pago no guarda quién pagó | La métrica del aporte y la revisión de las credenciales | No se borra |
@@ -102,7 +102,7 @@ La app guarda ocho archivos en su carpeta privada, que Android no deja abrir a l
 | `raiz_wallet` | Las 12 palabras de una wallet de frase semilla, o el identificador de una passkey. La dirección, el perfil elegido, los recibos y, si se canjeó una invitación, el territorio y la hora | Firmar y enseñar el historial | Sí | Se borra |
 | `raiz_deposit` | Por cada wallet passkey que deposita, una cuenta de depósito con sus propias 12 palabras. Si hay un depósito a medias, su transacción y su estado | Depositar con el anchor de prueba | Sí | Se queda |
 | `stellar_smart_account_prefs` | El identificador de la última passkey usada y la dirección de su wallet, en una sesión que caduca a los 7 días. Si una wallet no se terminó de crear, también la clave pública de su passkey, un nombre genérico, fechas, de qué tipo es y si está copiada | Lo escribe la biblioteca de las passkeys para sí misma. La app no lo usa para entrar ni para firmar | Sí | Se queda |
-| `raiz_pocket` | Del pago sin señal, de todas las wallets que han pasado por el teléfono: cada bolsillo que se abrió, con la dirección que lo abrió, la hora, su monto, sus plazos y sus recibos; y cada pago hecho o recibido, con el comercio, el monto, la hora, la firma y cómo acabó. En los hechos, también la dirección de quien pagó. Las llaves que firman no están aquí: no salen del Keystore | Pagar y cobrar sin señal | Sí | Se queda: puede haber dinero por cobrar o por recuperar |
+| `raiz_pocket` | Del pago sin señal, de todas las wallets que han pasado por el teléfono: cada bolsillo que se abrió, con la dirección que lo abrió, la hora, su monto, lo que queda en él, sus plazos y sus recibos; y cada pago hecho o recibido, con el comercio, el monto, la hora, la firma y cómo acabó. En los hechos, también la dirección de quien pagó. Las llaves que firman no están aquí: no salen del Keystore | Pagar y cobrar sin señal | Sí | Se queda: puede haber dinero por cobrar o por recuperar |
 | `raiz_ledger` | El último ledger que dio la red, lo que marcaba el reloj del teléfono y cuántas veces se ha encendido | Saber, sin señal, si un pago está en plazo | No: no dice nada de nadie | Se queda |
 | `raiz_merchants` | Los comercios de cada territorio, como estaban la última vez que se leyeron, y cuándo fue | Elegir a quién pagar sin señal | No: son datos públicos | Se queda |
 | `raiz_execution_hashes` | El hash de la transacción de cada propuesta pagada que la app ha visto | Enlazar a un explorador | No: son datos públicos | Se queda |
@@ -113,6 +113,7 @@ Esto es lo que conviene saber:
 - **El historial de aportes solo está en el teléfono.** Cada recibo lleva el comercio, el territorio, el precio, el aporte, la transacción y la hora, y se guardan los 200 últimos de cada wallet. La app no los vuelve a sacar de la red, porque el evento de un pago no dice quién pagó. Se pierden al cerrar la sesión, al desinstalar la app o al cambiar de teléfono, y la app no lo avisa. Los pagos siguen en la cadena.
 - **Un pago sin señal que falta por cobrar solo está en los dos teléfonos.** La red no sabe que existe. Si el comercio desinstala la app antes de cobrarlo y quien pagó ya no lo tiene, nadie lo cobra: el dinero vuelve a quien abrió el bolsillo cuando alguien pide el reembolso.
 - **Las llaves de los pagos sin señal no están en ningún archivo.** Las crea y las guarda el teléfono, en su hardware. Ni la app puede leerlas, no pasan a otro teléfono, y cada una desaparece al firmar su pago. Las que sobran, la app las borra cuando ya no pueden pagar nada.
+- **El identificador de un bolsillo sirve para recuperar lo que sobre sin la app.** Con él, cualquiera puede pedir el reembolso, que siempre vuelve a la wallet que separó el dinero. La app lo enseña y lo deja copiar. Quien vaya a desinstalarla con un bolsillo abierto tiene que anotarlo antes, porque ese archivo se borra.
 - **La cuenta de depósito no tiene copia.** Sus 12 palabras están en ese archivo y en ningún otro sitio, y la app no las enseña. Por eso cerrar la sesión no la borra: podría tener dinero en camino. Desinstalar la app sí.
 - **Para volver a entrar en una wallet passkey hace falta la passkey.** La app la pide siempre después de cerrar la sesión. La sesión que guarda la biblioteca de las passkeys no basta para entrar.
 - **Se puede volver a entrar desde una app recién instalada o desde otro teléfono,** si el gestor de contraseñas conserva la passkey. Los recibos y la cuenta de depósito no vuelven. Falta verlo en un teléfono.
@@ -126,7 +127,7 @@ La app pide a Android que no copie sus datos. En algunos fabricantes eso no bast
 
 ### Cómo se borra todo
 
-Desinstalar la app borra los ocho archivos. Antes hay que terminar cualquier depósito a medias, cobrar los pagos sin señal que falten, recuperar lo que quede en los bolsillos abiertos y tener anotadas las 12 palabras de la wallet. Con una wallet passkey no hay palabras que anotar: se vuelve a entrar con la passkey, si el gestor de contraseñas la conserva.
+Desinstalar la app borra los ocho archivos. Antes hay que terminar cualquier depósito a medias, cobrar los pagos sin señal que falten, recuperar lo que quede en los bolsillos abiertos, o anotar su identificador, y tener anotadas las 12 palabras de la wallet. Con una wallet passkey no hay palabras que anotar: se vuelve a entrar con la passkey, si el gestor de contraseñas la conserva.
 
 La passkey no está en la app. La guarda el gestor de contraseñas del teléfono, y se borra desde ahí.
 
@@ -136,7 +137,7 @@ Los que están en internet ven la IP del teléfono, además de esto:
 
 | Servicio | Qué recibe | Cuándo |
 |---|---|---|
-| RPC de Soroban, de la Stellar Development Foundation | La dirección de la wallet y cada operación, también las que solo se simulan y no se envían. De un pago sin señal por cobrar, el bolsillo y el comercio | Siempre que se usa la app y, si queda un pago sin señal por cobrar, también con la app cerrada |
+| RPC de Soroban, de la Stellar Development Foundation | La dirección de la wallet y cada operación, también las que solo se simulan y no se envían. Del pago sin señal, cada bolsillo en el que queda algo por saber y, si falta cobrar un pago, su comercio | Siempre que se usa la app y, si queda un pago sin señal por cobrar, también con la app cerrada |
 | Horizon, de la misma fundación | La dirección de la wallet o de la cuenta de depósito. Cada pocos segundos, si la pantalla del saldo está abierta | Al mirar el saldo y el historial, y al depositar |
 | Friendbot, de la misma fundación | La dirección de una cuenta nueva | Al pedir XLM de prueba y al crear una cuenta de depósito |
 | El servicio que envía las transacciones de las wallets passkey | Cada operación de una wallet passkey, con su firma. Al crear la wallet, el identificador y la clave pública de la passkey | Al crear la wallet y en cada operación |

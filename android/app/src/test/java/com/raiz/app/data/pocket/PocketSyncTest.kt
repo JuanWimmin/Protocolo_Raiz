@@ -4,6 +4,7 @@ import com.raiz.app.data.chain.ChainFailure
 import com.raiz.app.data.chain.ChainResult
 import com.raiz.app.data.chain.FakeContractInvoker
 import com.raiz.app.data.chain.PocketClient
+import com.raiz.app.data.chain.PoolClient
 import com.raiz.app.data.chain.V2Fixtures
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.relayer.RelayerClient
@@ -40,22 +41,28 @@ class PocketSyncTest {
     private val store = PocketStore(disk, EmptyCoroutineContext)
     private val keys = FakeEnvelopeKeys()
     private val signer = EnvelopeSigner(store, keys, PocketFixtures.source, phone)
+    private val tracker = EnvelopeTracker(OnlineReader(pocket, PocketFixtures.source), pocket, PocketFixtures.source)
+    private val relayer = RelayerClient(
+        HttpClient(MockEngine { throw IOException("sin relayer") }) { relayerHttpConfig() },
+        baseUrl = "https://relayer.test",
+        log = log,
+    )
     private val settler = EnvelopeSettler(
         store = store,
-        tracker = EnvelopeTracker(OnlineReader(pocket, PocketFixtures.source), pocket, PocketFixtures.source),
+        tracker = tracker,
         pocket = pocket,
-        relayer = RelayerClient(
-            HttpClient(MockEngine { throw IOException("sin relayer") }) { relayerHttpConfig() },
-            baseUrl = "https://relayer.test",
-            log = log,
-        ),
+        relayer = relayer,
         deployment = PocketFixtures.source,
         wallet = FakeSignerWallet(null),
         scheduler = scheduler,
         phone = phone,
         log = log,
     )
-    private val sync = PocketSync(clock, settler, signer, scheduler)
+    private val keeper = PocketKeeper(
+        store, keys, pocket, relayer, ReceiptCheck(PocketFixtures.source),
+        ContributionCheck(pocket, PoolClient(chain, V2Fixtures.source), PocketFixtures.source), tracker, log,
+    )
+    private val sync = PocketSync(clock, settler, signer, keeper, scheduler)
 
     private fun ledgerReads() = chain.records.count { it is FakeContractInvoker.LedgerRead }
 
@@ -116,6 +123,18 @@ class PocketSyncTest {
         open.cancel()
     }
 
+    /** [TM-PKT-109] Quien paga tampoco tiene que entrar en ninguna pantalla para que se sepa qué fue de su bolsillo. */
+    @Test
+    fun `al volver la señal tambien se pregunta por los bolsillos`() = runTest {
+        val saved = (signer.newPocket(V2Fixtures.PAYER, 260_000_000, 1, latest = 100, locked = 1) as RaizResult.Success).data
+        chain.onEntry = { _, _ -> ChainResult.Ok(null) }
+        chain.ledger = saved.terms.validUntil + 1
+        val open = launch { sync.follow(flowOf(true)) }
+        runCurrent()
+        assertEquals("la red dice que nunca se abrió", emptyList<SavedPocket>(), (store.read() as RaizResult.Success).data.pockets)
+        open.cancel()
+    }
+
     /** En un teléfono que nunca recibió un sobre no se pide nada. El trabajo que ya estaba pedido sí se repite. */
     @Test
     fun `si lo guardado no se puede leer no se pide trabajo de fondo, pero el que habia no se rinde`() = runTest {
@@ -130,7 +149,7 @@ class PocketSyncTest {
     /** [TM-PKT-94] */
     @Test
     fun `un pago a medias cuya llave ya no esta se ve tambien sin señal`() = runTest {
-        val pocket = (signer.newPocket(V2Fixtures.PAYER, 260_000_000, 1, latest = 100) as RaizResult.Success).data
+        val pocket = (signer.newPocket(V2Fixtures.PAYER, 260_000_000, 1, latest = 100, locked = 1) as RaizResult.Success).data
         store.update(pocket) { it.opened().withReceipts(emptyList()) }
         signer.prepare(pocket, V2Fixtures.MERCHANT, null, 5, contribute = false)
         keys.keepOnly(emptySet())
@@ -141,7 +160,7 @@ class PocketSyncTest {
 
     @Test
     fun `con el ledger que da la red se borran las llaves que ya no sirven, y sin el no`() = runTest {
-        val pocket = (signer.newPocket(V2Fixtures.PAYER, 260_000_000, 1, latest = 100) as RaizResult.Success).data
+        val pocket = (signer.newPocket(V2Fixtures.PAYER, 260_000_000, 1, latest = 100, locked = 1) as RaizResult.Success).data
         chain.onLatestLedger = { ChainResult.Failed(ChainFailure.Network("sin red")) }
         sync.settle()
         assertEquals(setOf(pocket.terms.pocketId), keys.pocketIds)

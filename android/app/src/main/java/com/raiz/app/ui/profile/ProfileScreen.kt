@@ -43,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,6 +82,9 @@ import com.raiz.app.ui.components.RaizDestination
 import com.raiz.app.ui.i18n.NO_VALUE
 import com.raiz.app.ui.i18n.resolve
 import com.raiz.app.ui.i18n.usdcText
+import com.raiz.app.ui.pocket.OfflineHomeViewModel
+import com.raiz.app.ui.pocket.OfflineLogoutDialog
+import com.raiz.app.ui.pocket.Unfinished
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizError
 import com.raiz.app.ui.theme.RaizGreen
@@ -124,15 +129,17 @@ fun ProfileScreen(
     onNavigateDeposit: () -> Unit = {},
     currentRole: UserRole = UserRole.TOURIST,
     viewModel: ProfileViewModel = hiltViewModel(),
+    offline: OfflineHomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
+    val offlineState by offline.state.collectAsState()
     var tab by remember { mutableStateOf(ProfileTab.HISTORIAL) }
     var selectedNav by remember { mutableStateOf(RaizDestination.Profile) }
 
     // P8.1: si el rol cambia a MERCHANT (o ya era MERCHANT al entrar) y la tab
     // activa es QR, reseteamos a HISTORIAL porque los comerciantes cobran desde
     // CobrosScreen — la tab "Mi QR" no aplica para ellos.
-    androidx.compose.runtime.LaunchedEffect(state.effectiveRole) {
+    LaunchedEffect(state.effectiveRole) {
         if (state.effectiveRole == UserRole.MERCHANT && tab == ProfileTab.QR) {
             tab = ProfileTab.HISTORIAL
         }
@@ -147,6 +154,7 @@ fun ProfileScreen(
         lifecycleOwner.lifecycle.addObserver(obs)
         onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
     }
+    LaunchedEffect(lifecycleOwner) { lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) { offline.look() } }
 
     Scaffold(
         bottomBar = {
@@ -192,6 +200,7 @@ fun ProfileScreen(
                 }
                 ProfileTab.CONFIGURACION -> ConfigTab(
                     state = state,
+                    unfinished = offlineState.unfinished,
                     appLockEnabled = state.appLockEnabled,
                     appLockAvailable = state.appLockAvailable,
                     onToggleLock = viewModel::setAppLockEnabled,
@@ -625,8 +634,10 @@ private fun QrTab(publicKey: String) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
-private fun ConfigTab(
+internal fun ConfigTab(
     state: ProfileUiState,
+    /** Dinero del pago sin señal que aún se está moviendo. */
+    unfinished: Unfinished?,
     appLockEnabled: Boolean,
     appLockAvailable: Boolean,
     onToggleLock: (Boolean) -> Unit,
@@ -641,11 +652,20 @@ private fun ConfigTab(
     // Wallet passkey con un depósito en camino: se avisa antes de salir (el dinero queda en la
     // cuenta de depósito de este teléfono hasta volver a entrar con la misma passkey).
     var mostrarDialogoDeposito by remember { mutableStateOf(false) }
-    val salir: () -> Unit = {
+    val salirConDeposito: () -> Unit = {
         if (state.depositInTransit) {
             mostrarDialogoDeposito = true
         } else {
             onLogout()
+        }
+    }
+    // Lo mismo con un bolsillo abierto o pagos por cobrar. Es lo primero que se dice.
+    var mostrarDialogoSinSenal by remember { mutableStateOf(false) }
+    val salir: () -> Unit = {
+        if (unfinished != null) {
+            mostrarDialogoSinSenal = true
+        } else {
+            salirConDeposito()
         }
     }
 
@@ -692,7 +712,7 @@ private fun ConfigTab(
 
         // Cerrar sesión — limpia el acceso local. La passkey queda sincronizada en Google
         // Password Manager y la semilla BIP-39 sigue siendo recuperable: el usuario puede
-        // volver a entrar cuando quiera. Única advertencia: un depósito passkey en camino.
+        // volver a entrar cuando quiera. Solo se avisa si queda dinero en camino.
         OutlinedButton(
             onClick = salir,
             modifier = Modifier.fillMaxWidth(),
@@ -750,6 +770,17 @@ private fun ConfigTab(
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
+            },
+        )
+    }
+
+    if (mostrarDialogoSinSenal && unfinished != null) {
+        OfflineLogoutDialog(
+            unfinished = unfinished,
+            onStay = { mostrarDialogoSinSenal = false },
+            onLeave = {
+                mostrarDialogoSinSenal = false
+                salirConDeposito()
             },
         )
     }

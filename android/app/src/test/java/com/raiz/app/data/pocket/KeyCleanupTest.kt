@@ -15,7 +15,7 @@ class KeyCleanupTest {
     private val signer = EnvelopeSigner(store, keys, PocketFixtures.source, FakePhoneClock())
 
     private suspend fun newPocket(): SavedPocket =
-        (signer.newPocket(PAYER, 260_000_000, 2, latest = 100) as RaizResult.Success).data
+        (signer.newPocket(PAYER, 260_000_000, 2, latest = 100, locked = 1) as RaizResult.Success).data
 
     /** [TM-PKT-89] */
     @Test
@@ -41,7 +41,7 @@ class KeyCleanupTest {
     @Test
     fun `las que no llegaron a tener un bolsillo se borran`() = runTest {
         disk.full = true
-        signer.newPocket(PAYER, 1, 1, latest = 100)
+        signer.newPocket(PAYER, 1, 1, latest = 100, locked = 1)
         assertEquals(1, keys.pocketIds.size)
         signer.tidy(101)
         assertEquals(emptySet<String>(), keys.pocketIds)
