@@ -1,20 +1,18 @@
 package com.raiz.app.ui.pocket
 
 import android.content.ClipboardManager
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.raiz.app.R
 import com.raiz.app.a11y.AppLanguage
+import com.raiz.app.a11y.BogotaTime
 import com.raiz.app.a11y.ScreenRule
 import com.raiz.app.data.pocket.AttestationLevel
 import com.raiz.app.data.pocket.PocketStage
@@ -34,11 +32,7 @@ import com.raiz.app.ui.pocket.PocketSamples.rebooted
 import com.raiz.app.ui.pocket.PocketSamples.stranger
 import com.raiz.app.ui.pocket.PocketSamples.threeDaysLater
 import com.raiz.app.ui.pocket.PocketSamples.waiting
-import java.util.TimeZone
-import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,13 +45,8 @@ class PocketScreensTest {
     @get:Rule
     val screen = ScreenRule(AppLanguage.SPANISH)
 
-    private val zone = TimeZone.getDefault()
-
-    @Before
-    fun inBogota() = TimeZone.setDefault(TimeZone.getTimeZone("America/Bogota"))
-
-    @After
-    fun back() = TimeZone.setDefault(zone)
+    @get:Rule
+    val time = BogotaTime()
 
     private fun show(state: PocketUiState, actions: PocketActions = PocketActions()) = screen.show { PocketContent(state, actions) }
 
@@ -65,22 +54,9 @@ class PocketScreensTest {
 
     private fun show(state: EnvelopeUiState, onTransaction: (String) -> Unit = {}) = screen.show { EnvelopeContent(state, {}, onTransaction) }
 
-    /** Todos los textos de la pantalla, seguidos. */
-    private fun texts(): String = screen.compose.onAllNodes(isRoot()).fetchSemanticsNodes().joinToString(" | ") { root ->
-        generateSequence(listOf(root)) { level -> level.flatMap { it.children }.ifEmpty { null } }.flatten()
-            .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() + it.config.getOrNull(SemanticsProperties.EditableText).let(::listOfNotNull) }
-            .joinToString(" | ") { it.text }
-    }
+    private fun assertReads(vararg expected: String) = screen.assertReads(*expected)
 
-    private fun assertReads(vararg expected: String) {
-        val shown = texts()
-        for (text in expected) assertTrue("falta «$text» en: $shown", text in shown)
-    }
-
-    private fun assertSilent(vararg unexpected: String) {
-        val shown = texts()
-        for (text in unexpected) assertTrue("sobra «$text» en: $shown", text !in shown)
-    }
+    private fun assertSilent(vararg unexpected: String) = screen.assertSilent(*unexpected)
 
     private fun button(text: String) = screen.compose.onNodeWithText(text)
 

@@ -116,6 +116,8 @@ class PocketStatesTest {
         val again = failed.sent(6, null)
         assertEquals("otro intento borra el problema, y no la espera", received.copy(sending = Sending(6, null), pause = pause), again)
         assertEquals("que falle por otro lado tampoco", pause, again.failed(RaizErrorCode.UNKNOWN).pause)
+        assertEquals("nadie contestó a ese envío", Sending(6, null, unanswered = true), again.unanswered().sending)
+        assertEquals("sin envío no hay nada que contestar", failed, failed.unanswered())
         for (settlement in listOf(Collected("aa", 5, 3), Paid(false), Paid(true), Void(OnlineCheck.Reason.USED))) {
             val over = sending.settled(settlement)
             assertEquals("$settlement", over, over.sent(7, "bb"))

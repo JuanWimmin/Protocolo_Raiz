@@ -38,11 +38,15 @@ class PocketStoreTest {
     /** [TM-PKT-61] */
     @Test
     fun `lo guardado sigue ahi con la app recien abierta`() = runTest {
-        for (record in listOf(pocket, received, sent)) assertEquals(RaizResult.Success(record), store.add(record))
+        val received = received.copy(level = AttestationLevel.B, collectByMillis = 9)
+        val merchant = ConfirmedMerchant(POCKET, PAYER, atMillis = 4)
+        for (record in listOf(pocket, received, sent, merchant)) assertEquals(RaizResult.Success(record), store.add(record))
         store.update(sent) { it.signed(second.signature) }
         val reopened = PocketStore(disk).records()
         assertEquals(listOf(pocket), reopened.pockets)
         assertEquals(listOf(received), reopened.received)
+        assertEquals(received, reopened.received(first))
+        assertEquals(merchant, reopened.confirmedMerchant(POCKET, PAYER))
         assertEquals(listOf(sent.copy(signature = second.signature)), reopened.sent)
     }
 
@@ -172,7 +176,8 @@ class PocketStoreTest {
     @Test
     fun `se entiende lo que guardo esta version`() = runTest {
         val text = PocketFixtures.valid("account_with_contribution").getValue("container")
-        disk.entries[received.key] = """{"type":"received","container":$text,"acceptedAtMillis":2,"sending":{"atMillis":5,"txHash":"aa"},""" +
+        disk.entries["merchant/$POCKET/$PAYER"] = """{"type":"merchant","pool":"$POCKET","address":"$PAYER","atMillis":4}"""
+        disk.entries[received.key] = """{"type":"received","container":$text,"acceptedAtMillis":2,"level":"A","collectByMillis":8,"sending":{"atMillis":5,"txHash":"aa","unanswered":true},""" +
             """"problem":"RATE_LIMITED","pause":{"sinceMillis":9,"millis":1},"settlement":{"type":"collected","txHash":"aa","ledger":7,"contribution":3}}"""
         disk.entries[sent.key] = """{"type":"sent","owner":"$PAYER","contract":"$POCKET","pocketId":"${terms.pocketId}","envelope":""" +
             """{"keyIndex":1,"merchant":"${second.envelope.merchant}","amount":1,"contribute":false},"merchantName":"Panadería",""" +
@@ -183,9 +188,12 @@ class PocketStoreTest {
             """"receipts":[],"contributionChanged":false}"""
         val records = store.records()
         assertEquals(0, records.unreadable)
+        assertEquals(ConfirmedMerchant(POCKET, PAYER, 4), records.confirmedMerchant(POCKET, PAYER))
         assertEquals(
             received.copy(
-                sending = Sending(5, "aa"),
+                level = AttestationLevel.A,
+                collectByMillis = 8,
+                sending = Sending(5, "aa", unanswered = true),
                 problem = RaizErrorCode.RATE_LIMITED,
                 pause = Pause(9, 1),
                 settlement = Settlement.Collected("aa", 7, 3),

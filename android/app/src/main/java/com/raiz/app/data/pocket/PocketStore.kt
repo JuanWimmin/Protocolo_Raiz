@@ -44,6 +44,8 @@ internal fun sentKey(contract: String, pocketId: String, keyIndex: Int) = "sent/
 internal fun receivedKey(container: EnvelopeContainer) =
     "received/${container.contract}/${container.pocketId}/${container.envelope.keyIndex}"
 
+internal fun merchantKey(pool: String, address: String) = "merchant/$pool/$address"
+
 /** Todo lo guardado en este teléfono, de cualquiera de sus wallets. */
 class PocketRecords internal constructor(private val byKey: Map<String, PocketRecord?>) {
     val pockets: List<SavedPocket> get() = byKey.values.filterIsInstance<SavedPocket>()
@@ -55,6 +57,12 @@ class PocketRecords internal constructor(private val byKey: Map<String, PocketRe
 
     /** ¿Aceptó ya este teléfono un sobre de esa llave? */
     fun hasSeen(container: EnvelopeContainer): Boolean = receivedKey(container) in this
+
+    /** El que aceptó, si se entiende lo guardado. */
+    fun received(container: EnvelopeContainer): ReceivedEnvelope? = this[receivedKey(container)] as? ReceivedEnvelope
+
+    /** Lo que dijo la red de esa cuenta, si dijo que puede cobrar. */
+    fun confirmedMerchant(pool: String, address: String): ConfirmedMerchant? = this[merchantKey(pool, address)] as? ConfirmedMerchant
 
     internal operator fun contains(key: String): Boolean = key in byKey
 

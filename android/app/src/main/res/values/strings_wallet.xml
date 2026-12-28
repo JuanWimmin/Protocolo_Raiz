@@ -4,6 +4,9 @@
 <resources>
     <!-- Escáner. Aviso breve (Toast) cuando el QR no es una dirección ni una orden de cobro. -->
     <string name="wallet_scan_invalid_qr">Invalid QR: expected a Stellar address (G… or C…) or a RAÍZ payment request</string>
+    <!-- El aviso de que falta el permiso de la cámara. Su título es de la biblioteca que lee el QR, que pone otro nombre. -->
+    <string name="zxing_app_name">RAÍZ</string>
+    <string name="wallet_scan_no_camera">RAÍZ needs the camera to read the QR. Allow it in the phone\'s settings, under the app\'s permissions.</string>
     <!-- Texto que el escáner muestra sobre la cámara. -->
     <string name="wallet_scan_prompt">Point at the merchant\'s QR</string>
     <string name="wallet_scan_and_pay">Scan and pay</string>

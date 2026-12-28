@@ -66,6 +66,17 @@ class LedgerClock @Inject constructor(
      */
     fun reached(): Long? = sinceMark()?.let { (mark, passed) -> mark.ledger + passed / USUAL_LEDGER_MILLIS }
 
+    /** Hasta qué hora habrá [estimate] si no vuelve la señal, o `null` si ya no la hay. */
+    fun estimatesUntil(): Long? = sinceMark()?.let { (_, passed) ->
+        (phone.nowMillis() + MAX_AGE_MILLIS - passed).takeIf { passed <= MAX_AGE_MILLIS }
+    }
+
+    /**
+     * A qué hora de este teléfono llegaría la red a [ledger], si va por [from] y no puede ir más deprisa. Acaba siendo después, y
+     * no antes.
+     */
+    fun hourOf(ledger: Long, from: Long): Long = phone.nowMillis() + (ledger - from) * LEDGER_MILLIS
+
     /** Lo último que dio la red y cuánto hace, o `null` si el teléfono se reinició después. */
     private fun sinceMark(): Pair<LedgerMark, Long>? {
         val mark = storage.read() ?: return null

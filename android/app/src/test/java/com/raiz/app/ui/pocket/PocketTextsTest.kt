@@ -4,15 +4,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import com.raiz.app.R
 import com.raiz.app.a11y.AppLanguage
+import com.raiz.app.a11y.BogotaTime
 import com.raiz.app.a11y.ScreenRule
 import com.raiz.app.ui.i18n.StringResourceCheck
 import com.raiz.app.ui.pocket.PocketSamples.HOUR
 import com.raiz.app.ui.pocket.PocketSamples.OPENED_AT
-import java.util.TimeZone
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,13 +24,8 @@ class PocketTextsTest(private val language: AppLanguage) {
     @get:Rule
     val screen = ScreenRule(language)
 
-    private val zone = TimeZone.getDefault()
-
-    @Before
-    fun inBogota() = TimeZone.setDefault(TimeZone.getTimeZone("America/Bogota"))
-
-    @After
-    fun back() = TimeZone.setDefault(zone)
+    @get:Rule
+    val time = BogotaTime()
 
     private fun assertTexts(vararg texts: Pair<String, String>, content: @Composable () -> List<String>) {
         var shown = emptyList<String>()

@@ -36,6 +36,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,8 +53,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.raiz.app.R
 import com.raiz.app.data.model.UserRole
+import com.raiz.app.data.pocket.ReceivedEnvelope
 import com.raiz.app.data.receipts.Cobro
 import com.raiz.app.ui.components.QrCard
 import com.raiz.app.ui.components.RaizBottomNav
@@ -62,6 +67,8 @@ import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.resolve
 import com.raiz.app.ui.i18n.usdcNumber
 import com.raiz.app.ui.i18n.usdcText
+import com.raiz.app.ui.pocket.Notice
+import com.raiz.app.ui.qr.rememberQrScanner
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizWhite
@@ -71,12 +78,13 @@ import com.raiz.app.ui.util.StellarExpert
  * Pantalla de cobros — exclusiva para el rol MERCHANT.
  *
  * Contenido:
- *   1. QR grande del address del comerciante (para que el pagador escanee).
- *   2. Resumen: total cobrado (la suma de los precios, sin el aporte) + número de cobros.
- *   3. Lista de cobros v2 (eventos `payment_v2` del comercio), con su territorio, el aporte aparte
+ *   1. Escanear un pago sin señal ([onScanned]) y, si los hay, los que faltan por cobrar.
+ *   2. QR grande del address del comerciante (para que el pagador escanee).
+ *   3. Resumen: total cobrado (la suma de los precios, sin el aporte) + número de cobros.
+ *   4. Lista de cobros v2 (eventos `payment_v2` del comercio), con su territorio, el aporte aparte
  *      y el enlace a la transacción.
  *
- * El monto y el QR se ven siempre; si los cobros no se pueden leer, el error sale en su lugar.
+ * Los pagos sin señal, el monto y el QR se ven siempre; si los cobros no se pueden leer, el error sale en su lugar.
  * El botón de actualizar en el TopAppBar recarga los cobros.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -85,11 +93,23 @@ fun CobrosScreen(
     onNavigateHome: () -> Unit = {},
     onNavigateMap: () -> Unit = {},
     onNavigateProfile: () -> Unit = {},
+    /** Lo que leyó la cámara, y el monto que se había puesto para cobrar (0 si ninguno). */
+    onScanned: (text: String, amountStroops: Long) -> Unit = { _, _ -> },
+    /** Ver un pago sin señal, o la lista entera. */
+    onPromise: (ReceivedEnvelope) -> Unit = {},
+    onPromises: () -> Unit = {},
     currentRole: UserRole = UserRole.MERCHANT,
     viewModel: CobrosViewModel = hiltViewModel(),
+    inboxViewModel: EnvelopeInboxViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
+    val inbox by inboxViewModel.state.collectAsState()
     var selectedNav by remember { mutableStateOf(RaizDestination.Cobros) }
+
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { inboxViewModel.watch() } }
+
+    val scan = rememberQrScanner(stringResource(R.string.collect_scan_prompt)) { onScanned(it, state.montoStroops) }
 
     Scaffold(
         topBar = {
@@ -137,7 +157,14 @@ fun CobrosScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            CobrosContent(state = state, onMontoCambiado = viewModel::onMontoCambiado)
+            CobrosContent(
+                state = state,
+                inbox = inbox,
+                onMontoCambiado = viewModel::onMontoCambiado,
+                onScan = scan,
+                onPromise = onPromise,
+                onPromises = onPromises,
+            )
         }
     }
 }
@@ -147,15 +174,28 @@ fun CobrosScreen(
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
-private fun CobrosContent(
+internal fun CobrosContent(
     state: CobrosUiState,
-    onMontoCambiado: (String) -> Unit,
+    inbox: InboxState,
+    onMontoCambiado: (String) -> Unit = {},
+    onScan: () -> Unit = {},
+    onPromise: (ReceivedEnvelope) -> Unit = {},
+    onPromises: () -> Unit = {},
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // Los pagos sin señal van antes que nada de lo que necesita internet, y aparte de las ventas.
+        item { ScanCard(inbox, onScan) }
+        if (inbox.blocked != null) item { Notice(inbox.blocked.resolve()) }
+        // Mientras se lee la lista no se sabe qué falta en ella.
+        val blocks = inbox.blocks(state.sales).filter { it.kind != InboxBlock.Kind.PAID || !state.loading }
+        items(blocks, key = { it.kind }) { block ->
+            InboxCard(block, inbox.nowMillis) { block.envelopes.singleOrNull()?.let(onPromise) ?: onPromises() }
+        }
+
         // Campo de monto: el comerciante teclea cuánto quiere cobrar.
         // Si está vacío, el QR codifica solo la dirección (cobro abierto).
         item {

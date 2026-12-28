@@ -3,13 +3,17 @@ package com.raiz.app.data.pocket
 import com.raiz.app.data.chain.ChainFailure
 import com.raiz.app.data.chain.ChainResult
 import com.raiz.app.data.chain.FakeContractInvoker
+import com.raiz.app.data.chain.GovernanceClient
 import com.raiz.app.data.chain.PocketClient
 import com.raiz.app.data.chain.PoolClient
 import com.raiz.app.data.chain.V2Fixtures
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.relayer.RelayerClient
 import com.raiz.app.data.relayer.relayerHttpConfig
+import com.raiz.app.data.stellar.RoleResolver
 import com.raiz.app.data.wallet.FakeSignerWallet
+import com.raiz.app.data.wallet.SignerWallet
+import com.raiz.app.ui.pay.PayFixtures
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import java.io.IOException
@@ -47,6 +51,21 @@ class PocketSyncTest {
         baseUrl = "https://relayer.test",
         log = log,
     )
+    private val keeper = PocketKeeper(
+        store, keys, pocket, relayer, ReceiptCheck(PocketFixtures.source),
+        ContributionCheck(pocket, PoolClient(chain, V2Fixtures.source), PocketFixtures.source), tracker, log,
+    )
+    private val pool = PoolClient(chain, V2Fixtures.source)
+    private var walletIsReadable = true
+    private val wallet = object : SignerWallet {
+        override suspend fun signer() = error("no firma nada")
+        override suspend fun address() = V2Fixtures.MERCHANT.also { if (!walletIsReadable) throw SecurityException("cifrado roto") }
+        override fun redeemedTerritory(address: String): String? = null
+    }
+    private val merchants = MerchantCheck(
+        pool, { RaizResult.Success(true) }, V2Fixtures.source, store, wallet,
+        RoleResolver(GovernanceClient(chain, V2Fixtures.source), pool, wallet), phone,
+    )
     private val settler = EnvelopeSettler(
         store = store,
         tracker = tracker,
@@ -54,15 +73,16 @@ class PocketSyncTest {
         relayer = relayer,
         deployment = PocketFixtures.source,
         wallet = FakeSignerWallet(null),
+        merchants = merchants,
         scheduler = scheduler,
         phone = phone,
         log = log,
     )
-    private val keeper = PocketKeeper(
-        store, keys, pocket, relayer, ReceiptCheck(PocketFixtures.source),
-        ContributionCheck(pocket, PoolClient(chain, V2Fixtures.source), PocketFixtures.source), tracker, log,
-    )
-    private val sync = PocketSync(clock, settler, signer, keeper, scheduler)
+    private val sync = PocketSync(clock, settler, signer, keeper, merchants, scheduler)
+
+    init {
+        chain.simulateFails("get_merchant", 104, V2Fixtures.POOL)
+    }
 
     private fun ledgerReads() = chain.records.count { it is FakeContractInvoker.LedgerRead }
 
@@ -123,6 +143,18 @@ class PocketSyncTest {
         open.cancel()
     }
 
+    /** [TM-PKT-231] Forzar el cierre borra el cobro de fondo, y quien vuelve a abrir la app puede seguir sin señal. */
+    @Test
+    fun `al abrir la app sin señal con un sobre pendiente se vuelve a pedir el cobro de fondo`() = runTest {
+        settler.accept(Envelopes.first)
+        scheduler.asked.clear()
+        val open = launch { sync.follow(MutableStateFlow(false)) }
+        runCurrent()
+        assertEquals(listOf("ensure"), scheduler.asked)
+        assertEquals("sin señal no se pregunta nada", emptyList<Any>(), chain.records)
+        open.cancel()
+    }
+
     /** [TM-PKT-109] Quien paga tampoco tiene que entrar en ninguna pantalla para que se sepa qué fue de su bolsillo. */
     @Test
     fun `al volver la señal tambien se pregunta por los bolsillos`() = runTest {
@@ -133,6 +165,29 @@ class PocketSyncTest {
         runCurrent()
         assertEquals("la red dice que nunca se abrió", emptyList<SavedPocket>(), (store.read() as RaizResult.Success).data.pockets)
         open.cancel()
+    }
+
+    /** [TM-PKT-155] Un comercio que solo abre la app por la mañana tiene que poder aceptar pagos sin señal por la tarde. */
+    @Test
+    fun `al volver la señal se pregunta si la cuenta es de un comercio`() = runTest {
+        chain.simulateReturns("get_merchant", PayFixtures.merchantValue)
+        val open = launch { sync.follow(flowOf(true)) }
+        runCurrent()
+        assertEquals(MerchantStanding.CONFIRMED, merchants.saved(V2Fixtures.MERCHANT))
+        open.cancel()
+    }
+
+    /** Ese trabajo pone en hora el reloj, y con él se aceptan pagos sin señal un día más. */
+    @Test
+    fun `el trabajo de fondo tambien pregunta si la cuenta sigue siendo de un comercio`() = runTest {
+        chain.simulateReturns("get_merchant", PayFixtures.merchantValue)
+        merchants.refresh()
+        chain.simulateFails("get_merchant", 104, V2Fixtures.POOL)
+        sync.settle()
+        assertEquals(MerchantStanding.UNKNOWN, merchants.saved(V2Fixtures.MERCHANT))
+
+        walletIsReadable = false
+        assertEquals("sin poder leer la wallet, el trabajo acaba igual", false, sync.settle())
     }
 
     /** En un teléfono que nunca recibió un sobre no se pide nada. El trabajo que ya estaba pedido sí se repite. */

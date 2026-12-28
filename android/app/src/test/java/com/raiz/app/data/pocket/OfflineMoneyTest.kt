@@ -1,23 +1,30 @@
 package com.raiz.app.data.pocket
 
+import com.raiz.app.data.chain.FakeSigner
 import com.raiz.app.data.chain.V2Fixtures
 import com.raiz.app.data.chain.V2Fixtures.PAYER
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.pocket.Envelopes.first
 import com.raiz.app.data.pocket.Envelopes.passkeyMerchant
+import com.raiz.app.data.pocket.Envelopes.second
 import com.raiz.app.data.pocket.PayerWorld.Companion.ok
 import com.raiz.app.data.pocket.PocketStage.READY
 import com.raiz.app.data.pocket.PocketStage.REFUNDED
 import com.raiz.app.data.wallet.FakeSignerWallet
 import com.raiz.app.data.wallet.SignerWallet
+import com.raiz.app.data.wallet.WalletSigner
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** Lo guardado, visto desde una wallet: lo suyo y nada más. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class OfflineMoneyTest {
     private val world = PayerWorld()
 
@@ -36,6 +43,44 @@ class OfflineMoneyTest {
         assertEquals(listOf(other) to emptyList<SentEnvelope>(), money(other.owner).let { it.pockets to it.sent })
         assertEquals(listOf(first), money(first.envelope.merchant).received.map { it.container })
         assertEquals(emptyList<ReceivedEnvelope>(), money().received)
+    }
+
+    /** [TM-PKT-154] Las promesas no son ventas, y una ya cobrada no puede contar en los dos sitios. */
+    @Test
+    fun `por cobrar esta lo que falta, y no lo que ya sale en las ventas`() = runTest {
+        val shop = first.envelope.merchant
+        ok(world.app.store.add(ReceivedEnvelope(first, acceptedAtMillis = 1)))
+        ok(world.app.store.add(ReceivedEnvelope(second, acceptedAtMillis = 2)))
+        assertEquals("lo último, arriba", listOf(second, first), money(shop).promises().map { it.container })
+
+        val sent = ok(world.app.store.update(ReceivedEnvelope(first, 1)) { it.sent(3, "aa") })
+        assertEquals("enviado no es cobrado", 2, money(shop).promises(setOf("bb")).size)
+        assertEquals("la red lo cuenta ya entre las ventas", listOf(second), money(shop).promises(setOf("aa")).map { it.container })
+        for (news in listOf(Settlement.Paid(lost = false), Settlement.Collected("aa", 7, 3))) {
+            world.app.store.update(sent) { it.settled(news) }
+            assertEquals("$news", listOf(second), money(shop).promises().map { it.container })
+        }
+    }
+
+    /** [TM-PKT-205] Entonces hay que volver a leer las ventas. */
+    @Test
+    fun `al pagarse uno se avisa, y otra vez al saberse con que transaccion`() = runTest {
+        val merchant = WalletSigner.Account(FakeSigner(first.envelope.merchant))
+        var news = 0
+        val watching = launch { EnvelopeInbox(world.app.store, FakeSignerWallet(merchant)).collections().collect { news++ } }
+        val received = listOf(first, second).map { ok(world.app.store.add(ReceivedEnvelope(it, acceptedAtMillis = 1))) }
+        runCurrent()
+        assertEquals("aceptado no es cobrado", 0, news)
+        world.app.store.update(received[0]) { it.settled(Settlement.Paid(lost = false)) }
+        runCurrent()
+        assertEquals("ya no está por cobrar: tiene que salir en las ventas", 1, news)
+        world.app.store.update(received[0]) { it.settled(Settlement.Collected("aa", 7, 3)) }
+        runCurrent()
+        assertEquals("la lista de antes pudo leerse de un servidor atrasado", 2, news)
+        world.app.store.update(received[1]) { it.settled(Settlement.Void(OnlineCheck.Reason.EXPIRED)) }
+        runCurrent()
+        assertEquals("este no llegó a ser una venta", 2, news)
+        watching.cancel()
     }
 
     @Test

@@ -1,7 +1,6 @@
 package com.raiz.app.ui.wallet
 
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -55,8 +54,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.raiz.app.ui.components.quietButton
 import com.raiz.app.ui.util.StellarExpert
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
 import com.raiz.app.R
 import com.raiz.app.data.model.PassportData
 import com.raiz.app.data.model.UserRole
@@ -73,7 +70,7 @@ import com.raiz.app.ui.i18n.usdcText
 import com.raiz.app.ui.pocket.HomeLine
 import com.raiz.app.ui.pocket.OfflineHomeRow
 import com.raiz.app.ui.pocket.OfflineHomeViewModel
-import com.raiz.app.ui.qr.PayRequest
+import com.raiz.app.ui.qr.rememberQrScanner
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizPurple
@@ -116,6 +113,8 @@ fun WalletScreen(
     onNavigatePocket: () -> Unit = {},
     /** Se escaneó a un comercio sin señal y hay con qué pagarle: se le paga con un sobre. */
     onPayOffline: (merchantAddress: String, amountStroops: Long?) -> Unit = { _, _ -> },
+    /** Se escaneó un pago sin señal: lo enseña quien paga, y con señal lo puede cobrar cualquier teléfono. */
+    onEnvelope: (text: String) -> Unit = {},
     currentRole: UserRole = UserRole.TOURIST,
     viewModel: WalletViewModel = hiltViewModel(),
     offline: OfflineHomeViewModel = hiltViewModel(),
@@ -124,9 +123,8 @@ fun WalletScreen(
     val offlineState by offline.state.collectAsState()
     var selectedTab by remember { mutableStateOf(RaizDestination.Home) }
     val context = LocalContext.current
-    // Los textos del escáner se leen aquí: el resultado y la apertura llegan fuera de la composición.
+    // El texto se lee aquí: el resultado del escáner llega fuera de la composición.
     val invalidQrText = stringResource(R.string.wallet_scan_invalid_qr)
-    val scanPrompt = stringResource(R.string.wallet_scan_prompt)
 
     // Refresco al volver a la pantalla (ON_RESUME) — detecta cambios hechos en otras pantallas.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -139,17 +137,15 @@ fun WalletScreen(
     }
     LaunchedEffect(lifecycleOwner) { lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) { offline.look() } }
 
-    // El escáner de zxing-android-embedded. Lo que hay en el QR lo lee PayRequest: una orden de cobro
-    // con su monto, o la dirección de un comercio. Sin contenido es que se cerró sin escanear.
-    val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
-        val content = result.contents.orEmpty()
-        val request = PayRequest.read(content)
-        when {
-            request == null -> if (content.isNotBlank()) Toast.makeText(context, invalidQrText, Toast.LENGTH_SHORT).show()
-            offlineState.paysOffline -> onPayOffline(request.merchant, request.amount)
-            request.amount != null -> onPayMerchantConMonto(request.merchant, request.amount)
-            else -> onPayMerchant(request.merchant)
-        }
+    val scan = rememberQrScanner(stringResource(R.string.wallet_scan_prompt)) { text ->
+        val known = openScanned(
+            text = text,
+            paysOffline = offlineState.paysOffline,
+            onEnvelope = onEnvelope,
+            onPayOffline = onPayOffline,
+            onPay = { merchant, amount -> if (amount != null) onPayMerchantConMonto(merchant, amount) else onPayMerchant(merchant) },
+        )
+        if (!known) Toast.makeText(context, invalidQrText, Toast.LENGTH_SHORT).show()
     }
 
     Scaffold(
@@ -178,14 +174,7 @@ fun WalletScreen(
             is WalletUiState.Ready -> WalletReady(
                 state = s,
                 offlineLine = offlineState.line,
-                onScanAndPay = {
-                    val opts = ScanOptions()
-                        .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                        .setBeepEnabled(false)
-                        .setOrientationLocked(true)
-                        .setPrompt(scanPrompt)
-                    scanLauncher.launch(opts)
-                },
+                onScanAndPay = scan,
                 onTransparencyTap = onNavigateDashboard,
                 onFundXlm = viewModel::fundWithFriendbot,
                 onActivateUsdc = viewModel::activateUsdcTrustline,

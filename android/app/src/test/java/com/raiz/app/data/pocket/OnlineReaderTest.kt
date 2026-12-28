@@ -50,6 +50,9 @@ class OnlineReaderTest {
     private suspend fun check(text: String, merchant: String? = this.merchant): OnlineCheck =
         (reader.check(text, merchant) as RaizResult.Success).data
 
+    /** El sobre, si es que se puede cobrar. */
+    private suspend fun payable(text: String, merchant: String? = this.merchant): EnvelopeContainer? = (check(text, merchant) as? Payable)?.container
+
     /** El sobre, si es que ya está pagado. */
     private suspend fun paid(text: String): EnvelopeContainer? = (check(text) as? Paid)?.container
 
@@ -65,7 +68,7 @@ class OnlineReaderTest {
     @Test
     fun `un sobre bueno se puede cobrar hasta el ultimo ledger en que aun entra`() = runTest {
         network(statusAfter("open"))
-        assertEquals(Payable(container(first.text("container"))), check(first.text("container")))
+        assertEquals(container(first.text("container")), payable(first.text("container")))
         // El cobro entraría en el siguiente, que ya es tarde.
         network(statusAfter("open"), ledger = redeemUntil)
         assertEquals(Rejected(Reason.EXPIRED), check(first.text("container")))
@@ -76,7 +79,7 @@ class OnlineReaderTest {
     fun `un servidor atrasado no hace vencer un sobre`() = runTest {
         network(statusAfter("open"), ledger = redeemUntil - 1)
         fake.onLatestLedger = { ChainResult.Ok(redeemUntil + 1) }
-        assertEquals(Payable(container(first.text("container"))), check(first.text("container")))
+        assertEquals(container(first.text("container")), payable(first.text("container")))
     }
 
     /** [TM-PKT-43] */
@@ -119,7 +122,7 @@ class OnlineReaderTest {
     fun `con señal el recibo no se mira`() = runTest {
         network(statusAfter("open"))
         val forged = container(first.text("container")).copy(receiptSignature = "00".repeat(64), operatorKeyId = "00000000")
-        assertEquals(Payable(forged), check(forged.encode()))
+        assertEquals(forged, payable(forged.encode()))
     }
 
     @Test
@@ -136,7 +139,7 @@ class OnlineReaderTest {
     @Test
     fun `quien ayuda a cobrar a otro no mira para quien es`() = runTest {
         network(statusAfter("open"))
-        assertEquals(Payable(container(first.text("container"))), check(first.text("container"), merchant = null))
+        assertEquals(container(first.text("container")), payable(first.text("container"), merchant = null))
     }
 
     /** [TM-PKT-45] */

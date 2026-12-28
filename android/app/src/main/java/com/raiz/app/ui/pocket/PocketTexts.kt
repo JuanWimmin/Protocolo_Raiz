@@ -36,21 +36,22 @@ internal fun dateTimeText(millis: Long): String = stringResource(R.string.pocket
 internal fun theHourText(millis: Long): String =
     stringResource(if (at(millis).hour == 1) R.string.pocket_the_hour_one else R.string.pocket_the_hour, clockText(millis))
 
-private fun daysAgo(millis: Long, nowMillis: Long): Long = ChronoUnit.DAYS.between(at(millis).toLocalDate(), at(nowMillis).toLocalDate())
+/** Cuántos días faltan para el de [millis]: 0 es hoy, 1 mañana y -1 ayer. */
+internal fun daysUntil(millis: Long, nowMillis: Long): Long = ChronoUnit.DAYS.between(at(nowMillis).toLocalDate(), at(millis).toLocalDate())
 
 /** «hoy a las 9:40», «ayer a las 9:40» o «el 12 ene a las 9:40». */
 @Composable
-internal fun sinceText(millis: Long, nowMillis: Long): String = when (daysAgo(millis, nowMillis)) {
+internal fun sinceText(millis: Long, nowMillis: Long): String = when (daysUntil(millis, nowMillis)) {
     0L -> stringResource(R.string.pocket_since_today, theHourText(millis))
-    1L -> stringResource(R.string.pocket_since_yesterday, theHourText(millis))
+    -1L -> stringResource(R.string.pocket_since_yesterday, theHourText(millis))
     else -> stringResource(R.string.pocket_since_date, dateText(millis), theHourText(millis))
 }
 
 /** «14:32», «ayer» o «12 ene»: lo mismo donde no caben frases. */
 @Composable
-internal fun shortSinceText(millis: Long, nowMillis: Long): String = when (daysAgo(millis, nowMillis)) {
+internal fun shortSinceText(millis: Long, nowMillis: Long): String = when (daysUntil(millis, nowMillis)) {
     0L -> clockText(millis)
-    1L -> stringResource(R.string.pocket_yesterday)
+    -1L -> stringResource(R.string.pocket_yesterday)
     else -> dateText(millis)
 }
 

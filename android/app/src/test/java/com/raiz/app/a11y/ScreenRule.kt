@@ -9,7 +9,9 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.raiz.app.ui.theme.RaizTheme
+import java.util.TimeZone
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import org.junit.rules.TestRule
@@ -25,6 +27,15 @@ enum class AppLanguage(private val tag: String) {
     ;
 
     override fun toString(): String = tag
+}
+
+/** Durante el test, la hora es la de Bogotá: las que se ven en las pantallas salen de la del teléfono. */
+class BogotaTime : ExternalResource() {
+    private val before = TimeZone.getDefault()
+
+    override fun before() = TimeZone.setDefault(TimeZone.getTimeZone("America/Bogota"))
+
+    override fun after() = TimeZone.setDefault(before)
 }
 
 /**
@@ -65,6 +76,25 @@ class ScreenRule(private val language: AppLanguage) : TestRule {
 
     /** Monta [content], para los tests que lo usan con [compose]. */
     fun show(content: @Composable () -> Unit) = compose.setContent { RaizTheme { content() } }
+
+    /** Todos los textos que se ven, seguidos. También los de un diálogo, y lo que hay escrito en los campos. */
+    fun texts(): String = compose.onAllNodes(isRoot()).fetchSemanticsNodes().joinToString(" | ") { root ->
+        generateSequence(listOf(root)) { level -> level.flatMap { it.children }.ifEmpty { null } }.flatten()
+            .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() + listOfNotNull(it.config.getOrNull(SemanticsProperties.EditableText)) }
+            .joinToString(" | ") { it.text }
+    }
+
+    /** Falla si falta alguno de estos trozos de texto. */
+    fun assertReads(vararg expected: String) {
+        val shown = texts()
+        for (text in expected) assertTrue("falta «$text» en: $shown", text in shown)
+    }
+
+    /** Falla si se ve alguno de estos trozos de texto. */
+    fun assertSilent(vararg unexpected: String) {
+        val shown = texts()
+        for (text in unexpected) assertTrue("sobra «$text» en: $shown", text !in shown)
+    }
 
     /** Falla si en [content], con el estado de [sample], algo que se puede pulsar no tiene texto ni descripción. */
     fun <T> assertLabeled(screen: String, sample: Sample<T>, content: @Composable (T) -> Unit) {

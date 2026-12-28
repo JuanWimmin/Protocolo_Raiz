@@ -14,17 +14,17 @@ import com.raiz.app.data.pocket.SavedPocket
 internal data class PocketTimes(val payUntil: Long, val redeemUntil: Long, val refundFrom: Long) {
     companion object {
         fun from(openedAtMillis: Long) = PocketTimes(
-            payUntil = before(openedAtMillis + (EnvelopeSigner.PAY_WINDOW - LedgerClock.MARGIN) * LedgerClock.LEDGER_MILLIS),
-            redeemUntil = before(openedAtMillis + EnvelopeSigner.REDEEM_WINDOW * LedgerClock.LEDGER_MILLIS),
-            refundFrom = before(openedAtMillis + EnvelopeSigner.REDEEM_WINDOW * LedgerClock.USUAL_LEDGER_MILLIS + HALF_HOUR - 1),
+            payUntil = halfHourBefore(openedAtMillis + (EnvelopeSigner.PAY_WINDOW - LedgerClock.MARGIN) * LedgerClock.LEDGER_MILLIS),
+            redeemUntil = halfHourBefore(openedAtMillis + EnvelopeSigner.REDEEM_WINDOW * LedgerClock.LEDGER_MILLIS),
+            refundFrom = halfHourBefore(openedAtMillis + EnvelopeSigner.REDEEM_WINDOW * LedgerClock.USUAL_LEDGER_MILLIS + HALF_HOUR - 1),
         )
-
-        /** La hora en punto o la media de antes. */
-        private fun before(millis: Long) = millis - Math.floorMod(millis, HALF_HOUR)
-
-        private const val HALF_HOUR = 30 * 60 * 1_000L
     }
 }
+
+private const val HALF_HOUR = 30 * 60 * 1_000L
+
+/** La hora en punto o la media de antes. */
+internal fun halfHourBefore(millis: Long): Long = millis - Math.floorMod(millis, HALF_HOUR)
 
 internal val SavedPocket.times: PocketTimes get() = PocketTimes.from(createdAtMillis)
 

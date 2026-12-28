@@ -5,7 +5,9 @@ import com.raiz.app.data.chain.ChainResult
 import com.raiz.app.data.chain.FakeContractInvoker
 import com.raiz.app.data.chain.FakeContractInvoker.Companion.LEDGER
 import com.raiz.app.data.chain.FakeSigner
+import com.raiz.app.data.chain.GovernanceClient
 import com.raiz.app.data.chain.PocketClient
+import com.raiz.app.data.chain.PoolClient
 import com.raiz.app.data.chain.ScWrite
 import com.raiz.app.data.chain.SubmittedCall
 import com.raiz.app.data.chain.TxOutcome
@@ -21,6 +23,7 @@ import com.raiz.app.data.pocket.Envelopes.status
 import com.raiz.app.data.pocket.PocketFixtures.statusAfter
 import com.raiz.app.data.relayer.RelayerClient
 import com.raiz.app.data.relayer.relayerHttpConfig
+import com.raiz.app.data.stellar.RoleResolver
 import com.raiz.app.data.wallet.SignerWallet
 import com.raiz.app.data.wallet.WalletSigner
 import io.ktor.client.HttpClient
@@ -38,6 +41,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -82,6 +86,16 @@ class EnvelopeSettlerTest {
             relayer = RelayerClient(http, baseUrl = "https://relayer.test", log = log),
             deployment = deployment,
             wallet = wallet,
+            // Aquí nadie ha confirmado la cuenta, y entonces no se pregunta por ella.
+            merchants = MerchantCheck(
+                pool = PoolClient(chain, V2Fixtures.source),
+                funds = { throw AssertionError("no se pregunta") },
+                deployments = V2Fixtures.source,
+                store = store,
+                wallet = wallet,
+                roles = RoleResolver(GovernanceClient(chain, V2Fixtures.source), PoolClient(chain, V2Fixtures.source), wallet),
+                phone = phone,
+            ),
             scheduler = scheduler,
             phone = phone,
             log = log,
@@ -274,9 +288,29 @@ class EnvelopeSettlerTest {
             relayer = answer
             disk.entries.clear()
             assertEquals(true, settler().accepting().settleAll())
-            assertEquals(Sending(phone.now, txHash = null), received().sending)
+            assertEquals(Sending(phone.now, txHash = null, unanswered = true), received().sending)
             assertNull(received().problem)
         }
+    }
+
+    /** [TM-PKT-214] Si no, cada reenvío volvería a decir «cobrando», y nadie probaría con otro teléfono. */
+    @Test
+    fun `reenviarlo no borra que el anterior se quedo sin respuesta`() = runTest {
+        chain.simulateReturns("status", status())
+        val settler = settler().accepting()
+        settler.settleAll()
+        phone.now += 60_000
+        relayer = { paid(TX) }
+        settler.settleAll()
+        assertEquals("dice que sí, y la red no lo enseña", Sending(phone.now, TX, unanswered = true), received().sending)
+
+        phone.now += 60_000
+        relayer = { error(422, "ENVELOPE_REJECTED") }
+        settler.settleAll()
+        assertNull("ya se sabe que ninguno entró", received().sending)
+        relayer = { paid(TX) }
+        settler.settleAll()
+        assertEquals("y el siguiente empieza de cero", Sending(phone.now, TX), received().sending)
     }
 
     /** No manda otra hasta que lo aclare quien lo opera. Si no se dijera, el sobre vencería con el comercio esperando. */
@@ -329,6 +363,20 @@ class EnvelopeSettlerTest {
         assertEquals(1, sentByWallet().size)
         assertEquals(listOf(0), posted)
         assertTrue(received().settlement is Settlement.Collected)
+    }
+
+    /** [TM-PKT-215] No salió nada: sin señal no es que el pago tenga un problema. */
+    @Test
+    fun `quedarse sin red al enviarlo no es un problema del pago`() = runTest {
+        signer = { WalletSigner.Account(FakeSigner(first.envelope.merchant)) }
+        chain.simulateReturns("status", status())
+        chain.onSubmit("redeem") { _, _ ->
+            chain.onSimulate("status") { ChainResult.Failed(ChainFailure.Network("sin red")) }
+            ChainResult.Failed(ChainFailure.Network("se fue la señal"))
+        }
+        assertEquals(true, settler().accepting().settleAll())
+        assertEquals("como si no se hubiera intentado", ReceivedEnvelope(first, phone.now), received())
+        assertEquals("y por el relayer tampoco", emptyList<Int>(), posted)
     }
 
     @Test
@@ -431,6 +479,28 @@ class EnvelopeSettlerTest {
         assertEquals(true, settler.settleAll())
         assertEquals(ReceivedEnvelope(first, phone.now), received())
         assertEquals(emptyList<Int>(), posted)
+    }
+
+    /** [TM-PKT-216] A quien lo pide a mano hay que decirle si contestó alguien. */
+    @Test
+    fun `cobrar uno solo cobra ese, y dice si la red contesto`() = runTest {
+        val settler = settler().accepting(first).accepting(second)
+        chain.onSimulate("status") { ChainResult.Failed(ChainFailure.Network("sin red")) }
+        assertFalse(settler.settle(received()))
+        chain.onSimulate("status") { ChainResult.Failed(ChainFailure.Malformed("no se entiende")) }
+        assertTrue("alguien contestó", settler.settle(received()))
+        assertEquals("y queda apuntado que mal", RaizErrorCode.PARSE_ERROR, received().problem)
+
+        chain.simulateReturns("status", status())
+        relayer = {
+            collectedOnChain(first, TX)
+            paid(TX)
+        }
+        assertTrue(settler.settle(received()))
+        assertEquals(Settlement.Collected(TX, LEDGER, CONTRIBUTION), received().settlement)
+        assertEquals("el otro sigue igual", ReceivedEnvelope(second, phone.now), received(second))
+        assertTrue("ya cobrado, no hay nada que preguntar", settler.settle(received()))
+        assertEquals(listOf(0), posted)
     }
 
     @Test

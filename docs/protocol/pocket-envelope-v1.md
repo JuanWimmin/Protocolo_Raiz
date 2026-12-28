@@ -381,6 +381,10 @@ Ninguna de estas comprobaciones sabe cuánto costaba la compra. Si todo pasa, la
 
 La llave se anota en la lista al aceptar el sobre, antes de enviar `redeem`, también con señal. Si no, el mismo QR podría pagar dos ventas en un solo teléfono, una con señal y otra sin ella, y en la cadena solo entraría un pago. Reintentar el cobro de un sobre ya aceptado no pasa otra vez por la lista.
 
+**El sobre de otro comercio.** `redeem` no pide la firma de nadie, así que cualquier teléfono con señal puede cobrarlo por él. Se salta entonces la comprobación 4 y la de la lista, y hace las demás. La app enseña qué comercio recibe el dinero, no guarda el sobre ni anota su llave, y no lo cuenta como un pago suyo. Sin señal no se puede: se rechaza con `merchant`.
+
+**Quién puede aceptar.** Un sobre bueno no se cobra si el comercio no está registrado en el Pool o si su cuenta no puede recibir el activo, y sin señal no hay a quién preguntarlo. Por eso el teléfono solo acepta sobres si la red ya le confirmó las dos cosas de su cuenta. Lo guarda, y lo vuelve a preguntar cuando hay señal.
+
 ### 9.2 Qué ledger es ahora
 
 Sin señal, el teléfono no sabe en qué ledger va la red. Lo estima con lo que anotó la última vez que tuvo:

@@ -341,7 +341,7 @@ private fun ReadyPage(state: PocketUiState, pocket: SavedPocket, actions: Pocket
     MoreMoney(state, actions, whenNone = stringResource(R.string.pocket_sent_none))
 }
 
-private val AttestationLevel.label: Int
+internal val AttestationLevel.label: Int
     get() = if (this == AttestationLevel.A) R.string.pocket_level_a else R.string.pocket_level_b
 
 /** Con este bolsillo ya no se paga: se gastó o se acabó su plazo. */

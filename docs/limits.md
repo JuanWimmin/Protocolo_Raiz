@@ -57,6 +57,10 @@ Está en desarrollo, y tiene límites propios:
 - **Mientras el comercio no lo cobra, el pago es una promesa firmada.** Si no lo cobra a tiempo, ya no vale, y quien pagó puede recuperar ese dinero.
 - **Al reiniciar el teléfono sin señal, la app no sabe si el plazo para pagar ya pasó.** Lo avisa y deja pagar: quien lo comprueba es el comercio. Al volver la señal lo sabe otra vez.
 - **Quien tenga el teléfono desbloqueado puede pagar con el dinero separado,** también si la wallet es de passkey. Con el bloqueo biométrico de la app, que se enciende en Perfil, cada pago pide huella, rostro o PIN.
+- **El comercio tiene que haber usado la app con internet en las últimas 24 horas, y no haber reiniciado el teléfono después.** Si no, la app no puede saber si un pago sigue en plazo, y no lo acepta. La pantalla de cobros dice hasta qué hora puede.
+- **Dos teléfonos sin señal no se pueden avisar.** Quien paga puede enseñar el mismo QR en dos cajas, y las dos lo aceptan. Solo se cobra una vez.
+- **El cobro automático depende del teléfono.** Algunos cierran las apps para ahorrar batería. La app dice antes de cuándo conviene abrirla con internet, y otro teléfono con la app y señal puede cobrarlo.
+- **Un comercio con passkey depende del relayer de RAÍZ para cobrar,** y quien le ayuda desde otro teléfono, también. Si el relayer no puede, la app lo dice y lo sigue intentando. Un comercio con frase semilla cobra él mismo si tiene XLM.
 - **Los puntos no llegan a la persona.** Se quedan en el contrato `pocket`.
 - **Al desinstalar la app hace falta el identificador del bolsillo** para pedir lo que sobre. La app lo enseña, y con él lo puede pedir cualquiera: siempre vuelve a la wallet que separó el dinero.
 

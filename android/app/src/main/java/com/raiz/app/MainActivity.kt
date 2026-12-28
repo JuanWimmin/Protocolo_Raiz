@@ -64,6 +64,13 @@ import com.raiz.app.data.stellar.WalletManager
 import com.raiz.app.ui.become_merchant.BecomeMerchantScreen
 import com.raiz.app.ui.become_resident.BecomeResidentScreen
 import com.raiz.app.ui.cobros.CobrosScreen
+import com.raiz.app.ui.cobros.PromiseViewModel
+import com.raiz.app.ui.cobros.ReceiveEnvelopeViewModel
+import com.raiz.app.ui.cobros.collectScreens
+import com.raiz.app.ui.cobros.receiveEnvelope
+import com.raiz.app.ui.cobros.showPromise
+import com.raiz.app.ui.cobros.showPromises
+import com.raiz.app.ui.components.RaizDestination
 import com.raiz.app.ui.dashboard.DashboardScreen
 import com.raiz.app.ui.deposit.DepositScreen
 import com.raiz.app.ui.governance.CreateProposalScreen
@@ -447,6 +454,7 @@ private fun RaizApp(
                 onNavigateDeposit   = { nav.navigate(Routes.DEPOSIT) },
                 onNavigatePocket    = { nav.navigate(Routes.POCKET) },
                 onPayOffline        = { merchantAddress, amountStroops -> payOffline(nav, merchantAddress, amountStroops) },
+                onEnvelope          = { receiveEnvelope(nav, it) },
                 currentRole = currentRole,
             )
         }
@@ -589,8 +597,21 @@ private fun RaizApp(
                 onNavigateHome    = { goTo(Routes.WALLET) },
                 onNavigateMap     = { goTo(Routes.MAP) },
                 onNavigateProfile = { goTo(Routes.PROFILE) },
+                onScanned         = { text, amountStroops -> receiveEnvelope(nav, text, amountStroops) },
+                onPromise         = { showPromise(nav, it) },
+                onPromises        = { showPromises(nav) },
                 currentRole = currentRole,
             )
+        }
+        collectScreens(nav, role = { currentRole }) { tab ->
+            when (tab) {
+                RaizDestination.Home      -> goTo(Routes.WALLET)
+                RaizDestination.Map       -> goTo(Routes.MAP)
+                RaizDestination.Rewards   -> goTo(Routes.REWARDS)
+                RaizDestination.Proposals -> goTo(Routes.PROPOSALS)
+                RaizDestination.Cobros    -> goTo(Routes.COBROS)
+                RaizDestination.Profile   -> goTo(Routes.PROFILE)
+            }
         }
 
         // Dashboard de transparencia — accesible sin login
@@ -742,4 +763,12 @@ internal object Routes {
     // Canje del código de invitación (credencial de residente)
     const val REDEEM_INVITE              = "proposals/redeem_invite"
     const val COBROS                     = "cobros"
+
+    // Pago sin señal de quien cobra: lo recién escaneado, los que faltan por cobrar y cómo va cada uno
+    const val RECEIVE                    = "cobros/receive"
+    const val RECEIVE_ROUTE              = "$RECEIVE?${ReceiveEnvelopeViewModel.ARG_ENVELOPE}={${ReceiveEnvelopeViewModel.ARG_ENVELOPE}}" +
+        "&${ReceiveEnvelopeViewModel.ARG_AMOUNT}={${ReceiveEnvelopeViewModel.ARG_AMOUNT}}"
+    const val PROMISES                   = "cobros/promises"
+    const val PROMISE                    = "cobros/promise"
+    const val PROMISE_ROUTE              = "$PROMISE/{${PromiseViewModel.ARG_POCKET}}/{${PromiseViewModel.ARG_INDEX}}"
 }

@@ -64,7 +64,7 @@ Con más detalle, quién firma cada cosa y dónde queda cada dato: [docs/archite
 | **Treasury** | Comprueba que la propuesta pasó y la paga. No custodia nada | [`contracts/treasury`](contracts/treasury) |
 | **Rewards** | Puntos por aportar (1 por cada 0,01 USDC), premios y canjes | [`contracts/rewards`](contracts/rewards) |
 | **`yield_adapter`** | Pone a rendir en Blend v2 la parte ociosa del fondo. Cambiar de fuente es desplegar otro adaptador | [`contracts/yield_adapter`](contracts/yield_adapter) |
-| **`pocket`** | Pago diferido: paga a los comercios los sobres que alguien firmó sin señal, con fondos que bloqueó antes. En desarrollo: con la app se puede separar el dinero y pagar sin señal, y falta la parte de quien cobra | [`contracts/pocket`](contracts/pocket), [especificación](docs/protocol/pocket-envelope-v1.md) |
+| **`pocket`** | Pago diferido: paga a los comercios los sobres que alguien firmó sin señal, con fondos que bloqueó antes. En desarrollo: la app ya separa el dinero, paga y cobra sin señal, y falta probarlo entero con dos teléfonos | [`contracts/pocket`](contracts/pocket), [especificación](docs/protocol/pocket-envelope-v1.md) |
 | **`raiz-relayer`** | Firma las altas de comercios y las credenciales, reparte USDC de prueba y publica un índice de eventos. Del pago diferido, firma los recibos y cobra sobres | [su repositorio](https://github.com/JuanWimmin/raiz-relayer) |
 | **Herramientas** | Desplegar con evidencia, mantener vivos los contratos, medir el aporte, sembrar un territorio | [`tools/`](tools) |
 
@@ -236,7 +236,7 @@ Lo que RAÍZ **no** hace ni garantiza está en [docs/limits.md](docs/limits.md) 
 
 - **SOW Instaward** (sep–oct 2026), cerrado: el relayer sacó la clave del admin del APK, cada ejecución del fondo enlaza a su transacción y la app deposita con SEP-10 y SEP-24. [Evidencia](docs/evidencia_sow/README.md).
 - **SOW 2** (dic 2026): contratos v2 con credenciales por invitación, aporte que se puede apagar, eventos sin la dirección de quien paga, consentimiento de comercios, app en dos idiomas, y despliegues y versiones que cualquiera puede comprobar. [Evidencia](EVIDENCE.md).
-- **SOW 3**, en curso: pagar sin señal. El contrato `pocket` ya está en testnet, con [su especificación](docs/protocol/pocket-envelope-v1.md) y [su informe](evidence/s3/d1/REPORT.md). El relayer firma los recibos y cobra los sobres desde su versión 0.6.0. Falta la parte de la app. La prueba de cada entregable, en [EVIDENCE.md](EVIDENCE.md#sow-3).
+- **SOW 3**, en curso: pagar sin señal. El contrato `pocket` ya está en testnet, con [su especificación](docs/protocol/pocket-envelope-v1.md) y [su informe](evidence/s3/d1/REPORT.md). El relayer firma los recibos y cobra los sobres desde su versión 0.6.0. La app ya paga y cobra sin señal en `main`: falta probarla con dos teléfonos y publicarla. La prueba de cada entregable, en [EVIDENCE.md](EVIDENCE.md#sow-3).
 
 El roadmap a largo plazo es **F1–F6**, en la propuesta de protocolo de ahorro ([`docs/NuevaPropuesta/`](docs/NuevaPropuesta)): **F1** Blend directo ✅ → **F2** Cadena de Barrio (círculos de ahorro) → **F3** custodia de enjambre y atestación vecinal → **F4** metas, retos y sorteo → **F5** enjambre frontera → **F6** voto secreto.
 

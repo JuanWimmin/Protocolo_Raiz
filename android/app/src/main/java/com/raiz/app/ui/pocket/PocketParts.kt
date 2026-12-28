@@ -65,6 +65,8 @@ internal val SoftGreen = Color(0xFFE3EBE6)
 internal val SoftYellow = Color(0xFFFEF3D0)
 internal val SoftRed = Color(0xFFF8E1E5)
 internal val DarkRed = Color(0xFF8E0019)
+internal val SoftPurple = Color(0xFFE4E2F5)
+internal val DarkPurple = Color(0xFF3F378F)
 internal val Line = Color(0xFFE2E2DC)
 internal val MidText = Color(0xFF3D3D3D)
 internal val SoftText = Color(0xFF666666)
@@ -134,12 +136,12 @@ internal fun PageTitle(text: String, modifier: Modifier = Modifier, tag: @Compos
 
 /** Una etiqueta pequeña: un nivel o un estado. */
 @Composable
-internal fun Tag(text: String, background: Color, color: Color, border: Color = Color.Transparent) {
+internal fun Tag(text: String, background: Color, color: Color, modifier: Modifier = Modifier, border: Color = Color.Transparent) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
         color = color,
-        modifier = Modifier
+        modifier = modifier
             .clip(CircleShape)
             .background(background)
             .border(1.dp, border, CircleShape)
