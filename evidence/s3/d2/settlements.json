@@ -1,0 +1,72 @@
+{
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "relayer": {
+    "url": "https://raiz-relayer-v2.fly.dev",
+    "version": "0.6.0"
+  },
+  "contract": "CB3DKXZDCHI4PPX2FOPRXAEOJ3CJMDJ6EPXOURMI7H7ZAYRKWWHCKKZ3",
+  "pool": "CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N",
+  "payer": "GAC7S44OTF22TOTIWM45SRPARWPAFCPQRBQZYACDRVWPKBLXINKKHLSQ",
+  "merchant": {
+    "address": "GCDHWMQ7GKW3T2BPULKHOP3VZB26T4P7FKH4G4NKS7RXCATN76VY7TRC",
+    "territory": "acada1e77fe236a686887b36bd14d022a342767cded2d678840ba9225b445006"
+  },
+  "pocket": {
+    "id": "53eb36f151672011d37b3fb4bf9dbce231341f690fac533e6e7ffd53634f0ec3",
+    "publicKeys": [
+      "040dcca1310d4d0c79848b1a985fd01309fd9c51011f3f6485b72c0b462498227ebdf11a9f6d15866021a5da6768167da95ce98d441d2f6cb6e3a4896d6a99208d",
+      "041e23a4767e7f5eca8f28cffcb420fd1aa6ca90971831897bbbeb026565def47821382b42b208f20f65b01189dcf8f45d5b8cea4dfffde66d7dadb3e7753d3c1a"
+    ],
+    "cap": "100000000",
+    "validUntil": 6497123,
+    "redeemUntil": 6531683,
+    "attestationHash": "919000b17f86beaa9550028301cb7214ed556606a353ae86b5d79ab072441886"
+  },
+  "envelopes": [
+    {
+      "keyIndex": 0,
+      "amount": "100000000",
+      "contribute": true,
+      "signature": "40f08ad7b80ccff5560fc1a07eb1576ffd32694bc3d5f7478f279c0d4dcf2b8d644e9bdcb19101782928902d412d7a9926a7f8a798a51cab7b392418bba2a784",
+      "digest": "a7ff9e073b975b7a181d17795d766460ea5a15c3511a56b4e713ac632a99e7b0",
+      "settledBy": "relayer",
+      "source": "GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX",
+      "txHash": "7a1b7907f584ff62afe59a0b40302b3c92cc87561cc763dff6d044934e19cbb9",
+      "ledger": 6479845
+    },
+    {
+      "keyIndex": 1,
+      "amount": "100000000",
+      "contribute": true,
+      "signature": "563e3e912256348e3eb046dcd24663cd11148bffdfa32ed56ed9b47202a35383255437b601298910355a036bc88ce30e7b49e686c987f0bdd489c3df63dfed1a",
+      "digest": "921f7e7944c14ba8da7f59eb8d23d884ad1cf8e75014a9affa5253cca4a48bb6",
+      "settledBy": "cli",
+      "source": "GBDZLNHJBLHDYQXMD2RWKNJDYHWAEBBTAIIBJ6Y7BPPRF7JU64XIWYRE",
+      "txHash": "d60afc20842a61f7808a52f425932626f24d6f5d150ccc235fbcbfcfa9d4ae53",
+      "ledger": 6479848
+    }
+  ],
+  "transactions": [
+    {
+      "file": "01-faucet-payer.json",
+      "name": "faucet-payer",
+      "hash": "8dfcb357f32ad7d2ed77a17832abff722276a75fb0bde9b0d53ad44ea52d6591"
+    },
+    {
+      "file": "02-open-pocket.json",
+      "name": "open-pocket",
+      "hash": "368764749e4433aa8c6df99fb95c369d7514289b277ebc8578f4797c3d96f782"
+    },
+    {
+      "file": "03-redeem-relayer.json",
+      "name": "redeem-relayer",
+      "hash": "7a1b7907f584ff62afe59a0b40302b3c92cc87561cc763dff6d044934e19cbb9"
+    },
+    {
+      "file": "04-redeem-cli.json",
+      "name": "redeem-cli",
+      "hash": "d60afc20842a61f7808a52f425932626f24d6f5d150ccc235fbcbfcfa9d4ae53"
+    }
+  ]
+}

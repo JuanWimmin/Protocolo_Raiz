@@ -232,7 +232,7 @@ Lo que RAÍZ **no** hace ni garantiza está en [docs/limits.md](docs/limits.md) 
 
 - **SOW Instaward** (sep–oct 2026), cerrado: el relayer sacó la clave del admin del APK, cada ejecución del fondo enlaza a su transacción y la app deposita con SEP-10 y SEP-24. [Evidencia](docs/evidencia_sow/README.md).
 - **SOW 2** (dic 2026): contratos v2 con credenciales por invitación, aporte que se puede apagar, eventos sin la dirección de quien paga, consentimiento de comercios, app en dos idiomas, y despliegues y versiones que cualquiera puede comprobar. [Evidencia](EVIDENCE.md).
-- **SOW 3**, en curso: pagar sin señal. El contrato `pocket` ya está en testnet, con [su especificación](docs/protocol/pocket-envelope-v1.md) y [su informe](evidence/s3/d1/REPORT.md). Faltan la parte del relayer y la de la app. La prueba de cada entregable, en [EVIDENCE.md](EVIDENCE.md#sow-3).
+- **SOW 3**, en curso: pagar sin señal. El contrato `pocket` ya está en testnet, con [su especificación](docs/protocol/pocket-envelope-v1.md) y [su informe](evidence/s3/d1/REPORT.md). El relayer firma los recibos y cobra los sobres desde su versión 0.6.0. Falta la parte de la app. La prueba de cada entregable, en [EVIDENCE.md](EVIDENCE.md#sow-3).
 
 El roadmap a largo plazo es **F1–F6**, en la propuesta de protocolo de ahorro ([`docs/NuevaPropuesta/`](docs/NuevaPropuesta)): **F1** Blend directo ✅ → **F2** Cadena de Barrio (círculos de ahorro) → **F3** custodia de enjambre y atestación vecinal → **F4** metas, retos y sorteo → **F5** enjambre frontera → **F6** voto secreto.
 

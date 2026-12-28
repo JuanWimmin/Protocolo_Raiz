@@ -585,6 +585,112 @@
           ]
         }
       ]
+    },
+    {
+      "id": "D2",
+      "title": { "es": "Pasarela, verificador de atestaciones y recibos del operador", "en": "Gateway, attestation verifier and operator receipts" },
+      "repo": "JuanWimmin/raiz-relayer",
+      "tag": "v0.6.0",
+      "commit": "f68d3a1db6618879e5ee883b7557f222fb615070",
+      "rows": [
+        {
+          "id": "D2.1",
+          "claim": { "es": "El tag firmado resuelve al SHA del commit, y la imagen publicada tiene su digest y su procedencia", "en": "The signed tag resolves to the commit's SHA, and the published image has its digest and its provenance" },
+          "links": [
+            { "text": { "es": "Release `v0.6.0`", "en": "Release `v0.6.0`" }, "to": "https://github.com/JuanWimmin/raiz-relayer/releases/tag/v0.6.0" },
+            { "text": { "es": "Run de `release`", "en": "`release` run" }, "to": "https://github.com/JuanWimmin/raiz-relayer/actions/runs/52201680945" },
+            { "text": { "es": "Digest de la imagen", "en": "Image digest" }, "to": "https://github.com/JuanWimmin/raiz-relayer/releases/download/v0.6.0/image-digest.txt" }
+          ],
+          "checks": [
+            {
+              "in": "raiz-relayer",
+              "run": ["bash", "scripts/verify-tag.sh", "v0.6.0"],
+              "output": "f68d3a1db6618879e5ee883b7557f222fb615070",
+              "expect": { "es": "lo firma una llave de `allowed_signers` y apunta a ese commit de `main`", "en": "a key in `allowed_signers` signs it, and it points to that commit on `main`" }
+            },
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "release", "--repo", "JuanWimmin/raiz-relayer", "--tag", "v0.6.0"],
+              "expect": { "es": "el Release está publicado, es inmutable y sus adjuntos tienen los SHA-256 que publica", "en": "the Release is published and immutable, and its files match the SHA-256 sums it publishes" }
+            },
+            {
+              "in": "raiz-relayer",
+              "run": ["gh", "attestation", "verify", "oci://ghcr.io/juanwimmin/raiz-relayer@sha256:53ae46672832a2c7aa6af7a88f861b0fc668f6925da272b2c109a5af3560bf4e", "--repo", "JuanWimmin/raiz-relayer", "--signer-workflow", "JuanWimmin/raiz-relayer/.github/workflows/release.yml", "--source-ref", "refs/tags/v0.6.0"],
+              "expect": { "es": "la procedencia de la imagen la firma ese workflow, para ese tag", "en": "that workflow signs the image's provenance, for that tag" }
+            }
+          ]
+        },
+        {
+          "id": "D2.2",
+          "claim": { "es": "El CI está en verde con los tests que nombra el SOW. Reinicio a mitad de un cobro: `restart_mid_settlement_resumes_once`. El mismo sobre, repetido o a la vez: `duplicate_and_concurrent_same_envelope`. Otro sobre de una llave ya cobrada: `conflicting_envelope_reports_conflict`. Sobres inválidos, sin gastar comisión: `local_rejects_before_any_fee`. Carrera con otra cuenta: `race_with_other_submitter_single_payment`. Pasarela sin XLM: `fee_source_failure_then_other_gateway_settles`. Recibos negados: `receipt_refused_not_on_chain` y `receipt_refused_substitutions`. Verificador: `attest_vectors_*`, con una raíz de prueba, y `attest_real_chain_*`, con las cadenas de los teléfonos", "en": "CI is green with the tests the SOW names. Restart in the middle of a settlement: `restart_mid_settlement_resumes_once`. The same envelope, repeated or at once: `duplicate_and_concurrent_same_envelope`. Another envelope of a redeemed key: `conflicting_envelope_reports_conflict`. Invalid envelopes, with no fee spent: `local_rejects_before_any_fee`. Race with another account: `race_with_other_submitter_single_payment`. Gateway without XLM: `fee_source_failure_then_other_gateway_settles`. Refused receipts: `receipt_refused_not_on_chain` and `receipt_refused_substitutions`. Verifier: `attest_vectors_*`, under a test root, and `attest_real_chain_*`, with the phones' chains" },
+          "links": [
+            { "text": { "es": "Run de `ci`", "en": "`ci` run" }, "to": "https://github.com/JuanWimmin/raiz-relayer/actions/runs/52190246447" },
+            { "text": { "es": "Resultados de los tests, en JUnit", "en": "Test results, in JUnit format" }, "to": "https://github.com/JuanWimmin/raiz-relayer/releases/download/v0.6.0/junit.xml" },
+            { "text": { "es": "Modelo de amenazas, con el test de cada afirmación", "en": "Threat model, with the test for each claim (in Spanish)" }, "to": "https://github.com/JuanWimmin/raiz-relayer/blob/f68d3a1db6618879e5ee883b7557f222fb615070/docs/threat-model.md" },
+            { "text": { "es": "Informe de afirmaciones", "en": "Claims report (claims in Spanish)" }, "to": "https://github.com/JuanWimmin/raiz-relayer/releases/download/v0.6.0/claims-report.json" },
+            { "text": { "es": "Vectores del verificador", "en": "Verifier vectors" }, "to": "https://github.com/JuanWimmin/raiz-relayer/blob/f68d3a1db6618879e5ee883b7557f222fb615070/docs/vectors/raiz-attest-v1.json" }
+          ],
+          "checks": [
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "run", "--repo", "JuanWimmin/raiz-relayer", "--id", "52190246447", "--workflow", "ci.yml", "--commit", "f68d3a1db6618879e5ee883b7557f222fb615070", "--job", "typecheck + test", "--job", "docker build"],
+              "expect": { "es": "el run está en verde y es de ese commit", "en": "the run is green and belongs to that commit" }
+            },
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "claims", "--repo", "JuanWimmin/raiz-relayer", "--tag", "v0.6.0", "--commit", "f68d3a1db6618879e5ee883b7557f222fb615070"],
+              "expect": { "es": "cada afirmación del modelo de ese commit tiene un test que pasó", "en": "every claim in that commit's model has a test that passed" }
+            }
+          ]
+        },
+        {
+          "id": "D2.3",
+          "claim": { "es": "En testnet, dos sobres del mismo bolsillo: uno lo cobró el relayer y otro, la orden `raiz-relayer redeem`, desde una tercera cuenta", "en": "On testnet, two envelopes of the same pocket: the relayer settled one, and the `raiz-relayer redeem` command settled the other, from a third account" },
+          "links": [
+            { "text": { "es": "El que cobró el relayer", "en": "The one settled by the relayer" }, "to": "https://stellar.expert/explorer/testnet/tx/7a1b7907f584ff62afe59a0b40302b3c92cc87561cc763dff6d044934e19cbb9" },
+            { "text": { "es": "El que cobró la CLI", "en": "The one settled by the CLI" }, "to": "https://stellar.expert/explorer/testnet/tx/d60afc20842a61f7808a52f425932626f24d6f5d150ccc235fbcbfcfa9d4ae53" },
+            { "text": { "es": "El bolsillo, los dos sobres y quién pagó cada comisión", "en": "The pocket, both envelopes and who paid each fee" }, "to": "evidence/s3/d2/settlements.json" }
+          ],
+          "checks": [
+            {
+              "in": "Protocolo_Raiz/tools/acceptance",
+              "run": ["node", "src/cli.ts", "tx", "7a1b7907f584ff62afe59a0b40302b3c92cc87561cc763dff6d044934e19cbb9", "d60afc20842a61f7808a52f425932626f24d6f5d150ccc235fbcbfcfa9d4ae53"],
+              "expect": { "es": "las dos están en testnet y salieron bien", "en": "both are on testnet and succeeded" }
+            }
+          ]
+        },
+        {
+          "id": "D2.4",
+          "claim": { "es": "La salida del verificador, en JSON, para una llave de cada teléfono de prueba: moto g04, nivel B; Samsung Galaxy Tab S10 FE, nivel B; OPPO CPH2759, nivel A", "en": "The verifier's output, in JSON, for one key of each test phone: moto g04, level B; Samsung Galaxy Tab S10 FE, level B; OPPO CPH2759, level A" },
+          "links": [
+            { "text": { "es": "Cómo se hizo y cómo se repite", "en": "How it was made and how to repeat it (in Spanish)" }, "to": "https://github.com/JuanWimmin/raiz-relayer/blob/f68d3a1db6618879e5ee883b7557f222fb615070/docs/evidencia/attest_2026-12-26/README.md" },
+            { "text": { "es": "moto g04", "en": "moto g04" }, "to": "https://github.com/JuanWimmin/raiz-relayer/blob/f68d3a1db6618879e5ee883b7557f222fb615070/docs/evidencia/attest_2026-12-26/moto-g04.json" },
+            { "text": { "es": "Samsung Galaxy Tab S10 FE", "en": "Samsung Galaxy Tab S10 FE" }, "to": "https://github.com/JuanWimmin/raiz-relayer/blob/f68d3a1db6618879e5ee883b7557f222fb615070/docs/evidencia/attest_2026-12-26/samsung-tab-s10-fe.json" },
+            { "text": { "es": "OPPO CPH2759", "en": "OPPO CPH2759" }, "to": "https://github.com/JuanWimmin/raiz-relayer/blob/f68d3a1db6618879e5ee883b7557f222fb615070/docs/evidencia/attest_2026-12-26/oppo-cph2759.json" },
+            { "text": { "es": "Qué comprueba el verificador", "en": "What the verifier checks (in Spanish)" }, "to": "https://github.com/JuanWimmin/raiz-relayer/blob/f68d3a1db6618879e5ee883b7557f222fb615070/docs/attestation.md" }
+          ],
+          "checks": [
+            {
+              "in": "raiz-relayer",
+              "run": ["node", "node_modules/tsx/dist/cli.mjs", "src/cli.ts", "attest", "verify", "docs/evidencia/attest_2026-12-26/moto-g04.bundle", "--challenge", "c4b9531e67444e89ff6c8e8cbd10cee993ca9fc4f7c3ecf8fb8320882e1079ca", "--app", "com.raiz.sondeo:5f86cdccf5b1b5436cb943c4431650c7d183943ae76ce30013e2e364268ba36a", "--at", "2026-12-27T03:21:23.965Z", "--revocation-list", "docs/evidencia/attest_2026-12-26/revocation-list.json"],
+              "output": "\"result\": \"B\"",
+              "expect": { "es": "nivel B, con la fecha y la lista de revocación del informe; pide \"npm ci\" en esa carpeta", "en": "level B, with the report's date and revocation list; it needs \"npm ci\" in that folder" }
+            },
+            {
+              "in": "raiz-relayer",
+              "run": ["node", "node_modules/tsx/dist/cli.mjs", "src/cli.ts", "attest", "verify", "docs/evidencia/attest_2026-12-26/samsung-tab-s10-fe.bundle", "--challenge", "c4b9531e67444e89ff6c8e8cbd10cee993ca9fc4f7c3ecf8fb8320882e1079ca", "--app", "com.raiz.sondeo:5f86cdccf5b1b5436cb943c4431650c7d183943ae76ce30013e2e364268ba36a", "--at", "2026-12-27T03:21:23.948Z", "--revocation-list", "docs/evidencia/attest_2026-12-26/revocation-list.json"],
+              "output": "\"result\": \"B\"",
+              "expect": { "es": "nivel B, con la fecha y la lista de revocación del informe; pide \"npm ci\" en esa carpeta", "en": "level B, with the report's date and revocation list; it needs \"npm ci\" in that folder" }
+            },
+            {
+              "in": "raiz-relayer",
+              "run": ["node", "node_modules/tsx/dist/cli.mjs", "src/cli.ts", "attest", "verify", "docs/evidencia/attest_2026-12-26/oppo-cph2759.bundle", "--challenge", "c4b9531e67444e89ff6c8e8cbd10cee993ca9fc4f7c3ecf8fb8320882e1079ca", "--app", "com.raiz.sondeo:5f86cdccf5b1b5436cb943c4431650c7d183943ae76ce30013e2e364268ba36a", "--at", "2026-12-27T03:21:24.049Z", "--revocation-list", "docs/evidencia/attest_2026-12-26/revocation-list.json"],
+              "output": "\"result\": \"A\"",
+              "expect": { "es": "nivel A, con la fecha y la lista de revocación del informe; pide \"npm ci\" en esa carpeta", "en": "level A, with the report's date and revocation list; it needs \"npm ci\" in that folder" }
+            }
+          ]
+        }
+      ]
     }
   ]
 }
