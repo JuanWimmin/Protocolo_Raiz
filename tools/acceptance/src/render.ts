@@ -1,23 +1,26 @@
 /** La página de evidencia en un idioma, generada del índice: no se escribe a mano. */
-import type { Check, Deliverable, EvidenceIndex, Row, Text } from "./index-file.ts";
+import { type Check, type Deliverable, type EvidenceIndex, type Row, SOWS, type Text } from "./index-file.ts";
 
 export type Language = keyof Text;
 
-/** Los IDs de v2 que se muestran en el E2; salen de `deployments.json`, no del índice. */
+/** Los contratos de un despliegue. */
 export interface Contracts {
   passphrase: string;
   ids: ReadonlyArray<readonly [name: string, id: string]>;
 }
 
+/** Los que enseña cada entregable; salen de los archivos del despliegue, no del índice. */
+export type Deployments = Readonly<Record<string, Contracts>>;
+
 export const PAGES: Readonly<Record<Language, string>> = { es: "EVIDENCE.md", en: "EVIDENCE.en.md" };
 
 const WORDS = {
   es: {
-    title: "# Evidencia del SOW 2 de RAÍZ",
+    title: "# Evidencia de RAÍZ",
     other: `[English](${PAGES.en})`,
     banner: "Solo testnet, sin auditoría, no apta para dinero real.",
     intro:
-      "Una fila por cada verificación de la tabla de aceptación del SOW 2 (sección 6.1). Las filas «Automática» las vuelve a comprobar el CI con las órdenes que están debajo de cada tabla. Las filas «Persona» hay que mirarlas.",
+      "Una fila por cada verificación de la tabla de aceptación de cada SOW (sección 6.1). Las filas «Automática» las vuelve a comprobar el CI con las órdenes que están debajo de cada tabla. Las filas «Persona» hay que mirarlas.",
     repo: "Repositorio",
     version: "versión",
     commit: "commit",
@@ -31,7 +34,7 @@ const WORDS = {
     commands: "Órdenes para repetirlo",
     from: "desde",
     expect: "Resultado esperado",
-    contracts: "Contratos v2 en testnet",
+    contracts: "Contratos en testnet",
     again: "## Cómo repetirlo todo",
     steps: [
       "Hacen falta Node 24, Python 3, `git`, `bash` y `gh` con sesión iniciada.",
@@ -39,11 +42,11 @@ const WORDS = {
     ],
   },
   en: {
-    title: "# RAÍZ SOW 2 evidence",
+    title: "# RAÍZ evidence",
     other: `[Español](${PAGES.es})`,
     banner: "Testnet only, unaudited, not fit for real money.",
     intro:
-      "One row per check in the SOW 2 acceptance table (section 6.1). CI re-checks the “Automatic” rows with the commands listed under each table. The “Person” rows need someone to look at them.",
+      "One row per check in the acceptance table of each SOW (section 6.1). CI re-checks the “Automatic” rows with the commands listed under each table. The “Person” rows need someone to look at them.",
     repo: "Repository",
     version: "version",
     commit: "commit",
@@ -57,7 +60,7 @@ const WORDS = {
     commands: "Commands to repeat it",
     from: "from",
     expect: "Expected result",
-    contracts: "v2 contracts on testnet",
+    contracts: "Contracts on testnet",
     again: "## How to repeat all of it",
     steps: [
       "You need Node 24, Python 3, `git`, `bash` and a signed-in `gh`.",
@@ -93,7 +96,7 @@ function command(check: Check, language: Language): string[] {
   return [`${words.from} \`${check.in}\`:`, "", "```bash", shell(check.run), "```", "", `${words.expect}: ${check.expect[language]}${check.output === undefined ? "" : ` (\`${check.output}\`)`}`, ""];
 }
 
-function section(deliverable: Deliverable, language: Language, contracts: Contracts | null): string[] {
+function section(deliverable: Deliverable, language: Language, contracts: Contracts | undefined): string[] {
   const words = WORDS[language];
   const url = `https://github.com/${deliverable.repo}`;
   const version =
@@ -101,7 +104,7 @@ function section(deliverable: Deliverable, language: Language, contracts: Contra
       ? `${words.version} \`${deliverable.tag}\` (${words.unpublished})`
       : `${words.version} [\`${deliverable.tag}\`](${url}/releases/tag/${deliverable.tag}) · ${words.commit} [\`${deliverable.commit}\`](${url}/commit/${deliverable.commit})`;
   const lines = [
-    `## ${deliverable.id} · ${deliverable.title[language]}`,
+    `### ${deliverable.id} · ${deliverable.title[language]}`,
     "",
     `${words.repo} [${deliverable.repo}](${url}) · ${version}`,
     "",
@@ -110,7 +113,7 @@ function section(deliverable: Deliverable, language: Language, contracts: Contra
     ...deliverable.rows.map((row) => rowLine(row, language)),
     "",
   ];
-  if (contracts !== null && deliverable.id === "E2") {
+  if (contracts !== undefined) {
     lines.push(`**${words.contracts}** (\`${contracts.passphrase}\`):`, "");
     for (const [name, id] of contracts.ids) lines.push(`- ${name}: [\`${id}\`](https://stellar.expert/explorer/testnet/contract/${id})`);
     lines.push("");
@@ -124,8 +127,9 @@ function section(deliverable: Deliverable, language: Language, contracts: Contra
   return lines;
 }
 
-export function render(index: EvidenceIndex, language: Language, contracts: Contracts | null): string {
+export function render(index: EvidenceIndex, language: Language, deployments: Deployments): string {
   const words = WORDS[language];
+  const sections = (ids: readonly string[]) => index.deliverables.filter(({ id }) => ids.includes(id)).flatMap((deliverable) => section(deliverable, language, deployments[deliverable.id]));
   const lines = [
     "<!-- Generado de evidence/index.json por tools/acceptance (`node src/cli.ts render`). No se edita a mano. -->",
     "",
@@ -137,14 +141,14 @@ export function render(index: EvidenceIndex, language: Language, contracts: Cont
     "",
     words.intro,
     "",
-    ...index.deliverables.flatMap((deliverable) => section(deliverable, language, contracts)),
+    ...Object.entries(SOWS).flatMap(([sow, ids]) => [`## ${sow}`, "", ...sections(ids)]),
     words.again,
     "",
     words.steps[0],
     words.steps[1],
     "",
     "```bash",
-    "for tool in evidence metric ttl; do (cd tools/$tool && npm ci --ignore-scripts); done",
+    "for tool in evidence metric ttl pocket-vectors; do (cd tools/$tool && npm ci --ignore-scripts); done",
     "node tools/acceptance/src/cli.ts verify --relayer ../raiz-relayer",
     "```",
     "",

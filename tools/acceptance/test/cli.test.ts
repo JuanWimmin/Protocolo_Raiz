@@ -35,7 +35,7 @@ const order = (script: string, repositoryName = "Protocolo_Raiz"): Partial<Row> 
 describe("check", () => {
   it("pasa con las páginas al día y falla si alguien las edita a mano", async () => {
     const root = await ready({});
-    expect(await cli(root, ["check"])).toMatchObject({ code: 0, out: expect.stringContaining("25 filas, 25 pendientes") });
+    expect(await cli(root, ["check"])).toMatchObject({ code: 0, out: expect.stringContaining("30 filas, 30 pendientes") });
     writeFileSync(join(root, "EVIDENCE.en.md"), `${readFileSync(join(root, "EVIDENCE.en.md"), "utf8")}\nañadido`);
     expect(await cli(root, ["check"])).toMatchObject({ code: 1, err: expect.stringContaining("EVIDENCE.en.md no es el que sale del índice") });
   });
@@ -52,6 +52,11 @@ describe("check", () => {
     const v2 = JSON.stringify({ schema: "raiz-deployments/2", networkPassphrase: "Test SDF Network ; September 2015", contracts: { pool: { id: "CPOOL" } } });
     expect(readFileSync(join(await ready({}, { "deployments.json": v2 }), "EVIDENCE.md"), "utf8")).toContain("contract/CPOOL");
     expect(readFileSync(join(await ready({}, { "deployments.json": '{"pool":"CV1"}' }), "EVIDENCE.md"), "utf8")).not.toContain("CV1");
+  });
+
+  it("el de pocket, de deployments.pocket.json, también sale", async () => {
+    const pocket = JSON.stringify({ schema: "raiz-pocket-deployment/1", networkPassphrase: "Test SDF Network ; September 2015", id: "CPOCKET" });
+    expect(readFileSync(join(await ready({}, { "deployments.pocket.json": pocket }), "EVIDENCE.en.md"), "utf8")).toContain("contract/CPOCKET");
   });
 });
 

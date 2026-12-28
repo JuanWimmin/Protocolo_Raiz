@@ -1,8 +1,8 @@
 # tools/acceptance
 
-El índice de evidencia del SOW 2 (plan, 10.4). `evidence/index.json` tiene una entrada por cada
-verificación de la tabla de aceptación (sección 6.1 del SOW): qué se afirma, dónde está la prueba y
-con qué orden se recomprueba. De ahí salen [`EVIDENCE.md`](../../EVIDENCE.md) y
+El índice de evidencia de los SOW 2 y 3. `evidence/index.json` tiene una entrada por cada
+verificación de la tabla de aceptación (sección 6.1 de cada SOW): qué se afirma, dónde está la prueba y
+con qué orden se recomprueba. Los entregables del SOW 2 son E1 a E4, y los del 3, D1 en adelante. De ahí salen [`EVIDENCE.md`](../../EVIDENCE.md) y
 [`EVIDENCE.en.md`](../../EVIDENCE.en.md), que no se editan a mano.
 
 Node 24 (`.nvmrc`), sin dependencias de ejecución.
@@ -31,7 +31,8 @@ El workflow `acceptance` corre `check` en cada pull request y `verify` a mano.
 4. Cuando exista el tag del entregable, pon su SHA completo en `commit`.
 5. Corre `render` y sube el índice con las páginas.
 
-Las filas no se pueden quitar: la lista está en `REQUIRED` (`src/index-file.ts`).
+Las filas no se pueden quitar: la lista está en `REQUIRED` (`src/index-file.ts`). Para añadir un
+entregable, van ahí sus filas, y en `SOWS`, su SOW.
 
 ## Lo que no comprueba
 

@@ -1,6 +1,6 @@
 /**
  * `evidence/index.json` (esquema `raiz-evidence-index/1`): qué se afirma en cada verificación de la
- * tabla de aceptación del SOW, dónde está la prueba y con qué orden se recomprueba.
+ * tabla de aceptación de cada SOW, dónde está la prueba y con qué orden se recomprueba.
  *
  * Cómo se comprueba cada fila lo dice el archivo:
  *   - con `pending`, todavía falta, y dice qué;
@@ -60,10 +60,13 @@ export interface EvidenceIndex {
   deliverables: Deliverable[];
 }
 
+/** Los entregables de cada SOW, en el orden de la página. Los del 3 entran según se entregan. */
+export const SOWS: Readonly<Record<string, readonly string[]>> = { "SOW 2": ["E1", "E2", "E3", "E4"], "SOW 3": ["D1"] };
+
 /**
- * Las verificaciones que pide la sección 6.1 del SOW (la tabla de aceptación del día 28 y la matriz
- * de evidencia que la acompaña). El índice tiene que traerlas todas, y ninguna más: quitar una fila
- * del archivo no quita lo que el SOW pide.
+ * Las verificaciones que pide la sección 6.1 de cada SOW (la tabla de aceptación del día 28 y la
+ * matriz de evidencia que la acompaña). El índice tiene que traerlas todas, y ninguna más: quitar una
+ * fila del archivo no quita lo que el SOW pide.
  */
 export const REQUIRED: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   E1: {
@@ -98,6 +101,13 @@ export const REQUIRED: Readonly<Record<string, Readonly<Record<string, string>>>
     "E4.4": "la versión candidata pasa verify-apk",
     "E4.5": "la versión candidata pasa la lista de verificación",
     "E4.6": "video demo (complementario)",
+  },
+  D1: {
+    "D1.1": "el tag firmado resuelve al SHA del commit",
+    "D1.2": "el run de CI en verde, con sus tests: conservación, un cobro por llave, dos comercios, repetición, alteración, tope y plazos",
+    "D1.3": "la especificación y sus vectores, iguales en Node, Rust y Kotlin",
+    "D1.4": "el manifiesto del despliegue y el inventario de claves",
+    "D1.5": "abrir, cobrar por una tercera cuenta y reembolsar en testnet, con eventos y saldos",
   },
 };
 
