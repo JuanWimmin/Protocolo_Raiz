@@ -35,8 +35,21 @@ class ReleaseNotesTest(unittest.TestCase):
         for name in rn.FILES:
             (self.files / name.format(v="0.5.0-rc.1")).write_bytes(name.encode())
 
-    def compose(self, tag=TAG, commit=COMMIT, root=REPO):
-        return rn.compose(tag, commit, REPO_NAME, self.files, FINGERPRINT, {"Java": "17.0.17"}, root)
+    def compose(self, tag=TAG, commit=COMMIT, root=REPO, files=None):
+        return rn.compose(tag, commit, REPO_NAME, files or self.files, FINGERPRINT, {"Java": "17.0.17"}, root)
+
+    def every_version(self):
+        """Las notas del Release de cada versión que tiene las suyas en docs/, por versión."""
+        notes = {}
+        for path in (REPO / "docs").glob("notas-*.md"):
+            version = path.stem.removeprefix("notas-")
+            files = Path(self._tmp.name) / version
+            files.mkdir()
+            for name in rn.FILES:
+                (files / name.format(v=version)).write_bytes(name.encode())
+            notes[version] = self.compose(tag=f"v{version}", files=files)
+        self.assertIn("0.6.0", list(notes))
+        return notes
 
     def test_el_rotulo_va_lo_primero_y_dice_las_cuatro_cosas_en_los_dos_idiomas(self):
         first, _, rest = self.compose().partition("\n\n")
@@ -47,16 +60,21 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertTrue(rest.strip())
 
     def test_lleva_la_instalacion_la_prueba_y_los_limites_de_la_version_en_los_dos_idiomas(self):
-        notes = self.compose()
-        for title in ("## Cómo se instala", "## Prueba rápida", "## Límites conocidos", "### How to install it", "### Quick test", "### Known limits"):
-            self.assertIn(f"\n{title}\n", notes)
-        self.assertNotIn("Notas de RAÍZ 0.5.0", notes)  # el título del archivo, que el Release ya dice
+        titles = ("## Cómo se instala", "## Prueba rápida", "## Límites conocidos", "### How to install it", "### Quick test", "### Known limits")
+        for version, notes in self.every_version().items():
+            for title in titles:
+                self.assertIn(f"\n{title}\n", notes, version)
+            self.assertNotIn(f"Notas de RAÍZ {version}", notes)  # el título del archivo, que el Release ya dice
 
     def test_cada_adjunto_sale_con_su_sha256(self):
         notes = self.compose()
         for name in rn.FILES:
             digest = hashlib.sha256(name.encode()).hexdigest()
             self.assertRegex(notes, rf"\| `{re.escape(name.format(v='0.5.0-rc.1'))}` \| [^|]+ \| `{digest}` \|")
+
+    def test_el_contrato_de_los_pagos_sin_senal_va_entre_los_adjuntos(self):
+        # Con él, quien recibe el APK comprueba con qué contrato habla (docs/release.md).
+        self.assertRegex(self.compose(), r"\| `deployments\.pocket\.json` \| [^|]*`pocket`[^|]* \|")
 
     def test_un_adjunto_que_falta_o_que_sobra_para_el_release(self):
         (self.files / "sorpresa.txt").write_text("x")
@@ -68,15 +86,15 @@ class ReleaseNotesTest(unittest.TestCase):
             self.compose()
 
     def test_ningun_enlace_queda_relativo_y_los_del_repositorio_van_al_commit(self):
-        notes = self.compose()
-        targets = re.findall(r"\]\(([^()\s]+)\)", notes)
-        self.assertTrue(targets)
-        self.assertEqual([], [t for t in targets if not t.startswith("https://")])
-        self.assertIn(f"]({BLOB}/docs/limits.md)", notes)
+        for notes in self.every_version().values():
+            targets = re.findall(r"\]\(([^()\s]+)\)", notes)
+            self.assertEqual([], [t for t in targets if not t.startswith("https://")])
+            self.assertIn(f"]({BLOB}/docs/limits.md)", notes)
 
     def test_los_archivos_del_repositorio_que_enlaza_existen(self):
-        for path in re.findall(rf"\]\({re.escape(BLOB)}/([^)#]+)", self.compose()):
-            self.assertTrue((REPO / path).is_file(), path)
+        for notes in self.every_version().values():
+            for path in re.findall(rf"\]\({re.escape(BLOB)}/([^)#]+)", notes):
+                self.assertTrue((REPO / path).is_file(), path)
 
     def test_enlaces_relativos(self):
         def link(text):

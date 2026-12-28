@@ -23,6 +23,8 @@ y con 2 si no se pudo hacer: una comprobación que no se pudo hacer no pasa.
                   registro no tiene ningún cierre inesperado
   declared        imprime la huella declarada; android-release.yml la compara con
                   RAIZ_SIGNING_SHA256
+  receipt-keys    imprime en orden las claves de los recibos, de un archivo o, con «-», de la entrada;
+                  android-release.yml compara las que lleva la app con RAIZ_RECEIPT_KEYS
   summary         el resumen: una línea por comprobación, con su resultado y lo que se miró; sale
                   con 1 si alguna de las que tocan no pasó
 
@@ -95,6 +97,7 @@ KEYTOOL_FINGERPRINT = re.compile(r"(?:[0-9A-F]{2}:){31}[0-9A-F]{2}")
 # añaden los SDK entre paréntesis. "Source Stamp Signer" no firma el APK: no cuenta.
 SIGNER_DIGEST = re.compile(r"^(?:V[\d.]+ )?Signer(?: #\d+)?:?(?: \(.*\))? certificate SHA-256 digest: "
                            r"([0-9a-fA-F]{64})\s*$", re.M)
+RECEIPT_KEY = re.compile(r"G[A-Z2-7]{55}")
 SHA256_LINE = re.compile(r"([0-9a-fA-F]{64})(?:\s+\*?(\S.*))?")
 
 
@@ -257,6 +260,27 @@ def check_secrets(self_test_exit, scan_exit, scan_json):
     return OK, (f"verify_apk_no_secrets.py, con su autoprueba en verde: {scan['files']} archivos, 0 claves privadas "
                 f"de Stellar válidas y 0 tokens secretos de Mapbox (sk.); tokens públicos (pk., pueden estar): "
                 f"{scan['mapbox_public_tokens']}")
+
+
+# ── Las claves de los recibos ───────────────────────────────────────────────────────────────────
+
+def read_receipt_keys(text):
+    """Las claves públicas con que el relayer firma los recibos, una por línea, en orden alfabético.
+    Devuelve (claves, None) o (None, motivo). El motivo no repite lo que hay en la línea: si alguien pegó
+    ahí la clave privada, no sale en el registro. Que cada una sea una dirección de verdad, con su suma de
+    comprobación, lo prueban los tests de la app."""
+    if text is None:
+        return None, "no existe el archivo de las claves de los recibos"
+    keys = [line.strip() for line in text.splitlines()]
+    for number, key in enumerate(keys, 1):
+        if key and not RECEIPT_KEY.fullmatch(key):
+            return None, f"la línea {number} no es una clave pública de Stellar (una G y 55 caracteres más)"
+    keys = sorted(key for key in keys if key)
+    if not keys:
+        return None, "no hay ninguna clave de los recibos"
+    if len(set(keys)) != len(keys):
+        return None, "hay una clave de los recibos repetida"
+    return keys, None
 
 
 # ── 5. Firma ───────────────────────────────────────────────────────────────────────────────────
@@ -570,6 +594,9 @@ def main(argv=None) -> int:
     p = sub.add_parser("declared", help="imprime la huella de android/signing-cert.sha256")
     p.add_argument("file")
 
+    p = sub.add_parser("receipt-keys", help="imprime en orden las claves de los recibos")
+    p.add_argument("file", help="el archivo, con una clave por línea, o - para leerlas de la entrada")
+
     p = sub.add_parser("signer", help="imprime la huella del único firmante de un APK")
     p.add_argument("file", help="salida de apksigner verify --print-certs")
 
@@ -581,7 +608,7 @@ def main(argv=None) -> int:
     p.add_argument("--summary", default="", help="archivo al que añadirlo (p. ej. $GITHUB_STEP_SUMMARY)")
 
     for name, parser in sub.choices.items():
-        if name not in ("mode", "declared", "signer", "summary"):
+        if name not in ("mode", "declared", "receipt-keys", "signer", "summary"):
             parser.add_argument("--out", default="", help="carpeta donde guardar el resultado")
 
     args = ap.parse_args(argv)
@@ -599,6 +626,13 @@ def main(argv=None) -> int:
             print(error, file=sys.stderr)
             return 1
         print(declared)
+        return 0
+    if args.command == "receipt-keys":
+        keys, error = read_receipt_keys(sys.stdin.read() if args.file == "-" else read_text(args.file))
+        if error:
+            print(error, file=sys.stderr)
+            return 1
+        print("\n".join(keys))
         return 0
     if args.command == "signer":
         signer, error = only_signer(read_text(args.file))

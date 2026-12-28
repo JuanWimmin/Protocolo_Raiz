@@ -4,12 +4,14 @@
 #
 #   build  en el entorno protegido `release`, con permiso solo de lectura. El tag, firmado por una
 #          llave de allowed_signers (scripts/verify-tag.sh); RAIZ_SIGNING_SHA256, la huella declarada en
-#          android/signing-cert.sha256. Los tests JVM; el APK de release firmado con la llave del entorno
-#          (se decodifica a un archivo temporal fuera del árbol y se borra pase lo que pase); su huella
-#          de firma es RAIZ_SIGNING_SHA256 y su versionName, el del tag; el buscador de claves privadas
-#          de Stellar y de tokens secretos de Mapbox sobre el APK; que el APK habla con los contratos del
-#          manifiesto del commit; el SBOM CycloneDX del classpath de release y el SHA-256 del APK. Escribe
-#          además las notas del Release (scripts/release_notes.py, con docs/notas-X.Y.Z.md).
+#          android/signing-cert.sha256; y RAIZ_RECEIPT_KEYS, las claves con que el relayer firma los
+#          recibos de los pagos sin señal, que lleva la app. Los tests JVM; el APK de release firmado con
+#          la llave del entorno (se decodifica a un archivo temporal fuera del árbol y se borra pase lo que
+#          pase); su huella de firma es RAIZ_SIGNING_SHA256 y su versionName, el del tag; el buscador de
+#          claves privadas de Stellar y de tokens secretos de Mapbox sobre el APK; que el APK habla con los
+#          contratos del commit, pocket incluido, y trae esas claves; el SBOM CycloneDX del classpath de
+#          release y el SHA-256 del APK. Escribe además las notas del Release (scripts/release_notes.py,
+#          con docs/notas-X.Y.Z.md).
 #   draft  no compila nada ni corre código del commit: atesta la procedencia del APK y crea el Release EN
 #          BORRADOR con los adjuntos y las notas que dejó build (plan, 10.4: el APK con su .sha256 y su
 #          SBOM, el manifiesto y las direcciones de los contratos, y sus vectores). Lo publica una
@@ -92,8 +94,10 @@ jobs:
 
       # Antes de compilar: un Release ya publicado no se toca, y sin la llave, la huella o los valores de
       # la app no hay release que hacer. La huella del entorno tiene que ser la que declara el repositorio
-      # en android/signing-cert.sha256, la que exige verify-apk (comprobación 5). El tag solo trae
-      # cifras, puntos, "-beta." o "-rc." (los patrones de arriba).
+      # en android/signing-cert.sha256, la que exige verify-apk (comprobación 5). Las claves de los
+      # recibos, las del archivo que va dentro del APK: con otras, la app rechazaría los recibos del
+      # relayer, o aceptaría los de otra persona. El tag solo trae cifras, puntos, "-beta." o "-rc." (los
+      # patrones de arriba).
       - name: Ningún Release publicado con este tag, y el entorno release completo
         env:
           GH_TOKEN: ${{ github.token }}
@@ -104,6 +108,7 @@ jobs:
           RAIZ_SIGNING_SHA256: ${{ vars.RAIZ_SIGNING_SHA256 }}
           RAIZ_MAPBOX_TOKEN: ${{ vars.RAIZ_MAPBOX_TOKEN }}
           RAIZ_PASSKEY_RP_ID: ${{ vars.RAIZ_PASSKEY_RP_ID }}
+          RAIZ_RECEIPT_KEYS: ${{ vars.RAIZ_RECEIPT_KEYS }}
         run: |
           published="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" \
             --jq ".[] | select(.tag_name == \"${GITHUB_REF_NAME}\" and (.draft | not)) | .html_url")"
@@ -113,7 +118,7 @@ jobs:
           fi
           status=0
           for name in RAIZ_KEYSTORE_BASE64 RAIZ_KEYSTORE_PASSWORD RAIZ_KEY_ALIAS RAIZ_KEY_PASSWORD \
-            RAIZ_SIGNING_SHA256 RAIZ_MAPBOX_TOKEN RAIZ_PASSKEY_RP_ID; do
+            RAIZ_SIGNING_SHA256 RAIZ_MAPBOX_TOKEN RAIZ_PASSKEY_RP_ID RAIZ_RECEIPT_KEYS; do
             if [ -z "${!name}" ]; then
               echo "::error::El entorno release no trae ${name} (README.md, \"Release de la app\")"
               status=1
@@ -137,11 +142,25 @@ jobs:
             echo "::error::RAIZ_MAPBOX_TOKEN no es un token público de Mapbox (pk.…): un token secreto no va nunca en el APK"
             status=1
           fi
+          keys=app/src/main/assets/pocket-receipt-keys.txt
+          if ! shipped="$(python3 -I ../scripts/verify_release.py receipt-keys "${keys}" 2> "${RUNNER_TEMP}/claves.txt")"; then
+            echo "::error::android/${keys}: $(cat "${RUNNER_TEMP}/claves.txt")"
+            status=1
+          elif [ -n "${RAIZ_RECEIPT_KEYS}" ]; then
+            if ! have="$(printf '%s\n' "${RAIZ_RECEIPT_KEYS}" | python3 -I ../scripts/verify_release.py receipt-keys - 2> "${RUNNER_TEMP}/claves.txt")"; then
+              echo "::error::RAIZ_RECEIPT_KEYS: $(cat "${RUNNER_TEMP}/claves.txt")"
+              status=1
+            elif [ "${have}" != "${shipped}" ]; then
+              echo "::error::RAIZ_RECEIPT_KEYS no son las claves de android/${keys}, que son las que lleva la app"
+              status=1
+            fi
+          fi
           exit "${status}"
 
-      # También antes de compilar: el despliegue de v2 y las notas de la versión tienen que estar en el
-      # commit del tag, porque el Release los lleva.
-      - name: El commit trae el despliegue de v2 y las notas de la versión
+      # También antes de compilar: los despliegues de v2 y de pocket y las notas de la versión tienen que
+      # estar en el commit del tag, porque el Release los lleva. Si pocket no va sobre ese mismo Pool, la
+      # app sale con el pago sin señal apagado (PocketDeployment.kt), y aquí es donde se nota.
+      - name: El commit trae los despliegues y las notas de la versión
         run: |
           status=0
           if [ "$(jq -r .schema ../deployments.json)" != "raiz-deployments/2" ]; then
@@ -150,6 +169,11 @@ jobs:
           fi
           if [ "$(jq -r .release ../manifest.json)" != "$(jq -r .release ../deployments.json)" ]; then
             echo "::error::manifest.json y deployments.json no son del mismo despliegue"
+            status=1
+          fi
+          if [ "$(jq -c '[.schema, .networkPassphrase, .pool, .asset.contract]' ../deployments.pocket.json)" != \
+            "$(jq -c '["raiz-pocket-deployment/1", .networkPassphrase, .contracts.pool.id, .asset.contract]' ../deployments.json)" ]; then
+            echo "::error::deployments.pocket.json no va con el Pool, el activo y la red de deployments.json: la app saldría con el pago sin señal apagado"
             status=1
           fi
           base="${GITHUB_REF_NAME%%-*}"
@@ -245,13 +269,22 @@ jobs:
             echo "build-tools=$(basename "${build_tools}")"
           } >> "${GITHUB_OUTPUT}"
 
-      # La app lee los contratos de este archivo, que va dentro del APK: tiene que ser el que se publica.
-      - name: El APK habla con los contratos del deployments.json del commit
+      # La app lee de estos archivos, que van dentro del APK, los contratos y las claves de los recibos:
+      # tienen que ser los que se publican y los que se comprobaron arriba.
+      - name: El APK habla con los contratos del commit y trae las claves de los recibos
         run: |
-          if ! unzip -p app/build/outputs/apk/release/app-release.apk assets/deployments.v2.json | cmp - ../deployments.json; then
-            echo "::error::El deployments.v2.json del APK no es el deployments.json del commit"
-            exit 1
-          fi
+          status=0
+          while read -r asset file; do
+            if ! unzip -p app/build/outputs/apk/release/app-release.apk "assets/${asset}" | cmp - "${file}"; then
+              echo "::error::El ${asset} del APK no es el ${file##*/} del commit"
+              status=1
+            fi
+          done <<'FILES'
+          deployments.v2.json ../deployments.json
+          deployments.pocket.json ../deployments.pocket.json
+          pocket-receipt-keys.txt app/src/main/assets/pocket-receipt-keys.txt
+          FILES
+          exit "${status}"
 
       - name: Ni claves privadas de Stellar ni tokens secretos de Mapbox en el APK
         run: |
@@ -275,7 +308,7 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "${out}/raiz-${VERSION}.apk"
           cp app/build/reports/cyclonedx-direct/bom.json "${out}/raiz-${VERSION}.cdx.json"
           (cd "${out}" && sha256sum "raiz-${VERSION}.apk" > "raiz-${VERSION}.apk.sha256")
-          cp ../manifest.json ../deployments.json "${out}/"
+          cp ../manifest.json ../deployments.json ../deployments.pocket.json "${out}/"
           git -C .. -c core.autocrlf=false -c core.eol=lf -c tar.umask=0002 \
             archive --format=tar --output="${out}/vectors.tar" "${GITHUB_SHA}" contracts/vectors
           {
@@ -335,7 +368,7 @@ jobs:
         run: |
           cd "${RUNNER_TEMP}/release/adjuntos"
           sha256sum --check --strict "raiz-${VERSION}.apk.sha256"
-          for file in "raiz-${VERSION}.cdx.json" manifest.json deployments.json vectors.tar ../notas.md; do
+          for file in "raiz-${VERSION}.cdx.json" manifest.json deployments.json deployments.pocket.json vectors.tar ../notas.md; do
             test -s "${file}"
           done
           published="$(gh api --paginate "repos/${GH_REPO}/releases" \
@@ -372,5 +405,5 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" --draft --verify-tag "${prerelease[@]}" \
             --title "RAÍZ ${VERSION} — app Android" --notes-file ../notas.md \
             "raiz-${VERSION}.apk" "raiz-${VERSION}.apk.sha256" "raiz-${VERSION}.cdx.json" \
-            manifest.json deployments.json vectors.tar
+            manifest.json deployments.json deployments.pocket.json vectors.tar
           echo "Release en borrador creado. Lo publica una persona: ${GITHUB_SERVER_URL}/${GH_REPO}/releases" >> "${GITHUB_STEP_SUMMARY}"

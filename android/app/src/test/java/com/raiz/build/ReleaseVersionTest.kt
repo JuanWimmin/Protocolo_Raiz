@@ -20,20 +20,19 @@ class ReleaseVersionTest {
     }
 
     @Test
-    fun `sin tag, la de desarrollo es la 0_5_0-dev con el código de la primera beta menos uno`() {
-        val firstBeta = ReleaseVersion.fromTag("v0.5.0-beta.1")
+    fun `sin tag, la de desarrollo es la 0_6_0-dev con el código de la primera beta menos uno`() {
+        val firstBeta = ReleaseVersion.fromTag("v0.6.0-beta.1")
         for (tag in listOf(null, "")) {
             val dev = ReleaseVersion.resolve(tag)
-            assertVersion("0.5.0-dev", firstBeta.code - 1, dev)
+            assertVersion("0.6.0-dev", firstBeta.code - 1, dev)
         }
-        assertEquals("v0.5.0-beta.1", ReleaseVersion.DEV_BASE_TAG)
-        assertVersion("0.5.0-rc.1", 50_061, ReleaseVersion.resolve("v0.5.0-rc.1"))
+        assertEquals("v0.6.0-beta.1", ReleaseVersion.DEV_BASE_TAG)
+        assertVersion("0.6.0-rc.1", 60_061, ReleaseVersion.resolve("v0.6.0-rc.1"))
     }
 
     @Test
     fun `el versionCode crece de la beta a la candidata y a la final, y sigue en la versión siguiente`() {
         val ordered = listOf(
-            ReleaseVersion.development(),
             ReleaseVersion.fromTag("v0.5.0-beta.1"),
             ReleaseVersion.fromTag("v0.5.0-beta.2"),
             ReleaseVersion.fromTag("v0.5.0-beta.19"),
@@ -43,6 +42,7 @@ class ReleaseVersionTest {
             ReleaseVersion.fromTag("v0.5.1-beta.1"),
             ReleaseVersion.fromTag("v0.5.1"),
             ReleaseVersion.fromTag("v0.5.99"),
+            ReleaseVersion.development(),
             ReleaseVersion.fromTag("v0.6.0-beta.1"),
             ReleaseVersion.fromTag("v0.99.99"),
             ReleaseVersion.fromTag("v1.0.0-beta.1"),

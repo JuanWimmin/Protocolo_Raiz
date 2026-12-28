@@ -42,7 +42,7 @@ fun envOrLocalProp(env: String, key: String, default: String = ""): String =
     providers.environmentVariable(env).orNull?.takeIf { it.isNotEmpty() } ?: localProp(key, default)
 
 // versionName y versionCode salen del tag (plan del SOW 2, 9.2), en RAIZ_VERSION_TAG, que pone
-// android-release.yml. Sin la variable, la versión de desarrollo (0.5.0-dev); un tag con otra forma hace
+// android-release.yml. Sin la variable, la versión de desarrollo (0.6.0-dev); un tag con otra forma hace
 // fallar la configuración. Las reglas: buildSrc/src/main/java/com/raiz/build/ReleaseVersion.java.
 val appVersion: ReleaseVersion = ReleaseVersion.resolve(providers.environmentVariable("RAIZ_VERSION_TAG").orNull)
 

@@ -43,6 +43,7 @@ FILES = {
     "raiz-{v}.cdx.json": "El SBOM CycloneDX: las dependencias que van dentro del APK",
     "manifest.json": "El manifiesto del despliegue de los contratos con los que habla la app",
     "deployments.json": "Sus direcciones en testnet. El APK lleva dentro este mismo archivo",
+    "deployments.pocket.json": "La dirección en testnet de `pocket`, el contrato de los pagos sin señal. También va dentro del APK",
     "vectors.tar": "Los vectores de prueba de los contratos (`contracts/vectors/`), que también pasan la app y el relayer",
 }
 
