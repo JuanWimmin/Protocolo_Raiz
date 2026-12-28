@@ -260,13 +260,56 @@
       }
     }
   ],
+  "contributions": [
+    {
+      "amount": "1",
+      "contribution": "0"
+    },
+    {
+      "amount": "49",
+      "contribution": "0"
+    },
+    {
+      "amount": "50",
+      "contribution": "1"
+    },
+    {
+      "amount": "99",
+      "contribution": "1"
+    },
+    {
+      "amount": "87000",
+      "contribution": "1740"
+    },
+    {
+      "amount": "300000",
+      "contribution": "6000"
+    },
+    {
+      "amount": "123456789",
+      "contribution": "2469135"
+    },
+    {
+      "amount": "259999999",
+      "contribution": "5199999"
+    },
+    {
+      "amount": "260000000",
+      "contribution": "5200000"
+    }
+  ],
   "networkPassphrase": "Test SDF Network ; September 2015",
   "notes": [
     "Lo escribe el test contract_v1_json de contracts/pocket, con los contratos de verdad. No se edita a mano: UPDATE_VECTORS=1 cargo test -p pocket contract_v1_json.",
     "El bolsillo de envelope-v1.json con sus cinco primeras llaves: se abre, se cobra el primer sobre de esos vectores y, un ledger después de redeem_until, se reembolsa.",
     "Cada llamada lleva sus argumentos en orden, lo que devuelve, todos los eventos que se emiten en ella y el status que deja. Los xdr son un ScVal en base64, como los da el RPC.",
-    "Los montos van como texto, en unidades mínimas del activo. territory es el del comercio, al que va el aporte."
+    "Los montos van como texto, en unidades mínimas del activo. territory es el del comercio, al que va el aporte.",
+    "record es el registro del bolsillo recién abierto, como lo guarda el contrato: su clave y su valor. contributions son otros montos, pagados con sobres de otro bolsillo igual, y el aporte de cada uno."
   ],
+  "record": {
+    "key": "AAAAEAAAAAEAAAACAAAADwAAAAZQb2NrZXQAAAAAAA0AAAAgl+IJqqITGV5JSMuwENyRB2MCQ+wd6pOZ/8xTQc1APec=",
+    "value": "AAAAEQAAAAEAAAAJAAAADwAAAAVhc3NldAAAAAAAABIAAAABICLVbgq6ZFFvbmJgTSliMr6GT/37hNWGE+dCPKzgKygAAAAPAAAAEGF0dGVzdGF0aW9uX2hhc2gAAAANAAAAIDBs9Bn8jEXe//kLwYInE6uJmlL4zDKd904f+oqzPHdrAAAADwAAAANjYXAAAAAACgAAAAAAAAAAAAAAAA9/SQAAAAAPAAAACWtleV9jb3VudAAAAAAAAAMAAAAFAAAADwAAAAVwYXllcgAAAAAAABIAAAAB6uFUjJaUQ1/4KavDfuHeAQ29G1GKWSNGgPnAm8H3AXcAAAAPAAAADHJlZGVlbV91bnRpbAAAAAMATRXAAAAADwAAAAlyZW1haW5pbmcAAAAAAAAKAAAAAAAAAAAAAAAATwkngAAAAA8AAAAFc3RhdGUAAAAAAAAQAAAAAQAAAAEAAAAPAAAABE9wZW4AAAAPAAAAC3ZhbGlkX3VudGlsAAAAAAMATI7A"
+  },
   "schema": "raiz-vectors/pocket-contract/1",
   "territory": "32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8"
 }

@@ -28,8 +28,7 @@ import org.junit.Test
  * Los formatos del pago diferido contra `contracts/vectors/pocket/envelope-v1.json`: los mismos vectores que
  * genera Node y que pasa el contrato. Se leen del repositorio, sin copia.
  *
- * Dos cosas del archivo no se miran aquí: el aporte (`contribution`), que este código no calcula, y los
- * límites que solo hace cumplir el contrato.
+ * No se miran aquí los límites que solo hace cumplir el contrato.
  */
 class PocketVectorsTest {
 
@@ -85,6 +84,16 @@ class PocketVectorsTest {
             val message = envelope.message(ref)
             assertEquals(name, vector.text("message"), message.toHex())
             assertFalse(name, EnvelopeSignature.verify(publicKeys[envelope.keyIndex], message, vector.text("signature")))
+        }
+    }
+
+    /** El aporte se calcula solo para enseñarlo: el sobre lleva el sí o el no, y no la cifra. */
+    @Test
+    fun `el aporte de cada sobre es el que calcula la app`() {
+        for (vector in valid) {
+            val envelope = envelope(vector)
+            val contribution = if (envelope.contribute) Contribution.of(envelope.amount) else 0L
+            assertEquals(vector.text("name"), vector.number("contribution"), contribution)
         }
     }
 

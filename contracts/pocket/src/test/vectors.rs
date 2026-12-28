@@ -3,7 +3,9 @@
 
 use super::stage::NETWORK_PASSPHRASE;
 use super::world::{decode, units, Open, World, ABORTED};
-use crate::{KeyState, PocketState, CONTRIBUTION_BPS, MAX_KEYS, MAX_WINDOW, REFUND_MARGIN};
+use crate::{
+    DataKey, KeyState, PocketState, CONTRIBUTION_BPS, MAX_KEYS, MAX_WINDOW, REFUND_MARGIN,
+};
 use raiz_common::testutils::{events_of, WireEvent};
 use rewards::RewardsContractClient;
 use serde_json::{json, Value};
@@ -124,6 +126,47 @@ fn strkey(address: &Address) -> String {
     ScAddress::try_from(address).unwrap().to_string()
 }
 
+/// El registro del bolsillo tal como queda guardado: su clave y su valor. Es lo que da
+/// `getLedgerEntries`, y el único sitio que dice qué cuenta lo abrió.
+fn record(w: &World) -> Value {
+    let (key, value) = w.env.as_contract(&w.pocket, || {
+        let key: Val = DataKey::Pocket(w.args().pocket_id).into_val(&w.env);
+        let value: Val = w.env.storage().persistent().get(&key).unwrap();
+        (key, value)
+    });
+    let xdr = |value: &Val| base64(&ScVal::try_from_val(&w.env, value).unwrap());
+    json!({ "key": xdr(&key), "value": xdr(&value) })
+}
+
+/// Montos pagados con un sobre y el aporte que movió el contrato: los más pequeños, donde se ve que
+/// redondea hacia abajo; dos en los que falla una cuenta con decimales, y los mayores, hasta el tope.
+/// Sin señal, la app calcula el aporte para enseñarlo, y tiene que dar lo mismo.
+fn contributions() -> Vec<Value> {
+    let w = World::new();
+    let open = Open {
+        public_keys: w.keys(16),
+        ..w.args()
+    };
+    w.open(&open).unwrap();
+    let amounts = [
+        1,
+        49,
+        50,
+        99,
+        87_000,
+        300_000,
+        123_456_789,
+        open.cap - 1,
+        open.cap,
+    ];
+    let paid = (0..).zip(amounts).map(|(key, amount)| {
+        let envelope = w.sign(key, &w.account_merchant, amount, true);
+        let contribution = w.redeem(&envelope).unwrap();
+        json!({ "amount": amount.to_string(), "contribution": contribution.to_string() })
+    });
+    paid.collect()
+}
+
 /// Lo que acaba de pasar en `function`: sus argumentos, lo que devolvió, los eventos de toda la
 /// llamada en su orden y el `status` en que deja el bolsillo.
 fn call(w: &World, function: &str, args: &[(&str, Val)], returned: i128) -> Value {
@@ -197,6 +240,7 @@ fn contract_v1_json() {
         ("attestation_hash", open.attestation_hash.into_val(env)),
     ];
     let opened = call(&w, "open", &args, locked);
+    let record = record(&w);
 
     let envelope = w.envelope(&w.vectors("valid")[0]);
     let contribution = w.redeem(&envelope).unwrap();
@@ -221,6 +265,7 @@ fn contract_v1_json() {
             "El bolsillo de envelope-v1.json con sus cinco primeras llaves: se abre, se cobra el primer sobre de esos vectores y, un ledger después de redeem_until, se reembolsa.",
             "Cada llamada lleva sus argumentos en orden, lo que devuelve, todos los eventos que se emiten en ella y el status que deja. Los xdr son un ScVal en base64, como los da el RPC.",
             "Los montos van como texto, en unidades mínimas del activo. territory es el del comercio, al que va el aporte.",
+            "record es el registro del bolsillo recién abierto, como lo guarda el contrato: su clave y su valor. contributions son otros montos, pagados con sobres de otro bolsillo igual, y el aporte de cada uno.",
         ],
         "networkPassphrase": NETWORK_PASSPHRASE,
         "addresses": {
@@ -232,6 +277,8 @@ fn contract_v1_json() {
         },
         "territory": hex(&w.territory.to_array()),
         "calls": [opened, redeemed, refunded],
+        "record": record,
+        "contributions": contributions(),
     });
 
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../vectors/pocket/contract-v1.json");

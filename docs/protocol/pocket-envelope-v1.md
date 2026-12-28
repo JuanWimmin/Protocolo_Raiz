@@ -6,7 +6,7 @@ Con el pago diferido, una persona sin señal paga a un comercio sin señal. Ante
 
 Este documento fija los formatos, byte a byte, y las reglas: qué se firma, qué hace el contrato `pocket` y qué comprueba el comercio. Los vectores de prueba están en [`contracts/vectors/pocket/envelope-v1.json`](../../contracts/vectors/pocket/envelope-v1.json) y los genera [`tools/pocket-vectors`](../../tools/pocket-vectors).
 
-**Estado:** versión 1. El contrato está desplegado en testnet: su dirección está en [`deployments.pocket.json`](../../deployments.pocket.json), y lo que se probó con él en la red, en [su informe](../../evidence/s3/d1/REPORT.md). La pasarela y las pantallas de la app están en construcción.
+**Estado:** versión 1. El contrato está desplegado en testnet: su dirección está en [`deployments.pocket.json`](../../deployments.pocket.json), y lo que se probó con él en la red, en [su informe](../../evidence/s3/d1/REPORT.md). La pasarela funciona desde la versión 0.6.0 del relayer. Las pantallas de la app están en construcción.
 
 El recorrido completo:
 
@@ -412,7 +412,7 @@ Es una estimación, no un límite ni una prueba: la red tiene un objetivo entre 
 - **Una llave pública mal formada.** El contrato no comprueba al abrir que sea un punto de la curva. Con una que no lo sea no se puede cobrar nada, y sus fondos vuelven con el reembolso.
 - **Un `pocket_id` ocupado.** Quien vea una transacción de `open` antes de que entre en un ledger puede adelantarse y usar su identificador, o copiar la apertura entera y pagarla. La de la app falla entonces con 602, sin mover fondos. Pero un 602 sale también si su primera apertura sí entró y se perdió la respuesta. Lo que distingue los dos casos es la cuenta que abrió, que está en el registro del bolsillo y se lee con `getLedgerEntries`. `status` no la da, y que coincida todo lo demás no prueba nada. Si es otra cuenta, la app empieza otra vez con otro identificador y otras llaves.
 - **Un reembolso que no entra.** Si la cuenta de quien abrió el bolsillo ya no acepta el activo, el reembolso falla. Se puede repetir cuando lo acepte.
-- **El admin.** Puede cambiar el código de `pocket` y el del Pool. Si el Pool pasara a cobrar otro porcentaje de aporte, los sobres con aporte de los bolsillos ya abiertos no se podrían cobrar.
+- **El admin.** Puede cambiar el código de `pocket` y el del Pool. Si el Pool pasara a cobrar otro porcentaje de aporte, los sobres con aporte de los bolsillos ya abiertos no se podrían cobrar. Y si cambiaran los dos contratos, se cobraría el porcentaje nuevo y no el que vio quien firmó, porque el sobre dice si hay aporte y no cuánto. Por eso el porcentaje [no se cambia mientras haya bolsillos por cobrar](../contracts/roles.md#b-actualizar-un-contrato). Es una regla de quien tiene la clave: el contrato no la impone.
 - **El emisor del activo.** Quien emite un activo en Stellar puede reservarse el poder de congelar o retirar saldos, también el de `pocket`. El del USDC de prueba que usa RAÍZ no lo tenía activado el 26 de diciembre de 2026, pero podría activarlo.
 - **Los puntos** que Rewards da por el aporte van al contrato `pocket`, que es el pagador que ve el Pool, y no a la persona.
 - **Fondos enviados sin `open`.** Lo que alguien transfiera directamente al contrato no pertenece a ningún bolsillo y se queda ahí.

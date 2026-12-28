@@ -162,6 +162,10 @@ Crea `android/local.properties` con tus claves (no se versiona). Solo **nombres*
 # y se protege con cupos del lado del servidor.
 raiz.relayer.url=
 
+# Ensayos con contratos desechables. Una carpeta con los archivos que tapan a los assets del mismo nombre
+# (deployments.pocket.json, por ejemplo). Solo cuenta en el build debug.
+raiz.debug.assets=
+
 # Mapbox public token (pk.*) para descargar tiles del mapa.
 # Si existe la variable de entorno RAIZ_MAPBOX_TOKEN, manda ella (así lo recibe el workflow de release).
 mapbox.access.token=

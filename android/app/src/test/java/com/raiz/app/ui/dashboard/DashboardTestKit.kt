@@ -1,5 +1,6 @@
 package com.raiz.app.ui.dashboard
 
+import com.raiz.app.data.chain.AtLedger
 import com.raiz.app.data.chain.ChainResult
 import com.raiz.app.data.chain.ContractCall
 import com.raiz.app.data.chain.ContractEvent
@@ -51,7 +52,7 @@ class GatedInvoker(private val inner: FakeContractInvoker) : ContractInvoker by 
     var holdsCall: (ContractCall) -> Boolean = { false }
     var holdsEvents: (EventQuery) -> Boolean = { false }
 
-    override suspend fun simulate(call: ContractCall): ChainResult<SCValXdr> {
+    override suspend fun simulate(call: ContractCall): ChainResult<AtLedger<SCValXdr>> {
         if (holdsCall(call)) gate.await()
         return inner.simulate(call)
     }

@@ -83,7 +83,7 @@ Las huellas tienen que ser las del manifiesto. Es lo que hace el job `verify-bui
    ```
 
 2. **El workflow compila, atesta y despliega** como el de arriba, y hace la vuelta entera de un bolsillo de prueba: lo abre, una tercera cuenta cobra un sobre a favor de un comercio y, pasado el plazo, pide el reembolso. No usa ninguna clave del proyecto: todas las cuentas que firman son de un solo uso.
-3. **Deja una rama** con `deployments.pocket.json` y `evidence/s3/d1/`, y en el resumen de la ejecución el enlace para abrir el pull request. Lo abre una persona, porque en este repositorio los workflows no pueden.
+3. **Deja una rama** con `deployments.pocket.json`, la copia que lee la app y `evidence/s3/d1/`, y en el resumen de la ejecución el enlace para abrir el pull request. Lo abre una persona, porque en este repositorio los workflows no pueden.
 4. **Con ese pull request en `main`, una persona firma el tag** de la misma versión, y `release.yml` prepara el Release.
 
 Se comprueba de la misma manera, con su propia orden:

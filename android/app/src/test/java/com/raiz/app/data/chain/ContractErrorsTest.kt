@@ -7,6 +7,9 @@ import com.raiz.app.data.chain.V2Fixtures.obj
 import com.raiz.app.data.chain.V2Fixtures.str
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizErrorCode.ALREADY_VOTED
+import com.raiz.app.data.model.RaizErrorCode.ENVELOPE_EXPIRED
+import com.raiz.app.data.model.RaizErrorCode.ENVELOPE_INVALID
+import com.raiz.app.data.model.RaizErrorCode.ENVELOPE_USED
 import com.raiz.app.data.model.RaizErrorCode.INSUFFICIENT_BALANCE
 import com.raiz.app.data.model.RaizErrorCode.INSUFFICIENT_POINTS
 import com.raiz.app.data.model.RaizErrorCode.INVALID_AMOUNT
@@ -20,14 +23,19 @@ import com.raiz.app.data.model.RaizErrorCode.NO_TRUSTLINE
 import com.raiz.app.data.model.RaizErrorCode.OUT_OF_STOCK
 import com.raiz.app.data.model.RaizErrorCode.PARSE_ERROR
 import com.raiz.app.data.model.RaizErrorCode.PASSKEY_CANCELLED
+import com.raiz.app.data.model.RaizErrorCode.POCKET_ID_TAKEN
+import com.raiz.app.data.model.RaizErrorCode.POCKET_NOT_FOUND
+import com.raiz.app.data.model.RaizErrorCode.POCKET_REFUNDED
 import com.raiz.app.data.model.RaizErrorCode.PROPOSAL_CLOSED
 import com.raiz.app.data.model.RaizErrorCode.PROPOSAL_NOT_FOUND
 import com.raiz.app.data.model.RaizErrorCode.PROPOSAL_NOT_PASSED
+import com.raiz.app.data.model.RaizErrorCode.REFUND_TOO_EARLY
 import com.raiz.app.data.model.RaizErrorCode.REWARD_NOT_FOUND
 import com.raiz.app.data.model.RaizErrorCode.SIMULATION_FAILED
 import com.raiz.app.data.model.RaizErrorCode.TERRITORY_NOT_FOUND
 import com.raiz.app.data.model.RaizErrorCode.UNAUTHORIZED
 import com.raiz.app.data.model.RaizErrorCode.UNKNOWN
+import com.raiz.app.data.pocket.PocketFixtures
 import com.soneso.stellar.sdk.StrKey
 import com.soneso.stellar.sdk.scval.Scv
 import com.soneso.stellar.sdk.xdr.ContractEventBodyXdr
@@ -119,6 +127,28 @@ class ContractErrorsTest {
             assertEquals("#$number sin saber quién", wanted, code(ChainFailure.Contract(null, number, "d")))
             assertEquals(wanted, ContractErrors.codeForRaiz(number))
         }
+    }
+
+    /** [TM-PKT-46] Los de `pocket` no están en `errors.json`: se comparan con la interfaz que exporta. */
+    @Test
+    fun everyPocketNumberGivesItsCode() {
+        val pocket = PocketFixtures.POCKET
+        assertEquals(V2Fixtures.exported("pocket").errors, ContractErrors.POCKET.mapValues { it.value.name })
+        val expected = mapOf(
+            601L to POCKET_NOT_FOUND, 602L to POCKET_ID_TAKEN, 603L to SIMULATION_FAILED, 604L to INVALID_AMOUNT,
+            605L to SIMULATION_FAILED, 606L to SIMULATION_FAILED, 607L to ENVELOPE_INVALID, 608L to ENVELOPE_USED,
+            609L to ENVELOPE_INVALID, 610L to ENVELOPE_EXPIRED, 611L to REFUND_TOO_EARLY, 612L to POCKET_REFUNDED,
+            613L to SIMULATION_FAILED,
+        )
+        assertEquals(ContractErrors.POCKET.keys, expected.keys)
+        for ((number, wanted) in expected) {
+            assertEquals("#$number lanzado por pocket", wanted, ContractErrors.code(ChainFailure.Contract(pocket, number, "d"), ASSET, ids, pocket))
+            assertEquals("#$number sin saber quién", wanted, code(ChainFailure.Contract(null, number, "d")))
+        }
+        assertEquals("un 6xx de otro contrato", UNKNOWN, ContractErrors.code(ChainFailure.Contract(BLEND_POOL, 608L, "d"), ASSET, ids, pocket))
+        assertEquals("un número que pocket no tiene", UNKNOWN, ContractErrors.code(ChainFailure.Contract(pocket, 104L, "d"), ASSET, ids, pocket))
+        assertEquals(emptySet<Long>(), ContractErrors.POCKET.keys intersect (ContractErrors.RAIZ.keys + ContractErrors.TOKEN.keys))
+        assertTrue("PocketExists" in ContractErrors.describe(ChainFailure.Contract(pocket, 602L, "d"), ASSET))
     }
 
     @Test

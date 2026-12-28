@@ -11,6 +11,12 @@ sealed interface ChainResult<out T> {
 }
 
 /**
+ * Lo que contestó un servidor de la red, y por qué ledger iba. Detrás de una misma dirección hay varios, y alguno va
+ * por detrás: lo que no dice uno lo puede decir otro.
+ */
+data class AtLedger<out T>(val value: T, val ledger: Long)
+
+/**
  * Por qué no salió una llamada. [diagnostic] es para el registro: no se muestra nunca. El código
  * que ve la persona sale de [ContractErrors.code].
  */

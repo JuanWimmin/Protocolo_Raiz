@@ -44,12 +44,18 @@ data class RelayerErrorBody(
     val details: JsonObject? = null,
 )
 
+/** Lo que llevan todas las respuestas del relayer. */
+interface RelayerReply {
+    val ok: Boolean
+    val error: RelayerErrorBody?
+}
+
 @Serializable
 data class RelayerEnvelope(
-    val ok: Boolean,
+    override val ok: Boolean,
     val txHash: String? = null,
     val ledger: Long? = null,
-    val error: RelayerErrorBody? = null,
+    override val error: RelayerErrorBody? = null,
     // Solo /v1/faucet.
     val amountStroops: String? = null,
     val asset: String? = null,
@@ -58,7 +64,7 @@ data class RelayerEnvelope(
     val merchant: JsonObject? = null,
     // Solo /v1/invites/redeem: el territorio de la invitación, que es el de la credencial (hex de 64).
     val territoryId: String? = null,
-)
+) : RelayerReply
 
 /**
  * Lo que respondió el relayer a un canje (`POST /v1/invites/redeem`, [RelayerClient.redeemInvite]).
@@ -104,6 +110,39 @@ enum class NotIssuingReason(val wire: String) {
 }
 
 /**
+ * Lo que respondió el relayer al pedir los recibos de un bolsillo (`POST /v1/pockets/:id/receipts`,
+ * [RelayerClient.pocketReceipts]).
+ */
+sealed interface PocketReceipts {
+    /**
+     * Uno por llave. Están sin comprobar: los comprueba `ReceiptCheck`. [keyId] dice con qué clave del operador se
+     * firmaron.
+     */
+    data class Issued(val keyId: String, val receipts: List<IssuedReceipt>) : PocketReceipts
+
+    /** El verificador no dio por buena la atestación de este teléfono. Pedirlos otra vez casi siempre dará lo mismo. */
+    data class Rejected(val reasons: List<String>, val keyIndex: Int?) : PocketReceipts
+
+    /** No llegaron. Pedirlos otra vez es seguro. */
+    data class Failed(val code: RaizErrorCode, val retryAfterSeconds: Long? = null) : PocketReceipts
+}
+
+/** Lo que respondió el relayer a un sobre (`POST /v1/envelopes`, [RelayerClient.settleEnvelope]). */
+sealed interface EnvelopeSettlement {
+    /**
+     * Dice que está pagado. No es una prueba: antes de enseñar «Cobrado» se mira en la red. [txHash] y [ledger] son
+     * `null` si lo cobró otra cuenta.
+     */
+    data class Paid(val txHash: String?, val ledger: Long?) : EnvelopeSettlement
+
+    /** Este relayer dice que ese sobre no se podrá cobrar nunca. */
+    data class Rejected(val code: RaizErrorCode) : EnvelopeSettlement
+
+    /** No se cobró, o no se sabe, y todavía se puede: aquí más tarde o con otra cuenta. El contrato no paga dos veces. */
+    data class NotYet(val code: RaizErrorCode, val retryAfterSeconds: Long? = null) : EnvelopeSettlement
+}
+
+/**
  * El faucet en `GET /v1/health`. El relayer manda además el saldo de la cuenta que firma
  * (`signerAssetStroops`; `adminUsdcStroops` hasta la 0.4.0). La app no lo usa y no lo lee: un campo
  * que no hace falta no puede tirar la respuesta entera cuando cambia de nombre.
@@ -113,6 +152,13 @@ data class RelayerFaucetInfo(
     val enabled: Boolean,
     val amountStroops: String,
     val remainingToday: Int,
+)
+
+/** El pago sin señal en `GET /v1/health`. Sin [receiptKey], el relayer cobra sobres pero no firma recibos. */
+@Serializable
+data class RelayerPocketInfo(
+    val contract: String,
+    val receiptKey: String? = null,
 )
 
 /** Respuesta de `GET /v1/health` — feature-flag de la app para los flujos admin. */
@@ -126,9 +172,33 @@ data class RelayerHealth(
     val faucet: RelayerFaucetInfo,
     val limits: Map<String, Int>,
     val vaultEndpoints: Boolean,
+    /** `null` si el relayer tiene apagado el pago sin señal, o es anterior a la 0.6.0. */
+    val pocket: RelayerPocketInfo? = null,
     val queue: JsonObject? = null,
     val version: String,
     val uptimeSeconds: Long,
+)
+
+/**
+ * La respuesta de `POST /v1/pockets/:id/receipts`. Trae también el bolsillo y las claves públicas, que aquí no se
+ * leen: un recibo se comprueba con lo que el teléfono sabe que abrió.
+ */
+@Serializable
+data class PocketReceiptsEnvelope(
+    override val ok: Boolean,
+    val keyId: String? = null,
+    val receipts: List<IssuedReceipt>? = null,
+    override val error: RelayerErrorBody? = null,
+) : RelayerReply
+
+@Serializable
+data class IssuedReceipt(
+    val keyIndex: Int,
+    /** `A` o `B`. */
+    val level: String,
+    val observedLedger: Long,
+    /** 64 bytes en hexadecimal. */
+    val signature: String,
 )
 
 // ── Requests ─────────────────────────────────────────────────────────────
@@ -168,6 +238,25 @@ data class RedeemInviteRequest(
 ) {
     override fun toString(): String = "RedeemInviteRequest(address=$address)"
 }
+
+/** `POST /v1/pockets/:id/receipts`: el paquete de atestación de las llaves del bolsillo, en base64. */
+@Serializable
+data class PocketReceiptsRequest(
+    val bundle: String,
+)
+
+/** `POST /v1/envelopes`: los campos de un sobre y su firma, y nada más. El relayer rechaza un campo de más. */
+@Serializable
+data class SettleEnvelopeRequest(
+    val contract: String,
+    val pocketId: String,
+    val keyIndex: Int,
+    val merchant: String,
+    /** i128 en stroops, como string decimal. */
+    val amount: String,
+    val contribute: Boolean,
+    val signature: String,
+)
 
 /** `POST /v1/faucet` → 20 USDC de Blend a `address` (G… payment / C… sac_transfer). */
 @Serializable

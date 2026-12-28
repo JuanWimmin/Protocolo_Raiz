@@ -142,6 +142,12 @@ android {
         }
     }
 
+    // Un ensayo con contratos desechables: los archivos de la carpeta `raiz.debug.assets` (local.properties) tapan a
+    // los assets del mismo nombre. Solo en el build debug: un release lleva siempre los publicados.
+    localProp("raiz.debug.assets").takeIf { it.isNotEmpty() }?.let { folder ->
+        sourceSets.getByName("debug").assets.srcDir(folder)
+    }
+
     // El test JVM de la versión que sale del tag (ReleaseVersionTest) compila la clase de buildSrc
     // desde su carpeta: prueba la misma que usa este script.
     sourceSets.getByName("test").java.srcDir("../buildSrc/src/main/java")
@@ -190,13 +196,13 @@ android {
                 test.inputs.dir("src/main/java")
                     .withPropertyName("appSources")
                     .withPathSensitivity(PathSensitivity.RELATIVE)
-                // El despliegue publicado (raíz del repo): DeploymentsV2Test comprueba que el de
-                // los assets es su copia exacta.
-                test.inputs.files("../../deployments.json")
+                // Los despliegues publicados (raíz del repo): DeploymentsV2Test y PocketDeploymentTest
+                // comprueban que los de los assets son su copia exacta.
+                test.inputs.files("../../deployments.json", "../../deployments.pocket.json")
                     .withPropertyName("publishedDeployments")
                     .withPathSensitivity(PathSensitivity.RELATIVE)
-                // Los vectores del pago diferido, que PocketVectorsTest lee de su sitio, sin copia.
-                test.inputs.files("../../contracts/vectors/pocket/envelope-v1.json")
+                // Los vectores del pago diferido, que los tests leen de su sitio, sin copia.
+                test.inputs.dir("../../contracts/vectors/pocket")
                     .withPropertyName("pocketVectors")
                     .withPathSensitivity(PathSensitivity.RELATIVE)
                 // Vale para todos los tests JVM, aunque solo los de Robolectric usan el jar: así lo baja

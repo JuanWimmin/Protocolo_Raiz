@@ -12,16 +12,26 @@ import com.soneso.stellar.sdk.xdr.SCValXdr
  *
  * Un error lleva su [RaizErrorCode] y, como mensaje, solo la etiqueta técnica de la operación
  * (`"pool.pay_merchant"`): ningún texto del host ni del SDK. El diagnóstico va al registro.
+ *
+ * [pocketContract] es el contrato `pocket`, que no está en el despliegue v2: hace falta para leer sus errores.
  */
 internal class ChainCalls(
     private val invoker: ContractInvoker,
     private val source: DeploymentsV2Source,
+    private val pocketContract: () -> String? = { null },
 ) {
     /** Una lectura: simula la llamada y decodifica su valor de retorno con la forma exacta. */
     suspend fun <T> read(
         label: String,
         build: (DeploymentsV2) -> ContractCall,
         decode: (SCValXdr) -> T,
+    ): RaizResult<T> = readAt(label, build) { decode(it.value) }
+
+    /** Lo mismo, cuando importa en qué ledger se leyó. */
+    suspend fun <T> readAt(
+        label: String,
+        build: (DeploymentsV2) -> ContractCall,
+        decode: (AtLedger<SCValXdr>) -> T,
     ): RaizResult<T> {
         val deployments = when (val loaded = source.load()) {
             is RaizResult.Success -> loaded.data
@@ -174,8 +184,62 @@ internal class ChainCalls(
         }
     }
 
+    /** El número del último ledger cerrado. */
+    suspend fun latestLedger(label: String): RaizResult<Long> {
+        val deployments = when (val loaded = source.load()) {
+            is RaizResult.Success -> loaded.data
+            is RaizResult.Error -> return loaded
+        }
+        return when (val result = invoker.latestLedger()) {
+            is ChainResult.Failed -> failed(label, result.failure, deployments)
+            is ChainResult.Ok -> RaizResult.Success(result.value)
+        }
+    }
+
+    /** Una entrada persistente de un contrato, decodificada, o `null` si en ese ledger no estaba. */
+    suspend fun <T : Any> entry(
+        label: String,
+        contractId: String,
+        key: () -> SCValXdr,
+        decode: (SCValXdr) -> T,
+    ): RaizResult<AtLedger<T?>> {
+        val deployments = when (val loaded = source.load()) {
+            is RaizResult.Success -> loaded.data
+            is RaizResult.Error -> return loaded
+        }
+        val wanted = try {
+            key()
+        } catch (e: IllegalArgumentException) {
+            return invalidInput(label, e)
+        }
+        return when (val result = invoker.entry(contractId, wanted)) {
+            is ChainResult.Failed -> failed(label, result.failure, deployments)
+            is ChainResult.Ok -> try {
+                RaizResult.Success(AtLedger(result.value.value?.let(decode), result.value.ledger))
+            } catch (e: ScParseException) {
+                malformed(label, e)
+            }
+        }
+    }
+
+    /** Una transacción que envió otro, leída por su hash y decodificada como en [submit]. */
+    suspend fun <T> transaction(
+        label: String,
+        txHash: String,
+        decode: (TxOutcome.Confirmed<SubmittedCall>) -> T,
+    ): RaizResult<TxOutcome<T>> {
+        val deployments = when (val loaded = source.load()) {
+            is RaizResult.Success -> loaded.data
+            is RaizResult.Error -> return loaded
+        }
+        return when (val result = invoker.transaction(txHash)) {
+            is ChainResult.Failed -> failed(label, result.failure, deployments)
+            is ChainResult.Ok -> RaizResult.Success(decoded(label, result.value, deployments) { confirmed, _ -> decode(confirmed) })
+        }
+    }
+
     private fun failed(label: String, failure: ChainFailure, deployments: DeploymentsV2): RaizResult.Error {
-        val code = ContractErrors.code(failure, deployments.asset.contract, deployments.contractIds)
+        val code = ContractErrors.code(failure, deployments.asset.contract, deployments.contractIds, pocketContract())
         Log.w(TAG, "$label: ${ContractErrors.describe(failure, deployments.asset.contract)} → $code")
         return RaizResult.Error(code, label)
     }

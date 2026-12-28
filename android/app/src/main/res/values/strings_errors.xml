@@ -69,4 +69,17 @@
     <string name="error_device_clock_wrong">The network rejected the operation because of the time. Check the date and time on your phone and try again.</string>
     <string name="error_deposit_account_unreadable">Your deposit account on this phone could not be read. Try again later.</string>
     <string name="error_deposit_account_not_saved">Your deposit account could not be saved on this phone. Its storage may be full: free up some space and try again.</string>
+
+    <!-- Offline payments. -->
+    <string name="error_offline_payments_off">Offline payments are turned off right now.</string>
+    <string name="error_contribution_changed">The contribution has changed and this version of the app no longer works it out correctly. To pay with a contribution, you need a connection.</string>
+    <string name="error_pocket_not_found">We couldn\'t find this pocket on the network. If it has just been opened, wait a moment and try again.</string>
+    <string name="error_pocket_id_taken">The money couldn\'t be set aside: another account already used that identifier. Nothing was locked. Start again.</string>
+    <string name="error_attestation_rejected">RAÍZ didn\'t accept this pocket\'s keys, so you can\'t pay with it.</string>
+    <string name="error_receipts_untrusted">This app doesn\'t recognise the receipts for this pocket. Update it and try again.</string>
+    <string name="error_envelope_invalid">This payment isn\'t valid and can\'t be collected.</string>
+    <string name="error_envelope_used">This payment\'s key has already been used.</string>
+    <string name="error_envelope_expired">The time to collect this payment has run out.</string>
+    <string name="error_refund_too_early">You can\'t get the money back yet: payments from this pocket can still be collected.</string>
+    <string name="error_pocket_refunded">The money in this pocket already went back to the wallet that opened it.</string>
 </resources>

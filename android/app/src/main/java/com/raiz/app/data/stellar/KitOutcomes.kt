@@ -3,6 +3,7 @@ package com.raiz.app.data.stellar
 import com.raiz.app.data.chain.ChainFailure
 import com.raiz.app.data.chain.HostErrors
 import com.raiz.app.data.chain.SmartAccountSubmission
+import com.raiz.app.data.model.forLog
 import com.soneso.stellar.sdk.smartaccount.core.IndexerException
 import com.soneso.stellar.sdk.smartaccount.core.SmartAccountException
 import com.soneso.stellar.sdk.smartaccount.core.TransactionException
@@ -14,7 +15,7 @@ import com.soneso.stellar.sdk.xdr.fromXdrBase64
 
 /**
  * Lo que devuelve o lanza el kit de smart accounts al hacer una llamada desde una wallet passkey,
- * como [SmartAccountSubmission]. Ningún texto del kit llega a la pantalla: queda en el diagnóstico.
+ * como [SmartAccountSubmission]. Ningún texto del kit llega a la pantalla: queda en el diagnóstico, recortado ([describe]).
  *
  * Comprobado en el bytecode del kit instalado (Soneso 1.6.0, `OZTransactionOperations.contractCall`,
  * que simula, firma, envía y sondea `getTransaction` hasta 30 veces):
@@ -33,7 +34,7 @@ internal object KitOutcomes {
 
     fun of(result: TransactionResult): SmartAccountSubmission {
         val hash = result.hash?.takeIf { TX_HASH.matches(it) }
-            ?: return SmartAccountSubmission.Unknown("el kit no dio un hash válido (success=${result.success}): ${result.error}")
+            ?: return SmartAccountSubmission.Unknown("el kit no dio un hash válido (success=${result.success}): ${result.error?.forLog()}")
         val ledger = result.ledger?.toLong()
         return when {
             result.success && ledger != null -> SmartAccountSubmission.Applied(hash, ledger)
@@ -75,5 +76,6 @@ internal object KitOutcomes {
         null
     }
 
-    private fun describe(e: Exception) = "${e.javaClass.simpleName}: ${e.message}"
+    /** Lo que lanzó el kit, para el registro. */
+    fun describe(e: Exception) = "${e.javaClass.simpleName}: ${e.message?.forLog()}"
 }

@@ -1,6 +1,7 @@
 package com.raiz.app.ui.pay
 
 import com.raiz.app.R
+import com.raiz.app.data.chain.AtLedger
 import com.raiz.app.data.chain.ChainFailure
 import com.raiz.app.data.chain.ChainResult
 import com.raiz.app.data.chain.ContractCall
@@ -25,6 +26,7 @@ import com.raiz.app.data.chain.V2Fixtures.OTHER_MERCHANT
 import com.raiz.app.data.chain.V2Fixtures.PAYER
 import com.raiz.app.data.chain.V2Fixtures.POOL
 import com.raiz.app.data.chain.V2Fixtures.SIGNER
+import com.raiz.app.data.chain.at
 import com.raiz.app.data.model.MerchantCategory
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
@@ -400,11 +402,11 @@ class PayViewModelTest {
         val quotes = mutableListOf<Pair<ContractCall, CompletableDeferred<ChainResult<SCValXdr>>>>()
         val payments = mutableListOf<Pair<ContractCall, CompletableDeferred<ChainResult<TxOutcome<SubmittedCall>>>>>()
 
-        override suspend fun simulate(call: ContractCall): ChainResult<SCValXdr> {
+        override suspend fun simulate(call: ContractCall): ChainResult<AtLedger<SCValXdr>> {
             if (call.function != "pay_merchant" || !holdQuotes) return inner.simulate(call)
             val answer = CompletableDeferred<ChainResult<SCValXdr>>()
             quotes += call to answer
-            return answer.await()
+            return answer.await().at()
         }
 
         override suspend fun submit(call: ContractCall, signer: TxSigner, journal: TxJournal?): ChainResult<TxOutcome<SubmittedCall>> {

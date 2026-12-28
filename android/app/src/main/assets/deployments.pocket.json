@@ -1,0 +1,14 @@
+{
+  "schema": "raiz-pocket-deployment/1",
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "release": "v0.6.0-alpha.1",
+  "id": "CB3DKXZDCHI4PPX2FOPRXAEOJ3CJMDJ6EPXOURMI7H7ZAYRKWWHCKKZ3",
+  "wasmHash": "fa130dcf73fe06884b23425442614f4a520a454cb3a2c263025c739120bdff04",
+  "pool": "CB5V3WABQNWMG7B4344HNUFHH3ORCQYZLX2AK4NQSVOE2XB2MFEX6C2N",
+  "asset": {
+    "contract": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+    "code": "USDC",
+    "issuer": "GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56"
+  }
+}

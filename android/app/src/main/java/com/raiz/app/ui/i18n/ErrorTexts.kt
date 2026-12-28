@@ -62,6 +62,19 @@ fun RaizErrorCode.textRes(): Int = when (this) {
     RaizErrorCode.DEVICE_CLOCK_WRONG -> R.string.error_device_clock_wrong
     RaizErrorCode.DEPOSIT_ACCOUNT_UNREADABLE -> R.string.error_deposit_account_unreadable
     RaizErrorCode.DEPOSIT_ACCOUNT_NOT_SAVED -> R.string.error_deposit_account_not_saved
+
+    // Pago sin señal
+    RaizErrorCode.OFFLINE_PAYMENTS_OFF -> R.string.error_offline_payments_off
+    RaizErrorCode.CONTRIBUTION_CHANGED -> R.string.error_contribution_changed
+    RaizErrorCode.POCKET_NOT_FOUND -> R.string.error_pocket_not_found
+    RaizErrorCode.POCKET_ID_TAKEN -> R.string.error_pocket_id_taken
+    RaizErrorCode.ATTESTATION_REJECTED -> R.string.error_attestation_rejected
+    RaizErrorCode.RECEIPTS_UNTRUSTED -> R.string.error_receipts_untrusted
+    RaizErrorCode.ENVELOPE_INVALID -> R.string.error_envelope_invalid
+    RaizErrorCode.ENVELOPE_USED -> R.string.error_envelope_used
+    RaizErrorCode.ENVELOPE_EXPIRED -> R.string.error_envelope_expired
+    RaizErrorCode.REFUND_TOO_EARLY -> R.string.error_refund_too_early
+    RaizErrorCode.POCKET_REFUNDED -> R.string.error_pocket_refunded
 }
 
 /** El texto del código, para el estado de un ViewModel. */

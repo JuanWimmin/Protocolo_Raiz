@@ -23,7 +23,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * con C3 a C6 fusionados; sustituye al de b7790b9):
  *  - `interface/<contrato>.json`: la interfaz que declara cada Wasm (`stellar contract info
  *    interface` sobre los Wasm compilados, esquema `raiz-interface/1`). Desde C6 trae en los cinco
- *    `upgrade(new_wasm_hash)`, `version()` y el evento `upgraded`;
+ *    `upgrade(new_wasm_hash)`, `version()` y el evento `upgraded`. `pocket.json` es la de `pocket`, que
+ *    se despliega aparte: sale del contrato desplegado en testnet, con el mismo formato;
  *  - `vectors/<nombre>.json`: copia de `contracts/vectors/` de ese commit (los genera el test
  *    `raiz-vectors` con los contratos de verdad).
  * `.gitattributes` los deja en LF, como `contracts/vectors/`, para que la copia siga siendo byte a
@@ -60,6 +61,8 @@ object V2Fixtures {
         val functions: Map<String, ExportedFunction>,
         val structs: Map<String, List<Param>>,
         val unions: Map<String, List<String>>,
+        /** De cada enum, los casos que llevan un dato y de qué tipo es. */
+        val unionData: Map<String, Map<String, ScType>>,
         val events: Map<String, ExportedEvent>,
         val errors: Map<Long, String>,
     )
@@ -75,6 +78,7 @@ object V2Fixtures {
         val functions = linkedMapOf<String, ExportedFunction>()
         val structs = linkedMapOf<String, List<Param>>()
         val unions = linkedMapOf<String, List<String>>()
+        val unionData = linkedMapOf<String, Map<String, ScType>>()
         val events = linkedMapOf<String, ExportedEvent>()
         val errors = linkedMapOf<Long, String>()
         for (entry in doc.arr("entries").map { it.jsonObject }) {
@@ -100,8 +104,15 @@ object V2Fixtures {
                 }
                 "udt_struct_v0" -> structs[o.getValue("name").str()] =
                     o.arr("fields").map { Param(it.jsonObject.getValue("name").str(), type(it.jsonObject.getValue("type"))) }
-                "udt_union_v0" -> unions[o.getValue("name").str()] =
-                    o.arr("cases").map { case -> case.jsonObject.getValue("void_v0").jsonObject.getValue("name").str() }
+                "udt_union_v0" -> {
+                    val name = o.getValue("name").str()
+                    val cases = o.arr("cases").map { it.jsonObject.entries.single() }
+                    unions[name] = cases.map { (_, case) -> case.jsonObject.getValue("name").str() }
+                    unionData[name] = cases.filter { (kind, _) -> kind != "void_v0" }.associate { (kind, case) ->
+                        check(kind == "tuple_v0") { "$contract.$name: caso de clase $kind" }
+                        case.jsonObject.getValue("name").str() to type(case.jsonObject.arr("type").single())
+                    }
+                }
                 "udt_error_enum_v0" -> o.arr("cases").forEach { case ->
                     errors[case.jsonObject.getValue("value").str().toLong()] = case.jsonObject.getValue("name").str()
                 }
@@ -120,7 +131,7 @@ object V2Fixtures {
                 else -> error("$contract: entrada desconocida $kind")
             }
         }
-        return ExportedInterface(contract, functions, structs, unions, events, errors)
+        return ExportedInterface(contract, functions, structs, unions, unionData, events, errors)
     }
 
     /** Un tipo de la gramática `raiz-interface/1` como [ScType]. */
@@ -152,7 +163,7 @@ object V2Fixtures {
 
     /**
      * Un valor de ejemplo con la forma de [type] en la interfaz de [contract]: un struct es un
-     * mapa con todos sus campos; un enum, su primer caso.
+     * mapa con todos sus campos; un enum, su primer caso, que no lleva dato en ninguno.
      */
     fun sample(type: ScType, contract: String): SCValXdr = when (type) {
         ScType.Address -> Address(MERCHANT).toSCVal()

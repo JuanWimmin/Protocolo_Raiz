@@ -161,4 +161,42 @@ enum class RaizErrorCode {
 
     /** La cuenta de depósito no quedó guardada en el teléfono: no se inicia un depósito que podría perderse. */
     DEPOSIT_ACCOUNT_NOT_SAVED,
+
+    // ── Pago sin señal (SOW 3): el contrato `pocket` y las dos rutas del relayer. ──
+
+    /** Sin contrato `pocket` o sin claves de recibos en la app, o el relayer no lo atiende. */
+    OFFLINE_PAYMENTS_OFF,
+
+    /** Un contrato ya no cobra el 2 % de aporte: la cifra que calcula la app sería otra. */
+    CONTRIBUTION_CHANGED,
+
+    /** `PocketNotFound` (601) y `404 POCKET_NOT_FOUND` del relayer al pedir los recibos. */
+    POCKET_NOT_FOUND,
+
+    /** `PocketExists` (602), y lo abrió otra cuenta. Hay que empezar con otro identificador y otras llaves. */
+    POCKET_ID_TAKEN,
+
+    /** `422 ATTESTATION_REJECTED` del relayer: las llaves de ese bolsillo no pasan la verificación. */
+    ATTESTATION_REJECTED,
+
+    /** Los recibos no los firmó el operador que trae fijado la app, o no son de este bolsillo. */
+    RECEIPTS_UNTRUSTED,
+
+    /** `KeyNotFound` (607), `AmountOverCap` (609) y `422 ENVELOPE_REJECTED`: ese sobre no se podrá cobrar nunca. */
+    ENVELOPE_INVALID,
+
+    /** `KeyUsed` (608) y `409 ENVELOPE_CONFLICT`: su llave ya pagó. Si fue este mismo sobre o no, lo dice `status`. */
+    ENVELOPE_USED,
+
+    /**
+     * `RedeemExpired` (610) y `410 ENVELOPE_EXPIRED`. El contrato mira el plazo antes que la llave: también lo da un sobre
+     * que se cobró a tiempo. Si se cobró o no, lo dice `status`.
+     */
+    ENVELOPE_EXPIRED,
+
+    /** `RefundTooEarly` (611): todavía se pueden cobrar los sobres de ese bolsillo. */
+    REFUND_TOO_EARLY,
+
+    /** `AlreadyRefunded` (612). */
+    POCKET_REFUNDED,
 }

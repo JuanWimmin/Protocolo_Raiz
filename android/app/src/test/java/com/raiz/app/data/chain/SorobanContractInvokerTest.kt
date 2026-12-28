@@ -11,6 +11,7 @@ import com.raiz.app.data.chain.V2Fixtures.scVal
 import com.raiz.app.data.chain.V2Fixtures.str
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
+import com.raiz.app.data.pocket.PocketFixtures
 import com.raiz.app.data.stellar.TxJournal
 import com.soneso.stellar.sdk.Address
 import com.soneso.stellar.sdk.KeyPair
@@ -21,6 +22,8 @@ import com.soneso.stellar.sdk.rpc.SorobanServer
 import com.soneso.stellar.sdk.scval.Scv
 import com.soneso.stellar.sdk.xdr.AccountEntryExtXdr
 import com.soneso.stellar.sdk.xdr.AccountEntryXdr
+import com.soneso.stellar.sdk.xdr.ContractDataDurabilityXdr
+import com.soneso.stellar.sdk.xdr.ContractDataEntryXdr
 import com.soneso.stellar.sdk.xdr.ContractEventBodyXdr
 import com.soneso.stellar.sdk.xdr.ContractEventTypeXdr
 import com.soneso.stellar.sdk.xdr.ContractEventV0Xdr
@@ -33,7 +36,10 @@ import com.soneso.stellar.sdk.xdr.Int64Xdr
 import com.soneso.stellar.sdk.xdr.LedgerEntryChangesXdr
 import com.soneso.stellar.sdk.xdr.LedgerEntryDataXdr
 import com.soneso.stellar.sdk.xdr.LedgerFootprintXdr
+import com.soneso.stellar.sdk.xdr.LedgerKeyContractDataXdr
+import com.soneso.stellar.sdk.xdr.LedgerKeyXdr
 import com.soneso.stellar.sdk.xdr.OperationMetaV2Xdr
+import com.soneso.stellar.sdk.xdr.SCAddressXdr
 import com.soneso.stellar.sdk.xdr.SCErrorXdr
 import com.soneso.stellar.sdk.xdr.SCValXdr
 import com.soneso.stellar.sdk.xdr.SequenceNumberXdr
@@ -90,7 +96,8 @@ import org.junit.Test
  * vencida, sin veredicto, reintento), la precondición del firmante, la falta de despliegue, la
  * simulación y el barrido de eventos (cursor repetido, error de retención y otro error del RPC).
  * Desde C2, también la lectura de una transacción por su hash (la que envía el kit de una wallet
- * passkey): confirmada con sus eventos, desconocida, fallida con su error y sin respuesta del RPC.
+ * passkey): confirmada con sus eventos, desconocida, fallida con su error y sin respuesta del RPC. Y las
+ * dos lecturas del pago sin señal: el último ledger y una entrada guardada por un contrato.
  */
 class SorobanContractInvokerTest {
 
@@ -486,13 +493,22 @@ class SorobanContractInvokerTest {
     @Test
     fun aReadSimulatesWithoutAskingForTheAccountOrSigning() = runTest {
         val invoker = invoker { request -> if (request.method == "simulateTransaction") simulation() else unexpected(request) }
-        val result = invoker.simulate(call)
+        val read = valueOf(invoker.simulate(call))
 
-        assertEquals(RETURNED.toXdrBase64(), valueOf(result).toXdrBase64())
+        assertEquals(RETURNED.toXdrBase64(), read.value.toXdrBase64())
+        assertEquals(LATEST, read.ledger)
         assertEquals(listOf("simulateTransaction"), methods())
         val tx = Transaction.fromEnvelopeXdr(requests.single().params!!.getValue("transaction").jsonPrimitive.content, network)
         assertEquals(SorobanContractInvoker.SIMULATION_SOURCE, tx.sourceAccount)
         assertTrue(tx.signatures.isEmpty())
+    }
+
+    /** Dar por bueno el último ledger de la red haría vencer cosas que el servidor no ha visto. */
+    @Test
+    fun aServerThatDoesNotSayItsLedgerCountsAsTheOldest() = runTest {
+        val silent = simulation().replace(",\"latestLedger\":$LATEST", "")
+        assertFalse("latestLedger" in silent)
+        assertEquals(0L, valueOf(invoker { silent }.simulate(call)).ledger)
     }
 
     // ── Lectura por hash (C2) ───────────────────────────────────────────────────────────────
@@ -591,6 +607,53 @@ class SorobanContractInvokerTest {
         }
         assertTrue(requests.isEmpty())
         assertEquals(0, serversCreated)
+    }
+
+    // ── Último ledger y entradas guardadas (pocket) ─────────────────────────────────────────
+
+    @Test
+    fun theLatestLedgerIsTheOneTheRpcGives() = runTest {
+        val invoker = invoker { request -> if (request.method == "getLatestLedger") latestLedger() else unexpected(request) }
+        assertEquals(ChainResult.Ok(LATEST), invoker.latestLedger())
+
+        val silent = invoker { throw IOException("connection reset") }
+        assertTrue(failureOf(silent.latestLedger()) is ChainFailure.Network)
+    }
+
+    /** El registro de un bolsillo, de los vectores de `pocket`: la clave que se pide y el valor que se devuelve. */
+    @Test
+    fun aStoredEntryIsReadByItsKeyWithoutATransaction() = runTest {
+        val record = PocketFixtures.contract.obj("record")
+        val key = scVal(record.getValue("key").str())
+        val value = scVal(record.getValue("value").str())
+        val pocket = SCAddressXdr.ContractId(ContractIDXdr(HashXdr(StrKey.decodeContract(PocketFixtures.POCKET))))
+        val stored = LedgerEntryDataXdr.ContractData(
+            ContractDataEntryXdr(ExtensionPointXdr.Void, pocket, key, ContractDataDurabilityXdr.PERSISTENT, value),
+        ).toXdrBase64()
+        val asked = LedgerKeyXdr.ContractData(LedgerKeyContractDataXdr(pocket, key, ContractDataDurabilityXdr.PERSISTENT)).toXdrBase64()
+        val invoker = invoker { request ->
+            if (request.method != "getLedgerEntries") unexpected(request)
+            """{"entries":[{"key":"$asked","xdr":"$stored","lastModifiedLedgerSeq":900}],"latestLedger":$LATEST}"""
+        }
+
+        val read = (invoker.entry(PocketFixtures.POCKET, key) as ChainResult.Ok).value
+        assertEquals(value.toXdrBase64(), read.value?.toXdrBase64())
+        assertEquals(LATEST, read.ledger)
+        assertEquals(listOf("getLedgerEntries"), methods())
+        assertEquals(listOf(asked), requests.single().params!!.getValue("keys").jsonArray.map { it.jsonPrimitive.content })
+    }
+
+    @Test
+    fun anEntryThatIsNotThereIsNullAndASilentRpcIsAFailure() = runTest {
+        val key = Scv.toSymbol("Pocket")
+        val empty = invoker { """{"entries":[],"latestLedger":$LATEST}""" }
+        assertEquals(ChainResult.Ok(AtLedger(null, LATEST)), empty.entry(PocketFixtures.POCKET, key))
+
+        val silent = invoker { throw IOException("connection reset") }
+        assertTrue(failureOf(silent.entry(PocketFixtures.POCKET, key)) is ChainFailure.Network)
+        val withoutDeployment = invoker(DeploymentsV2Source { RaizResult.Error(RaizErrorCode.NOT_FOUND, "sin despliegue") }) { unexpected(it) }
+        assertTrue(failureOf(withoutDeployment.entry(PocketFixtures.POCKET, key)) is ChainFailure.Config)
+        assertTrue(failureOf(withoutDeployment.latestLedger()) is ChainFailure.Config)
     }
 
     // ── Eventos ─────────────────────────────────────────────────────────────────────────────
