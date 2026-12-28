@@ -21,6 +21,7 @@ internal fun rememberQrScanner(prompt: String, onText: (String) -> Unit): () -> 
             ScanOptions()
                 .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
                 .setBeepEnabled(false)
+                // Se abre como esté el teléfono, y mientras lee no gira.
                 .setOrientationLocked(true)
                 .setPrompt(prompt)
                 // Van juntos: con el aviso y sin su texto, la biblioteca falla.

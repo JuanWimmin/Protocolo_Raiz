@@ -17,7 +17,7 @@ También cambian dos cosas en lo que ya había:
 - **En un pago con señal, la app solo firma la cifra que te enseñó.** Si cambió, no paga y te lo dice.
 - **La app ya no se fía de las autoridades de certificados que se añadan al teléfono**, solo de las que trae Android. En una red que revise el tráfico con un certificado propio, como la de algunas empresas, no se conecta.
 
-Y cuatro arreglos pequeños. Con el bloqueo encendido, girar el teléfono ya no pide la huella otra vez. Sin permiso para la cámara, la app dice cómo darlo. Si la red está saturada, la app lo vuelve a intentar antes de dar un error. Y sin señal, el perfil de un comercio ya dice que lo es.
+Y cinco arreglos pequeños. Con el bloqueo encendido, girar el teléfono ya no pide la huella otra vez. Sin permiso para la cámara, la app dice cómo darlo. El lector de QR ya no se abre tumbado con el teléfono de pie. Si la red está saturada, la app lo vuelve a intentar antes de dar un error. Y sin señal, el perfil de un comercio ya dice que lo es.
 
 Los contratos v2 y las cuentas son los mismos. El de los pagos sin señal, `pocket`, es nuevo y va aparte. Está en testnet como `v0.6.0-alpha.1`.
 
@@ -86,7 +86,7 @@ Two things also change in what was already there:
 - **In an online payment, the app only signs the figure it showed you.** If it changed, it does not pay, and tells you.
 - **The app no longer trusts certificate authorities added to the phone**, only the ones that come with Android. On a network that inspects traffic with its own certificate, as some companies do, it does not connect.
 
-And four small fixes. With the lock on, turning the phone no longer asks for your fingerprint again. Without permission to use the camera, the app says how to give it. When the network is overloaded, the app tries again before showing an error. And offline, the profile of a merchant now says it is one.
+And five small fixes. With the lock on, turning the phone no longer asks for your fingerprint again. Without permission to use the camera, the app says how to give it. The QR reader no longer opens sideways when you hold the phone upright. When the network is overloaded, the app tries again before showing an error. And offline, the profile of a merchant now says it is one.
 
 The v2 contracts and the accounts are the same. The one for offline payments, `pocket`, is new and separate. It is on testnet as `v0.6.0-alpha.1`.
 

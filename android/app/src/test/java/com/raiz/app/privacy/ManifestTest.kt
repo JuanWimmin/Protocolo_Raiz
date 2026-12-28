@@ -78,6 +78,13 @@ class ManifestTest {
         assertEquals("desde el menú, y no con un enlace", listOf("action android.intent.action.MAIN", "category android.intent.category.LAUNCHER"), ways)
     }
 
+    /** La biblioteca lo pide tumbado, también con el teléfono de pie. */
+    @Test
+    fun `el lector de QR se abre como este el telefono`() {
+        val reader = all("activity").single { it.getAttribute("android:name") == "com.journeyapps.barcodescanner.CaptureActivity" }
+        assertEquals("unspecified", reader.getAttribute("android:screenOrientation"))
+    }
+
     /** Lo que dicen esos archivos lo miran [BackupRulesTest] y `NetworkTrustTest`. Aquí, que la app los usa. */
     @Test
     fun `sus datos no se copian a otro telefono y solo cree a las autoridades de Android`() {
