@@ -11,7 +11,7 @@ releases inmutables) y D-49 (una sola línea de versiones para contratos y app).
 |---|---|---|---|
 | `v0.5.0-alpha.1` (E2) | El despliegue de los contratos en testnet | La `release` de `deployments.json` y de `manifest.json` es el tag | Comprueba el tag, la evidencia y los Wasm, y deja un Release en borrador |
 | `v0.6.0-alpha.1` | El despliegue de `pocket`, el contrato del pago diferido, en testnet | La `release` de `deployments.pocket.json` y de `evidence/s3/d1/manifest.json` es el tag | Lo mismo, con su evidencia y su Wasm |
-| `v0.5.0-beta.1` (E3), `v0.5.0-rc.1` (E4), `v0.5.0`, `v0.5.1` | La app | Trae el despliegue de v2 (`manifest.json` y `deployments.json`) y las notas de la versión: `docs/notas-0.5.0.md`, que comparten la beta, la candidata y la final de la 0.5.0, y `docs/notas-0.5.1.md`. La app toma del tag su `versionName` y su `versionCode` al compilar (plan, 9.2) | Solo comprueba el tag: el APK y su Release son de `android-release.yml` |
+| `v0.5.0-beta.1` (E3), `v0.5.0-rc.1` (E4), `v0.5.0`, `v0.5.1`, `v0.6.0-beta.1` | La app | Trae el despliegue de v2 (`manifest.json` y `deployments.json`), desde la 0.6.0 también el de `pocket` (`deployments.pocket.json`), y las notas de la versión, como `docs/notas-0.6.0.md`, que comparten sus betas, su candidata y la final. La app toma del tag su `versionName` y su `versionCode` al compilar (plan, 9.2) | Solo comprueba el tag: el APK y su Release son de `android-release.yml` |
 
 Hace falta `git` 2.34 o posterior con `ssh-keygen`. Los ejemplos usan `v0.5.0-alpha.1` y
 `<dueño>/Protocolo_Raiz` por el repositorio en GitHub.
@@ -102,18 +102,20 @@ Una beta, una candidata o la final las compila
 
 1. Comprueba el tag con `scripts/verify-tag.sh`.
 2. Exige que la variable `RAIZ_SIGNING_SHA256` del entorno `release` sea la huella declarada en
-   [`android/signing-cert.sha256`](../android/signing-cert.sha256), y que el commit traiga el
-   despliegue de v2 y las notas de la versión.
+   [`android/signing-cert.sha256`](../android/signing-cert.sha256), y que `RAIZ_RECEIPT_KEYS` sean las
+   claves de [`pocket-receipt-keys.txt`](../android/app/src/main/assets/pocket-receipt-keys.txt), las
+   que la app acepta en los recibos de los pagos sin señal. Y que el commit traiga las notas de la
+   versión, el despliegue de v2 y el de `pocket`, sobre el mismo Pool y con el mismo activo.
 3. Corre los tests y firma el APK (la llave y el entorno: README.md, "Release de la app"). Comprueba su
-   huella, que no lleve secretos y que los contratos con los que habla sean los del `deployments.json`
-   del commit.
+   huella, que no lleve secretos, y que los contratos con los que habla y las claves de los recibos sean
+   los del commit.
 4. Escribe las notas del Release con [`scripts/release_notes.py`](../scripts/release_notes.py): el
-   rótulo, el texto de las notas de la versión, como [`docs/notas-0.5.1.md`](notas-0.5.1.md)
+   rótulo, el texto de las notas de la versión, como [`docs/notas-0.6.0.md`](notas-0.6.0.md)
    (qué trae, cómo se instala, la prueba rápida y los límites, en español y en inglés), el SHA-256 de
    cada adjunto, con qué se compiló y cómo se comprueba.
 5. Deja el Release **en borrador** con la atestación de procedencia del APK y estos adjuntos: el APK, su
-   `.sha256`, el SBOM, `manifest.json`, `deployments.json` y `vectors.tar`, los vectores de los
-   contratos.
+   `.sha256`, el SBOM, `manifest.json`, `deployments.json`, `deployments.pocket.json` y `vectors.tar`,
+   los vectores de los contratos.
 
 La beta, la candidata y la final de una versión comparten el archivo de notas, que se actualiza en `main`
 antes de cada tag. Al publicar el Release una persona,
@@ -169,6 +171,16 @@ git cat-file blob "$t:deployments.json" | cmp - "$d/deployments.json"
 git -c core.autocrlf=false -c core.eol=lf -c tar.umask=0002 \
   archive --format=tar "$t" contracts/vectors | cmp - "$d/vectors.tar"
 unzip -p "$d/raiz-0.5.0-beta.1.apk" assets/deployments.v2.json | cmp - "$d/deployments.json"
+```
+
+Desde la 0.6.0, también el contrato de los pagos sin señal y las claves con que el relayer firma los
+recibos. Con `d` y `t` de esa versión:
+
+```bash
+git cat-file blob "$t:deployments.pocket.json" | cmp - "$d/deployments.pocket.json"
+unzip -p "$d"/raiz-*.apk assets/deployments.pocket.json | cmp - "$d/deployments.pocket.json"
+git cat-file blob "$t:android/app/src/main/assets/pocket-receipt-keys.txt" > "$d/claves.txt"
+unzip -p "$d"/raiz-*.apk assets/pocket-receipt-keys.txt | cmp - "$d/claves.txt"
 ```
 
 `apksigner` está en las build-tools del SDK de Android. La prueba de humo se repite en un emulador

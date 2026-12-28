@@ -179,11 +179,11 @@ passkey.rp.name=RAIZ
 
 ### 4) Release de la app
 
-El APK de release solo sale de `.github/workflows/android-release.yml` (D-31), al empujar un tag `vX.Y.Z-beta.N`, `vX.Y.Z-rc.N` o `vX.Y.Z` (N de 1 a 19; un `-alpha.N` no compila APK). Comprueba que el tag lo firma una llave de `allowed_signers` (`scripts/verify-tag.sh`), corre los tests, firma el APK con la llave del entorno `release`, comprueba su huella, que no lleve claves privadas de Stellar ni tokens secretos de Mapbox y que hable con los contratos de `deployments.json`, y crea un **Release en borrador** con el APK, su `.sha256`, el SBOM CycloneDX, el manifiesto y las direcciones de los contratos, sus vectores y la atestación de procedencia. Publicarlo es a mano.
+El APK de release solo sale de `.github/workflows/android-release.yml` (D-31), al empujar un tag `vX.Y.Z-beta.N`, `vX.Y.Z-rc.N` o `vX.Y.Z` (N de 1 a 19; un `-alpha.N` no compila APK). Comprueba que el tag lo firma una llave de `allowed_signers` (`scripts/verify-tag.sh`), corre los tests, firma el APK con la llave del entorno `release`, comprueba su huella, que no lleve claves privadas de Stellar ni tokens secretos de Mapbox y que hable con los contratos de `deployments.json` y `deployments.pocket.json`, y crea un **Release en borrador** con el APK, su `.sha256`, el SBOM CycloneDX, el manifiesto y las direcciones de los contratos, sus vectores y la atestación de procedencia. Publicarlo es a mano.
 
-- **Notas**: las escribe `scripts/release_notes.py` con el archivo de notas de la versión del tag, que tiene que estar en `main` antes del tag: para la 0.5.1, [`docs/notas-0.5.1.md`](docs/notas-0.5.1.md).
+- **Notas**: las escribe `scripts/release_notes.py` con el archivo de notas de la versión del tag, que tiene que estar en `main` antes del tag: para la 0.6.0, [`docs/notas-0.6.0.md`](docs/notas-0.6.0.md).
 
-- **Versión**: `versionName` es el tag sin la `v` (variable `RAIZ_VERSION_TAG`); `versionCode` = mayor × 1 000 000 + menor × 10 000 + parche × 100 + etapa (beta N: 20 + N; rc N: 60 + N; final: 99), así que beta < rc < final. Sin la variable el build es `0.5.0-dev`, por debajo de la primera beta.
+- **Versión**: `versionName` es el tag sin la `v` (variable `RAIZ_VERSION_TAG`); `versionCode` = mayor × 1 000 000 + menor × 10 000 + parche × 100 + etapa (beta N: 20 + N; rc N: 60 + N; final: 99), así que beta < rc < final. Sin la variable el build es `0.6.0-dev`, por debajo de la primera beta.
 - **Firma**: un release solo se firma con `RAIZ_KEYSTORE_FILE` (ruta del keystore), `RAIZ_KEYSTORE_PASSWORD`, `RAIZ_KEY_ALIAS` y `RAIZ_KEY_PASSWORD`; sin ellas, `assembleRelease` falla, y nunca usa la clave debug. El debug y los tests no las necesitan.
 
 **La llave** la crea una vez el dueño del proyecto, en su equipo y fuera del repo, y la respalda fuera del equipo (D-30): sin ella ninguna versión nueva se instala encima de la anterior.
@@ -209,6 +209,7 @@ En PKCS12 la llave lleva la contraseña del keystore: `RAIZ_KEY_PASSWORD` es la 
 | Variable | `RAIZ_SIGNING_SHA256` | la huella SHA-256 de `keytool -list -v`, con o sin dos puntos: tiene que ser la de `android/signing-cert.sha256`, y si el APK sale con otra, el workflow falla |
 | Variable | `RAIZ_MAPBOX_TOKEN` | el token público `pk.…` de Mapbox |
 | Variable | `RAIZ_PASSKEY_RP_ID` | el dominio de las passkeys |
+| Variable | `RAIZ_RECEIPT_KEYS` | las claves públicas con que el relayer firma los recibos de los pagos sin señal, una por línea: tienen que ser las de [`pocket-receipt-keys.txt`](android/app/src/main/assets/pocket-receipt-keys.txt), que van dentro del APK. Al cambiar de clave se ponen las dos mientras queden bolsillos con recibos de la anterior |
 
 **`assetlinks.json`**: antes del primer release, la huella nueva (con dos puntos, como la da keytool) se añade a `sha256_cert_fingerprints` junto a la anterior, en el `assetlinks.json` del dominio de `RAIZ_PASSKEY_RP_ID`. Las passkeys dependen del dominio, no de la firma: siguen valiendo si el dominio autoriza la huella nueva (D-30). `verify-apk` comprueba que `https://raizapp.xyz/.well-known/assetlinks.json` la autoriza.
 

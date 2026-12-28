@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
 public final class ReleaseVersion {
 
     /** La primera beta de la versión en curso: de ella sale la de desarrollo. Al pasar a la siguiente, se cambia aquí. */
-    public static final String DEV_BASE_TAG = "v0.5.0-beta.1";
+    public static final String DEV_BASE_TAG = "v0.6.0-beta.1";
 
     /** El versionCode más alto que admite Google Play (documentación de Android, "Version your app"). */
     public static final int MAX_VERSION_CODE = 2_100_000_000;

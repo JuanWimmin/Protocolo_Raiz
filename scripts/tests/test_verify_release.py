@@ -19,6 +19,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 REPO = SCRIPTS.parent
@@ -425,6 +426,39 @@ class FingerprintTest(unittest.TestCase):
             self.assertRegex(declared, r"^([0-9A-F]{2}:){31}[0-9A-F]{2}$")
 
 
+class ReceiptKeysTest(unittest.TestCase):
+    """Las claves con que el relayer firma los recibos: las de la app y las del entorno release."""
+
+    ONE = "GDVH7VG3BRN7VS4B7EILLXF5R4J3LRMCW2ALQHG3H5J47SE6TTLND2BI"
+    OTHER = "GCDHWMQ7GKW3T2BPULKHOP3VZB26T4P7FKH4G4NKS7RXCATN76VY7TRC"
+
+    def test_one_per_line_in_any_order_and_with_any_line_ending(self):
+        both = ([self.OTHER, self.ONE], None)
+        for text in (f"{self.ONE}\n{self.OTHER}\n", f"{self.OTHER}\r\n{self.ONE}", f"\n  {self.ONE}\n\n{self.OTHER}  \n"):
+            self.assertEqual(vr.read_receipt_keys(text), both, repr(text))
+
+    def test_no_keys_repeated_keys_or_something_else_fails(self):
+        self.assertIn("no existe", vr.read_receipt_keys(None)[1])
+        for text in ("", "\n \n"):
+            self.assertIn("no hay ninguna", vr.read_receipt_keys(text)[1])
+        self.assertIn("repetida", vr.read_receipt_keys(f"{self.ONE}\n{self.ONE}\n")[1])
+        for wrong in ("GABC", self.ONE.lower(), f"{self.ONE}A", f"{self.ONE} {self.OTHER}", f"# {self.ONE}", "C" + self.ONE[1:]):
+            keys, error = vr.read_receipt_keys(f"{self.ONE}\n{wrong}\n")
+            self.assertIsNone(keys, wrong)
+            self.assertIn("línea 2", error)
+
+    def test_a_secret_key_by_mistake_is_not_printed(self):
+        # Quien pega la privada en la variable no la tiene que ver después en el registro del workflow.
+        secret = "S" + self.ONE[1:]
+        self.assertNotIn(secret, vr.read_receipt_keys(f"{secret}\n")[1])
+
+    def test_the_file_of_the_app_has_good_keys(self):
+        text = (REPO / "android/app/src/main/assets/pocket-receipt-keys.txt").read_text(encoding="utf-8")
+        keys, error = vr.read_receipt_keys(text)
+        self.assertIsNone(error)
+        self.assertTrue(keys)
+
+
 def git(repo, *args):
     return subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args],
                           capture_output=True, text=True, check=True).stdout
@@ -733,6 +767,17 @@ class CommandLineTest(unittest.TestCase):
             path.write_text(DECLARED, encoding="utf-8")
             self.assertEqual(self.run_main("declared", str(path)), (0, f"{NEW_FP}\n"))
             self.assertEqual(self.run_main("declared", str(Path(tmp) / "no-existe"))[0], 1)
+
+    def test_receipt_keys_are_printed_in_order_from_a_file_or_from_the_input(self):
+        one, other = ReceiptKeysTest.ONE, ReceiptKeysTest.OTHER
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "pocket-receipt-keys.txt"
+            path.write_text(f"{one}\n{other}\n", encoding="utf-8")
+            self.assertEqual(self.run_main("receipt-keys", str(path)), (0, f"{other}\n{one}\n"))
+            self.assertEqual(self.run_main("receipt-keys", str(Path(tmp) / "no-existe"))[0], 1)
+        for given, expected in ((f"{other}\r\n{one}", (0, f"{other}\n{one}\n")), ("", (1, ""))):
+            with mock.patch("sys.stdin", io.StringIO(given)):
+                self.assertEqual(self.run_main("receipt-keys", "-"), expected)
 
     def test_mode_rejects_what_is_not_a_tag(self):
         self.assertEqual(self.run_main("mode", "v0.4.0"), (0, "legacy\n"))
