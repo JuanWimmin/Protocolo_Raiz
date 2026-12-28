@@ -185,6 +185,15 @@ enum class RaizErrorCode {
     /** Los recibos no los firmó el operador que trae fijado la app, o no son de este bolsillo. */
     RECEIPTS_UNTRUSTED,
 
+    /** El teléfono no puede tener llaves de un solo uso en su hardware, o las que creó no lo son. No se separó dinero. */
+    PHONE_NOT_SUPPORTED,
+
+    /** El almacén de llaves del teléfono falló. La llave sigue ahí: se puede repetir. */
+    KEYS_UNAVAILABLE,
+
+    /** No quedan llaves con las que pagar en ese bolsillo. */
+    POCKET_EMPTY,
+
     /** `KeyNotFound` (607), `AmountOverCap` (609) y `422 ENVELOPE_REJECTED`: ese sobre no se podrá cobrar nunca. */
     ENVELOPE_INVALID,
 

@@ -71,6 +71,9 @@ fun RaizErrorCode.textRes(): Int = when (this) {
     RaizErrorCode.POCKET_ID_TAKEN -> R.string.error_pocket_id_taken
     RaizErrorCode.ATTESTATION_REJECTED -> R.string.error_attestation_rejected
     RaizErrorCode.RECEIPTS_UNTRUSTED -> R.string.error_receipts_untrusted
+    RaizErrorCode.PHONE_NOT_SUPPORTED -> R.string.error_phone_not_supported
+    RaizErrorCode.KEYS_UNAVAILABLE -> R.string.error_keys_unavailable
+    RaizErrorCode.POCKET_EMPTY -> R.string.error_pocket_empty
     RaizErrorCode.ENVELOPE_INVALID -> R.string.error_envelope_invalid
     RaizErrorCode.ENVELOPE_USED -> R.string.error_envelope_used
     RaizErrorCode.ENVELOPE_EXPIRED -> R.string.error_envelope_expired

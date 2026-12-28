@@ -78,6 +78,9 @@
     <string name="error_pocket_id_taken">The money couldn\'t be set aside: another account already used that identifier. Nothing was locked. Start again.</string>
     <string name="error_attestation_rejected">RAÍZ didn\'t accept this pocket\'s keys, so you can\'t pay with it.</string>
     <string name="error_receipts_untrusted">This app doesn\'t recognise the receipts for this pocket. Update it and try again.</string>
+    <string name="error_phone_not_supported">This phone can\'t make offline payments. It needs Android 12 and hardware that keeps the keys. No money was set aside.</string>
+    <string name="error_keys_unavailable">The phone couldn\'t use the keys for your offline payments. No money moved. Try again.</string>
+    <string name="error_pocket_empty">You have no offline payments left in this pocket. To get more, set money aside when you have a connection.</string>
     <string name="error_envelope_invalid">This payment isn\'t valid and can\'t be collected.</string>
     <string name="error_envelope_used">This payment\'s key has already been used.</string>
     <string name="error_envelope_expired">The time to collect this payment has run out.</string>

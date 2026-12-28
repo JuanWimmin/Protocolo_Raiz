@@ -119,7 +119,7 @@ Lo que está en la cadena es público y no se borra. Esta tabla recoge lo que m�
 | Un código de invitación | No llega | Solo su hash | No se guarda |
 | Propuestas y votos | Todo, también qué votó cada dirección | No los guarda | No los guarda |
 | Puntos y canjes de premios | Los puntos de cada pagador y sus canjes, con su dirección | No los guarda | No los guarda |
-| Las claves | No llegan | La de la cuenta del operador y la de los recibos del pago diferido, como secretos del servidor | La frase semilla, cifrada con una clave del Android Keystore. De una wallet passkey, solo el identificador de la credencial y la dirección |
+| Las claves | No llegan | La de la cuenta del operador y la de los recibos del pago diferido, como secretos del servidor | La frase semilla, cifrada con una clave del Android Keystore. De una wallet passkey, solo el identificador de la credencial y la dirección. Las del pago sin señal no salen del Keystore: cada una firma un pago y desaparece |
 | La IP | No llega | Un seudónimo que cambia cada día. La IP no se guarda | No aplica |
 
 Cerrar la sesión de la app borra del teléfono la wallet, los recibos y el territorio. Lo demás se queda: entre otras cosas, la cuenta puente que usa una wallet passkey para depositar, porque podría tener dinero en camino. Desinstalar la app borra todo lo que guardó. La lista, archivo por archivo, está en el [inventario](data-inventory.md#el-teléfono).
