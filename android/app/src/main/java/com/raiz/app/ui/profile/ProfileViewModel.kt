@@ -37,7 +37,8 @@ import javax.inject.Inject
  * configuración (seguridad, alta de comercio, salir).
  *
  * - [detectedRole]  : rol real on-chain del address del wallet. Null mientras resuelve.
- * - [effectiveRole] : lo que la UI renderiza (rol real o pagador por defecto).
+ * - [savedRole]     : rol guardado en el teléfono, el que decide las pestañas de la barra inferior.
+ * - [effectiveRole] : lo que la UI renderiza.
  * - [history]       : pagos a comercios del diario de recibos (solo los hechos desde este
  *                     teléfono), los cobros si la cuenta es un comercio, y pagos clásicos de
  *                     Horizon, del más reciente al más antiguo.
@@ -45,6 +46,7 @@ import javax.inject.Inject
 data class ProfileUiState(
     val wallet: WalletState,
     val detectedRole: RoleContext? = null,
+    val savedRole: UserRole? = null,
     val history: List<HistoryEntry> = emptyList(),
     val historyLoading: Boolean = true,
     /** Texto del error del historial, solo si no hay nada que enseñar; el detalle va al registro. */
@@ -58,7 +60,16 @@ data class ProfileUiState(
      */
     val depositInTransit: Boolean = false,
 ) {
-    val effectiveRole: UserRole get() = detectedRole?.role ?: UserRole.TOURIST
+    /**
+     * El rol que dice la red. Mientras no conteste, quien tiene guardado el de comercio sigue siéndolo: solo se guarda
+     * tras el registro o cuando lo dijo la red. El de residente no vale, porque se elige antes de tener la credencial.
+     */
+    val effectiveRole: UserRole
+        get() = when {
+            detectedRole?.confirmed == true -> detectedRole.role
+            savedRole == UserRole.MERCHANT -> UserRole.MERCHANT
+            else -> UserRole.TOURIST
+        }
 }
 
 @HiltViewModel
@@ -73,7 +84,9 @@ class ProfileViewModel @Inject constructor(
     private val payerOverview: PayerOverview,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(ProfileUiState(wallet = walletManager.currentWallet()))
+    private val _state = MutableStateFlow(
+        ProfileUiState(wallet = walletManager.currentWallet(), savedRole = walletManager.preferredRole()),
+    )
     val state: StateFlow<ProfileUiState> = _state.asStateFlow()
 
     private var historyJob: Job? = null
