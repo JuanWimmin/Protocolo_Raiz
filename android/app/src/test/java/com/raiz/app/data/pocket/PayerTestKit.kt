@@ -2,6 +2,7 @@ package com.raiz.app.data.pocket
 
 import com.raiz.app.data.chain.ChainResult
 import com.raiz.app.data.chain.FakeContractInvoker
+import com.raiz.app.data.chain.FakeContractInvoker.Companion.contractError
 import com.raiz.app.data.chain.FakeSigner
 import com.raiz.app.data.chain.FakeSmartAccountCaller
 import com.raiz.app.data.chain.PocketClient
@@ -52,7 +53,7 @@ class PayerWorld {
     /** Clave de prueba: sale de bytes fijos y no protege nada. */
     private val operator = runBlocking { KeyPair.fromSecretSeed(ByteArray(32) { 5 }) }
     val deployment = PocketFixtures.deployment.copy(receiptKeys = listOf(operator.getAccountId()))
-    private val source = PocketDeploymentSource { RaizResult.Success(deployment) }
+    internal val source = PocketDeploymentSource { RaizResult.Success(deployment) }
 
     // ── El relayer ──────────────────────────────────────────────────────────────────────────
 
@@ -67,22 +68,53 @@ class PayerWorld {
     /** Quién firma los recibos. */
     var signsWith: KeyPair = operator
 
+    /** Lo que contesta cuando le mandan cobrar un sobre, en vez de cobrarlo. Si da `null`, lo cobra. */
+    var insteadOfSettling: (suspend () -> Pair<Int, String>?)? = null
+
     val asked = mutableListOf<String>()
 
-    private val answers = MockEngineConfig().apply {
-        // En el hilo del test: lo que hace una pantalla ya está hecho cuando el test lo mira.
-        dispatcher = Dispatchers.Unconfined
-        addHandler { request ->
-            if (!relayerIsUp) throw IOException("sin relayer")
-            asked += request.url.encodedPath
-            val (status, body) = when {
-                request.url.encodedPath == "/v1/health" -> 200 to health()
-                else -> receipts(request.url.encodedPath.split("/")[3], request.body.toByteArray())
+    /** El relayer, desde un teléfono que puede no tener señal. */
+    internal fun relayerFrom(log: MemoryLog, hasSignal: () -> Boolean = { true }): RelayerClient {
+        val answers = MockEngineConfig().apply {
+            // En el hilo del test: lo que hace una pantalla ya está hecho cuando el test lo mira.
+            dispatcher = Dispatchers.Unconfined
+            addHandler { request ->
+                if (!relayerIsUp || !hasSignal()) throw IOException("sin relayer")
+                asked += request.url.encodedPath
+                val (status, body) = when (request.url.encodedPath) {
+                    "/v1/health" -> 200 to health()
+                    "/v1/envelopes" -> settle(request.body.toByteArray())
+                    else -> receipts(request.url.encodedPath.split("/")[3], request.body.toByteArray())
+                }
+                respond(body, HttpStatusCode.fromValue(status), headersOf(HttpHeaders.ContentType, "application/json"))
             }
-            respond(body, HttpStatusCode.fromValue(status), headersOf(HttpHeaders.ContentType, "application/json"))
+        }
+        return RelayerClient(HttpClient(MockEngine(answers)) { relayerHttpConfig() }, baseUrl = "https://relayer.test", log = log)
+    }
+
+    /** Cobra un sobre y paga la comisión. Uno ya cobrado también es un sí, con la transacción que lo cobró. */
+    private suspend fun settle(body: ByteArray): Pair<Int, String> {
+        val sent = Json.parseToJsonElement(body.decodeToString()).jsonObject.mapValues { it.value.jsonPrimitive.content }
+        val envelope = Envelope(
+            sent.getValue("keyIndex").toInt(), sent.getValue("merchant"), sent.getValue("amount").toLong(), sent.getValue("contribute").toBoolean(),
+        )
+        val pocketId = sent.getValue("pocketId")
+        insteadOfSettling?.invoke()?.let { return it }
+        val entry = contract.entries[pocketId]
+        if (entry?.settled?.get(envelope.keyIndex) == envelope) return paid(entry.paid.getValue(envelope.keyIndex).first)
+        return when (val done = contract.redeem(pocketId, envelope, sent.getValue("signature"))) {
+            is FakePocketContract.Redeemed.Yes -> paid(done.txHash)
+            is FakePocketContract.Redeemed.No -> when (done.number) {
+                104 -> refusal(404, "MERCHANT_NOT_FOUND")
+                601 -> refusal(404, "POCKET_NOT_FOUND")
+                608 -> refusal(409, "ENVELOPE_CONFLICT")
+                610 -> refusal(409, "ENVELOPE_EXPIRED")
+                else -> refusal(422, "ENVELOPE_REJECTED")
+            }
         }
     }
-    private val http = HttpClient(MockEngine(answers)) { relayerHttpConfig() }
+
+    internal fun paid(txHash: String) = 200 to """{"ok":true,"status":"paid","txHash":"$txHash","ledger":${chain.ledger}}"""
 
     private fun health() = """{"ok":true,"network":"testnet","protocolVersion":30,"admin":"G","contracts":{},"faucet":{"enabled":true,""" +
         """"amountStroops":"300000000","signerAssetStroops":"7800000000","remainingToday":50},"limits":{},"vaultEndpoints":false,""" +
@@ -103,7 +135,7 @@ class PayerWorld {
             """"validUntil":${terms.validUntil},"redeemUntil":${terms.redeemUntil},"keyId":"$keyId","receipts":[${receipts.joinToString()}]}"""
     }
 
-    private fun refusal(status: Int, code: String, details: String = "{}") =
+    internal fun refusal(status: Int, code: String, details: String = "{}") =
         status to """{"ok":false,"error":{"code":"$code","message":"m","retryable":false,"details":$details}}"""
 
     // ── El Pool ─────────────────────────────────────────────────────────────────────────────
@@ -111,6 +143,10 @@ class PayerWorld {
     init {
         chain.simulateReturns("list_territories", Scv.toVec(listOf(ScWrite.bytes32(V2Fixtures.TERRITORY))))
         chain.simulateReturns("list_merchants", Scv.toVec(listOf(PayFixtures.merchantValue)))
+        chain.onSimulate("get_merchant") { call ->
+            if (ScRead.address(call.args.single().value, "merchant") in contract.merchants) ChainResult.Ok(PayFixtures.merchantValue)
+            else ChainResult.Failed(contractError(104, V2Fixtures.POOL))
+        }
         chain.onSimulate("pay_merchant") { call ->
             val price = ScRead.amount(call.args.single { it.name == "price" }.value, "price")
             ChainResult.Ok(ScWrite.i128(price * contract.bps / 10_000))
@@ -137,7 +173,7 @@ class PayerWorld {
         val pool = PoolClient(chain, V2Fixtures.source)
         val clock = LedgerClock(phone, marks, pocket)
         val signer = EnvelopeSigner(store, keys, source, phone)
-        val relayer = RelayerClient(http, baseUrl = "https://relayer.test", log = log)
+        val relayer = relayerFrom(log)
         val contribution = ContributionCheck(pocket, pool, source)
         val opener = PocketOpener(keys, source, relayer, pool, merchants, contribution, clock, signer, pocket, store)
         val keeper = PocketKeeper(

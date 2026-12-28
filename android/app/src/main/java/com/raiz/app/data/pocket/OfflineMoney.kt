@@ -4,9 +4,12 @@ import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.wallet.SignerWallet
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 
 /** Lo guardado del pago sin señal que es de una wallet, de lo más nuevo a lo más viejo. */
 data class OfflineMoney(
@@ -31,6 +34,13 @@ data class OfflineMoney(
         val promised = sentWith(pocket).filter { it.promised }.sumOf { it.envelope.amount + it.envelope.estimatedContribution }
         return (pocket.locked - promised).coerceAtLeast(0)
     }
+
+    /**
+     * Las promesas que le faltan por cobrar a este comercio. Las que ya salen en las ventas, por su transacción, no: la lista de la
+     * red puede enterarse de un cobro antes que la app.
+     */
+    fun promises(sales: Set<String> = emptySet()): List<ReceivedEnvelope> =
+        received.filter { it.settlement == null && it.sending?.txHash !in sales }
 }
 
 /** Lo que es de la wallet [address]. */
@@ -54,4 +64,15 @@ class EnvelopeInbox @Inject constructor(private val store: PocketStore, private 
         val first = now()
         if (first is RaizResult.Error) emit(first) else emitAll(store.records.map { now() })
     }
+
+    /**
+     * Avisa cada vez que se paga uno de los que aceptó este teléfono: en la lista de ventas hay una más. Y otra vez al saberse con
+     * qué transacción, por si la lista se leyó de un servidor atrasado.
+     */
+    fun collections(): Flow<Unit> = mine()
+        .mapNotNull { it.getOrNull()?.received?.map { payment -> payment.settlement } }
+        .map { all -> all.count { it is Settlement.Paid } to all.count { it is Settlement.Collected } }
+        .distinctUntilChanged()
+        .drop(1)
+        .map { }
 }

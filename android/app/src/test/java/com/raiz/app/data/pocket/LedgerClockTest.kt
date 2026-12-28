@@ -123,4 +123,18 @@ class LedgerClockTest {
         assertNull(clock().estimate())
         assertNull(clock().reached())
     }
+
+    /** [TM-PKT-152] Lo que dice Cobros antes de escanear, y la hora hasta la que se puede cobrar. */
+    @Test
+    fun `se sabe hasta que hora puede estimar, y a que hora llegaria un ledger`() = runTest {
+        assertNull(clock().estimatesUntil())
+        networkSays(1_000)
+        clock().sync()
+        phone.elapsed += 60_000
+        phone.now += 60_000
+        assertEquals(phone.now + LedgerClock.MAX_AGE_MILLIS - 60_000, clock().estimatesUntil())
+        assertEquals(phone.now + 40_000, clock().hourOf(1_025, from = 1_015))
+        phone.boots = 8
+        assertNull("tras un reinicio, ninguna", clock().estimatesUntil())
+    }
 }

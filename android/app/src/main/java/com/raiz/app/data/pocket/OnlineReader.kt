@@ -12,13 +12,10 @@ import javax.inject.Inject
 
 /** Lo que resulta de mirar un sobre con señal. */
 sealed interface OnlineCheck {
-    /** Se puede cobrar ahora mismo. No hay dinero hasta que se confirma el cobro. */
-    data class Payable(val container: EnvelopeContainer) : OnlineCheck
+    /** Se puede cobrar ahora mismo. No hay dinero hasta que se confirma el cobro. [pocket] es el bolsillo como lo da la red. */
+    data class Payable(val container: EnvelopeContainer, val pocket: PocketStatus) : OnlineCheck
 
-    /**
-     * Este mismo sobre ya se cobró. Prueba un pago, no que sea de la venta de ahora: puede ser el QR de otro día.
-     * [pocket] es el bolsillo como lo da la red.
-     */
+    /** Este mismo sobre ya se cobró. Prueba un pago, no que sea de la venta de ahora: puede ser el QR de otro día. */
     data class Paid(val container: EnvelopeContainer, val pocket: PocketStatus) : OnlineCheck
 
     data class Rejected(val reason: Reason) : OnlineCheck
@@ -83,7 +80,7 @@ class OnlineReader @Inject constructor(
             KeyState.Refunded -> rejected(Reason.REFUNDED)
             // El cobro entraría, como pronto, en el ledger siguiente. El de la misma lectura, y no el último de la red: con
             // un servidor atrasado, un sobre cobrado a última hora parecería vencido.
-            KeyState.Unused -> if (status.ledger >= status.redeemUntil) rejected(Reason.EXPIRED) else RaizResult.Success(Payable(container))
+            KeyState.Unused -> if (status.ledger >= status.redeemUntil) rejected(Reason.EXPIRED) else RaizResult.Success(Payable(container, status))
         }
     }
 

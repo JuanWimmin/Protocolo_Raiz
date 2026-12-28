@@ -1,5 +1,6 @@
 package com.raiz.app.data.pocket
 
+import com.raiz.app.data.chain.ChainFailure
 import com.raiz.app.data.chain.ChainResult
 import com.raiz.app.data.chain.ContractCall
 import com.raiz.app.data.chain.ContractEvent
@@ -27,6 +28,9 @@ class FakePocketContract(private val chain: FakeContractInvoker) {
     class Entry(val payer: String, val terms: PocketTerms, var remaining: Long) {
         /** Lo cobrado: la transacción y el evento de cada llave. */
         val paid = mutableMapOf<Int, Pair<String, ContractEvent>>()
+
+        /** Y el sobre que pagó cada una. */
+        val settled = mutableMapOf<Int, Envelope>()
         var refunded = false
     }
 
@@ -53,6 +57,7 @@ class FakePocketContract(private val chain: FakeContractInvoker) {
         chain.onSubmit("open") { call, _ -> sent { open(call, keep = true) } }
         chain.onSimulate("status") { call -> entry(call)?.let { ChainResult.Ok(status(it)) } ?: error(601) }
         chain.onSubmit("refund") { call, _ -> sent { refund(call) } }
+        chain.onSubmit("redeem") { call, _ -> redeemed(call) }
         chain.onEntry = { _, key -> ChainResult.Ok(entries[pocketIdOf(key)]?.let(::record)) }
         chain.onTransaction = { hash ->
             val paid = entries.values.flatMap { it.paid.values }.find { it.first == hash }
@@ -85,12 +90,69 @@ class FakePocketContract(private val chain: FakeContractInvoker) {
     }
 
     /** [container] se cobra. Lo manda otro, y la app lo tiene que averiguar. */
-    fun collect(container: EnvelopeContainer, contribution: Long = contributionOf(container.envelope)): String {
-        val entry = entries.getValue(container.pocketId)
+    fun collect(container: EnvelopeContainer, contribution: Long = contributionOf(container.envelope)): String =
+        collect(container.pocketId, container.envelope, contribution)
+
+    private fun collect(pocketId: String, envelope: Envelope, contribution: Long): String {
+        val entry = entries.getValue(pocketId)
         val hash = hash()
-        entry.paid[container.envelope.keyIndex] = hash to event(container, contribution)
-        entry.remaining -= container.envelope.amount + contribution
+        entry.paid[envelope.keyIndex] = hash to event(pocketId, envelope, contribution)
+        entry.settled[envelope.keyIndex] = envelope
+        entry.remaining -= envelope.amount + contribution
         return hash
+    }
+
+    /** Cobra como el contrato, con sus motivos y en su orden. Devuelve el aporte y la transacción, o el número del error. */
+    fun redeem(pocketId: String, envelope: Envelope, signature: String): Redeemed {
+        val entry = entries[pocketId] ?: return Redeemed.No(601)
+        val key = entry.terms.publicKeys.getOrNull(envelope.keyIndex)
+        val why = when {
+            chain.ledger > entry.terms.redeemUntil -> 610
+            envelope.amount <= 0 -> 604
+            envelope.amount > entry.terms.cap -> 609
+            key == null -> 607
+            envelope.keyIndex in entry.paid || entry.refunded -> 608
+            !EnvelopeSignature.verify(key, envelope.message(PocketRef(PocketFixtures.deployment.networkPassphrase, POCKET, pocketId)), signature) -> 0
+            envelope.merchant !in merchants -> 104
+            else -> null
+        }
+        if (why != null) return Redeemed.No(why)
+        val contribution = contributionOf(envelope)
+        return Redeemed.Yes(contribution, collect(pocketId, envelope, contribution))
+    }
+
+    sealed interface Redeemed {
+        data class Yes(val contribution: Long, val txHash: String) : Redeemed
+
+        /** Con 0, la firma no vale: eso lo dice la red, y no el contrato. */
+        data class No(val number: Int) : Redeemed
+    }
+
+    /** Los comercios que conoce el Pool. */
+    val merchants = mutableSetOf(V2Fixtures.MERCHANT)
+
+    private fun redeemed(call: ContractCall): ChainResult<TxOutcome<SubmittedCall>> {
+        if (lost) return ChainResult.Ok(TxOutcome.Pending(hash()))
+        val args = call.args.associate { it.name to it.value }
+        val pocketId = ScRead.bytes32(args.getValue("pocket_id"), "pocket_id")
+        val envelope = Envelope(
+            keyIndex = ScRead.u32(args.getValue("key_index"), "key_index").toInt(),
+            merchant = ScRead.address(args.getValue("merchant"), "merchant"),
+            amount = ScRead.amount(args.getValue("amount"), "amount"),
+            contribute = ScRead.bool(args.getValue("contribute"), "contribute"),
+        )
+        return when (val done = redeem(pocketId, envelope, ScRead.bytes(args.getValue("signature"), 64, "signature"))) {
+            is Redeemed.No -> when (done.number) {
+                0 -> ChainResult.Failed(ChainFailure.Host("crypto", "la firma no vale"))
+                104 -> ChainResult.Failed(contractError(104, V2Fixtures.POOL))
+                else -> error(done.number.toLong())
+            }
+            is Redeemed.Yes -> {
+                val event = entries.getValue(pocketId).paid.getValue(envelope.keyIndex).second
+                if (silent) ChainResult.Ok(TxOutcome.Pending(done.txHash))
+                else ChainResult.Ok(TxOutcome.Confirmed(SubmittedCall(ScWrite.i128(done.contribution), listOf(event)), done.txHash, chain.ledger))
+            }
+        }
     }
 
     private fun contributionOf(envelope: Envelope) = if (envelope.contribute) envelope.amount * bps / 10_000 else 0
@@ -178,15 +240,15 @@ class FakePocketContract(private val chain: FakeContractInvoker) {
     }
 
     /** El evento con que el contrato cuenta un cobro. */
-    private fun event(container: EnvelopeContainer, contribution: Long) = ContractEvent(
+    private fun event(pocketId: String, envelope: Envelope, contribution: Long) = ContractEvent(
         POCKET,
-        listOf(ScWrite.symbol("pocket_redeemed"), ScWrite.bytes32(container.pocketId), ScWrite.address(container.envelope.merchant)),
+        listOf(ScWrite.symbol("pocket_redeemed"), ScWrite.bytes32(pocketId), ScWrite.address(envelope.merchant)),
         V2Fixtures.structValue(
             mapOf(
-                "amount" to ScWrite.i128(container.envelope.amount),
+                "amount" to ScWrite.i128(envelope.amount),
                 "contribution" to ScWrite.i128(contribution),
-                "digest" to ScWrite.bytes32(container.envelope.digest(PocketRef(PocketFixtures.deployment.networkPassphrase, POCKET, container.pocketId))),
-                "key_index" to ScWrite.u32(container.envelope.keyIndex.toLong()),
+                "digest" to ScWrite.bytes32(envelope.digest(PocketRef(PocketFixtures.deployment.networkPassphrase, POCKET, pocketId))),
+                "key_index" to ScWrite.u32(envelope.keyIndex.toLong()),
             ),
         ),
     )

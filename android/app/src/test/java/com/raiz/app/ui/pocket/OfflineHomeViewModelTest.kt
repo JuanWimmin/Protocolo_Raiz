@@ -1,10 +1,8 @@
 package com.raiz.app.ui.pocket
 
 import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET
-import android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED
 import com.raiz.app.data.network.ConnectivityMonitor
+import com.raiz.app.data.network.phoneHasSignal
 import com.raiz.app.data.pocket.PayerWorld
 import com.raiz.app.data.pocket.PayerWorld.Companion.CAP
 import com.raiz.app.data.pocket.PayerWorld.Companion.ok
@@ -23,8 +21,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
-import org.robolectric.shadows.ShadowNetworkCapabilities
 
 /** Lo que dicen del pago sin señal las demás pantallas. */
 @RunWith(RobolectricTestRunner::class)
@@ -36,25 +32,18 @@ class OfflineHomeViewModelTest {
     private val world = PayerWorld()
     private val context: Context = RuntimeEnvironment.getApplication()
 
-    private fun hasSignal(reaches: Boolean) {
-        val networks = context.getSystemService(ConnectivityManager::class.java)
-        val capabilities = ShadowNetworkCapabilities.newInstance()
-        if (reaches) listOf(NET_CAPABILITY_INTERNET, NET_CAPABILITY_VALIDATED).forEach { shadowOf(capabilities).addCapability(it) }
-        shadowOf(networks).setNetworkCapabilities(networks.activeNetwork, capabilities)
-    }
-
     private fun home(wallet: WalletSigner = world.passkey) =
         OfflineHomeViewModel(world.inbox(wallet), world.app.signer, world.app.clock, world.phone, ConnectivityMonitor(context, world.log)).state.value
 
     /** [TM-PKT-125] */
     @Test
     fun `sin señal y con un pago listo, el QR de un comercio se paga con un sobre`() = runTest {
-        hasSignal(false)
+        phoneHasSignal(false)
         assertFalse("no hay con qué", home().paysOffline)
         world.ready()
         assertTrue(home().paysOffline)
         assertFalse("el bolsillo es de la otra wallet", home(world.seed).paysOffline)
-        hasSignal(true)
+        phoneHasSignal(true)
         assertFalse("con señal se paga como siempre", home().paysOffline)
         assertTrue("y se puede ofrecer si luego falla", home().canPay)
     }

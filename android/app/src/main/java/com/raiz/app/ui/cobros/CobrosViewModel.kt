@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.raiz.app.data.model.RaizConstants
 import com.raiz.app.data.model.RaizResult
+import com.raiz.app.data.pocket.EnvelopeInbox
 import com.raiz.app.data.receipts.Cobro
 import com.raiz.app.data.receipts.MerchantSalesLoader
 import com.raiz.app.data.stellar.WalletManager
@@ -31,6 +32,7 @@ import javax.inject.Inject
  * [montoStroops] conversión de [montoCobro] a stroops; 0 = monto abierto.
  * [qrContent] contenido del QR: incluye monto si se especificó, si no solo la dirección.
  * [error] lo que se muestra si no se pudieron leer los cobros; el `message` técnico queda en el registro.
+ * [sales] las transacciones de la lista, o `null` si no se pudo leer: con ellas se cruzan los pagos sin señal.
  */
 data class CobrosUiState(
     val accountId: String = "",
@@ -55,6 +57,8 @@ data class CobrosUiState(
             "raiz:pay?to=$accountId&amount=$montoStroops"
         else
             accountId
+
+    val sales: Set<String>? get() = ultimosCobros.map { it.txHash }.toSet().takeIf { error == null }
 }
 
 /**
@@ -63,11 +67,14 @@ data class CobrosUiState(
  * Lee los cobros del comercio en el Pool de v2 ([MerchantSalesLoader]): los eventos `payment_v2`
  * filtrados por su dirección. El evento no lleva al pagador. Horizon no sirve aquí: los pagos a
  * comercio son llamadas Soroban, y un comerciante passkey es un contrato C… que Horizon no indexa.
+ *
+ * Cuando se cobra un pago sin señal ([EnvelopeInbox]), la lista se vuelve a leer: ya tiene una venta más.
  */
 @HiltViewModel
 class CobrosViewModel @Inject constructor(
     private val walletManager: WalletManager,
     private val sales: MerchantSalesLoader,
+    private val inbox: EnvelopeInbox,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -79,6 +86,7 @@ class CobrosViewModel @Inject constructor(
 
     init {
         load()
+        viewModelScope.launch { inbox.collections().collect { load() } }
     }
 
     fun load() {

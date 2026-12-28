@@ -6,6 +6,8 @@ import com.raiz.app.data.pocket.AndroidPhoneClock
 import com.raiz.app.data.pocket.DeviceLedgerMarkStorage
 import com.raiz.app.data.pocket.DevicePocketStorage
 import com.raiz.app.data.pocket.EnvelopeKeys
+import com.raiz.app.data.pocket.FundReceiver
+import com.raiz.app.data.pocket.HorizonFundReceiver
 import com.raiz.app.data.pocket.JobSettleScheduler
 import com.raiz.app.data.pocket.KeystoreEnvelopeKeys
 import com.raiz.app.data.pocket.LedgerMarkStorage
@@ -46,4 +48,7 @@ abstract class PocketModule {
 
     @Binds
     abstract fun bindMerchantCache(impl: DeviceMerchantCache): MerchantCache
+
+    @Binds
+    abstract fun bindFundReceiver(impl: HorizonFundReceiver): FundReceiver
 }

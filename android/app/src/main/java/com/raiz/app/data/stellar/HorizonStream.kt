@@ -18,7 +18,10 @@ import com.soneso.stellar.sdk.TransactionBuilder
 import com.soneso.stellar.sdk.horizon.HorizonServer
 import com.soneso.stellar.sdk.horizon.exceptions.NetworkException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -77,6 +80,9 @@ class HorizonStream @Inject constructor(
     private val deploymentsLoader: DeploymentsLoader,
 ) {
     private val deployments: Deployments by lazy { deploymentsLoader.load() }
+
+    /** Las peticiones que no se pueden cortar. Van en su propio ámbito, para que quien las pide pueda dejar de esperarlas. */
+    private val requests = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /**
      * Emisor del USDC para operaciones clásicas (trustline, balance, faucet).
@@ -577,8 +583,11 @@ class HorizonStream @Inject constructor(
         }.getOrNull()
     }
 
-    /** GET JSON a Horizon por HTTP directo (mismo patrón que [paymentHistory]). `null` si 404. */
-    private fun fetchJson(urlStr: String): JsonObject? {
+    /**
+     * GET JSON a Horizon por HTTP directo (mismo patrón que [paymentHistory]). `null` si 404. Al cancelarlo se vuelve en seguida:
+     * la conexión no se corta, y acaba sola en segundo plano, como mucho en su plazo.
+     */
+    internal suspend fun fetchJson(urlStr: String): JsonObject? = requests.async {
         val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000
             readTimeout = 10_000
@@ -586,13 +595,13 @@ class HorizonStream @Inject constructor(
             setRequestProperty("Accept", "application/json")
         }
         try {
-            if (conn.responseCode == 404) return null
+            if (conn.responseCode == 404) return@async null
             val body = conn.inputStream.bufferedReader().use { it.readText() }
-            return jsonCodec.parseToJsonElement(body).jsonObject
+            jsonCodec.parseToJsonElement(body).jsonObject
         } finally {
             conn.disconnect()
         }
-    }
+    }.await()
 
     /**
      * Verifica si la cuenta tiene trustline al USDC de Blend (el que usa el pool).

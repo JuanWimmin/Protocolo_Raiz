@@ -13,6 +13,7 @@ class PocketSync @Inject constructor(
     private val settler: EnvelopeSettler,
     private val signer: EnvelopeSigner,
     private val keeper: PocketKeeper,
+    private val merchants: MerchantCheck,
     private val scheduler: SettleScheduler,
 ) {
     /**
@@ -23,9 +24,10 @@ class PocketSync @Inject constructor(
         // Un pago a medias tiene que verse también sin señal.
         signer.review()
         online.collectLatest { hasSignal ->
-            if (!hasSignal) return@collectLatest
-            // Si la app se cierra a mitad, sigue el trabajo de fondo. Android lo olvida si alguien fuerza el cierre.
+            // Si la app se cierra, sigue el trabajo de fondo. Android lo olvida cuando alguien fuerza el cierre: se pide otra vez,
+            // también sin señal, porque puede que la app se cierre antes de que vuelva.
             if (settler.hasWork() == true) scheduler.ensure()
+            if (!hasSignal) return@collectLatest
             settle()
             keeper.refresh()
             while (true) {
@@ -36,12 +38,14 @@ class PocketSync @Inject constructor(
     }
 
     /**
-     * Pone en hora el reloj de la red, cobra lo pendiente y borra las llaves que ya no sirven. Devuelve si hay que intentar cobrar
-     * otra vez. Si lo guardado no se puede leer, también: puede ser pasajero, y hay dinero de por medio.
+     * Pone en hora el reloj de la red, cobra lo pendiente, mira si la cuenta sigue pudiendo cobrar y borra las llaves que ya no
+     * sirven. Devuelve si hay que intentar cobrar otra vez. Si lo guardado no se puede leer, también: puede ser pasajero, y hay
+     * dinero de por medio.
      */
     suspend fun settle(): Boolean {
         val ledger = clock.sync().getOrNull()
         val left = settler.settleAll() ?: true
+        merchants.refresh()
         if (ledger != null) signer.tidy(ledger)
         return left
     }

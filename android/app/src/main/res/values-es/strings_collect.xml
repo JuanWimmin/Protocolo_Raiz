@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="collect_scan">Escanear un pago sin señal</string>
+    <string name="collect_scan_prompt">Apunta al QR de quien paga</string>
+    <string name="collect_scan_again">Escanear otro QR</string>
+    <string name="collect_checks_until">Este teléfono puede comprobarlos hasta %1$s.</string>
+    <string name="collect_checks_online">Ahora mismo este teléfono solo puede comprobarlos con internet.</string>
+    <string name="collect_checks_not_merchant">Esta cuenta no está registrada como comercio, así que no puede cobrarlos.</string>
+    <string name="collect_checks_no_usdc">Esta cuenta aún no puede recibir USDC, así que no puede cobrarlos. Actívalo en Inicio.</string>
+    <string name="collect_until_tomorrow">mañana a %1$s</string>
+    <string name="collect_when_today">hoy, %1$s</string>
+    <string name="collect_when_yesterday">ayer, %1$s</string>
+
+    <plurals name="collect_block_waiting">
+        <item quantity="one">Por cobrar · %1$d promesa firmada</item>
+        <item quantity="many">Por cobrar · %1$d promesas firmadas</item>
+        <item quantity="other">Por cobrar · %1$d promesas firmadas</item>
+    </plurals>
+    <plurals name="collect_block_waiting_text">
+        <item quantity="one">Se cobra al volver la señal. No está en tus ventas.</item>
+        <item quantity="many">Se cobran al volver la señal. No están en tus ventas.</item>
+        <item quantity="other">Se cobran al volver la señal. No están en tus ventas.</item>
+    </plurals>
+    <plurals name="collect_block_trouble_text">
+        <item quantity="one">No se está pudiendo cobrar. Mira por qué. No está en tus ventas.</item>
+        <item quantity="many">Hay alguno que no se está pudiendo cobrar. Mira por qué. No están en tus ventas.</item>
+        <item quantity="other">Hay alguno que no se está pudiendo cobrar. Mira por qué. No están en tus ventas.</item>
+    </plurals>
+    <plurals name="collect_block_paid">
+        <item quantity="one">Ya pagado · %1$d pago sin señal</item>
+        <item quantity="many">Ya pagado · %1$d pagos sin señal</item>
+        <item quantity="other">Ya pagado · %1$d pagos sin señal</item>
+    </plurals>
+    <plurals name="collect_block_paid_text">
+        <item quantity="one">Está en tu wallet. Saldrá en tus ventas cuando la red las enseñe.</item>
+        <item quantity="many">Están en tu wallet. Saldrán en tus ventas cuando la red las enseñe.</item>
+        <item quantity="other">Están en tu wallet. Saldrán en tus ventas cuando la red las enseñe.</item>
+    </plurals>
+    <plurals name="collect_block_failed">
+        <item quantity="one">No se pudo cobrar · %1$d pago</item>
+        <item quantity="many">No se pudieron cobrar · %1$d pagos</item>
+        <item quantity="other">No se pudieron cobrar · %1$d pagos</item>
+    </plurals>
+    <string name="collect_block_failed_text">Mira por qué.</string>
+
+    <string name="collect_list_title">Por cobrar</string>
+    <string name="collect_list_intro">Son promesas firmadas, no dinero confirmado. Al cobrarse pasan a tus ventas.</string>
+    <string name="collect_list_none">No tienes pagos por cobrar.</string>
+    <string name="collect_list_finished">Terminados</string>
+
+    <string name="collect_state_sending">Cobrando</string>
+    <string name="collect_state_unanswered">Sin respuesta</string>
+    <string name="collect_state_failed">No se pudo cobrar</string>
+    <string name="collect_waiting_text">Esperando señal para cobrarlo.</string>
+    <string name="collect_problem_text">Todavía no se pudo cobrar. %1$s</string>
+    <string name="collect_problem_no_usdc">Tu cuenta no puede recibir USDC: actívalo en Inicio.</string>
+    <string name="collect_problem_not_merchant">Tu cuenta no está registrada como comercio en RAÍZ: regístrala en Perfil.</string>
+    <string name="collect_problem_service">El servicio que los cobra no puede hacerlo por ahora. El pago sigue valiendo hasta que acabe su plazo.</string>
+    <string name="collect_paused_text">El servicio que los cobra pidió esperar hasta %1$s.</string>
+    <string name="collect_late_text">Según la hora de este teléfono, el plazo para cobrarlo ya pasó. Con internet se sabrá si todavía se puede.</string>
+    <string name="collect_sending_text">Enviado a la red. Falta que lo confirme.</string>
+    <string name="collect_unanswered_text">La red no contestó. RAÍZ mira si se cobró antes de volver a intentarlo.</string>
+    <string name="collect_collected_text">Ya está en tu wallet.</string>
+    <string name="collect_expired_text">Se acabó el plazo para cobrarlo. Ya no vale.</string>
+    <string name="collect_used_text">Su llave ya había pagado otra cosa. Este pago no vale.</string>
+    <string name="collect_void_text">El contrato no lo acepta. Ya no vale.</string>
+
+    <string name="collect_promise_intro">Promesa firmada, no dinero confirmado. RAÍZ la cobra al volver la señal.</string>
+    <string name="collect_row_received">Recibida</string>
+    <string name="collect_row_until">Puedes cobrarla hasta</string>
+    <string name="collect_row_about">%1$s aprox.</string>
+    <string name="collect_row_phone">Teléfono de quien paga</string>
+    <string name="collect_qr_description">Código QR del pago, para cobrarlo desde otro teléfono</string>
+    <string name="collect_share_title">¿Otro teléfono tiene señal?</string>
+    <string name="collect_share_text">Que escanee este QR con RAÍZ y lo cobre por ti. El dinero te llega a ti.</string>
+    <string name="collect_share_stuck">Prueba con otro teléfono que tenga internet</string>
+    <string name="collect_now">Intentar cobrar ahora</string>
+    <string name="collect_now_no_signal">Este teléfono no tiene internet. RAÍZ lo intenta sola cuando vuelva.</string>
+    <string name="collect_now_no_answer">La red no contestó. Prueba otra vez en un rato.</string>
+    <string name="collect_now_same">Sigue sin cobrarse. RAÍZ lo vuelve a intentar sola.</string>
+    <string name="collect_back">Volver a mis cobros</string>
+
+    <string name="collect_step_received">Recibido</string>
+    <string name="collect_step_sent">Enviado a la red</string>
+    <string name="collect_step_confirmed">Confirmado en el ledger %1$d</string>
+    <string name="collect_collected_note">«Cobrado» solo aparece con una transacción confirmada en la red.</string>
+
+    <string name="collect_read_title">Pago sin señal</string>
+    <string name="collect_reading">Comprobando el pago…</string>
+    <string name="collect_close">Volver</string>
+    <string name="collect_checked_phone">Comprobado en este teléfono</string>
+    <string name="collect_checked_network">Comprobado en la red</string>
+    <string name="collect_check_signed">La firma y el recibo de RAÍZ son buenos</string>
+    <string name="collect_check_payable">El contrato lo acepta: se puede cobrar</string>
+    <string name="collect_check_yours">Es para tu comercio</string>
+    <string name="collect_check_new">No lo habías aceptado en este teléfono</string>
+    <string name="collect_ask_amount">¿Es el monto de la venta?</string>
+    <string name="collect_ask_contribution">El aporte lo pone aparte quien paga.</string>
+    <string name="collect_other_amount">En Mis cobros habías puesto %1$s. Este pago es de %2$s.</string>
+    <string name="collect_estimate">La hora es una estimación de este teléfono, no una garantía.</string>
+    <string name="collect_promise_title">Es una promesa firmada, no dinero confirmado.</string>
+    <string name="collect_promise_offline">RAÍZ intentará cobrarla al volver la señal. Para asegurarte, abre la app con internet antes de esa hora.</string>
+    <string name="collect_promise_online">Al aceptarla, RAÍZ intenta cobrarla en seguida. Espera a ver «Cobrado».</string>
+    <string name="collect_accept">Aceptar %1$s</string>
+    <string name="collect_not_that_amount">No es ese monto</string>
+
+    <string name="collect_help_title">Este pago es para otro comercio</string>
+    <string name="collect_help_to">para %1$s</string>
+    <string name="collect_help_text">Tu teléfono tiene señal, así que puedes cobrarlo por ese comercio.</string>
+    <string name="collect_help_money">El dinero le llega a ese comercio, no a ti</string>
+    <string name="collect_help_free">No te cuesta nada</string>
+    <string name="collect_help_not_saved">En este teléfono no se guarda</string>
+    <string name="collect_help_do">Cobrarlo para %1$s</string>
+    <string name="collect_help_no">Ahora no</string>
+    <string name="collect_help_no_answer">La red no contestó. Puedes intentarlo otra vez: no se cobra dos veces.</string>
+    <string name="collect_help_done">Cobrado para %1$s</string>
+    <string name="collect_help_done_text">El dinero ya le llegó. Su teléfono lo verá cuando tenga internet.</string>
+    <string name="collect_help_unseen">Enviado a la red</string>
+    <string name="collect_help_unseen_text">La red todavía no lo muestra. Puedes mirarlo otra vez: no se cobra dos veces.</string>
+    <string name="collect_help_look">Mirar otra vez</string>
+
+    <string name="collect_known_title">Ya habías aceptado este pago</string>
+    <string name="collect_known_text">Este teléfono lo aceptó %1$s. No es un pago nuevo.</string>
+    <string name="collect_known_see">Ver cómo va</string>
+    <string name="collect_paid_title">Este pago ya se cobró</string>
+    <string name="collect_paid_yours">Puede ser el QR de otra venta. Búscalo en tus ventas antes de darlo por pagado.</string>
+    <string name="collect_paid_another">Era para otro comercio, y ya le llegó.</string>
+
+    <string name="collect_refuse_title">No aceptes este pago</string>
+    <string name="collect_refuse_advice">Pide que te paguen de otra forma.</string>
+    <string name="collect_refuse_field">El QR está dañado o le falta algo.</string>
+    <string name="collect_refuse_contract">Es de un contrato que no es el de RAÍZ.</string>
+    <string name="collect_refuse_operator_key">Su recibo está firmado con una clave que esta app no conoce. Si tu app no está al día, actualízala.</string>
+    <string name="collect_refuse_receipt">Su recibo no es de RAÍZ: la firma no vale.</string>
+    <string name="collect_refuse_signature">La firma del pago no vale.</string>
+    <string name="collect_refuse_cap">El monto pasa de lo máximo que puede pagar esa llave.</string>
+    <string name="collect_refuse_window">Deja muy poco tiempo para cobrarlo.</string>
+    <string name="collect_refuse_seen">Este teléfono ya aceptó otro pago con la misma llave. Cada llave paga una sola vez.</string>
+    <string name="collect_refuse_key">El contrato no tiene la llave que lo firma.</string>
+    <string name="collect_refuse_used">Su llave ya pagó otra cosa.</string>
+    <string name="collect_refuse_refunded">Quien paga ya recuperó ese dinero.</string>
+    <string name="collect_refuse_too_late">Se acabó el plazo para cobrarlo.</string>
+    <string name="collect_format_title">Ese QR no es de un pago sin señal</string>
+    <string name="collect_format_text">Pide a quien paga que te enseñe el QR que sale al firmar el pago.</string>
+    <string name="collect_online_title">Falta comprobarlo con internet</string>
+    <string name="collect_online_advice">Mientras tanto, no lo des por pagado.</string>
+    <string name="collect_online_again">Volver a comprobar</string>
+    <string name="collect_online_no_estimate">Este teléfono se reinició, o lleva más de un día sin internet, y no puede saber si el pago sigue en plazo.</string>
+    <string name="collect_online_expired">Según la cuenta de este teléfono, el plazo para pagar con él ya pasó. Con internet se sabrá seguro.</string>
+    <string name="collect_online_unconfirmed">Este teléfono todavía no ha comprobado que tu cuenta puede cobrar.</string>
+    <string name="collect_online_another">No es para ti. Con internet, este teléfono podría cobrarlo por él.</string>
+    <string name="collect_account_title">Tu cuenta no puede cobrarlo</string>
+    <string name="collect_account_not_merchant">No está registrada como comercio en RAÍZ. Regístrala en Perfil y vuelve a escanear el QR, o pide que te paguen de otra forma.</string>
+    <string name="collect_account_no_usdc">Aún no puede recibir USDC. Actívalo en Inicio y vuelve a escanear el QR.</string>
+</resources>

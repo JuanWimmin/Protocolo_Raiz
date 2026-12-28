@@ -59,6 +59,10 @@ They are under development, and have limits of their own:
 - **Until the merchant collects it, the payment is a signed promise.** If it is not collected in time it is no longer valid, and whoever paid can take that money back.
 - **After restarting the phone with no signal, the app cannot tell whether the deadline to pay has passed.** It warns about it and lets the person pay: the merchant is the one who checks it. Once the signal is back, it can tell again.
 - **Anyone holding the unlocked phone can pay with the money set aside,** even if the wallet uses a passkey. With the app's biometric lock, which is turned on in Profile, every payment asks for fingerprint, face or PIN.
+- **The merchant must have used the app online in the last 24 hours, and must not have restarted the phone since.** Otherwise the app cannot tell whether a payment is still in time, and does not accept it. My charges says until what time it can.
+- **Two phones with no signal cannot warn each other.** Whoever pays can show the same QR at two tills, and both accept it. It is collected only once.
+- **Automatic collection depends on the phone.** Some close apps to save battery. The app says before when it is best to open it online, and another phone with the app and signal can collect it.
+- **A merchant with a passkey depends on the RAÍZ relayer to collect,** and so does whoever helps from another phone. If the relayer cannot do it, the app says so and keeps trying. A merchant with a seed phrase collects by itself if it has XLM.
 - **The person does not get the points.** They stay in the `pocket` contract.
 - **After uninstalling the app you need the pocket identifier** to ask for whatever is left. The app shows it, and anyone can ask with it: the money always goes back to the wallet that set it aside.
 

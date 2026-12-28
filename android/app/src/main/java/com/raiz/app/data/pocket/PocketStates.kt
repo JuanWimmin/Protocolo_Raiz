@@ -137,6 +137,10 @@ data class ReceivedEnvelope(
     @Serializable(with = ContainerText::class)
     val container: EnvelopeContainer,
     val acceptedAtMillis: Long,
+    /** El nivel del teléfono de quien paga, si se comprobó el recibo. */
+    val level: AttestationLevel? = null,
+    /** Hasta cuándo se puede cobrar, como se calculó al aceptarlo. */
+    val collectByMillis: Long? = null,
     /** El último envío. Mientras no se sepa cómo acabó, puede seguir en camino. */
     val sending: Sending? = null,
     /** Por qué no se cobró la última vez. */
@@ -155,8 +159,12 @@ data class ReceivedEnvelope(
     /** ¿Queda algo que hacer con él? Cobrarlo, o encontrar la transacción que lo cobró. */
     val pending: Boolean get() = settlement == null || settlement == Settlement.Paid(lost = false)
 
-    fun sent(atMillis: Long, txHash: String?): ReceivedEnvelope =
-        if (settlement == null) copy(sending = Sending(atMillis, txHash), problem = null) else this
+    /** Se manda otra vez. [unanswered]: al anterior no contestó nadie. */
+    fun sent(atMillis: Long, txHash: String?, unanswered: Boolean = false): ReceivedEnvelope =
+        if (settlement == null) copy(sending = Sending(atMillis, txHash, unanswered), problem = null) else this
+
+    /** A ese envío no contestó nadie. */
+    fun unanswered(): ReceivedEnvelope = copy(sending = sending?.copy(unanswered = true))
 
     /** Se sabe que ese envío no lo cobró. Se puede intentar otra vez; por el relayer, cuando pase [pause]. */
     fun failed(why: RaizErrorCode, pause: Pause? = this.pause): ReceivedEnvelope =
@@ -165,9 +173,12 @@ data class ReceivedEnvelope(
     fun settled(news: Settlement): ReceivedEnvelope = copy(settlement = settlement.updatedBy(news))
 }
 
-/** Un sobre enviado a cobrar. Sin [txHash], quien lo envió no contestó y no se sabe si entró. */
+/**
+ * Un sobre enviado a cobrar. Sin [txHash], quien lo envió no ha contestado y no se sabe si entró. [unanswered]: ya se envió una vez
+ * sin respuesta, y repetirlo no lo arregla. Se olvida al saber qué pasó.
+ */
 @Serializable
-data class Sending(val atMillis: Long, val txHash: String?)
+data class Sending(val atMillis: Long, val txHash: String?, val unanswered: Boolean = false)
 
 /** [millis] desde [sinceMillis]. Con la hora del final sola, un teléfono adelantado que se pone en hora esperaría de más. */
 @Serializable

@@ -2,6 +2,8 @@
 <!-- Inicio (ui/wallet), en español: los textos que la app ya mostraba. -->
 <resources>
     <string name="wallet_scan_invalid_qr">QR inválido: se esperaba una dirección Stellar (G… o C…) o una orden RAÍZ</string>
+    <string name="zxing_app_name">RAÍZ</string>
+    <string name="wallet_scan_no_camera">RAÍZ necesita la cámara para leer el QR. Dale permiso en los ajustes del teléfono, en los permisos de la app.</string>
     <string name="wallet_scan_prompt">Apunta al QR del comercio</string>
     <string name="wallet_scan_and_pay">Escanear y pagar</string>
 

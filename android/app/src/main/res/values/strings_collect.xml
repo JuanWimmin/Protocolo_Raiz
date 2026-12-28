@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El pago sin señal de quien cobra (ui/cobros): escanearlo, aceptarlo y ver cómo se cobra. Los montos (%s) llegan ya
+     formateados con el idioma y con su unidad.
+     Ningún texto puede decir que un pago aceptado es dinero, ni «cobrado» sin una transacción confirmada. -->
+<resources>
+    <!-- Escanear, desde Cobros. Debajo del botón, si este teléfono puede comprobar un pago él solo.
+         %1$s: hasta cuándo, como «tomorrow at 9:40». -->
+    <string name="collect_scan">Scan an offline payment</string>
+    <string name="collect_scan_prompt">Point at the payer\'s QR</string>
+    <string name="collect_scan_again">Scan another QR</string>
+    <string name="collect_checks_until">This phone can check them until %1$s.</string>
+    <string name="collect_checks_online">Right now this phone can only check them with internet.</string>
+    <string name="collect_checks_not_merchant">This account isn\'t registered as a merchant, so it can\'t collect them.</string>
+    <string name="collect_checks_no_usdc">This account can\'t receive USDC yet, so it can\'t collect them. Turn it on in Home.</string>
+    <!-- %1$s: la hora, como la dan pocket_the_hour y pocket_the_hour_one. -->
+    <string name="collect_until_tomorrow">tomorrow at %1$s</string>
+    <!-- %1$s: la hora sola, «14:32». -->
+    <string name="collect_when_today">today, %1$s</string>
+    <string name="collect_when_yesterday">yesterday, %1$s</string>
+
+    <!-- Lo que enseña Cobros encima de las ventas, según cómo estén los pagos. -->
+    <plurals name="collect_block_waiting">
+        <item quantity="one">To collect · %1$d signed promise</item>
+        <item quantity="other">To collect · %1$d signed promises</item>
+    </plurals>
+    <plurals name="collect_block_waiting_text">
+        <item quantity="one">It is collected when the signal is back. It isn\'t in your sales.</item>
+        <item quantity="other">They are collected when the signal is back. They aren\'t in your sales.</item>
+    </plurals>
+    <plurals name="collect_block_trouble_text">
+        <item quantity="one">It can\'t be collected right now. See why. It isn\'t in your sales.</item>
+        <item quantity="other">At least one can\'t be collected right now. See why. They aren\'t in your sales.</item>
+    </plurals>
+    <plurals name="collect_block_paid">
+        <item quantity="one">Already paid · %1$d offline payment</item>
+        <item quantity="other">Already paid · %1$d offline payments</item>
+    </plurals>
+    <plurals name="collect_block_paid_text">
+        <item quantity="one">It\'s in your wallet. It will be in your sales when the network shows them.</item>
+        <item quantity="other">They\'re in your wallet. They will be in your sales when the network shows them.</item>
+    </plurals>
+    <plurals name="collect_block_failed">
+        <item quantity="one">Couldn\'t be collected · %1$d payment</item>
+        <item quantity="other">Couldn\'t be collected · %1$d payments</item>
+    </plurals>
+    <string name="collect_block_failed_text">See why.</string>
+
+    <!-- La lista. -->
+    <string name="collect_list_title">To collect</string>
+    <string name="collect_list_intro">They are signed promises, not confirmed money. Once collected they move to your sales.</string>
+    <string name="collect_list_none">You have no payments to collect.</string>
+    <string name="collect_list_finished">Finished</string>
+
+    <!-- Cómo va cada uno. «En camino», «Cobrado» y «Pagado» son los de quien paga (strings_pocket.xml). -->
+    <string name="collect_state_sending">Collecting</string>
+    <string name="collect_state_unanswered">No answer</string>
+    <string name="collect_state_failed">Couldn\'t be collected</string>
+    <string name="collect_waiting_text">Waiting for a signal to collect it.</string>
+    <!-- %1$s: el motivo, una frase entera. -->
+    <string name="collect_problem_text">It couldn\'t be collected yet. %1$s</string>
+    <string name="collect_problem_no_usdc">Your account can\'t receive USDC: turn it on in Home.</string>
+    <string name="collect_problem_not_merchant">Your account isn\'t registered as a merchant in RAÍZ: register it in Profile.</string>
+    <!-- También se le dice a quien intenta cobrar el pago de otro comercio. -->
+    <string name="collect_problem_service">The service that collects them can\'t do it for now. The payment is still good until its deadline.</string>
+    <!-- %1$s: hasta cuándo, como «today at 15:10». -->
+    <string name="collect_paused_text">The service that collects them asked to wait until %1$s.</string>
+    <string name="collect_late_text">By this phone\'s clock, the deadline to collect it has passed. With internet we\'ll know if it still can be.</string>
+    <string name="collect_sending_text">Sent to the network. It still has to confirm it.</string>
+    <string name="collect_unanswered_text">The network didn\'t answer. RAÍZ checks whether it was collected before trying again.</string>
+    <string name="collect_collected_text">It\'s in your wallet.</string>
+    <string name="collect_expired_text">The deadline to collect it passed. It\'s no longer valid.</string>
+    <string name="collect_used_text">Its key had already paid for something else. This payment isn\'t valid.</string>
+    <string name="collect_void_text">The contract doesn\'t accept it. It\'s no longer valid.</string>
+
+    <!-- Un pago aceptado, hasta que se cobra. -->
+    <string name="collect_promise_intro">Signed promise, not confirmed money. RAÍZ collects it when the signal is back.</string>
+    <string name="collect_row_received">Received</string>
+    <string name="collect_row_until">You can collect it until</string>
+    <!-- %1$s: la fecha y la hora. -->
+    <string name="collect_row_about">%1$s approx.</string>
+    <string name="collect_row_phone">Payer\'s phone</string>
+    <string name="collect_qr_description">Payment QR code, to collect it from another phone</string>
+    <string name="collect_share_title">Does another phone have a signal?</string>
+    <string name="collect_share_text">Have it scan this QR with RAÍZ and collect it for you. The money goes to you.</string>
+    <string name="collect_share_stuck">Try with another phone that has internet</string>
+    <string name="collect_now">Try to collect it now</string>
+    <string name="collect_now_no_signal">This phone has no internet. RAÍZ tries on its own when it\'s back.</string>
+    <string name="collect_now_no_answer">The network didn\'t answer. Try again in a while.</string>
+    <string name="collect_now_same">Still not collected. RAÍZ tries again on its own.</string>
+    <string name="collect_back">Back to my charges</string>
+
+    <!-- Cobrado. %1$d: el número del ledger. -->
+    <string name="collect_step_received">Received</string>
+    <string name="collect_step_sent">Sent to the network</string>
+    <string name="collect_step_confirmed">Confirmed in ledger %1$d</string>
+    <string name="collect_collected_note">“Collected” only shows with a transaction confirmed on the network.</string>
+
+    <!-- Lo que sale al escanear un pago que se puede aceptar. -->
+    <string name="collect_read_title">Offline payment</string>
+    <string name="collect_reading">Checking the payment…</string>
+    <string name="collect_close">Back</string>
+    <string name="collect_checked_phone">Checked on this phone</string>
+    <string name="collect_checked_network">Checked on the network</string>
+    <string name="collect_check_signed">The signature and the RAÍZ receipt are good</string>
+    <string name="collect_check_payable">The contract accepts it: it can be collected</string>
+    <string name="collect_check_yours">It\'s for your business</string>
+    <string name="collect_check_new">You hadn\'t accepted it on this phone</string>
+    <string name="collect_ask_amount">Is this the amount of the sale?</string>
+    <string name="collect_ask_contribution">The contribution is added separately by the payer.</string>
+    <!-- %1$s: lo que se puso en Cobros. %2$s: lo que trae el pago. -->
+    <string name="collect_other_amount">In My charges you had entered %1$s. This payment is for %2$s.</string>
+    <string name="collect_estimate">The time is an estimate by this phone, not a guarantee.</string>
+    <string name="collect_promise_title">It\'s a signed promise, not confirmed money.</string>
+    <string name="collect_promise_offline">RAÍZ will try to collect it when the signal is back. To be sure, open the app with internet before that time.</string>
+    <string name="collect_promise_online">When you accept it, RAÍZ tries to collect it right away. Wait until you see “Collected”.</string>
+    <!-- %1$s: el monto. -->
+    <string name="collect_accept">Accept %1$s</string>
+    <string name="collect_not_that_amount">That\'s not the amount</string>
+
+    <!-- El pago de otro comercio. %1$s: su nombre, o su dirección abreviada. -->
+    <string name="collect_help_title">This payment is for another merchant</string>
+    <string name="collect_help_to">for %1$s</string>
+    <string name="collect_help_text">Your phone has a signal, so you can collect it for that merchant.</string>
+    <string name="collect_help_money">The money goes to that merchant, not to you</string>
+    <string name="collect_help_free">It costs you nothing</string>
+    <string name="collect_help_not_saved">It isn\'t saved on this phone</string>
+    <string name="collect_help_do">Collect it for %1$s</string>
+    <string name="collect_help_no">Not now</string>
+    <string name="collect_help_no_answer">The network didn\'t answer. You can try again: it isn\'t collected twice.</string>
+    <string name="collect_help_done">Collected for %1$s</string>
+    <string name="collect_help_done_text">The money has reached them. Their phone will show it when it has internet.</string>
+    <string name="collect_help_unseen">Sent to the network</string>
+    <string name="collect_help_unseen_text">The network doesn\'t show it yet. You can look again: it isn\'t collected twice.</string>
+    <string name="collect_help_look">Look again</string>
+
+    <!-- Un pago que este teléfono ya aceptó, o que ya se cobró. %1$s: cuándo, como «today at 14:32». -->
+    <string name="collect_known_title">You had already accepted this payment</string>
+    <string name="collect_known_text">This phone accepted it %1$s. It isn\'t a new payment.</string>
+    <string name="collect_known_see">See how it\'s going</string>
+    <string name="collect_paid_title">This payment was already collected</string>
+    <string name="collect_paid_yours">It may be the QR of another sale. Look for it in your sales before you count it as paid.</string>
+    <string name="collect_paid_another">It was for another merchant, and it reached them.</string>
+
+    <!-- Lo que no se acepta, y qué hacer. -->
+    <string name="collect_refuse_title">Don\'t accept this payment</string>
+    <string name="collect_refuse_advice">Ask to be paid another way.</string>
+    <string name="collect_refuse_field">The QR is damaged or something is missing.</string>
+    <string name="collect_refuse_contract">It belongs to a contract that isn\'t RAÍZ\'s.</string>
+    <string name="collect_refuse_operator_key">Its receipt is signed with a key this app doesn\'t know. If your app isn\'t up to date, update it.</string>
+    <string name="collect_refuse_receipt">Its receipt isn\'t from RAÍZ: the signature isn\'t valid.</string>
+    <string name="collect_refuse_signature">The signature of the payment isn\'t valid.</string>
+    <string name="collect_refuse_cap">The amount is over the most that key can pay.</string>
+    <string name="collect_refuse_window">It leaves too little time to collect it.</string>
+    <string name="collect_refuse_seen">This phone already accepted another payment with the same key. Each key pays only once.</string>
+    <string name="collect_refuse_key">The contract doesn\'t have the key that signs it.</string>
+    <string name="collect_refuse_used">Its key already paid for something else.</string>
+    <string name="collect_refuse_refunded">The payer already took that money back.</string>
+    <string name="collect_refuse_too_late">The deadline to collect it passed.</string>
+    <string name="collect_format_title">That QR isn\'t an offline payment</string>
+    <string name="collect_format_text">Ask the payer to show you the QR that appears when they sign the payment.</string>
+    <string name="collect_online_title">It has to be checked with internet</string>
+    <string name="collect_online_advice">Until then, don\'t count it as paid.</string>
+    <string name="collect_online_again">Check again</string>
+    <string name="collect_online_no_estimate">This phone restarted, or has been without internet for over a day, and can\'t tell if the payment is still in time.</string>
+    <string name="collect_online_expired">By this phone\'s count, the deadline to pay with it has passed. With internet we\'ll know for sure.</string>
+    <string name="collect_online_unconfirmed">This phone hasn\'t checked yet that your account can collect.</string>
+    <string name="collect_online_another">It isn\'t for you. With internet, this phone could collect it for them.</string>
+    <string name="collect_account_title">Your account can\'t collect it</string>
+    <string name="collect_account_not_merchant">It isn\'t registered as a merchant in RAÍZ. Register it in Profile and scan the QR again, or ask to be paid another way.</string>
+    <string name="collect_account_no_usdc">It can\'t receive USDC yet. Turn it on in Home and scan the QR again.</string>
+</resources>

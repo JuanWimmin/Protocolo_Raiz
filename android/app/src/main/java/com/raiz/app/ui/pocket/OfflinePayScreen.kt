@@ -1,7 +1,6 @@
 package com.raiz.app.ui.pocket
 
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,13 +35,12 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
 import com.raiz.app.R
 import com.raiz.app.data.pocket.SentEnvelope
 import com.raiz.app.ui.i18n.NO_VALUE
 import com.raiz.app.ui.i18n.exactUsdcText
 import com.raiz.app.ui.i18n.resolve
+import com.raiz.app.ui.qr.rememberQrScanner
 import com.raiz.app.ui.security.biometricConfirm
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGrayLight
@@ -68,23 +66,14 @@ fun OfflinePayScreen(
 
     BackHandler(enabled = state.signing) {}
 
-    val scanPrompt = stringResource(R.string.wallet_scan_prompt)
-    val scanner = rememberLauncherForActivityResult(ScanContract()) { result -> result.contents?.let(viewModel::scanned) }
+    val scan = rememberQrScanner(stringResource(R.string.wallet_scan_prompt), viewModel::scanned)
     val signTitle = stringResource(R.string.pocket_pay_sign)
     val unlockSubtitle = stringResource(R.string.pocket_unlock_subtitle)
 
     OfflinePayContent(
         state = state,
         actions = OfflinePayActions(
-            onScan = {
-                scanner.launch(
-                    ScanOptions()
-                        .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                        .setBeepEnabled(false)
-                        .setOrientationLocked(true)
-                        .setPrompt(scanPrompt),
-                )
-            },
+            onScan = scan,
             onChoose = viewModel::choose,
             onAcceptUnknown = viewModel::acceptUnknown,
             onAmount = viewModel::updateAmount,
