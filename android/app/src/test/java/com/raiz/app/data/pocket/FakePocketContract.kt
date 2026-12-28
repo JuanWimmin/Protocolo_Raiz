@@ -182,6 +182,7 @@ class FakePocketContract(private val chain: FakeContractInvoker) {
         val back = entry.remaining
         entry.refunded = true
         entry.remaining = 0
+        if (balance != Long.MAX_VALUE) balance += back
         return ChainResult.Ok(ScWrite.i128(back))
     }
 

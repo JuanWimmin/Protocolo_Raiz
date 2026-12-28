@@ -5,6 +5,7 @@ import com.raiz.app.data.chain.FakeContractInvoker
 import com.raiz.app.data.chain.FakeContractInvoker.Companion.contractError
 import com.raiz.app.data.chain.FakeSigner
 import com.raiz.app.data.chain.FakeSmartAccountCaller
+import com.raiz.app.data.chain.GovernanceClient
 import com.raiz.app.data.chain.PocketClient
 import com.raiz.app.data.chain.PoolClient
 import com.raiz.app.data.chain.ScRead
@@ -16,6 +17,8 @@ import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.relayer.RelayerClient
 import com.raiz.app.data.relayer.relayerHttpConfig
+import com.raiz.app.data.stellar.RoleResolver
+import com.raiz.app.data.wallet.SignerWallet
 import com.raiz.app.data.wallet.WalletSigner
 import com.raiz.app.ui.pay.PayFixtures
 import com.soneso.stellar.sdk.KeyPair
@@ -25,6 +28,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
+import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
@@ -73,6 +77,9 @@ class PayerWorld {
 
     val asked = mutableListOf<String>()
 
+    /** Las mismas peticiones, enteras: la dirección, las cabeceras y el cuerpo. */
+    val requests = mutableListOf<String>()
+
     /** El relayer, desde un teléfono que puede no tener señal. */
     internal fun relayerFrom(log: MemoryLog, hasSignal: () -> Boolean = { true }): RelayerClient {
         val answers = MockEngineConfig().apply {
@@ -81,6 +88,7 @@ class PayerWorld {
             addHandler { request ->
                 if (!relayerIsUp || !hasSignal()) throw IOException("sin relayer")
                 asked += request.url.encodedPath
+                requests += request.text()
                 val (status, body) = when (request.url.encodedPath) {
                     "/v1/health" -> 200 to health()
                     "/v1/envelopes" -> settle(request.body.toByteArray())
@@ -91,6 +99,9 @@ class PayerWorld {
         }
         return RelayerClient(HttpClient(MockEngine(answers)) { relayerHttpConfig() }, baseUrl = "https://relayer.test", log = log)
     }
+
+    private suspend fun HttpRequestData.text(): String =
+        (listOf("$url") + (headers.entries() + body.headers.entries()).map { "$it" } + body.toByteArray().decodeToString()).joinToString("\n")
 
     /** Cobra un sobre y paga la comisión. Uno ya cobrado también es un sí, con la transacción que lo cobró. */
     private suspend fun settle(body: ByteArray): Pair<Int, String> {
@@ -103,7 +114,7 @@ class PayerWorld {
         val entry = contract.entries[pocketId]
         if (entry?.settled?.get(envelope.keyIndex) == envelope) return paid(entry.paid.getValue(envelope.keyIndex).first)
         return when (val done = contract.redeem(pocketId, envelope, sent.getValue("signature"))) {
-            is FakePocketContract.Redeemed.Yes -> paid(done.txHash)
+            is FakePocketContract.Redeemed.Yes -> if (contract.silent) throw IOException("se cortó") else paid(done.txHash)
             is FakePocketContract.Redeemed.No -> when (done.number) {
                 104 -> refusal(404, "MERCHANT_NOT_FOUND")
                 601 -> refusal(404, "POCKET_NOT_FOUND")
@@ -176,13 +187,34 @@ class PayerWorld {
         val relayer = relayerFrom(log)
         val contribution = ContributionCheck(pocket, pool, source)
         val opener = PocketOpener(keys, source, relayer, pool, merchants, contribution, clock, signer, pocket, store)
+        private val tracker = EnvelopeTracker(OnlineReader(pocket, source), pocket, source)
         val keeper = PocketKeeper(
             store, keys, pocket, relayer, ReceiptCheck(source), contribution,
-            EnvelopeTracker(OnlineReader(pocket, source), pocket, source), log,
+            tracker, log,
+        )
+
+        private val account = MerchantCheck(
+            pool, { throw AssertionError("quien paga no cobra") }, V2Fixtures.source, store, wallet,
+            RoleResolver(GovernanceClient(chain, V2Fixtures.source), pool, wallet), phone,
+        )
+
+        /** Lo que hace la app sola en cuanto tiene señal. Aquí no hay nada que cobrar: de eso se encarga el teléfono del comercio. */
+        val sync = PocketSync(
+            clock, EnvelopeSettler(store, tracker, pocket, relayer, source, wallet, account, scheduler, phone, log), signer, keeper,
+            account, scheduler,
         )
     }
 
     private val marks = FakeLedgerMarkStorage()
+    private val scheduler = FakeSettleScheduler()
+
+    /** La cuenta abierta en el teléfono: la que separa el dinero. */
+    var signedIn: WalletSigner? = null
+    private val wallet = object : SignerWallet {
+        override suspend fun signer() = signedIn
+
+        override fun redeemedTerritory(address: String): String? = null
+    }
 
     var app = App()
         private set
@@ -202,6 +234,7 @@ class PayerWorld {
 
     /** Un bolsillo abierto por esa wallet, con sus recibos. */
     suspend fun ready(count: Int = 1, wallet: WalletSigner = passkey): SavedPocket {
+        signedIn = wallet
         val locked = ok(app.opener.quote(wallet.address, CAP, count)).locked
         val opened = ok(app.opener.open(wallet, null, CAP, count, locked))
         return ok(app.keeper.receipts(opened))

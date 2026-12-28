@@ -1,17 +1,24 @@
-# Tests de scripts/device-evidence.ps1 (plan del SOW 2, 9.2), con un adb y un apksigner de mentira.
-# Corren en las dos ediciones de PowerShell: la 5.1, que trae Windows y es la que usa una persona, y
-# la 7. El teléfono de verdad se prueba a mano; su evidencia va en evidence/e3/device/.
+# Tests de scripts/device-evidence.ps1 (plan del SOW 2, 9.2) y de scripts/pocket-devices.ps1, el guion
+# del pago sin señal, con un adb y un apksigner de mentira. Corren en las dos ediciones de PowerShell:
+# la 5.1, que trae Windows y es la que usa una persona, y la 7. Los teléfonos de verdad se prueban a
+# mano. El lector de QR, scripts/read_qr.py, se prueba aparte: es lo único que pide OpenCV.
 name: device-evidence
 
 on:
   pull_request:
     paths:
       - "scripts/device-evidence*"
+      - "scripts/pocket-devices*"
+      - "scripts/read_qr.py"
+      - "scripts/tests/*qr*"
       - ".github/workflows/device-evidence.yml"
   push:
     branches: [main]
     paths:
       - "scripts/device-evidence*"
+      - "scripts/pocket-devices*"
+      - "scripts/read_qr.py"
+      - "scripts/tests/*qr*"
       - ".github/workflows/device-evidence.yml"
   workflow_dispatch:
 
@@ -24,7 +31,7 @@ concurrency:
 
 jobs:
   test:
-    name: tests del script de evidencia
+    name: tests de los scripts de los teléfonos
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
@@ -36,7 +43,33 @@ jobs:
         shell: powershell
         run: ./scripts/device-evidence.test.ps1
 
+      - name: Windows PowerShell 5.1, los dos teléfonos
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: ./scripts/pocket-devices.test.ps1
+
       - name: PowerShell 7
         if: ${{ !cancelled() }}
         shell: pwsh
         run: ./scripts/device-evidence.test.ps1
+
+      - name: PowerShell 7, los dos teléfonos
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: ./scripts/pocket-devices.test.ps1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: ${{ !cancelled() }}
+        with:
+          python-version: "3.13"
+
+      # Sin OpenCV los tests se saltan y saldría en verde: por eso se importa antes.
+      - name: El lector del QR
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          python -m pip install --require-hashes --only-binary :all: --disable-pip-version-check -r scripts/tests/requirements-qr.txt
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python -I -c "import cv2, numpy; print('OpenCV', cv2.__version__)"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python -I -m unittest discover -s scripts/tests -p test_read_qr.py -v

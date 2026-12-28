@@ -52,12 +52,17 @@ class MerchantPhone(
 
     private val marks = FakeLedgerMarkStorage()
 
+    /** Ninguna: solo las crea quien separa dinero para pagar. */
+    private val keys = FakeEnvelopeKeys()
+
     inner class App {
         val store = PocketStore(disk, storage)
         val wallet = FakeSignerWallet(signer)
         val pocket = PocketClient(antenna, V2Fixtures.source, world.source)
         val clock = LedgerClock(phone, marks, pocket)
         private val network = OnlineReader(pocket, world.source)
+        private val tracker = EnvelopeTracker(network, pocket, world.source)
+        private val relayer = world.relayerFrom(log) { hasSignal }
         private val pool = PoolClient(antenna, V2Fixtures.source)
         val roles = RoleResolver(GovernanceClient(antenna, V2Fixtures.source), pool, wallet)
         val merchants = MerchantCheck(
@@ -72,12 +77,16 @@ class MerchantPhone(
             roles = roles,
             phone = phone,
         )
-        val settler = EnvelopeSettler(
-            store, EnvelopeTracker(network, pocket, world.source), pocket, world.relayerFrom(log) { hasSignal },
-            world.source, wallet, merchants, scheduler, phone, log,
-        )
+        val settler = EnvelopeSettler(store, tracker, pocket, relayer, world.source, wallet, merchants, scheduler, phone, log)
         val receiver = EnvelopeReceiver(world.source, store, clock, network, merchants)
         val inbox = EnvelopeInbox(store, wallet)
+
+        /** Lo que hace la app sola en cuanto tiene señal. */
+        val sync = PocketSync(
+            clock, settler, EnvelopeSigner(store, keys, world.source, phone),
+            PocketKeeper(store, keys, pocket, relayer, ReceiptCheck(world.source), ContributionCheck(pocket, pool, world.source), tracker, log),
+            merchants, scheduler,
+        )
     }
 
     var app = App()

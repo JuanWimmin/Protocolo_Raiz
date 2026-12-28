@@ -32,7 +32,7 @@ These documents describe version 2.
 | [contracts/keys.md](contracts/keys.md) | What each contract stores and for how long |
 | [contracts/roles.md](contracts/roles.md) | What the admin and the operator can do, how to change the operator and how to upgrade a contract |
 | [contracts/limits.md](contracts/limits.md) | The limits of the contracts, each with its value and its test |
-| [protocol/pocket-envelope-v1.md](protocol/pocket-envelope-v1.md) | The specification of deferred payments, under construction: what is signed, what the `pocket` contract does and what a merchant checks without signal |
+| [protocol/pocket-envelope-v1.md](protocol/pocket-envelope-v1.md) | The specification of deferred payments: what is signed, what the `pocket` contract does and what a merchant checks without signal |
 | [relayer-api.md](relayer-api.md) | The routes of the relayer, with their errors and quotas. It is a copy, pinned to a commit of its repository |
 | [onboarding-territorio.md](onboarding-territorio.md) | The steps to set up a territory, with its merchants and residents |
 | [consent/README.md](consent/README.md) | The consent a merchant accepts and how a new version is published |
@@ -42,6 +42,7 @@ These documents describe version 2.
 | [deployment.md](deployment.md) | From the commit to the deployment of the contracts, the relayer and the app, and how to check it |
 | [release.md](release.md) | How a tag is signed and how a Release is published |
 | [checklist-rc.md](checklist-rc.md) | The full walk through the app on a phone, step by step, with the transaction of each one |
+| [checklist-offline.md](checklist-offline.md) | The offline payment with two phones in airplane mode, step by step |
 | [notas-0.5.0.md](notas-0.5.0.md#in-english) (Spanish and English) | The notes of app 0.5.0: what is new, how to install it and a quick test |
 | [notas-0.5.1.md](notas-0.5.1.md#in-english) (Spanish and English) | The notes of app 0.5.1, which fixes the location in merchant registration |
 | [notas-0.6.0.md](notas-0.6.0.md#in-english) (Spanish and English) | The notes of app 0.6.0, which pays offline |

@@ -6,7 +6,7 @@ Con el pago diferido, una persona sin señal paga a un comercio sin señal. Ante
 
 Este documento fija los formatos, byte a byte, y las reglas: qué se firma, qué hace el contrato `pocket` y qué comprueba el comercio. Los vectores de prueba están en [`contracts/vectors/pocket/envelope-v1.json`](../../contracts/vectors/pocket/envelope-v1.json) y los genera [`tools/pocket-vectors`](../../tools/pocket-vectors).
 
-**Estado:** versión 1. El contrato está desplegado en testnet: su dirección está en [`deployments.pocket.json`](../../deployments.pocket.json), y lo que se probó con él en la red, en [su informe](../../evidence/s3/d1/REPORT.md). La pasarela funciona desde la versión 0.6.0 del relayer. Las pantallas de la app están en construcción.
+**Estado:** versión 1. El contrato está desplegado en testnet: su dirección está en [`deployments.pocket.json`](../../deployments.pocket.json), y lo que se probó con él en la red, en [su informe](../../evidence/s3/d1/REPORT.md). La pasarela funciona desde la versión 0.6.0 del relayer. La app ya separa el dinero, paga y cobra sin señal. Falta probarla con dos teléfonos.
 
 El recorrido completo:
 

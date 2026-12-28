@@ -38,7 +38,10 @@ if ($rest[0] -ne "shell") { exit 91 }
 $command = @($rest | Select-Object -Skip 1)
 switch ($command[0]) {
   "getprop" { (Read-State "props.txt") | Where-Object { $_ -like "$($command[1])=*" } | ForEach-Object { $_.Split("=")[1] }; exit 0 }
-  "pm" { $paths = Read-State "paths.txt"; if (-not $paths) { exit 1 }; $paths; exit 0 }
+  "pm" {
+    if ($command[1] -eq "list" -and $command[2] -eq "features") { Read-State "features.txt"; exit 0 }
+    $paths = Read-State "paths.txt"; if (-not $paths) { exit 1 }; $paths; exit 0
+  }
   "dumpsys" { Read-State "dumpsys.txt"; exit 0 }
   "settings" {
     $file = Join-Path $phone "heads-up.txt"
@@ -93,6 +96,8 @@ function New-Phone([string]$Name) {
   Set-Content -LiteralPath (Join-Path $phone "devices.txt") -Value "* daemon started successfully", "List of devices attached", "$SERIAL`tdevice", ""
   Set-Content -LiteralPath (Join-Path $phone "props.txt") -Value "ro.product.manufacturer=motorola", "ro.product.model=moto g04",
     "ro.build.version.release=14", "ro.build.version.sdk=34", "ro.build.version.security_patch=2026-10-01", "ro.build.display.id=ULA34.89-193"
+  Set-Content -LiteralPath (Join-Path $phone "features.txt") -Value "feature:reqGlEsVersion=0x30002", "feature:android.hardware.wifi",
+    "feature:android.hardware.keystore.app_attest_key", "feature:android.hardware.hardware_keystore=200"
   Set-Content -LiteralPath (Join-Path $phone "paths.txt") -Value "package:/data/app/~~a==/com.raiz.app-b==/base.apk"
   Set-Content -LiteralPath (Join-Path $phone "dumpsys.txt") -Value "Packages:", "    versionCode=50021 minSdk=26 targetSdk=35",
     "    versionName=0.5.0-beta.1", "    flags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]"
@@ -101,10 +106,12 @@ function New-Phone([string]$Name) {
   return $phone
 }
 
-function Invoke-Script([string]$Phone, [string]$Out, [string[]]$Extra = @(), [switch]$Enter) {
+function Invoke-Script([string]$Phone, [string]$Out, [string[]]$Extra = @(), [switch]$Enter, [string]$Adb = $fakeAdb) {
   $env:FAKE_PHONE = $Phone
-  $all = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $script, "-Out", $Out, "-Adb", $fakeAdb, "-ApkSigner", $fakeSigner) + $Extra
-  if ($Enter) { $lines = @("" | & $engine @all) } else { $lines = @(& $engine @all) }
+  $all = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $script, "-Out", $Out, "-Adb", $Adb, "-ApkSigner", $fakeSigner) + $Extra
+  # También lo que salga por el canal de errores, que en la consola se ve igual.
+  $ErrorActionPreference = "Continue"
+  $lines = @($(if ($Enter) { "" | & $engine @all 2>&1 } else { & $engine @all 2>&1 }) | ForEach-Object { "$_" })
   return [pscustomobject]@{ Code = $LASTEXITCODE; Text = ($lines -join "`n") }
 }
 
@@ -126,11 +133,12 @@ try {
   Assert-That ($run.Code -eq 0) "sale con 0: $($run.Text)"
   $json = Get-Content -Raw -LiteralPath (Join-Path $out "device.json")
   $evidence = $json | ConvertFrom-Json
-  Assert-That ($evidence.schema -eq "raiz-device-evidence/1") "el esquema"
+  Assert-That ($evidence.schema -eq "raiz-device-evidence/2") "el esquema"
   # ConvertFrom-Json de PowerShell 7 convierte la fecha: se mira el texto.
   Assert-That ($json -match '"capturedAt":\s+"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"') "la fecha, en UTC"
   Assert-That ($evidence.device.model -eq "moto g04" -and $evidence.device.android -eq "14" -and $evidence.device.sdk -eq 34) "el modelo y el Android"
   Assert-That ($evidence.device.securityPatch -match "2026") "el parche de seguridad"
+  Assert-That ((@($evidence.device.keystore) -join " ") -eq "android.hardware.hardware_keystore=200 android.hardware.keystore.app_attest_key") "lo que dice de su Keystore, y nada más"
   Assert-That ($evidence.app.versionName -eq "0.5.0-beta.1" -and $evidence.app.versionCode -eq 50021) "la versión instalada"
   $expected = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $phone "installed.apk")).Hash.ToLowerInvariant()
   Assert-That ($evidence.app.apkSha256 -eq $expected) "el SHA-256 del APK instalado"
@@ -141,6 +149,12 @@ try {
   Assert-That (-not ($json + $run.Text).Contains($SERIAL)) "el número de serie no sale"
   $bytes = [System.IO.File]::ReadAllBytes((Join-Path $out "device.json"))
   Assert-That ($bytes[0] -eq 0x7B -and -not ($bytes -contains 13)) "sin BOM y con LF"
+  # Uno de antes de Android 12 no anuncia nada, y al que cobra le basta Android 8.
+  $phone = New-Phone "sin-keystore"; Set-Content -LiteralPath (Join-Path $phone "features.txt") -Value "feature:android.hardware.wifi"
+  $out = Join-Path $phone "out/device"
+  $run = Invoke-Script $phone $out
+  Assert-That ($run.Code -eq 0) "sin noticias del Keystore: sale con 0: $($run.Text)"
+  Assert-That ((Get-Content -Raw -LiteralPath (Join-Path $out "device.json")) -match '"keystore":\s+\[\s*\]') "y lo dice con una lista vacía"
 
   Write-Host "2. El APK del Release: el mismo, y otro"
   $phone = New-Phone "apk"
@@ -204,6 +218,14 @@ try {
   Assert-That ($run.Code -eq 0) "dos teléfonos y uno elegido: sale con 0: $($run.Text)"
   $phone = New-Phone "sin-permiso"; Set-Content -LiteralPath (Join-Path $phone "devices.txt") -Value "List of devices attached", "$SERIAL`tunauthorized"
   Test-Failure "sin autorizar" $phone "no ha aceptado este equipo"
+  # Un programa de verdad, no otro script: lo que escribe por el canal de errores va directo a la consola.
+  $lostAdb = Join-Path $root "adb-lost.cmd"
+  Set-Content -LiteralPath $lostAdb -Encoding ASCII -Value "@echo off", "if ""%1""==""devices"" (type ""%FAKE_PHONE%\devices.txt"" & exit /b 0)",
+    "echo adb: device '%2' not found 1>&2", "exit /b 1"
+  $phone = New-Phone "perdido"
+  $run = Invoke-Script $phone (Join-Path $phone "out/device") -Adb $lostAdb
+  Assert-That ($run.Code -eq 1 -and $run.Text -match "sali. con 1") "adb pierde el teléfono: falla: $($run.Text)"
+  Assert-That (-not $run.Text.Contains($SERIAL)) "y el número de serie no sale: $($run.Text)"
   $phone = New-Phone "sin-app"; Set-Content -LiteralPath (Join-Path $phone "paths.txt") -Value ""
   Test-Failure "sin la app" $phone "no est. instalada"
   $phone = New-Phone "partida"; Add-Content -LiteralPath (Join-Path $phone "paths.txt") -Value "package:/data/app/~~a==/com.raiz.app-b==/split_config.apk"

@@ -6,6 +6,7 @@
   Con el teléfono conectado por USB y la depuración aceptada, lee y guarda en la carpeta -Out:
 
     - el modelo, la versión de Android y su parche de seguridad;
+    - lo que dice de su almacén de llaves, que es donde viven las del pago sin señal;
     - la versión instalada de la app, el SHA-256 del APK instalado y la huella SHA-256 de su firma;
     - con -Record, la pantalla grabada mientras se hace la lista de comprobación.
 
@@ -89,9 +90,16 @@ function Find-ApkSigner {
   throw "no encuentro apksigner: define ANDROID_HOME con las build-tools instaladas o pásalo con -ApkSigner"
 }
 
+# Lo que adb escribe por el canal de errores no se enseña: cuando pierde un teléfono, ahí pone su número de serie.
+function Invoke-AdbQuietly([string[]]$Arguments) {
+  # Con "Stop", en PowerShell 5.1 una sola línea por ese canal detiene el script. Aquí se mira el código de salida.
+  $ErrorActionPreference = "Continue"
+  & $script:adbPath @Arguments 2>$null
+}
+
 # Corre adb contra el teléfono elegido y devuelve lo que escribe, línea a línea.
 function Invoke-Adb([string[]]$Arguments, [switch]$AllowFailure) {
-  $lines = @(& $script:adbPath -s $script:phone @Arguments)
+  $lines = @(Invoke-AdbQuietly (@("-s", $script:phone) + $Arguments))
   if ($LASTEXITCODE -ne 0 -and -not $AllowFailure) {
     throw "adb $($Arguments -join ' ') salió con $LASTEXITCODE"
   }
@@ -100,7 +108,7 @@ function Invoke-Adb([string[]]$Arguments, [switch]$AllowFailure) {
 
 function Select-Phone {
   # Cada teléfono es una línea "serie<tabulador>estado"; las demás son avisos de adb.
-  $rows = @(& $script:adbPath devices | Where-Object { "$_" -match "^\S+\t\S" } |
+  $rows = @(Invoke-AdbQuietly @("devices") | Where-Object { "$_" -match "^\S+\t\S" } |
       ForEach-Object { $cells = "$_".Split("`t"); [pscustomobject]@{ Serial = $cells[0]; State = $cells[1].Trim() } })
   if ($Serial) { $rows = @($rows | Where-Object { $_.Serial -eq $Serial }) }
   if ($rows.Count -eq 0) { throw "no hay ningún teléfono: conéctalo por USB con la depuración activada" }
@@ -114,6 +122,14 @@ function Get-Prop([string]$Name) {
   $value = ((Invoke-Adb @("shell", "getprop", $Name)) -join "").Trim()
   if (-not $value) { throw "el teléfono no dice $Name" }
   return $value
+}
+
+# Lo que anuncia de su Keystore: si está en el hardware y con qué versión, si tiene StrongBox y si limita los usos de una llave.
+# Antes de Android 12 lo normal es que no anuncie nada.
+function Get-KeystoreFeatures {
+  Invoke-Adb @("shell", "pm", "list", "features") | ForEach-Object { $_ } |
+    Where-Object { $_ -match "^feature:android\.hardware\.(hardware_keystore|strongbox_keystore|keystore\.)" } |
+    ForEach-Object { $_ -replace "^feature:", "" } | Sort-Object
 }
 
 function Get-Sha256([string]$Path) {
@@ -284,6 +300,7 @@ try {
     sdk           = [int](Get-Prop "ro.build.version.sdk")
     securityPatch = Get-Prop "ro.build.version.security_patch"
     build         = Get-Prop "ro.build.display.id"
+    keystore      = @(Get-KeystoreFeatures)
   }
   $app = Get-InstalledApp $script:work
   if ($Apk) {
@@ -302,7 +319,7 @@ try {
   if ($Record) { $recordings = Save-Recording $partial }
 
   $evidence = [ordered]@{
-    schema     = "raiz-device-evidence/1"
+    schema     = "raiz-device-evidence/2"
     capturedAt = $capturedAt
     device     = $device
     app        = $app

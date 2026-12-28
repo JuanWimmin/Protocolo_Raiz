@@ -16,6 +16,7 @@ Comandos, en los bloques marcados como `bash`, `sh`, `shell` o `console`:
   - el programa es uno de los que el script conoce (PROGRAMS). Si no, es un fallo y no un aviso: o
     está mal escrito, o hay que decidir aquí qué se comprueba de él;
   - el archivo que corren `bash`, `node` o `python3` existe y nombra las opciones `--x` que recibe;
+  - el guion que corre `powershell -File` existe y tiene los parámetros `-X` que recibe;
   - el `npm run` está en el package.json de la carpeta;
   - la orden y las opciones de una CLI de `tools/` salen en su texto de uso, el de `--help`;
   - el workflow existe. Si el comando lo lanza, se puede lanzar a mano, tiene las entradas que se le
@@ -521,6 +522,22 @@ class Console:
                 if re.fullmatch(r"--\w[\w-]*", option) and not re.search(option + r"(?![\w-])", source):
                     self.fail(f"`{args[0]}` no tiene la opción `{option}`")
 
+    def powershell(self, args):
+        """`powershell -File guion.ps1 -Nombre valor`: el guion es del repo y declara esos parámetros."""
+        flags = [arg.lower() for arg in args]
+        script = args[flags.index("-file") + 1:] if "-file" in flags else []
+        path = self.locate(script[0]) if script else None
+        if path is None:
+            return self.fail("de `powershell` solo se sabe comprobar `-File` con un guion del repo")
+        if path not in self.tree.files:
+            return self.fail(f"`{script[0]}` no está en el repo")
+        block = re.search(r"^param\((.*?)^\)", self.tree.read(path), re.S | re.M | re.I)
+        declared = {name.lower() for name in re.findall(r"\]\s*\$(\w+)", block.group(1))} if block else set()
+        for word in script[1:]:
+            if re.fullmatch(r"-[a-z]\w*", word, re.I) and word[1:].lower() not in declared:
+                self.fail(f"`{script[0]}` no tiene el parámetro `{word}`")
+        return None
+
     def cli(self, tool, args):
         usage = usage_of(self.tree, tool)
         order = args[0] if args and not args[0].startswith("-") else ""
@@ -588,12 +605,13 @@ class Console:
 
 # Los programas que pueden salir en un documento y qué se comprueba de cada uno.
 PROGRAMS = {
-    "bash": Console.script, "node": Console.script, "python3": Console.script,
+    "bash": Console.script, "node": Console.script, "python3": Console.script, "powershell": Console.powershell,
     "npm": Console.npm, "gh": Console.gh, "git": Console.git, "cd": Console.cd, "mkdir": Console.mkdir,
     "apksigner": Console.paths, "cat": Console.paths, "curl": Console.paths, "grep": Console.paths,
     "cmp": Console.paths, "jq": Console.paths, "sha256sum": Console.paths, "stellar": Console.paths,
     "export": Console.nothing, "read": Console.nothing, "ssh-keygen": Console.nothing, "unset": Console.nothing,
     "unzip": Console.nothing,                # las rutas que recibe son de dentro del archivo
+    "adb": Console.nothing,                  # y aquí, del teléfono
 }
 
 
@@ -737,6 +755,7 @@ SAMPLE = {
     "android/app/build/Version.class": "\n",
     "scripts/build.sh": "case \"$1\" in --print-image) echo imagen ;; esac\n",
     "scripts/look.py": "ap.add_argument(\"--self-test\")\n",
+    "scripts/phone.ps1": "[CmdletBinding()]\nparam(\n  [Parameter(Mandatory = $true)][string]$Out,\n  [switch]$Offline\n)\n$Otra = 1\n",
     "tools/foo/README.md": "```bash\ncd tools/foo\nnpm ci --ignore-scripts\n```\n\n"
                            "```bash\nnode src/cli.ts check --manifest foo.json\n```\n",
     "tools/foo/foo.json": "{}\n",
@@ -819,6 +838,13 @@ CASES = (
      ["scripts/nada.sh", "scripts/nada.py", "scripts/nada.sh"]),
     ("opción que el script no tiene", console("python3 scripts/look.py --self"), ["opción `--self`"]),
     ("script de una carpeta que no se conoce", console("cd ~/otro && bash x.sh"), ["bloque `bash relayer`"]),
+    ("guion de PowerShell que vale", console("powershell -ExecutionPolicy Bypass -File scripts/phone.ps1 -offline -Out ../x/<y>.json",
+                                             "adb -s <serie> shell am instrument -w a.b/c.d"), []),
+    ("guion de PowerShell que no está", console("powershell -File scripts/nada.ps1 -Out x"), ["`scripts/nada.ps1` no está"]),
+    ("parámetro que el guion de PowerShell no tiene", console("powershell -File scripts/phone.ps1 -Nada x -Otra 1", "powershell -File scripts/look.py -Out x"),
+     ["parámetro `-Nada`", "parámetro `-Otra`", "parámetro `-Out`"]),
+    ("PowerShell sin guion", console("powershell -Command 'Get-Item x'", "powershell -File", "powershell -File C:/x/y.ps1"),
+     ["solo se sabe comprobar `-File`"] * 2 + ["`C:/x/y.ps1` no está"]),
     # Carpetas y rutas
     ("carpetas", console("cd tools/foo", "npm test") + "\n" + console("npm run verify") + "\n" + console("cat scripts/look.py"), []),
     ("carpeta que no está", console("cd tools/nada"), ["carpeta `tools/nada`"]),

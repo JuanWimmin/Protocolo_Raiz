@@ -8,10 +8,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * El registro del teléfono no escribe ninguna dirección entera. Solo se lee por cable, pero se guarda y
- * se publica como evidencia de las pruebas, y ahí la dirección del pagador no debe aparecer en claro.
+ * El registro del teléfono no escribe ninguna dirección entera, ni el identificador de un bolsillo, que lleva a la
+ * cuenta de quien lo abrió. Solo se lee por cable, pero se guarda y se publica como evidencia de las pruebas, y ahí
+ * la dirección del pagador no debe aparecer en claro.
  *
- * Mira el código: cada llamada a `Log` que interpola algo con nombre de dirección tiene que pasarlo por
+ * Mira el código: cada llamada a `Log` o a `AppLog` que interpola algo con nombre de dirección tiene que pasarlo por
  * [abbreviated]. No ve una dirección dentro del mensaje de una excepción, salvo en las del kit de la
  * passkey, ni con un nombre que no esté en [ADDRESS].
  */
@@ -48,6 +49,7 @@ class LogAddressesTest {
         assertEquals(listOf("${template}accountId"), seen("""Log.i(TAG, "saldo de ${template}accountId (ok)")"""))
         assertEquals(listOf("${template}{route.account}"), seen("""Log.w(\n  TAG,\n  "cuenta ${template}{route.account}: ${template}steps",\n)"""))
         assertEquals(emptyList<String>(), seen("""Log.i(TAG, "saldo de ${template}{accountId.abbreviated()}")"""))
+        assertEquals(listOf("${template}{ref.pocketId}"), seen("""log.w("sobre: ${template}{ref.pocketId} no se cobró")"""))
         // Fuera de Log no mira: un enlace sí lleva la dirección entera.
         assertEquals(emptyList<String>(), seen("""val url = "https://example.org/${template}accountId""""))
     }
@@ -66,7 +68,7 @@ class LogAddressesTest {
         return calls.size to whole
     }
 
-    private fun logCalls(code: String): List<String> = Regex("""\bLog\.[diwev]\(""").findAll(code).map { call(code, it.range.last) }.toList()
+    private fun logCalls(code: String): List<String> = Regex("""\b[Ll]og\.[diwev]\(""").findAll(code).map { call(code, it.range.last) }.toList()
 
     /** Desde el paréntesis de [open] hasta el que lo cierra, sin contar los que van dentro de un texto. */
     private fun call(code: String, open: Int): String {
@@ -84,6 +86,6 @@ class LogAddressesTest {
 
     private companion object {
         val INTERPOLATION = Regex("""\$(?:[A-Za-z_]\w*|\{[^}]*\})""")
-        val ADDRESS = Regex("""(?:^\$\{?|\.)(?:accountId|owner|contractId|from|to|account|destination|target|address|publicKey|merchantAddress|primaryContract)\}?$""")
+        val ADDRESS = Regex("""(?:^\$\{?|\.)(?:accountId|owner|contractId|from|to|account|destination|target|address|publicKey|merchantAddress|primaryContract|pocketId)\}?$""")
     }
 }
