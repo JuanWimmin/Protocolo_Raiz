@@ -14,6 +14,7 @@ import com.soneso.stellar.sdk.xdr.SCValXdr
 import java.math.BigDecimal
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -199,5 +200,15 @@ class StructDecodersTest {
         assertThrows(IllegalArgumentException::class.java) { ScWrite.u32(ScWrite.U32_MAX + 1) }
         assertThrows(IllegalArgumentException::class.java) { ScWrite.u64(-1L) }
         assertNull(ScRead.option(Scv.toVoid()))
+    }
+
+    /** El mensaje acaba en el registro del teléfono: una dirección mal escrita se parece demasiado a la buena. */
+    @Test
+    fun theErrorDoesNotRepeatTheRejectedValue() {
+        val wrong = MERCHANT.dropLast(1) + "A"
+        val address = assertThrows(IllegalArgumentException::class.java) { ScWrite.address(wrong) }
+        val bytes = assertThrows(IllegalArgumentException::class.java) { ScWrite.bytes32(TERRITORY.drop(1)) }
+        assertFalse(address.message.orEmpty(), wrong in address.message.orEmpty())
+        assertFalse(bytes.message.orEmpty(), TERRITORY.drop(1) in bytes.message.orEmpty())
     }
 }

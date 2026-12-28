@@ -14,20 +14,23 @@ import com.soneso.stellar.sdk.xdr.SCValXdr
  * test sin red ve lo mismo con la puerta falsa (`FakeContractInvoker`, en los tests). La app no
  * descarga el spec de ningún contrato para convertir argumentos.
  *
- * Cuatro operaciones y ninguna más:
- * - [simulate]: simula la llamada sin firmar y devuelve su valor de retorno;
+ * Seis operaciones y ninguna más:
+ * - [simulate]: simula la llamada sin firmar y devuelve su valor de retorno y el ledger en que se leyó;
  * - [submit]: la firma, la envía y espera su veredicto; confirmada, devuelve hash, ledger, valor de
  *   retorno y los eventos de contrato de esa transacción;
  * - [events]: lee los eventos de un contrato por temas en un rango de ledgers;
  * - [transaction] (C2): lee por su hash una transacción que envió otro, sin enviar nada. Es la de una
- *   wallet passkey: la firma y la envía el kit de smart accounts ([SmartAccountCaller]).
+ *   wallet passkey: la firma y la envía el kit de smart accounts ([SmartAccountCaller]);
+ * - [latestLedger]: el número del último ledger cerrado, para los plazos de un bolsillo;
+ * - [entry]: una entrada guardada por un contrato, para lo que ninguna función suya cuenta (quién abrió
+ *   un bolsillo).
  *
  * Nunca lanza por un fallo de la red o del contrato: lo devuelve como [ChainResult.Failed], con el
  * número de error del contrato si lo hay. Los textos de [ChainFailure] son diagnóstico, para el
  * registro; a la pantalla llega un código.
  */
 interface ContractInvoker {
-    suspend fun simulate(call: ContractCall): ChainResult<SCValXdr>
+    suspend fun simulate(call: ContractCall): ChainResult<AtLedger<SCValXdr>>
 
     /**
      * Firma con [signer] (la cuenta fuente de la transacción), envía y espera. [journal] recibe el
@@ -54,6 +57,11 @@ interface ContractInvoker {
      *   no llega a la red.
      */
     suspend fun transaction(txHash: String): ChainResult<TxOutcome<SubmittedCall>>
+
+    suspend fun latestLedger(): ChainResult<Long>
+
+    /** La entrada persistente [key] de [contractId], o `null` si en ese ledger no estaba. */
+    suspend fun entry(contractId: String, key: SCValXdr): ChainResult<AtLedger<SCValXdr?>>
 }
 
 /**

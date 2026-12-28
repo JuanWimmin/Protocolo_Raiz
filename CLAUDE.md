@@ -52,8 +52,11 @@ Territorio, comercio, pagador, aporte, credencial, operador. No "barrio", "turis
 ### El aporte
 
 - `aporte = piso(precio × 200 / 10 000)`. El comercio recibe el precio completo. No hay comisión.
-- **La app no lo calcula.** Lo pregunta al contrato, lo enseña y firma exactamente eso. Lo prueba `ContributionBindingTest`.
-- Da un punto por cada 100 000 stroops. Los puntos no se transfieren, y solo los suma el Pool.
+- **En el pago normal, con señal, la app no lo calcula.** Lo pregunta al contrato, lo enseña y firma exactamente eso. Lo prueba `ContributionBindingTest`.
+- **En el pago con un sobre lo calcula, solo para enseñarlo**, porque se firma sin señal y no hay a quién preguntar. Lo hace una única función que no usa nada más, y la pantalla lo dice. El sobre firma el monto y el sí o no, nunca la cifra: la pone el contrato al cobrar, y desde entonces la app enseña esa. Lo prueba `ContributionTest`.
+- Antes de abrir un bolsillo, la app comprueba con los dos contratos que su cuenta da lo mismo. Si no, no lo abre.
+- El porcentaje no se cambia en ningún contrato mientras haya bolsillos abiertos.
+- Da un punto por cada 100 000 stroops. Los puntos no se transfieren, y solo los suma el Pool. Los de un sobre van al contrato `pocket`, no a la persona.
 
 ### Identificadores y ubicación
 
@@ -69,7 +72,7 @@ Territorio, comercio, pagador, aporte, credencial, operador. No "barrio", "turis
 ### Errores y eventos
 
 - Cada contrato numera sus errores en su centena: Pool 1xx, Governance 2xx, Treasury 3xx, Rewards 4xx, adaptador 5xx, `pocket` 6xx.
-- Ningún evento de RAÍZ lleva la dirección de quien paga. La app tampoco la busca en la red: los recibos viven en el teléfono.
+- Ningún evento de RAÍZ lleva la dirección de quien paga. La app tampoco la busca en la red: los recibos viven en el teléfono. Quién abrió un bolsillo lo lee solo para saber si es suyo.
 
 ### La app
 

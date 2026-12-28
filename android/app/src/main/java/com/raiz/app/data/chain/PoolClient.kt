@@ -20,9 +20,9 @@ import javax.inject.Singleton
 /**
  * Cliente del contrato Pool v2: territorios, comercios, fondo y pagos.
  *
- * La app no calcula el aporte: sale del valor de retorno de `pay_merchant` (simulado para cotizar,
- * enviado para pagar) y de su evento `payment_v2`. Lo único que se suma es precio + aporte, con
- * aritmética comprobada, para decir cuánto sale de la wallet.
+ * En este pago, con señal, la app no calcula el aporte: sale del valor de retorno de `pay_merchant`
+ * (simulado para cotizar, enviado para pagar) y de su evento `payment_v2`. Lo único que se suma es
+ * precio + aporte, con aritmética comprobada, para decir cuánto sale de la wallet.
  */
 @Singleton
 class PoolClient @Inject constructor(

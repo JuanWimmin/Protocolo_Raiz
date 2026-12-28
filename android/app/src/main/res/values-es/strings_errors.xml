@@ -51,4 +51,17 @@
     <string name="error_device_clock_wrong">La red rechazó la operación por la hora. Revisa la fecha y la hora del teléfono y vuelve a intentarlo.</string>
     <string name="error_deposit_account_unreadable">No se pudo leer tu cuenta de depósito en este teléfono. Vuelve a intentarlo más tarde.</string>
     <string name="error_deposit_account_not_saved">No se pudo guardar tu cuenta de depósito en este teléfono. Puede que no quede espacio: libera un poco y vuelve a intentarlo.</string>
+
+    <!-- El pago sin señal. -->
+    <string name="error_offline_payments_off">El pago sin señal está apagado en este momento.</string>
+    <string name="error_contribution_changed">El aporte cambió y esta versión de la app ya no lo calcula bien. Para pagar con aporte necesitas señal.</string>
+    <string name="error_pocket_not_found">No encontramos este bolsillo en la red. Si se acaba de abrir, espera un momento y vuelve a intentarlo.</string>
+    <string name="error_pocket_id_taken">No se pudo separar el dinero: ese identificador ya lo usó otra cuenta. No se bloqueó nada. Vuelve a empezar.</string>
+    <string name="error_attestation_rejected">RAÍZ no dio por buenas las llaves de este bolsillo, así que no puedes pagar con él.</string>
+    <string name="error_receipts_untrusted">Esta app no reconoce los recibos de este bolsillo. Actualízala y vuelve a intentarlo.</string>
+    <string name="error_envelope_invalid">Este pago no es válido y no se puede cobrar.</string>
+    <string name="error_envelope_used">La llave de este pago ya se usó.</string>
+    <string name="error_envelope_expired">Se acabó el plazo para cobrar este pago.</string>
+    <string name="error_refund_too_early">Todavía no puedes recuperar el dinero: sigue abierto el plazo para cobrar los pagos de este bolsillo.</string>
+    <string name="error_pocket_refunded">El dinero de este bolsillo ya volvió a la wallet que lo abrió.</string>
 </resources>

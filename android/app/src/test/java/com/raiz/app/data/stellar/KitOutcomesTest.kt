@@ -2,6 +2,9 @@ package com.raiz.app.data.stellar
 
 import com.raiz.app.data.chain.ChainFailure
 import com.raiz.app.data.chain.SmartAccountSubmission
+import com.raiz.app.data.chain.V2Fixtures.MERCHANT
+import com.raiz.app.data.chain.V2Fixtures.PAYER
+import com.raiz.app.data.chain.V2Fixtures.POOL
 import com.soneso.stellar.sdk.smartaccount.core.IndexerException
 import com.soneso.stellar.sdk.smartaccount.core.SessionException
 import com.soneso.stellar.sdk.smartaccount.core.TransactionException
@@ -92,6 +95,46 @@ class KitOutcomesTest {
         )) {
             assertTrue("$e", KitOutcomes.thrown(e) is SmartAccountSubmission.Unknown)
         }
+    }
+
+    /**
+     * [TM-PKT-54] El texto de una simulación fallida trae la llamada: la cuenta que paga, su bolsillo y a quién. El
+     * registro se guarda y se publica como evidencia.
+     */
+    @Test
+    fun whatTheKitSaysReachesTheLogWithoutWhoPaysNorTheirPocket() {
+        val pocketId = "97e209aa".repeat(8)
+        val call = "topics:[fn_call, $POOL, open], data:[$PAYER, Bytes($pocketId), $MERCHANT]"
+        val texts = listOf(
+            "Simulation error: HostError: Error(Contract, #602)\n\nEvent log (newest first):\n   0: [Diagnostic Event] $call",
+            "Simulation error: $call",
+            "account $PAYER has no trustline for ${pocketId.uppercase()}",
+        )
+        for (text in texts) {
+            val thrown = listOf(
+                TransactionException.SimulationFailed(text, null),
+                TransactionException.SigningFailed(text, null),
+                TransactionException.SubmissionFailed(text, null),
+                ValidationException.InvalidInput(text, null),
+                WalletException.NotFound(text),
+                IllegalStateException(text),
+            )
+            val logged = thrown.map { KitOutcomes.describe(it) } + thrown.map { diagnosticOf(KitOutcomes.thrown(it)) } +
+                diagnosticOf(KitOutcomes.of(TransactionResult(false, null, null, text)))
+            for (line in logged) {
+                for (secret in listOf(PAYER, MERCHANT, pocketId)) assertFalse(line, line.contains(secret, ignoreCase = true))
+                assertFalse(line, "\n" in line)
+            }
+        }
+        // Lo que ayuda a saber qué pasó sí queda.
+        val described = KitOutcomes.describe(TransactionException.SimulationFailed(texts.first(), null))
+        assertTrue(described, "SimulationFailed" in described && "Error(Contract, #602)" in described)
+    }
+
+    private fun diagnosticOf(submission: SmartAccountSubmission): String = when (submission) {
+        is SmartAccountSubmission.Failed -> submission.failure.diagnostic
+        is SmartAccountSubmission.Unknown -> submission.diagnostic
+        else -> throw AssertionError("$submission")
     }
 
     private fun assertAuth(failure: ChainFailure) {

@@ -1,0 +1,592 @@
+{
+  "schema": "raiz-interface/1",
+  "contract": "pocket",
+  "entries": [
+    {
+      "function_v0": {
+        "name": "__constructor",
+        "inputs": [
+          {
+            "name": "admin",
+            "type": "address"
+          },
+          {
+            "name": "pool",
+            "type": "address"
+          }
+        ],
+        "outputs": []
+      }
+    },
+    {
+      "function_v0": {
+        "name": "config",
+        "inputs": [],
+        "outputs": [
+          {
+            "udt": {
+              "name": "PocketConfig"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "open",
+        "inputs": [
+          {
+            "name": "payer",
+            "type": "address"
+          },
+          {
+            "name": "pocket_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          },
+          {
+            "name": "public_keys",
+            "type": {
+              "vec": {
+                "element_type": {
+                  "bytes_n": {
+                    "n": 65
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "cap",
+            "type": "i128"
+          },
+          {
+            "name": "valid_until",
+            "type": "u32"
+          },
+          {
+            "name": "redeem_until",
+            "type": "u32"
+          },
+          {
+            "name": "attestation_hash",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "i128",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "redeem",
+        "inputs": [
+          {
+            "name": "pocket_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          },
+          {
+            "name": "key_index",
+            "type": "u32"
+          },
+          {
+            "name": "merchant",
+            "type": "address"
+          },
+          {
+            "name": "amount",
+            "type": "i128"
+          },
+          {
+            "name": "contribute",
+            "type": "bool"
+          },
+          {
+            "name": "signature",
+            "type": {
+              "bytes_n": {
+                "n": 64
+              }
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "i128",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "refund",
+        "inputs": [
+          {
+            "name": "pocket_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": "i128",
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "status",
+        "inputs": [
+          {
+            "name": "pocket_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "result": {
+              "ok_type": {
+                "udt": {
+                  "name": "PocketStatus"
+                }
+              },
+              "error_type": {
+                "udt": {
+                  "name": "Error"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "function_v0": {
+        "name": "upgrade",
+        "inputs": [
+          {
+            "name": "new_wasm_hash",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          }
+        ],
+        "outputs": []
+      }
+    },
+    {
+      "function_v0": {
+        "name": "version",
+        "inputs": [],
+        "outputs": [
+          "u32"
+        ]
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "PocketOpened",
+        "prefix_topics": [
+          "pocket_opened"
+        ],
+        "params": [
+          {
+            "name": "pocket_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "topic_list"
+          },
+          {
+            "name": "asset",
+            "type": "address",
+            "location": "data"
+          },
+          {
+            "name": "cap",
+            "type": "i128",
+            "location": "data"
+          },
+          {
+            "name": "keys",
+            "type": "u32",
+            "location": "data"
+          },
+          {
+            "name": "locked",
+            "type": "i128",
+            "location": "data"
+          },
+          {
+            "name": "valid_until",
+            "type": "u32",
+            "location": "data"
+          },
+          {
+            "name": "redeem_until",
+            "type": "u32",
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "PocketRedeemed",
+        "prefix_topics": [
+          "pocket_redeemed"
+        ],
+        "params": [
+          {
+            "name": "pocket_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "topic_list"
+          },
+          {
+            "name": "merchant",
+            "type": "address",
+            "location": "topic_list"
+          },
+          {
+            "name": "key_index",
+            "type": "u32",
+            "location": "data"
+          },
+          {
+            "name": "amount",
+            "type": "i128",
+            "location": "data"
+          },
+          {
+            "name": "contribution",
+            "type": "i128",
+            "location": "data"
+          },
+          {
+            "name": "digest",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "PocketRefunded",
+        "prefix_topics": [
+          "pocket_refunded"
+        ],
+        "params": [
+          {
+            "name": "pocket_id",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "topic_list"
+          },
+          {
+            "name": "amount",
+            "type": "i128",
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "event_v0": {
+        "lib": "",
+        "name": "Upgraded",
+        "prefix_topics": [
+          "upgraded"
+        ],
+        "params": [
+          {
+            "name": "wasm_hash",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            },
+            "location": "data"
+          }
+        ],
+        "data_format": "map"
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "lib": "",
+        "name": "KeyStatus",
+        "fields": [
+          {
+            "name": "public_key",
+            "type": {
+              "bytes_n": {
+                "n": 65
+              }
+            }
+          },
+          {
+            "name": "state",
+            "type": {
+              "udt": {
+                "name": "KeyState"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "lib": "",
+        "name": "PocketConfig",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "address"
+          },
+          {
+            "name": "asset",
+            "type": "address"
+          },
+          {
+            "name": "contribution_bps",
+            "type": "u32"
+          },
+          {
+            "name": "pool",
+            "type": "address"
+          }
+        ]
+      }
+    },
+    {
+      "udt_struct_v0": {
+        "lib": "",
+        "name": "PocketStatus",
+        "fields": [
+          {
+            "name": "asset",
+            "type": "address"
+          },
+          {
+            "name": "attestation_hash",
+            "type": {
+              "bytes_n": {
+                "n": 32
+              }
+            }
+          },
+          {
+            "name": "cap",
+            "type": "i128"
+          },
+          {
+            "name": "keys",
+            "type": {
+              "vec": {
+                "element_type": {
+                  "udt": {
+                    "name": "KeyStatus"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "name": "redeem_until",
+            "type": "u32"
+          },
+          {
+            "name": "remaining",
+            "type": "i128"
+          },
+          {
+            "name": "state",
+            "type": {
+              "udt": {
+                "name": "PocketState"
+              }
+            }
+          },
+          {
+            "name": "valid_until",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "udt_union_v0": {
+        "lib": "",
+        "name": "KeyState",
+        "cases": [
+          {
+            "void_v0": {
+              "name": "Unused"
+            }
+          },
+          {
+            "tuple_v0": {
+              "name": "Redeemed",
+              "type": [
+                {
+                  "bytes_n": {
+                    "n": 32
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "void_v0": {
+              "name": "Refunded"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "udt_union_v0": {
+        "lib": "",
+        "name": "PocketState",
+        "cases": [
+          {
+            "void_v0": {
+              "name": "Open"
+            }
+          },
+          {
+            "void_v0": {
+              "name": "Refunded"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "udt_error_enum_v0": {
+        "lib": "",
+        "name": "Error",
+        "cases": [
+          {
+            "name": "PocketNotFound",
+            "value": 601
+          },
+          {
+            "name": "PocketExists",
+            "value": 602
+          },
+          {
+            "name": "InvalidKeyCount",
+            "value": 603
+          },
+          {
+            "name": "InvalidAmount",
+            "value": 604
+          },
+          {
+            "name": "InvalidWindow",
+            "value": 605
+          },
+          {
+            "name": "BeyondMaxTtl",
+            "value": 606
+          },
+          {
+            "name": "KeyNotFound",
+            "value": 607
+          },
+          {
+            "name": "KeyUsed",
+            "value": 608
+          },
+          {
+            "name": "AmountOverCap",
+            "value": 609
+          },
+          {
+            "name": "RedeemExpired",
+            "value": 610
+          },
+          {
+            "name": "RefundTooEarly",
+            "value": 611
+          },
+          {
+            "name": "AlreadyRefunded",
+            "value": 612
+          },
+          {
+            "name": "PaymentMismatch",
+            "value": 613
+          }
+        ]
+      }
+    }
+  ]
+}

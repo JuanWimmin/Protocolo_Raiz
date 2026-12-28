@@ -5,6 +5,8 @@ import com.raiz.app.data.log.AppLog
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.v2.GeoPointE3
+import com.raiz.app.data.pocket.Envelope
+import com.raiz.app.data.pocket.PocketRef
 import io.ktor.client.HttpClient
 import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -20,6 +22,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import java.net.SocketTimeoutException
+import java.util.Base64
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Named
@@ -68,6 +71,8 @@ import kotlinx.serialization.json.longOrNull
  *
  * El canje del código de invitación ([redeemInvite]) no usa esa cabecera: el
  * relayer no la lee, porque la llave de un canje es el par (código, dirección).
+ * Las dos rutas del pago sin señal ([pocketReceipts] y [settleEnvelope]) tampoco:
+ * repetir el mismo bolsillo o el mismo sobre devuelve lo mismo.
  *
  * @param http HttpClient inyectado con `@Named("relayer")` (CIO + JSON,
  *   timeout 95 s — ver `di/DataModule.kt`).
@@ -312,6 +317,99 @@ class RelayerClient(
             },
         )
     }
+
+    /**
+     * `POST /v1/pockets/:id/receipts` → un recibo por cada llave de un bolsillo ya abierto. [bundle] es el
+     * paquete de atestación cuyo SHA-256 se anotó al abrirlo. Repetir es seguro: devuelve los mismos recibos.
+     */
+    suspend fun pocketReceipts(pocketId: String, bundle: ByteArray): PocketReceipts {
+        val route = "pockets/:id/receipts"
+        val request = PocketReceiptsRequest(Base64.getEncoder().encodeToString(bundle))
+        return postRepeatable(route, "pockets/$pocketId/receipts", request, PocketReceiptsEnvelope.serializer()) { status, reply ->
+            val error = reply?.error
+            val receipts = reply?.receipts
+            when {
+                reply?.ok == true && reply.keyId != null && receipts != null ->
+                    PocketReceipts.Issued(reply.keyId, receipts)
+                error?.code == "ATTESTATION_REJECTED" -> PocketReceipts.Rejected(
+                    reasons = error.detail("reasons").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() },
+                    keyIndex = error.detail("keyIndex")?.toIntOrNull(),
+                )
+                else -> PocketReceipts.Failed(pocketErrorCode(status, error), error?.retryAfterSeconds())
+            }
+        }
+    }
+
+    /**
+     * `POST /v1/envelopes` → manda a cobrar un sobre. Lo puede mandar cualquiera: la firma va dentro y el dinero
+     * va al comercio que nombra. Repetir es seguro: se cobra una sola vez.
+     *
+     * Solo tres errores son definitivos ([FINAL_ENVELOPE_ERRORS]). Con cualquier otro el sobre todavía se puede
+     * cobrar, diga lo que diga `retryable`.
+     */
+    suspend fun settleEnvelope(pocket: PocketRef, envelope: Envelope, signature: String): EnvelopeSettlement {
+        val request = SettleEnvelopeRequest(
+            contract = pocket.contract,
+            pocketId = pocket.pocketId,
+            keyIndex = envelope.keyIndex,
+            merchant = envelope.merchant,
+            amount = envelope.amount.toString(),
+            contribute = envelope.contribute,
+            signature = signature,
+        )
+        return postRepeatable("envelopes", "envelopes", request, RelayerEnvelope.serializer()) { status, reply ->
+            val error = reply?.error
+            val final = FINAL_ENVELOPE_ERRORS[error?.code]
+            when {
+                reply?.ok == true -> EnvelopeSettlement.Paid(reply.txHash, reply.ledger)
+                final != null -> EnvelopeSettlement.Rejected(final)
+                // En esta ruta quiere decir que el relayer atiende otro contrato. El bolsillo puede estar en la red.
+                error?.code == "POCKET_NOT_FOUND" -> EnvelopeSettlement.NotYet(RaizErrorCode.OFFLINE_PAYMENTS_OFF)
+                else -> EnvelopeSettlement.NotYet(pocketErrorCode(status, error), error?.retryAfterSeconds())
+            }
+        }
+    }
+
+    /**
+     * Un POST que se puede repetir tal cual, sin `idempotency-key`. [read] recibe el estado HTTP y la respuesta ya
+     * leída, o `null` lo que no llegó o no es el JSON esperado. [route] es lo que va al registro, sin el
+     * identificador del bolsillo.
+     */
+    private suspend inline fun <reified TBody, TReply : RelayerReply, T> postRepeatable(
+        route: String,
+        path: String,
+        body: TBody,
+        reply: DeserializationStrategy<TReply>,
+        read: (HttpStatusCode?, TReply?) -> T,
+    ): T {
+        val (status, decoded) = try {
+            val response = http.post("$baseUrl/v1/$path") {
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
+            response.status to response.decodeOrNull(reply)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Solo el tipo: el mensaje puede citar la petición.
+            log.w("RelayerClient.$route: sin respuesta (${e.javaClass.simpleName}); se puede repetir")
+            return read(null, null)
+        }
+        log.i("RelayerClient.$route: HTTP ${status.value} ok=${decoded?.ok} code=${decoded?.error?.code}")
+        return read(status, decoded)
+    }
+
+    /** El código de un error de las rutas del pago sin señal. Sin una respuesta legible, es de la red. */
+    private fun pocketErrorCode(status: HttpStatusCode?, error: RelayerErrorBody?): RaizErrorCode = when {
+        status == HttpStatusCode.Unauthorized -> RaizErrorCode.UNAUTHORIZED
+        error == null -> RaizErrorCode.NETWORK_ERROR
+        else -> POCKET_ERRORS[error.code] ?: RaizErrorCode.UNKNOWN
+    }
+
+    private fun RelayerErrorBody.detail(key: String): String? = (details?.get(key) as? JsonPrimitive)?.contentOrNull
+
+    private fun RelayerErrorBody.retryAfterSeconds(): Long? =
+        if (code == "RATE_LIMITED") detail("retryAfterSeconds")?.toLongOrNull()?.takeIf { it > 0 } else null
 
     /**
      * `POST /v1/faucet` → 20 USDC de Blend a `address`. G… recibe un
@@ -613,6 +711,37 @@ class RelayerClient(
             "TERRITORY_NOT_FOUND" to RaizErrorCode.TERRITORY_NOT_FOUND,
             "CONSENT_NOT_ALLOWED" to RaizErrorCode.CONSENT_NOT_ALLOWED,
             "TX_OUTCOME_UNKNOWN" to RaizErrorCode.NETWORK_ERROR,
+        )
+
+        /** Los errores con los que un sobre ya no se podrá cobrar nunca. Son estos tres y ninguno más. */
+        private val FINAL_ENVELOPE_ERRORS = mapOf(
+            "ENVELOPE_REJECTED" to RaizErrorCode.ENVELOPE_INVALID,
+            "ENVELOPE_CONFLICT" to RaizErrorCode.ENVELOPE_USED,
+            "ENVELOPE_EXPIRED" to RaizErrorCode.ENVELOPE_EXPIRED,
+        )
+
+        /** Los demás errores de las dos rutas del pago sin señal. */
+        private val POCKET_ERRORS = mapOf(
+            // La ruta no existe: este relayer tiene apagado el pago sin señal.
+            "NOT_FOUND" to RaizErrorCode.OFFLINE_PAYMENTS_OFF,
+            "POCKET_NOT_FOUND" to RaizErrorCode.POCKET_NOT_FOUND,
+            "MERCHANT_NOT_FOUND" to RaizErrorCode.MERCHANT_NOT_FOUND,
+            "NO_TRUSTLINE" to RaizErrorCode.NO_TRUSTLINE,
+            "TRUSTLINE_DEAUTHORIZED" to RaizErrorCode.UNAUTHORIZED,
+            "UNAUTHORIZED_ADMIN" to RaizErrorCode.UNAUTHORIZED,
+            "CONTRACT_ERROR" to RaizErrorCode.SIMULATION_FAILED,
+            "TX_FAILED" to RaizErrorCode.SIMULATION_FAILED,
+            // El relayer no sabe qué pasó con su transacción y no manda otra: se cobra con otra cuenta.
+            "TX_OUTCOME_UNKNOWN" to RaizErrorCode.OUTCOME_UNKNOWN,
+            "VALIDATION_ERROR" to RaizErrorCode.PARSE_ERROR,
+            "PAYLOAD_TOO_LARGE" to RaizErrorCode.PARSE_ERROR,
+            "RATE_LIMITED" to RaizErrorCode.RATE_LIMITED,
+            "REVOCATION_LIST_UNAVAILABLE" to RaizErrorCode.NETWORK_ERROR,
+            "RPC_UNREACHABLE" to RaizErrorCode.NETWORK_ERROR,
+            "QUEUE_FULL" to RaizErrorCode.NETWORK_ERROR,
+            "TX_TIMEOUT" to RaizErrorCode.NETWORK_ERROR,
+            "TX_EXPIRED" to RaizErrorCode.NETWORK_ERROR,
+            "RESTORE_REQUIRED" to RaizErrorCode.NETWORK_ERROR,
         )
 
         /** UUID v4 (36 chars, dentro del límite de 64): una key nueva por intento de usuario. */

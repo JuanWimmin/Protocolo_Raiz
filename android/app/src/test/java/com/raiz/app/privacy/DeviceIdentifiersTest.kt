@@ -16,6 +16,8 @@ import com.raiz.app.data.chain.hexToBytes
 import com.raiz.app.data.consent.ConsentFiles
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.model.v2.GeoPointE3
+import com.raiz.app.data.pocket.Envelope
+import com.raiz.app.data.pocket.PocketRef
 import com.raiz.app.data.relayer.RelayerClient
 import com.raiz.app.data.relayer.relayerHttpConfig
 import com.raiz.app.ui.become_merchant.RegistrationHarness
@@ -77,7 +79,9 @@ import org.junit.Test
  *  - **relayer**: todas las rutas de `RelayerClient`, con la configuración HTTP de producción
  *    ([relayerHttpConfig]) sobre Ktor `MockEngine`. Cada cabecera tiene que estar en una lista
  *    cerrada y con un valor de la forma esperada (la `idempotency-key` es un UUID nuevo por intento),
- *    y cada cuerpo lleva las claves de su ruta con los valores que se le pasaron, y nada más;
+ *    y cada cuerpo lleva las claves de su ruta con los valores que se le pasaron, y nada más. Al pedir
+ *    los recibos de un bolsillo va lo único que sale del aparato: los certificados con los que Android
+ *    responde de las llaves que se crearon para ese bolsillo;
  *  - **RPC**: la puerta real (`SorobanContractInvoker`) sobre `MockEngine`, en sus tres caminos: la
  *    lectura que hace el registro (`list_territories`, `get_territory`), un envío firmado y un barrido
  *    de eventos. Cada petición JSON-RPC lleva solo sus parámetros, el `id` es un UUID nuevo por
@@ -138,20 +142,27 @@ class DeviceIdentifiersTest {
         client.faucet(MERCHANT)
         client.vaultDeposit(TERRITORY, 20_000_000L)
         client.vaultRedeem(TERRITORY, 1_234L)
+        client.pocketReceipts(POCKET_ID, byteArrayOf(1, 2, 3))
+        client.settleEnvelope(PocketRef("red", POOL, POCKET_ID), Envelope(3, MERCHANT, 87_000L, contribute = true), SIGNATURE)
         client.health()
 
         assertEquals(
-            listOf("/v1/register-merchant", "/v1/register-merchant", "/v1/invites/redeem", "/v1/faucet", "/v1/vault/deposit", "/v1/vault/redeem", "/v1/health"),
+            listOf(
+                "/v1/register-merchant", "/v1/register-merchant", "/v1/invites/redeem", "/v1/faucet", "/v1/vault/deposit", "/v1/vault/redeem",
+                "/v1/pockets/$POCKET_ID/receipts", "/v1/envelopes", "/v1/health",
+            ),
             sent.map { it.path },
         )
         for (request in sent) checkHeaders("${request.method} ${request.path}", request.headers, RELAYER_HEADERS)
         // Control: las cabeceras que la app sí pone llegan aquí, así que la captura no es ciega.
         val posts = sent.filter { it.method == "POST" }
         assertTrue(posts.all { "content-type" in it.headers })
-        // El canje no lleva idempotency-key: el relayer no la lee, y repetir es mandar el mismo cuerpo.
-        val redeem = posts.single { it.path == "/v1/invites/redeem" }
-        assertTrue("el canje no lleva idempotency-key", "idempotency-key" !in redeem.headers)
-        val keyed = posts - redeem
+        // El canje y las dos rutas del pago sin señal no llevan idempotency-key: el relayer no la lee, y
+        // repetir es mandar el mismo cuerpo.
+        val repeatable = posts.filter { it.path == "/v1/invites/redeem" || it.path.startsWith("/v1/pockets/") || it.path == "/v1/envelopes" }
+        assertEquals(3, repeatable.size)
+        assertTrue(repeatable.none { "idempotency-key" in it.headers })
+        val keyed = posts - repeatable.toSet()
         assertTrue(keyed.all { "idempotency-key" in it.headers })
         val keys = keyed.map { it.headers.getValue("idempotency-key").single() }
         assertEquals("una llave nueva por intento, no una fija del aparato", keys.size, keys.toSet().size)
@@ -164,6 +175,11 @@ class DeviceIdentifiersTest {
             mapOf("address" to MERCHANT),
             mapOf("barrioId" to TERRITORY, "amountStroops" to "20000000"),
             mapOf("barrioId" to TERRITORY, "shares" to "1234"),
+            mapOf("bundle" to "AQID"),
+            mapOf(
+                "contract" to POOL, "pocketId" to POCKET_ID, "keyIndex" to "3", "merchant" to MERCHANT, "amount" to "87000",
+                "contribute" to "true", "signature" to SIGNATURE,
+            ),
         )
         for ((request, fields) in posts.zip(expected)) {
             val body = Json.parseToJsonElement(request.body).jsonObject
@@ -377,6 +393,8 @@ class DeviceIdentifiersTest {
         val CONSENT = "5e".repeat(32)
         /** Un código de los vectores del Anexo A (`raiz-invite-v1.json`), normalizado. */
         const val INVITE_CODE = "04HMASW9NF6YY0938NKM"
+        val POCKET_ID = "9c".repeat(32)
+        val SIGNATURE = "1f".repeat(64)
         val OK = """{"ok":true,"txHash":"${"cd".repeat(32)}","ledger":1,"amountStroops":"200000000","method":"payment"}"""
         val HEALTH = """
             {"ok":true,"network":"testnet","protocolVersion":23,"admin":"${V2Fixtures.ADMIN}","contracts":{},

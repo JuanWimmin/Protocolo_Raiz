@@ -1,6 +1,7 @@
 package com.raiz.app.privacy
 
 import com.raiz.app.data.model.abbreviated
+import com.raiz.app.data.model.forLog
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -11,8 +12,8 @@ import org.junit.Test
  * se publica como evidencia de las pruebas, y ahí la dirección del pagador no debe aparecer en claro.
  *
  * Mira el código: cada llamada a `Log` que interpola algo con nombre de dirección tiene que pasarlo por
- * [abbreviated]. No ve una dirección dentro del mensaje de una excepción ni con un nombre que no esté en
- * [ADDRESS].
+ * [abbreviated]. No ve una dirección dentro del mensaje de una excepción, salvo en las del kit de la
+ * passkey, ni con un nombre que no esté en [ADDRESS].
  */
 class LogAddressesTest {
 
@@ -30,6 +31,14 @@ class LogAddressesTest {
         assertEquals(emptyList<String>(), whole)
     }
 
+    /** El mensaje de un fallo del kit trae la llamada entera. Lo recorta `KitOutcomes.describe`, que prueba `KitOutcomesTest`. */
+    @Test
+    fun losFallosDelKitNoSeEscribenTalCual() {
+        val calls = logCalls(File("src/main/java/com/raiz/app/data/stellar/PasskeyWalletManager.kt").readText())
+        assertTrue("solo ${calls.size} llamadas a Log", calls.size > 5)
+        assertEquals(emptyList<String>(), calls.filter { Regex("""\bmessage\b""").containsMatchIn(it) })
+    }
+
     @Test
     fun elDetectorVeUnaDireccionEntera() {
         fun seen(code: String) = wholeAddresses(code).second
@@ -45,14 +54,17 @@ class LogAddressesTest {
     fun abreviarDejaReconocerlaYNoLaDaEntera() {
         assertEquals("GABC…WXYZ", ("GABC" + "D".repeat(48) + "WXYZ").abbreviated())
         assertEquals("corta", "corta".abbreviated())
+        assertEquals("de GABC…WXYZ a 97e2…aa97", ("de GABC" + "D".repeat(48) + "WXYZ a 97e2" + "0".repeat(56) + "aa97\nel resto").forLog())
     }
 
     /** Cuántas llamadas a `Log` hay en [code] y qué interpolaciones escriben una dirección entera. */
     private fun wholeAddresses(code: String): Pair<Int, List<String>> {
-        val calls = Regex("""\bLog\.[diwev]\(""").findAll(code).map { call(code, it.range.last) }.toList()
+        val calls = logCalls(code)
         val whole = calls.flatMap { call -> INTERPOLATION.findAll(call).map { it.value }.filter { ADDRESS.containsMatchIn(it) } }
         return calls.size to whole
     }
+
+    private fun logCalls(code: String): List<String> = Regex("""\bLog\.[diwev]\(""").findAll(code).map { call(code, it.range.last) }.toList()
 
     /** Desde el paréntesis de [open] hasta el que lo cierra, sin contar los que van dentro de un texto. */
     private fun call(code: String, open: Int): String {

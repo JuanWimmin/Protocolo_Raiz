@@ -109,14 +109,25 @@ class StructSpec(val name: String, val fields: List<Param>) {
     override fun toString(): String = "StructSpec($name)"
 }
 
-/** Un enum de contrato con casos sin datos (`ProposalStatus`): en XDR, un vector con un símbolo. */
-class UnionSpec(val name: String, val cases: List<String>) {
-    fun read(value: SCValXdr): String {
+/**
+ * Un enum de contrato: en XDR, un vector con el símbolo del caso y, si ese caso lleva un dato, el dato
+ * detrás. [data] dice de qué tipo es, en los casos que lo llevan.
+ */
+class UnionSpec(val name: String, val cases: List<String>, val data: Map<String, ScType> = emptyMap()) {
+    fun read(value: SCValXdr): String = readCase(value).first
+
+    /** El caso y su dato, o `null` si no lleva. */
+    fun readCase(value: SCValXdr): Pair<String, SCValXdr?> {
         val items = ScRead.vec(value, name)
-        if (items.size != 1) throw ScParseException("$name: se esperaba un vector de un símbolo y tiene ${items.size} elementos")
-        val case = ScRead.symbol(items[0], name)
+        val first = items.firstOrNull() ?: throw ScParseException("$name: el vector está vacío")
+        val case = ScRead.symbol(first, name)
         if (case !in cases) throw ScParseException("$name: caso desconocido \"$case\"")
-        return case
+        val expected = listOfNotNull(data[case])
+        val carried = items.drop(1)
+        if (carried.size != expected.size || !expected.zip(carried).all { (type, item) -> type.accepts(item) }) {
+            throw ScParseException("$name.$case: se esperaba $expected y llegó ${carried.map { it.discriminant }}")
+        }
+        return case to carried.firstOrNull()
     }
 
     override fun toString(): String = "UnionSpec($name)"

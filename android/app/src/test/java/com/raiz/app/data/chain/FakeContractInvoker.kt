@@ -15,6 +15,9 @@ import com.soneso.stellar.sdk.xdr.SCValXdr
  *
  * [transaction] (C2) lee una transacción por su hash: la que envió el kit de una wallet passkey.
  * Contesta lo que cargue el test con [onTransaction] y la registra como [TransactionRead].
+ *
+ * [latestLedger] contesta [onLatestLedger], y [entry], lo que cargue el test con [onEntry]. Las lecturas se hacen en el
+ * ledger [ledger], que puede ir por detrás de aquel: en la red contestan servidores distintos.
  */
 class FakeContractInvoker : ContractInvoker {
 
@@ -32,7 +35,15 @@ class FakeContractInvoker : ContractInvoker {
     /** Una lectura de transacción por su hash. */
     data class TransactionRead(val txHash: String) : Record
 
+    /** Una lectura del último ledger. */
+    data object LedgerRead : Record
+
+    /** Una lectura de una entrada guardada por un contrato. */
+    data class EntryRead(val contractId: String, val key: SCValXdr) : Record
+
     val records = mutableListOf<Record>()
+
+    var ledger = LEDGER
 
     /** Las llamadas a funciones, simuladas o enviadas, en orden (las rechazadas no salieron). */
     val calls: List<ContractCall>
@@ -43,6 +54,8 @@ class FakeContractInvoker : ContractInvoker {
                 is Refused -> null
                 is EventsRead -> null
                 is TransactionRead -> null
+                is LedgerRead -> null
+                is EntryRead -> null
             }
         }
 
@@ -60,6 +73,12 @@ class FakeContractInvoker : ContractInvoker {
 
     /** Respuesta a las lecturas de transacción por hash. */
     var onTransaction: ((String) -> ChainResult<TxOutcome<SubmittedCall>>)? = null
+
+    /** Respuesta a las lecturas del último ledger. */
+    var onLatestLedger: () -> ChainResult<Long> = { ChainResult.Ok(LEDGER) }
+
+    /** Respuesta a las lecturas de entradas. */
+    var onEntry: ((String, SCValXdr) -> ChainResult<SCValXdr?>)? = null
 
     fun onSimulate(function: String, answer: (ContractCall) -> ChainResult<SCValXdr>) {
         simulations[function] = answer
@@ -98,11 +117,11 @@ class FakeContractInvoker : ContractInvoker {
         onTransaction = { hash -> ChainResult.Ok(TxOutcome.Confirmed(SubmittedCall(returnValue, events), hash, ledger)) }
     }
 
-    override suspend fun simulate(call: ContractCall): ChainResult<SCValXdr> {
+    override suspend fun simulate(call: ContractCall): ChainResult<AtLedger<SCValXdr>> {
         records += Simulated(call)
         val answer = simulations[call.function] ?: anySimulation
             ?: throw AssertionError("la puerta falsa no tiene respuesta para simular ${call.function}")
-        return answer(call)
+        return answer(call).at(ledger)
     }
 
     override suspend fun submit(call: ContractCall, signer: TxSigner, journal: TxJournal?): ChainResult<TxOutcome<SubmittedCall>> {
@@ -135,6 +154,17 @@ class FakeContractInvoker : ContractInvoker {
         return answer(txHash)
     }
 
+    override suspend fun latestLedger(): ChainResult<Long> {
+        records += LedgerRead
+        return onLatestLedger()
+    }
+
+    override suspend fun entry(contractId: String, key: SCValXdr): ChainResult<AtLedger<SCValXdr?>> {
+        records += EntryRead(contractId, key)
+        val answer = onEntry ?: throw AssertionError("la puerta falsa no tiene entradas cargadas")
+        return answer(contractId, key).at(ledger)
+    }
+
     companion object {
         val TX_HASH = "ab".repeat(32)
         const val LEDGER = 123_456L
@@ -142,6 +172,12 @@ class FakeContractInvoker : ContractInvoker {
         fun contractError(number: Long, contractId: String? = null) =
             ChainFailure.Contract(contractId, number, "puerta falsa: Error(Contract, #$number)")
     }
+}
+
+/** Lo mismo, leído en [ledger]. */
+fun <T> ChainResult<T>.at(ledger: Long = FakeContractInvoker.LEDGER): ChainResult<AtLedger<T>> = when (this) {
+    is ChainResult.Ok -> ChainResult.Ok(AtLedger(value, ledger))
+    is ChainResult.Failed -> this
 }
 
 /** Un firmante de mentira: no firma nada, solo cuenta las veces que se le pidió. */

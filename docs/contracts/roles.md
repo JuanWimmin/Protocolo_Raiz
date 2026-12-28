@@ -225,6 +225,8 @@ Lo que significa: el contrato sigue en la misma dirección y con el mismo estado
    stellar contract info hash --contract-id "$C" --network testnet
    ```
 
+4. **Si el código nuevo cambia el porcentaje del aporte, en el Pool o en `pocket`, espera a que no quede ningún bolsillo por cobrar.** Quien pagó sin señal vio el 2 %, y lo que firmó dice si hay aporte, no cuánto. Tiene que haber pasado el `redeem_until` de todos los eventos `pocket_opened`. Con los plazos de la app son unas 72 horas desde el último. Para que no se abran más, quita del relayer la clave de los recibos: deja de darlos y sigue cobrando los sobres que ya hay.
+
 **Pasos:**
 
 1. **Compilar con `--locked`,** en el commit que se va a desplegar:

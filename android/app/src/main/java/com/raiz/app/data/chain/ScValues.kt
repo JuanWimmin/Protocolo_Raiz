@@ -58,9 +58,12 @@ internal object ScRead {
         (value as? SCValXdr.Sym)?.value?.value ?: throw wrong(what, "un símbolo", value)
 
     /** Un `BytesN<32>`, en hexadecimal en minúsculas. */
-    fun bytes32(value: SCValXdr, what: String): String {
-        val bytes = (value as? SCValXdr.Bytes)?.value?.value ?: throw wrong(what, "BytesN<32>", value)
-        if (bytes.size != 32) throw ScParseException("$what: ${bytes.size} bytes y se esperaban 32")
+    fun bytes32(value: SCValXdr, what: String): String = bytes(value, 32, what)
+
+    /** Un `BytesN<size>`, en hexadecimal en minúsculas. */
+    fun bytes(value: SCValXdr, size: Int, what: String): String {
+        val bytes = (value as? SCValXdr.Bytes)?.value?.value ?: throw wrong(what, "BytesN<$size>", value)
+        if (bytes.size != size) throw ScParseException("$what: ${bytes.size} bytes y se esperaban $size")
         return bytes.toHex()
     }
 
@@ -109,19 +112,23 @@ internal object ScRead {
 
 /**
  * Construcción de argumentos `SCVal`. Un valor que no se puede representar (una dirección que no es
- * `G…` ni `C…` con su suma de control, un hexadecimal que no es de 32 bytes, un número fuera del
- * rango del tipo) es [IllegalArgumentException]: el cliente lo devuelve como dato no válido.
+ * `G…` ni `C…` con su suma de control, un hexadecimal de otro largo, un número fuera del
+ * rango del tipo) es [IllegalArgumentException]: el cliente lo devuelve como dato no válido. El mensaje
+ * va al registro, así que no lleva el valor.
  */
 internal object ScWrite {
-    private val HEX_32 = Regex("[0-9a-fA-F]{64}")
+    private val HEX = Regex("[0-9a-fA-F]*")
 
     fun address(strKey: String): SCValXdr {
-        require(isAccount(strKey) || isContract(strKey)) { "dirección no válida: $strKey" }
+        require(isAccount(strKey) || isContract(strKey)) { "dirección no válida" }
         return Address(strKey).toSCVal()
     }
 
-    fun bytes32(hex: String): SCValXdr {
-        require(HEX_32.matches(hex)) { "se esperaban 64 hexadecimales y llegó \"$hex\"" }
+    fun bytes32(hex: String): SCValXdr = bytes(hex, 32)
+
+    /** Un `BytesN<size>`. */
+    fun bytes(hex: String, size: Int): SCValXdr {
+        require(hex.length == 2 * size && HEX.matches(hex)) { "se esperaban ${2 * size} hexadecimales y llegaron ${hex.length} caracteres" }
         return Scv.toBytes(hex.hexToBytes())
     }
 

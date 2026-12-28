@@ -21,12 +21,16 @@ import com.soneso.stellar.sdk.rpc.responses.GetTransactionStatus
 import com.soneso.stellar.sdk.rpc.responses.SendTransactionResponse
 import com.soneso.stellar.sdk.rpc.responses.SendTransactionStatus
 import com.soneso.stellar.sdk.rpc.responses.SimulateTransactionResponse
+import com.soneso.stellar.sdk.xdr.ContractDataDurabilityXdr
 import com.soneso.stellar.sdk.xdr.ContractEventBodyXdr
 import com.soneso.stellar.sdk.xdr.ContractEventTypeXdr
 import com.soneso.stellar.sdk.xdr.ContractEventXdr
 import com.soneso.stellar.sdk.xdr.DiagnosticEventXdr
 import com.soneso.stellar.sdk.xdr.HostFunctionXdr
 import com.soneso.stellar.sdk.xdr.InvokeContractArgsXdr
+import com.soneso.stellar.sdk.xdr.LedgerEntryDataXdr
+import com.soneso.stellar.sdk.xdr.LedgerKeyContractDataXdr
+import com.soneso.stellar.sdk.xdr.LedgerKeyXdr
 import com.soneso.stellar.sdk.xdr.SCSymbolXdr
 import com.soneso.stellar.sdk.xdr.SCValXdr
 import com.soneso.stellar.sdk.xdr.SorobanCredentialsXdr
@@ -53,6 +57,7 @@ import kotlinx.coroutines.delay
  * - [transaction] (C2): `getTransaction` del hash que devolvió el kit de smart accounts, con las
  *   mismas piezas que la espera de [submit]. El kit ya esperó el veredicto en su RPC; si este aún no
  *   la conoce, se lee otra vez hasta [READ_POLLS] veces y después queda pendiente.
+ * - [latestLedger] y [entry]: `getLatestLedger` y `getLedgerEntries`, sin transacción.
  *
  * Los eventos de una transacción enviada salen de `getTransaction`: el campo `events` (RPC 23 o
  * posterior, eventos de contrato por operación) y, si el RPC no lo trae, los metadatos de la
@@ -73,14 +78,18 @@ class SorobanContractInvoker internal constructor(
 
     private val servers = ConcurrentHashMap<String, SorobanServer>()
 
-    override suspend fun simulate(call: ContractCall): ChainResult<SCValXdr> = guard("simulate ${call.function}") {
+    override suspend fun simulate(call: ContractCall): ChainResult<AtLedger<SCValXdr>> = guard("simulate ${call.function}") {
         val connection = connection()
         val tx = TransactionBuilder(Account(SIMULATION_SOURCE, 0L), connection.network)
             .addOperation(call.toOperation())
             .setBaseFee(SIMULATION_BASE_FEE)
             .build()
         val simulation = withNetworkRetry { connection.server.simulateTransaction(tx) }
-        simulationValue(simulation)
+        when (val simulated = simulationValue(simulation)) {
+            is ChainResult.Failed -> simulated
+            // Un servidor que no diga su ledger cuenta como el más atrasado: con lo suyo, nada se da por vencido.
+            is ChainResult.Ok -> ChainResult.Ok(AtLedger(simulated.value, simulation.latestLedger ?: 0L))
+        }
     }
 
     override suspend fun submit(
@@ -274,6 +283,22 @@ class SorobanContractInvoker internal constructor(
             } else {
                 ChainResult.Failed(failedTransaction(verdict, txHash))
             }
+        }
+    }
+
+    override suspend fun latestLedger(): ChainResult<Long> = guard("latestLedger") {
+        val server = connection().server
+        ChainResult.Ok(withNetworkRetry { server.getLatestLedger() }.sequence)
+    }
+
+    override suspend fun entry(contractId: String, key: SCValXdr): ChainResult<AtLedger<SCValXdr?>> = guard("entry $contractId") {
+        val server = connection().server
+        val wanted = LedgerKeyContractDataXdr(Address(contractId).toSCAddress(), key, ContractDataDurabilityXdr.PERSISTENT)
+        val answer = withNetworkRetry { server.getLedgerEntries(listOf(LedgerKeyXdr.ContractData(wanted))) }
+        when (val data = answer.entries?.firstOrNull()?.parseXdr()) {
+            null -> ChainResult.Ok(AtLedger(null, answer.latestLedger))
+            is LedgerEntryDataXdr.ContractData -> ChainResult.Ok(AtLedger(data.value.`val`, answer.latestLedger))
+            else -> ChainResult.Failed(ChainFailure.Malformed("la entrada de $contractId es de otra clase (${data.discriminant})"))
         }
     }
 

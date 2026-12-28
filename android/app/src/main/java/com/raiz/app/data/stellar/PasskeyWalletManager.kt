@@ -282,7 +282,7 @@ class PasskeyWalletManager @Inject constructor(
                 if (connected !is ConnectWalletResult.Connected || connected.contractId != accountId) {
                     Log.w(TAG, "${call.function} con passkey: la sesión no es la de ${accountId.abbreviated()} (${connected?.javaClass?.simpleName})")
                     return SmartAccountSubmission.Failed(
-                        ChainFailure.Host("Auth", "la passkey no conectó el smart account $accountId"),
+                        ChainFailure.Host("Auth", "la passkey no conectó el smart account ${accountId.abbreviated()}"),
                     )
                 }
                 kit.transactionOperations.contractCall(
@@ -293,7 +293,7 @@ class PasskeyWalletManager @Inject constructor(
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
-                Log.w(TAG, "${call.function} con passkey: ${e.javaClass.simpleName}: ${e.message}")
+                Log.w(TAG, "${call.function} con passkey: ${KitOutcomes.describe(e)}")
                 return KitOutcomes.thrown(e)
             }
             Log.i(TAG, "${call.function} con passkey: success=${result.success} hash=${result.hash} ledger=${result.ledger}")

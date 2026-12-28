@@ -9,7 +9,7 @@
 #           una tercera cuenta, espera al final del plazo (unos 6 minutos) y reembolsa. Crea las cuentas
 #           que usa y no guarda sus claves. Del admin solo necesita la dirección, que está en
 #           manifest.json.
-#   branch  deja deployments.pocket.json y evidence/s3/d1/ en una rama nueva,
+#   branch  deja deployments.pocket.json, la copia que lee la app y evidence/s3/d1/ en una rama nueva,
 #           deploy/pocket-<release>-<run_id>-<intento>, y, en el resumen, el enlace para abrir el PR. Lo
 #           abre una persona: en este repositorio Actions no puede, y así sus checks arrancan solos.
 #
@@ -220,10 +220,12 @@ jobs:
           git check-ref-format --branch "${BRANCH}" > /dev/null
           git switch --create "${BRANCH}"
           cp "${RUNNER_TEMP}/salida/deployments.pocket.json" deployments.pocket.json
+          # La app lee su copia de los assets; PocketDeploymentTest exige que sea idéntica.
+          cp "${RUNNER_TEMP}/salida/deployments.pocket.json" android/app/src/main/assets/deployments.pocket.json
           rm -rf evidence/s3/d1
           mkdir -p evidence/s3
           cp -R "${RUNNER_TEMP}/salida/evidence/s3/d1" evidence/s3/d1
-          git add -A -- deployments.pocket.json evidence/s3/d1
+          git add -A -- deployments.pocket.json android/app/src/main/assets/deployments.pocket.json evidence/s3/d1
           git status --short
           git -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
@@ -238,7 +240,7 @@ jobs:
           body="$(cat <<FIN_CUERPO
           Despliegue de \`pocket\` en testnet, release \`${RELEASE}\`, compilado y desplegado desde el commit ${GITHUB_SHA} por la ejecución ${repo}/actions/runs/${GITHUB_RUN_ID}.
 
-          - \`deployments.pocket.json\`: la dirección del contrato, el hash de su Wasm, y el Pool y el activo que usa.
+          - \`deployments.pocket.json\`: la dirección del contrato, el hash de su Wasm, y el Pool y el activo que usa. La app lleva una copia en sus assets.
           - \`evidence/s3/d1/\`: cada transacción tal como la devolvió la red, el manifiesto y \`REPORT.md\`, el informe, con los eventos, los saldos y el estado de cada paso.
 
           Se comprueba sin red con \`npm run verify-pocket -- --check\`, en \`tools/evidence\`. El CI hace lo mismo y, además, recompila ese commit, compara el SHA-256 y verifica la atestación.
