@@ -108,6 +108,9 @@ class SorobanContractInvokerTest {
     /** Un error JSON-RPC: el RPC de mentira lo devuelve en vez de `result`. */
     private class RpcError(val code: Int, override val message: String) : Exception(message)
 
+    /** Contesta lo que hay delante del RPC: un código HTTP con una página, sin JSON. */
+    private class HttpError(val status: HttpStatusCode) : Exception("HTTP $status")
+
     private val requests: MutableList<Request> = Collections.synchronizedList(mutableListOf())
     private var serversCreated = 0
     private val network = Network(V2Fixtures.deployments.networkPassphrase)
@@ -116,8 +119,8 @@ class SorobanContractInvokerTest {
 
     /**
      * La puerta real sobre el RPC de mentira. [answer] recibe cada petición y devuelve el JSON de su
-     * `result`; lanza [RpcError] para un error JSON-RPC, o cualquier otra excepción para un fallo
-     * de red.
+     * `result`; lanza [RpcError] para un error JSON-RPC, [HttpError] si no contesta el RPC, o cualquier
+     * otra excepción para un fallo de red.
      */
     private fun invoker(
         deployments: DeploymentsV2Source = V2Fixtures.source,
@@ -131,6 +134,8 @@ class SorobanContractInvokerTest {
                 """{"jsonrpc":"2.0","id":"1","result":${answer(received)}}"""
             } catch (e: RpcError) {
                 """{"jsonrpc":"2.0","id":"1","error":{"code":${e.code},"message":"${e.message}"}}"""
+            } catch (e: HttpError) {
+                return@MockEngine respond("<html>${e.status}</html>", e.status, headersOf(HttpHeaders.ContentType, "text/html"))
             }
             respond(reply, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
         }
@@ -570,6 +575,73 @@ class SorobanContractInvokerTest {
         assertEquals(0L, valueOf(invoker { silent }.simulate(call)).ledger)
     }
 
+    // ── El RPC no da abasto ─────────────────────────────────────────────────────────────────
+
+    /** Los fallos de `stellar-rpc` que no son de la petición, como los escribe, y lo que contesta el servidor que tiene delante. */
+    private val busy = listOf(
+        RpcError(-32001, "request exceeded processing limit threshold"),
+        RpcError(-32003, "request failed to process due to internal issue"),
+        RpcError(-32004, "preflight queue full; retry later"),
+        RpcError(-32098, "rpc queue for simulateTransaction surpassed queue limit of 100 requests"),
+        RpcError(-32603, "could not get latest ledger sequence"),
+        HttpError(HttpStatusCode.TooManyRequests),
+        HttpError(HttpStatusCode.ServiceUnavailable),
+        HttpError(HttpStatusCode.GatewayTimeout),
+    )
+
+    /** [TM-PKT-241] Testnet lo contesta a ratos, y basta con esperar. Tomado por un no, la persona lee que la operación no se completó. */
+    @Test
+    fun aBusyRpcIsAskedAgain() = runTest {
+        for (error in busy) {
+            requests.clear()
+            val read = valueOf(invoker { if (requests.size < 3) throw error else simulation() }.simulate(call))
+            assertEquals(error.message, RETURNED.toXdrBase64(), read.value.toXdrBase64())
+            assertEquals(error.message, List(3) { "simulateTransaction" }, methods())
+        }
+    }
+
+    /** Si sigue así es como si no hubiera red: nada se da por rechazado. */
+    @Test
+    fun anRpcThatStaysBusyIsANetworkFailure() = runTest {
+        for (error in busy) {
+            requests.clear()
+            val failure = failureOf(invoker { throw error }.simulate(call))
+            assertTrue("$error: $failure", failure is ChainFailure.Network)
+            assertEquals(error.message, 3, requests.size)
+        }
+    }
+
+    /** Lo que dice de la propia petición no cambia por repetirla. */
+    @Test
+    fun aRequestTheRpcRefusesIsNotAskedAgain() = runTest {
+        for (code in listOf(-32700, -32600, -32601, -32602)) {
+            requests.clear()
+            val failure = failureOf(invoker { throw RpcError(code, "invalid params") }.simulate(call))
+            assertTrue("$code: $failure", failure is ChainFailure.Rejected)
+            assertEquals("$code", 1, requests.size)
+        }
+    }
+
+    /** Y un pago se firma y se manda una sola vez. */
+    @Test
+    fun aPaymentThatFoundTheRpcBusyIsSentOnce() = runTest {
+        var simulations = 0
+        val invoker = invoker { request ->
+            when (request.method) {
+                "simulateTransaction" -> if (++simulations == 1) throw RpcError(-32004, "preflight queue full; retry later") else simulation()
+                "sendTransaction" -> sent("PENDING")
+                "getTransaction" -> success(eventsInMeta = false)
+                else -> beforeSending(request) ?: unexpected(request)
+            }
+        }
+        val signer = FakeSigner(SIGNER)
+        confirmedOf(invoker.submit(call, signer, RecordingJournal()))
+
+        assertEquals(2, simulations)
+        assertEquals(1, signer.signatures)
+        assertEquals(1, methods().count { it == "sendTransaction" })
+    }
+
     // ── Lectura por hash (C2) ───────────────────────────────────────────────────────────────
 
     /** El hash que devolvió el kit de una wallet passkey. */
@@ -650,7 +722,7 @@ class SorobanContractInvokerTest {
         assertTrue("$noAnswer", noAnswer is ChainFailure.Network)
 
         requests.clear()
-        val refusing = invoker { request -> if (request.method == "getTransaction") throw RpcError(-32603, "internal error") else unexpected(request) }
+        val refusing = invoker { request -> if (request.method == "getTransaction") throw RpcError(-32602, "invalid params") else unexpected(request) }
         val rpcError = failureOf(refusing.transaction(kitHash))
         // No se sabe qué pasó con la transacción: no es un rechazo, que diría que no se pagó.
         assertTrue("$rpcError", rpcError is ChainFailure.Network)
