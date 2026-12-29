@@ -80,7 +80,7 @@ Territorio, comercio, pagador, aporte, credencial, operador. No "barrio", "turis
 - Un fallo de la capa de datos llega a la pantalla como `RaizErrorCode`, y la pantalla lo traduce.
 - **La rama passkey nunca usa `WalletManager.currentKeyPair()`**: es la clave de la frase semilla, otra cuenta.
 - Las pantallas con la frase semilla no se pueden capturar (`SecureWindow`). El registro no escribe direcciones enteras.
-- Las dependencias están bloqueadas. Para cambiar una, desde `android/`: `./gradlew dependencies :app:dependencies :buildSrc:dependencies --write-locks --no-configuration-cache`.
+- Las dependencias están bloqueadas. Para cambiar una, desde `android/`: `bash ./gradlew dependencies :app:dependencies :buildSrc:dependencies --write-locks --no-configuration-cache`.
 
 ### Paleta (no negociable)
 
@@ -100,7 +100,7 @@ cd contracts && bash scripts/test.sh
 cargo test -p pool                                        # uno solo
 
 # App: JDK 17 y el SDK de Android
-cd android && ./gradlew :app:testDebugUnitTest :app:lintDebug
+cd android && bash ./gradlew :app:testDebugUnitTest :app:lintDebug
 
 # Herramientas (en tools/<nombre>)
 npm ci --ignore-scripts && npm run typecheck && npm test

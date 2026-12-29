@@ -753,19 +753,22 @@
         },
         {
           "id": "D3.4",
-          "claim": { "es": "Entre un teléfono y una tableta, un pago firmado en modo avión se aceptó sin señal y se cobró en testnet al volver la señal. Otro lo cobró una tercera cuenta desde una terminal. Cobrar otra vez el primero se rechaza: su llave ya pagó", "en": "Between a phone and a tablet, a payment signed in airplane mode was accepted offline and settled on testnet once the signal came back. A third account settled another from a terminal. Settling the first one again is rejected: its key has already paid" },
+          "claim": { "es": "Entre un teléfono y una tableta, un pago firmado en modo avión se aceptó sin señal y se cobró en testnet al volver la señal. Otro lo cobró una tercera cuenta desde una terminal. Cobrar otra vez el primero se rechaza: su llave ya pagó. Con una wallet de passkey, solo en el teléfono, también se separó dinero y se cobró un pago firmado en modo avión", "en": "Between a phone and a tablet, a payment signed in airplane mode was accepted offline and settled on testnet once the signal came back. A third account settled another from a terminal. Settling the first one again is rejected: its key has already paid. With a passkey wallet, on the phone alone, money was also set aside and a payment signed in airplane mode was settled" },
           "links": [
             { "text": { "es": "El informe: qué pasó en cada paso", "en": "The report: what happened at each step (Spanish)" }, "to": "evidence/s3/d3/device/README.md#guion-y-resultados" },
             { "text": { "es": "Separar el dinero", "en": "Setting the money aside" }, "to": "https://stellar.expert/explorer/testnet/tx/1e8474beba8d501fd0a4b802e691ac9fdbeb67a414b68371c894a3d4d2e6bd72" },
             { "text": { "es": "El pago que se cobró solo al volver la señal", "en": "The payment that settled by itself once the signal came back" }, "to": "https://stellar.expert/explorer/testnet/tx/fb11115a56dfa75617e625dcaa37a41cba79d03cfc19712bffd6003ea1dd2323" },
             { "text": { "es": "El que cobró la tercera cuenta", "en": "The one settled by the third account" }, "to": "https://stellar.expert/explorer/testnet/tx/c9078bbbe3b7175ae82b86713b20e663c113ef9f906e6174b8ffc931a3183279" },
             { "text": { "es": "El contrato rechaza el segundo cobro", "en": "The contract rejects the second settlement (Spanish)" }, "to": "evidence/s3/d3/device/reuso.txt" },
+            { "text": { "es": "El test que repite ese rechazo, `key_redeems_once`", "en": "The test that repeats that rejection, `key_redeems_once`" }, "to": "contracts/pocket/src/test/redeem.rs" },
+            { "text": { "es": "Separar el dinero con passkey", "en": "Setting the money aside with a passkey" }, "to": "https://stellar.expert/explorer/testnet/tx/08c160610826d22075d21e11865d6c5a6f96144a0b16c96ffc18f57707ddb308" },
+            { "text": { "es": "El pago hecho con ese dinero", "en": "The payment made with that money" }, "to": "https://stellar.expert/explorer/testnet/tx/71c01474431b6ccfc70cfd91f795b41f9a099092a296adca2e70cc6479c3f4b2" },
             { "text": { "es": "Los dos aparatos, sin red", "en": "Both devices, with no network" }, "to": "evidence/s3/d3/device/sin-red.json" }
           ],
           "checks": [
             {
               "in": "Protocolo_Raiz/tools/acceptance",
-              "run": ["node", "src/cli.ts", "tx", "1e8474beba8d501fd0a4b802e691ac9fdbeb67a414b68371c894a3d4d2e6bd72", "fb11115a56dfa75617e625dcaa37a41cba79d03cfc19712bffd6003ea1dd2323", "c9078bbbe3b7175ae82b86713b20e663c113ef9f906e6174b8ffc931a3183279"],
+              "run": ["node", "src/cli.ts", "tx", "1e8474beba8d501fd0a4b802e691ac9fdbeb67a414b68371c894a3d4d2e6bd72", "fb11115a56dfa75617e625dcaa37a41cba79d03cfc19712bffd6003ea1dd2323", "c9078bbbe3b7175ae82b86713b20e663c113ef9f906e6174b8ffc931a3183279", "08c160610826d22075d21e11865d6c5a6f96144a0b16c96ffc18f57707ddb308", "71c01474431b6ccfc70cfd91f795b41f9a099092a296adca2e70cc6479c3f4b2"],
               "expect": { "es": "todas están en testnet y salieron bien", "en": "all of them are on testnet and succeeded" }
             }
           ],
@@ -778,10 +781,18 @@
             { "text": { "es": "Los dos aparatos y sus llaves", "en": "Both devices and their keys (Spanish)" }, "to": "evidence/s3/d3/device/README.md#los-aparatos-y-la-app" },
             { "text": { "es": "Lo que no se probó, y límites", "en": "What was not tested, and limits (Spanish)" }, "to": "evidence/s3/d3/device/README.md#lo-que-no-se-probó-y-límites" },
             { "text": { "es": "El guion", "en": "The test script (Spanish)" }, "to": "docs/checklist-offline.md" },
-            { "text": { "es": "La prueba de la segunda firma", "en": "The second-signature test" }, "to": "android/app/src/androidTest/java/com/raiz/app/data/pocket/SecondSignatureTest.kt" }
+            { "text": { "es": "La prueba de la segunda firma", "en": "The second-signature test" }, "to": "android/app/src/androidTest/java/com/raiz/app/data/pocket/SecondSignatureTest.kt" },
+            { "text": { "es": "El QR del primer pago: lleva el recibo firmado, con el nivel", "en": "The QR of the first payment: it carries the signed receipt, with the level" }, "to": "evidence/s3/d3/device/pago-1.txt" }
           ],
-          "checks": [],
-          "person": { "es": "salió de dos aparatos, y para repetirlo también hacen falta dos", "en": "it came from two devices, and repeating it needs two as well" }
+          "checks": [
+            {
+              "in": "Protocolo_Raiz/tools/pocket-vectors",
+              "run": ["node", "src/cli.ts", "read", "../../evidence/s3/d3/device/pago-1.txt"],
+              "output": "nivel B",
+              "expect": { "es": "el recibo que firmó RAÍZ da nivel B a la llave que pagó, y las dos firmas son buenas; sin red. Pide `npm ci` en esa carpeta", "en": "the receipt RAÍZ signed gives level B to the key that paid, and both signatures are good; offline. It needs `npm ci` in that folder" }
+            }
+          ],
+          "person": { "es": "lo demás salió de dos aparatos, y para repetirlo también hacen falta dos", "en": "the rest came from two devices, and repeating it needs two as well" }
         },
         {
           "id": "D3.6",
