@@ -346,6 +346,9 @@ class RelayerClient(
      *
      * Solo tres errores son definitivos ([FINAL_ENVELOPE_ERRORS]). Con cualquier otro el sobre todavía se puede
      * cobrar, diga lo que diga `retryable`.
+     *
+     * Se espera [SETTLE_TIMEOUT_MS] y no los 95 s del cliente: si el relayer no contesta, la app lo cobra por su cuenta.
+     * Cortar una respuesta que iba a llegar no estropea nada: el relayer termina igual, y se paga una sola vez.
      */
     suspend fun settleEnvelope(pocket: PocketRef, envelope: Envelope, signature: String): EnvelopeSettlement {
         val request = SettleEnvelopeRequest(
@@ -357,7 +360,7 @@ class RelayerClient(
             contribute = envelope.contribute,
             signature = signature,
         )
-        return postRepeatable("envelopes", "envelopes", request, RelayerEnvelope.serializer()) { status, reply ->
+        return postRepeatable("envelopes", "envelopes", request, RelayerEnvelope.serializer(), SETTLE_TIMEOUT_MS) { status, reply ->
             val error = reply?.error
             val final = FINAL_ENVELOPE_ERRORS[error?.code]
             when {
@@ -380,12 +383,14 @@ class RelayerClient(
         path: String,
         body: TBody,
         reply: DeserializationStrategy<TReply>,
+        timeoutMillis: Long? = null,
         read: (HttpStatusCode?, TReply?) -> T,
     ): T {
         val (status, decoded) = try {
             val response = http.post("$baseUrl/v1/$path") {
                 contentType(ContentType.Application.Json)
                 setBody(body)
+                if (timeoutMillis != null) timeout { requestTimeoutMillis = timeoutMillis }
             }
             response.status to response.decodeOrNull(reply)
         } catch (e: CancellationException) {
@@ -661,6 +666,7 @@ class RelayerClient(
         private const val HEALTH_CACHE_MS = 30_000L
         private const val HEALTH_REQUEST_TIMEOUT_MS = 10_000L
         private const val HEALTH_CONNECT_TIMEOUT_MS = 5_000L
+        private const val SETTLE_TIMEOUT_MS = 30_000L
         private const val HEADER_IDEMPOTENCY_KEY = "idempotency-key"
 
         /** La ruta del canje del código de invitación, bajo `/v1/`. */

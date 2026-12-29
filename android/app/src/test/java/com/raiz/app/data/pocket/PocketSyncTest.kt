@@ -11,7 +11,6 @@ import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.relayer.RelayerClient
 import com.raiz.app.data.relayer.relayerHttpConfig
 import com.raiz.app.data.stellar.RoleResolver
-import com.raiz.app.data.wallet.FakeSignerWallet
 import com.raiz.app.data.wallet.SignerWallet
 import com.raiz.app.ui.pay.PayFixtures
 import io.ktor.client.HttpClient
@@ -72,7 +71,7 @@ class PocketSyncTest {
         pocket = pocket,
         relayer = relayer,
         deployment = PocketFixtures.source,
-        wallet = FakeSignerWallet(null),
+        accounts = { throw AssertionError("no se llega a cobrar nada") },
         merchants = merchants,
         scheduler = scheduler,
         phone = phone,

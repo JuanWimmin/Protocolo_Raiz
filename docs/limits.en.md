@@ -62,7 +62,7 @@ They are under development, and have limits of their own:
 - **The merchant must have used the app online in the last 24 hours, and must not have restarted the phone since.** Otherwise the app cannot tell whether a payment is still in time, and does not accept it. My charges says until what time it can.
 - **Two phones with no signal cannot warn each other.** Whoever pays can show the same QR at two tills, and both accept it. It is collected only once.
 - **Automatic collection depends on the phone.** Some close apps to save battery. The app says before when it is best to open it online, and another phone with the app and signal can collect it.
-- **A merchant with a passkey depends on the RAÍZ relayer to collect,** and so does whoever helps from another phone. If the relayer cannot do it, the app says so and keeps trying. A merchant with a seed phrase collects by itself if it has XLM.
+- **Collecting from the app needs the RAÍZ relayer or, if it fails, Friendbot, which exists only on testnet.** The relayer pays the network fee. If it does not collect the payment, the phone does, from a new account that gets XLM from Friendbot. Neither the merchant nor whoever helps pays anything. If both fail, the app says so and keeps trying. Outside the app, any account with XLM can collect it. With real money, someone would have to provide that second fee.
 - **The person does not get the points.** They stay in the `pocket` contract.
 - **After uninstalling the app you need the pocket identifier** to ask for whatever is left. The app shows it, and anyone can ask with it: the money always goes back to the wallet that set it aside.
 

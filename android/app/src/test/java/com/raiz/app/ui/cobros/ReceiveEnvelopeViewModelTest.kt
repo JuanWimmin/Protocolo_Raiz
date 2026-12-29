@@ -247,6 +247,17 @@ class ReceiveEnvelopeViewModelTest {
         assertEquals("aquí no queda nada", emptyMap<String, String>(), helper.disk.entries)
     }
 
+    /** [TM-PKT-247] Se llega aquí porque el otro teléfono no pudo: que falle el servicio es lo normal. */
+    @Test
+    fun `sin el servicio tambien se cobra el de otro comercio`() = runTest {
+        val container = world.pay(world.ready()).second
+        world.relayerIsUp = false
+        val screen = helped(container)
+        assertEquals(ReceiveView.HELPED, screen.now().view)
+        assertEquals(world.contract.entries.getValue(container.pocketId).paid.getValue(0).first, (screen.now().outcome as Settlement.Collected).txHash)
+        assertNull(screen.now().problem)
+    }
+
     @Test
     fun `sin el nombre del otro comercio se ve su direccion abreviada`() = runTest {
         val container = world.pay(world.ready()).second
@@ -261,6 +272,7 @@ class ReceiveEnvelopeViewModelTest {
     fun `si la red aun no lo muestra no se dice cobrado, y se puede mirar otra vez`() = runTest {
         val container = world.pay(world.ready()).second
         world.insteadOfSettling = { world.paid("ab".repeat(32)) }
+        helper.accounts.isUp = false
         val screen = helper.receiveViewModel(container.encode())
         screen.help(screen.another())
         assertTrue(screen.now().working)
@@ -280,6 +292,7 @@ class ReceiveEnvelopeViewModelTest {
     fun `si no se pudo cobrar para otro se dice por que`() = runTest {
         val container = world.pay(world.ready()).second
         world.relayerIsUp = false
+        helper.accounts.isUp = false
         val screen = helped(container)
         assertEquals(ReceiveView.ANOTHER, screen.now().view)
         assertEquals("no es verdad que haya que mirar si salió: repetirlo no lo cobra dos veces",

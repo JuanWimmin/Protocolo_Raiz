@@ -45,6 +45,9 @@ class MerchantPhone(
     /** Lo que pasa con cada pregunta a Horizon antes de contestar. */
     var horizon: suspend () -> Unit = {}
 
+    /** Con qué cobra este teléfono lo que no cobra el relayer. */
+    val accounts = FakeOneUseAccounts { hasSignal }
+
     val address: String get() = checkNotNull(signer).address
 
     /** Lo que ve la red de este teléfono. */
@@ -77,7 +80,7 @@ class MerchantPhone(
             roles = roles,
             phone = phone,
         )
-        val settler = EnvelopeSettler(store, tracker, pocket, relayer, world.source, wallet, merchants, scheduler, phone, log)
+        val settler = EnvelopeSettler(store, tracker, pocket, relayer, world.source, accounts, merchants, scheduler, phone, log)
         val receiver = EnvelopeReceiver(world.source, store, clock, network, merchants)
         val inbox = EnvelopeInbox(store, wallet)
 

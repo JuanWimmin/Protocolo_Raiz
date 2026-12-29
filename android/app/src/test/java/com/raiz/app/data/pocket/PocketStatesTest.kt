@@ -111,7 +111,7 @@ class PocketStatesTest {
         val sending = received.sent(5, "aa")
         assertEquals(Sending(5, "aa"), sending.sending)
         val pause = Pause(9, 1)
-        val failed = sending.failed(RaizErrorCode.RATE_LIMITED, pause)
+        val failed = sending.copy(pause = pause).failed(RaizErrorCode.RATE_LIMITED)
         assertEquals(received.copy(problem = RaizErrorCode.RATE_LIMITED, pause = pause), failed)
         val again = failed.sent(6, null)
         assertEquals("otro intento borra el problema, y no la espera", received.copy(sending = Sending(6, null), pause = pause), again)

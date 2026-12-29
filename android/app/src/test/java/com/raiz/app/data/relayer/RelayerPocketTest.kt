@@ -10,6 +10,7 @@ import com.raiz.app.data.pocket.PocketFixtures.text
 import com.raiz.app.data.pocket.PocketRef
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import io.ktor.http.HttpHeaders
@@ -18,9 +19,11 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import java.io.IOException
 import java.util.Base64
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -234,6 +237,21 @@ class RelayerPocketTest {
         assertEquals(EnvelopeSettlement.NotYet(RaizErrorCode.NETWORK_ERROR), silent.settleEnvelope(ref, envelope, signature))
         assertEquals(PocketReceipts.Failed(RaizErrorCode.NETWORK_ERROR), silent.pocketReceipts(POCKET_ID, BUNDLE))
         assertPrivate()
+    }
+
+    /** [TM-PKT-248] Un cobro tiene otro camino, y quien lo mira está esperando. Los recibos solo los da el relayer. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `al relayer se le espera medio minuto por un cobro, y mas por los recibos`() = runTest {
+        val engine = MockEngineConfig().apply {
+            dispatcher = StandardTestDispatcher(testScheduler)
+            addHandler { awaitCancellation() }
+        }
+        val silent = RelayerClient(HttpClient(MockEngine(engine)) { relayerHttpConfig() }, "https://relayer.test", log)
+        assertEquals(EnvelopeSettlement.NotYet(RaizErrorCode.NETWORK_ERROR), silent.settleEnvelope(ref, envelope, signature))
+        assertEquals(30_000L, testScheduler.currentTime)
+        assertEquals(PocketReceipts.Failed(RaizErrorCode.NETWORK_ERROR), silent.pocketReceipts(POCKET_ID, BUNDLE))
+        assertEquals(30_000L + 95_000L, testScheduler.currentTime)
     }
 
     @Test

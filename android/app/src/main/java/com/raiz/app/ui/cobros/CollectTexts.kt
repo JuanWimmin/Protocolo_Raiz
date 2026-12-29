@@ -54,10 +54,10 @@ private val OF_THE_ACCOUNT = mapOf(
     RaizErrorCode.MERCHANT_NOT_FOUND to R.string.collect_problem_not_merchant,
 )
 
-/** El problema es el servicio que los cobra, y es el mismo para todos los teléfonos. */
+/** Lo dice el servicio que los cobra, y a este teléfono tampoco le salió por su cuenta. */
 private val OF_THE_SERVICE = setOf(RaizErrorCode.OUTCOME_UNKNOWN, RaizErrorCode.OFFLINE_PAYMENTS_OFF)
 
-/** A otro teléfono le pasaría lo mismo que a este. */
+/** A otro teléfono le pasaría lo mismo: seguro si es la cuenta, y casi seguro si aquí fallaron el servicio y la reserva. */
 internal val ReceivedEnvelope.failsAnywhere: Boolean get() = problem in OF_THE_ACCOUNT || problem in OF_THE_SERVICE
 
 /** No se está pudiendo cobrar, y conviene mirar por qué. */
@@ -96,7 +96,9 @@ internal val Settlement.Void.text: Int
 private fun ReceivedEnvelope.waitingText(nowMillis: Long): String {
     val pausedUntil = pause?.let { it.sinceMillis + it.millis }?.takeIf { it > nowMillis }
     return when {
-        problem != null && pausedUntil != null -> stringResource(R.string.collect_paused_text, untilText(pausedUntil, nowMillis))
+        // Si hay algo que arreglar, eso va antes: en cuanto se arregle lo cobra este teléfono, sin esperar al servicio.
+        problem != null && problem !in OF_THE_ACCOUNT && pausedUntil != null ->
+            stringResource(R.string.collect_paused_text, untilText(pausedUntil, nowMillis))
         // Va antes que la hora: casi todos se pueden arreglar, y la hora es una estimación.
         problem != null -> stringResource(R.string.collect_problem_text, stringResource(problem.collectTextRes()))
         isLate(nowMillis) -> stringResource(R.string.collect_late_text)

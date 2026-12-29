@@ -167,8 +167,8 @@ data class ReceivedEnvelope(
     fun unanswered(): ReceivedEnvelope = copy(sending = sending?.copy(unanswered = true))
 
     /** Se sabe que ese envío no lo cobró. Se puede intentar otra vez; por el relayer, cuando pase [pause]. */
-    fun failed(why: RaizErrorCode, pause: Pause? = this.pause): ReceivedEnvelope =
-        if (settlement == null) copy(sending = null, problem = why, pause = pause) else this
+    fun failed(why: RaizErrorCode): ReceivedEnvelope =
+        if (settlement == null) copy(sending = null, problem = why) else this
 
     fun settled(news: Settlement): ReceivedEnvelope = copy(settlement = settlement.updatedBy(news))
 }

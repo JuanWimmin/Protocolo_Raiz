@@ -1,24 +1,25 @@
 package com.raiz.app.data.pocket
 
 import com.raiz.app.data.chain.PocketClient
-import com.raiz.app.data.chain.TxSigner
 import com.raiz.app.data.log.AppLog
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.relayer.EnvelopeSettlement
 import com.raiz.app.data.relayer.RelayerClient
 import com.raiz.app.data.stellar.TxJournal
-import com.raiz.app.data.wallet.SignerWallet
-import com.raiz.app.data.wallet.WalletSigner
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Cobra los sobres que aceptó este teléfono. No pide la clave del comercio: el sobre ya dice a quién se paga, y lo puede
- * enviar cualquiera. Por eso cobra los de todas las wallets que han pasado por el teléfono, también sin sesión.
+ * Cobra los sobres que aceptó este teléfono. No usa la clave de nadie: el sobre ya dice a quién se paga, y lo puede enviar
+ * cualquiera. Por eso cobra los de todas las wallets que han pasado por el teléfono, también sin sesión.
+ *
+ * Lo envía el relayer, que paga la comisión de la red. Si después la red dice que falta por cobrar, lo envía este teléfono con una
+ * cuenta de un solo uso ([OneUseAccounts]), diga lo que diga el relayer. El comercio no paga nada, y quien ayuda tampoco.
  *
  * El contrato no paga dos veces una llave: lo peor que puede pasar por enviar de más es otra comisión. Aun así, antes de
  * cada envío se lee el bolsillo: así se sabe si el anterior entró, aunque la app se cerrara sin llegar a anotarlo. Y cómo
@@ -31,7 +32,7 @@ class EnvelopeSettler @Inject constructor(
     private val pocket: PocketClient,
     private val relayer: RelayerClient,
     private val deployment: PocketDeploymentSource,
-    private val wallet: SignerWallet,
+    private val accounts: OneUseAccounts,
     private val merchants: MerchantCheck,
     private val scheduler: SettleScheduler,
     private val phone: PhoneClock,
@@ -85,19 +86,20 @@ class EnvelopeSettler @Inject constructor(
     }
 
     /**
-     * Cobra el sobre de un comercio que no es de este teléfono, sin guardarlo: quien lo aceptó es el otro. Va siempre por el
-     * relayer, así que a quien ayuda no le cuesta nada. `null` quiere decir que se envió y la red aún no lo muestra. Se puede
-     * repetir: no se cobra dos veces.
+     * Cobra el sobre de un comercio que no es de este teléfono, sin guardarlo: quien lo aceptó es el otro. Va por el mismo
+     * camino que los propios. `null` quiere decir que se envió y la red aún no lo muestra. Se puede repetir: no se cobra dos
+     * veces.
      */
     suspend fun settleForAnother(container: EnvelopeContainer): RaizResult<Settlement?> {
-        val app = when (val loaded = deployment.load()) {
-            is RaizResult.Success -> loaded.data
-            is RaizResult.Error -> return loaded
-        }
-        val ref = PocketRef(app.networkPassphrase, app.contract, container.pocketId)
-        val answer = relayer.settleEnvelope(ref, container.envelope, container.signature)
+        val answer = askRelayer(container)
         val seen = tracker.look(container, (answer as? EnvelopeSettlement.Paid)?.txHash)
-        if (seen is RaizResult.Success && seen.data != null) return seen
+        if (seen is RaizResult.Success) {
+            if (seen.data != null) return seen
+            val alone = collectAlone(container)
+            val settled = tracker.look(container, alone.getOrNull()).getOrNull()
+            if (settled != null || alone !is RaizResult.Error) return RaizResult.Success(settled)
+            if (alone.code in OF_THE_ACCOUNT) return alone
+        }
         return when (answer) {
             is EnvelopeSettlement.Paid -> RaizResult.Success(null)
             is EnvelopeSettlement.Rejected -> RaizResult.Error(answer.code, "el relayer no lo cobra")
@@ -115,75 +117,86 @@ class EnvelopeSettler @Inject constructor(
         // Ya se vio pagado, y ahora un servidor atrasado dice que no. Falta la transacción, no otro envío.
         if (envelope.settlement != null) return true
         if (last?.let { since(it.atMillis) in 0 until IN_FLIGHT_MILLIS } == true) return true
-        val merchant = merchantAccount(envelope)
-        if (merchant == null || !sendDirectly(envelope, merchant)) sendByRelayer(envelope)
+        send(envelope)
         return true
     }
 
-    /** La wallet activa, si es la del comercio y firma con su frase. Una passkey habría que pedirla: cobra el relayer. */
-    private suspend fun merchantAccount(envelope: ReceivedEnvelope): TxSigner? = try {
-        (wallet.signer() as? WalletSigner.Account)?.signer?.takeIf { it.accountId == envelope.merchant }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        // Que la wallet no se pueda leer no impide cobrar.
-        log.w("sobre: no se pudo leer la wallet (${e.javaClass.simpleName})")
-        null
-    }
+    /** Primero el relayer. Lo que falte por cobrar después, según la red, lo cobra este teléfono. */
+    private suspend fun send(envelope: ReceivedEnvelope) {
+        val answer = sendByRelayer(envelope)
+        val silent = answer is EnvelopeSettlement.NotYet && answer.code == RaizErrorCode.NETWORK_ERROR
+        if (answer != null) {
+            val seen = look(envelope, (answer as? EnvelopeSettlement.Paid)?.txHash)
+            if (silent && seen == Seen.NO_ANSWER) note(envelope) { it.unanswered() }
+            if (seen != Seen.PAYABLE) return
+        }
 
-    /**
-     * Lo cobra el propio comercio, que paga la comisión. Devuelve `false` si no se cobró y la red dice que se puede probar
-     * por otro camino: por ejemplo, porque esa cuenta no tiene XLM.
-     */
-    private suspend fun sendDirectly(envelope: ReceivedEnvelope, merchant: TxSigner): Boolean {
         val journal = object : TxJournal {
             // Se llama antes de enviar: si la app se cierra a mitad, con el hash se encuentra la transacción.
             override suspend fun signed(txHash: String, validUntilSec: Long, sequence: Long) = sending(envelope, txHash)
 
             override suspend fun settled(txHash: String) = Unit
         }
-        val container = envelope.container
-        return when (val sent = pocket.redeem(merchant, container.pocketId, container.envelope, container.signature, journal)) {
-            is RaizResult.Success -> {
-                // Aunque la red aún no lo dé por cobrado, ese envío puede entrar: no se manda otro.
-                look(envelope, sent.data.txHash)
-                true
-            }
-            is RaizResult.Error -> {
-                // Quedarse sin señal no es un problema del pago.
-                if (sent.code != RaizErrorCode.NETWORK_ERROR) {
-                    note(envelope) { it.failed(sent.code) }
-                    doubt(envelope.merchant, sent.code)
-                }
-                look(envelope, txHash = null) != Seen.PAYABLE
+        val alone = collectAlone(envelope.container, journal)
+        if (alone is RaizResult.Error) doubt(envelope.merchant, alone.code)
+        val seen = look(envelope, alone.getOrNull())
+        // Un envío que la red aún no enseña puede entrar: no se manda otro.
+        if (seen == Seen.NOTED || alone !is RaizResult.Error) return
+
+        note(envelope) {
+            when {
+                // Si la red lo da por cobrable, solo lo impide la cuenta del comercio, y eso lo dice el contrato.
+                alone.code in OF_THE_ACCOUNT -> it.failed(alone.code)
+                // Al relayer no se le preguntó: pidió esperar, y aún no es la hora.
+                answer == null -> it.failed(RaizErrorCode.RATE_LIMITED)
+                // Puede que solo falte que se vea.
+                answer is EnvelopeSettlement.Paid -> it
+                answer is EnvelopeSettlement.Rejected -> it.failed(answer.code)
+                answer is EnvelopeSettlement.NotYet && !silent -> it.failed(answer.code)
+                else -> it.unanswered()
             }
         }
     }
 
-    private suspend fun sendByRelayer(envelope: ReceivedEnvelope) {
-        if (envelope.pause?.let { since(it.sinceMillis) in 0 until it.millis } == true) return
-        val app = deployment.load().getOrNull() ?: return
-        val container = envelope.container
+    /** Lo que contesta el relayer, o `null` si pidió esperar y aún no es la hora. */
+    private suspend fun sendByRelayer(envelope: ReceivedEnvelope): EnvelopeSettlement? {
+        if (envelope.pause?.let { since(it.sinceMillis) in 0 until it.millis } == true) return null
         sending(envelope, txHash = null)
+        val answer = askRelayer(envelope.container)
+        if (answer is EnvelopeSettlement.NotYet) {
+            // Se guarda ya: si después el envío de este teléfono se queda sin respuesta, al relayer hay que esperarlo igual.
+            answer.retryAfterSeconds?.let { seconds -> note(envelope) { it.copy(pause = Pause(phone.nowMillis(), seconds * 1_000)) } }
+            doubt(envelope.merchant, answer.code)
+        }
+        if (answer is EnvelopeSettlement.Paid && answer.txHash != null) sending(envelope, answer.txHash)
+        return answer
+    }
 
-        val ref = PocketRef(app.networkPassphrase, app.contract, container.pocketId)
-        val answer = relayer.settleEnvelope(ref, container.envelope, container.signature)
-        if (answer is EnvelopeSettlement.NotYet) doubt(envelope.merchant, answer.code)
-        val txHash = (answer as? EnvelopeSettlement.Paid)?.txHash
-        val silent = answer is EnvelopeSettlement.NotYet && answer.code == RaizErrorCode.NETWORK_ERROR
-        if (txHash != null) sending(envelope, txHash)
-        if (silent) note(envelope) { it.unanswered() }
-        if (look(envelope, txHash) != Seen.PAYABLE) return
+    private suspend fun askRelayer(container: EnvelopeContainer): EnvelopeSettlement = when (val loaded = deployment.load()) {
+        is RaizResult.Success -> loaded.data.let { app ->
+            relayer.settleEnvelope(PocketRef(app.networkPassphrase, app.contract, container.pocketId), container.envelope, container.signature)
+        }
+        is RaizResult.Error -> EnvelopeSettlement.NotYet(loaded.code)
+    }
 
-        // La red dice que se puede cobrar todavía. Con un sí del relayer, o sin respuesta, puede que solo falte que se vea. Con
-        // cualquier otra cosa no lo va a cobrar, tampoco si dice que no sabe qué pasó: tendría que ser otra cuenta.
-        when (answer) {
-            is EnvelopeSettlement.Paid -> Unit
-            is EnvelopeSettlement.Rejected -> note(envelope) { it.failed(answer.code) }
-            is EnvelopeSettlement.NotYet -> if (!silent) {
-                val pause = answer.retryAfterSeconds?.let { Pause(phone.nowMillis(), it * 1_000) }
-                note(envelope) { it.failed(answer.code, pause) }
-            }
+    /**
+     * Lo cobra este teléfono, y la comisión sale de una cuenta nueva. Devuelve la transacción. Antes se pregunta al contrato, que es
+     * gratis: por un pago que no se puede cobrar no se crea ninguna cuenta.
+     */
+    private suspend fun collectAlone(container: EnvelopeContainer, journal: TxJournal? = null): RaizResult<String> {
+        val quote = pocket.quoteRedeem(container.pocketId, container.envelope, container.signature)
+        if (quote is RaizResult.Error) return quote
+        val payer = when (val account = accounts.create()) {
+            is RaizResult.Success -> account.data
+            is RaizResult.Error -> return account
+        }
+        var tries = 1
+        while (true) {
+            val sent = pocket.redeem(payer, container.pocketId, container.envelope, container.signature, journal).map { it.txHash }
+            // El servidor que contesta puede no ver todavía la cuenta recién creada, y entonces no la admite. Se repite con la misma.
+            if (sent !is RaizResult.Error || sent.code != RaizErrorCode.UNKNOWN || tries == NEW_ACCOUNT_TRIES) return sent
+            tries++
+            delay(NEW_ACCOUNT_PAUSE_MILLIS)
         }
     }
 
@@ -217,7 +230,7 @@ class EnvelopeSettler @Inject constructor(
             }
         }
 
-    /** Apunta que se va a enviar, o que se envió con esa transacción. [envelope], como estaba antes de este intento. */
+    /** Apunta que se va a enviar, o que se envía con esa transacción. [envelope], como estaba antes de este intento. */
     private suspend fun sending(envelope: ReceivedEnvelope, txHash: String?) {
         val now = phone.nowMillis()
         // Si el anterior sigue apuntado, es que nadie dijo cómo acabó.
@@ -239,6 +252,10 @@ class EnvelopeSettler @Inject constructor(
     companion object {
         /** Lo que se espera a un envío sin respuesta antes de mandar otro. Una transacción de la app vale 45 segundos. */
         const val IN_FLIGHT_MILLIS = 60_000L
+
+        /** Un servidor atrasado ve una cuenta nueva al cerrarse uno o dos ledgers más, a unos cinco segundos cada uno. */
+        private const val NEW_ACCOUNT_TRIES = 6
+        private const val NEW_ACCOUNT_PAUSE_MILLIS = 2_000L
 
         /**
          * A los 21 días no queda nada que hacer. El contrato admite hasta 7 para pagar y otros 7 para cobrar, y la red

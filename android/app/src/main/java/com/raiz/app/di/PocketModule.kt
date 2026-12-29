@@ -6,11 +6,13 @@ import com.raiz.app.data.pocket.AndroidPhoneClock
 import com.raiz.app.data.pocket.DeviceLedgerMarkStorage
 import com.raiz.app.data.pocket.DevicePocketStorage
 import com.raiz.app.data.pocket.EnvelopeKeys
+import com.raiz.app.data.pocket.FriendbotAccounts
 import com.raiz.app.data.pocket.FundReceiver
 import com.raiz.app.data.pocket.HorizonFundReceiver
 import com.raiz.app.data.pocket.JobSettleScheduler
 import com.raiz.app.data.pocket.KeystoreEnvelopeKeys
 import com.raiz.app.data.pocket.LedgerMarkStorage
+import com.raiz.app.data.pocket.OneUseAccounts
 import com.raiz.app.data.pocket.PhoneClock
 import com.raiz.app.data.pocket.PocketDeploymentLoader
 import com.raiz.app.data.pocket.PocketDeploymentSource
@@ -51,4 +53,7 @@ abstract class PocketModule {
 
     @Binds
     abstract fun bindFundReceiver(impl: HorizonFundReceiver): FundReceiver
+
+    @Binds
+    abstract fun bindOneUseAccounts(impl: FriendbotAccounts): OneUseAccounts
 }

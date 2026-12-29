@@ -16,7 +16,8 @@ import io.ktor.serialization.kotlinx.json.json
  * - Timeout de **95 s**: el relayer encola una única transacción del operador a la vez, y cada
  *   tarea tiene un plazo interno de 70 s (`JOB_DEADLINE_MS`) más hasta 15 s de la petición al RPC
  *   que estuviera en vuelo (`RPC_REQUEST_TIMEOUT_MS`), con reintentos de propagación (ver
- *   `raiz-relayer/README.md`, variables de entorno). Un timeout de 30 s cortaría respuestas válidas.
+ *   `raiz-relayer/README.md`, variables de entorno). Un timeout de 30 s cortaría respuestas válidas:
+ *   solo lo usa [RelayerClient.settleEnvelope], que tiene otro camino.
  */
 fun HttpClientConfig<*>.relayerHttpConfig() {
     expectSuccess = false

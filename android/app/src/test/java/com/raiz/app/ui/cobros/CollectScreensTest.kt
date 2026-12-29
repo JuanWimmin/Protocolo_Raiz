@@ -252,7 +252,7 @@ class CollectScreensTest {
         screen.assertSilent("al volver la señal")
     }
 
-    /** Otro teléfono se lo pediría al mismo servicio. */
+    /** Aquí fallaron el servicio y la reserva. En otro teléfono, lo normal es que pase lo mismo. */
     @Test
     fun `si el servicio no puede cobrarlo no se manda a otro telefono`() {
         show(promise("el servicio no puede"))
@@ -288,6 +288,15 @@ class CollectScreensTest {
     fun `si pidieron esperar se dice hasta cuando`() {
         show(promise("en pausa"))
         screen.assertReads("El servicio que los cobra pidió esperar hasta hoy a las 17:32.")
+    }
+
+    /** [TM-PKT-252] Este teléfono cobra sin el servicio: lo que lo para es la cuenta, y eso se arregla ya. */
+    @Test
+    fun `si pidieron esperar y hay algo que arreglar, se dice que arreglar`() {
+        val blocked = promise("sin poder recibir USDC")
+        show(blocked.copy(promise = blocked.promise?.copy(pause = promise("en pausa").promise?.pause)))
+        screen.assertReads("Todavía no se pudo cobrar. Tu cuenta no puede recibir USDC: actívalo en Inicio.")
+        screen.assertSilent("pidió esperar")
     }
 
     @Test

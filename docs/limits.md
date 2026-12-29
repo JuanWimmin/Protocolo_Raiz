@@ -60,7 +60,7 @@ Está en desarrollo, y tiene límites propios:
 - **El comercio tiene que haber usado la app con internet en las últimas 24 horas, y no haber reiniciado el teléfono después.** Si no, la app no puede saber si un pago sigue en plazo, y no lo acepta. La pantalla de cobros dice hasta qué hora puede.
 - **Dos teléfonos sin señal no se pueden avisar.** Quien paga puede enseñar el mismo QR en dos cajas, y las dos lo aceptan. Solo se cobra una vez.
 - **El cobro automático depende del teléfono.** Algunos cierran las apps para ahorrar batería. La app dice antes de cuándo conviene abrirla con internet, y otro teléfono con la app y señal puede cobrarlo.
-- **Un comercio con passkey depende del relayer de RAÍZ para cobrar,** y quien le ayuda desde otro teléfono, también. Si el relayer no puede, la app lo dice y lo sigue intentando. Un comercio con frase semilla cobra él mismo si tiene XLM.
+- **Para cobrar desde la app hace falta el relayer de RAÍZ o, si falla, Friendbot, que solo existe en testnet.** El relayer paga la comisión de la red. Si no lo cobra, lo hace el teléfono con una cuenta nueva que recibe XLM de Friendbot. Ni el comercio ni quien le ayuda pagan nada. Si fallan los dos, la app lo dice y lo sigue intentando. Fuera de ella lo cobra cualquier cuenta con XLM. Con dinero real, esa segunda comisión tendría que ponerla alguien.
 - **Los puntos no llegan a la persona.** Se quedan en el contrato `pocket`.
 - **Al desinstalar la app hace falta el identificador del bolsillo** para pedir lo que sobre. La app lo enseña, y con él lo puede pedir cualquiera: siempre vuelve a la wallet que separó el dinero.
 
