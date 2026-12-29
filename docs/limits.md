@@ -50,7 +50,7 @@ El evento de un pago no lleva la dirección de quien paga, así que los pagos a 
 
 ## El pago sin señal
 
-Está en desarrollo, y tiene límites propios:
+Tiene límites propios:
 
 - **El dinero se separa antes, con señal, y queda bloqueado.** Lo que sobre se recupera a los tres días, más o menos, y no antes.
 - **Hace falta un teléfono con Android 12 y las llaves en su hardware.** En algunos teléfonos es el hardware el que controla que cada llave se use una sola vez (nivel A); en otros, Android (nivel B). La app dice cuál es.

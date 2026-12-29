@@ -35,7 +35,7 @@ const order = (script: string, repositoryName = "Protocolo_Raiz"): Partial<Row> 
 describe("check", () => {
   it("pasa con las páginas al día y falla si alguien las edita a mano", async () => {
     const root = await ready({});
-    expect(await cli(root, ["check"])).toMatchObject({ code: 0, out: expect.stringContaining("34 filas, 34 pendientes") });
+    expect(await cli(root, ["check"])).toMatchObject({ code: 0, out: expect.stringContaining("40 filas, 40 pendientes") });
     writeFileSync(join(root, "EVIDENCE.en.md"), `${readFileSync(join(root, "EVIDENCE.en.md"), "utf8")}\nañadido`);
     expect(await cli(root, ["check"])).toMatchObject({ code: 1, err: expect.stringContaining("EVIDENCE.en.md no es el que sale del índice") });
   });
@@ -46,6 +46,15 @@ describe("check", () => {
     expect(code).toBe(1);
     expect(err).toContain("E4.1: docs/otra.md no está en el repositorio");
     expect(err).toContain("E4.1: Protocolo_Raiz/tools/no-existe.ts no existe");
+  });
+
+  it("un enlace puede abrir una sección, y falla si el documento no la tiene", async () => {
+    const to = (section: string) => ({ "E4.1": { links: [{ text: text("Guía"), to: `docs/guia.md#${section}` }] } });
+    const files = { "docs/guia.md": "# Guía\n\n## Lo que no se probó, y límites\n" };
+    const root = await ready(to("lo-que-no-se-probó-y-límites"), files);
+    expect((await cli(root, ["check"])).code).toBe(0);
+    expect(readFileSync(join(root, "EVIDENCE.md"), "utf8")).toContain("(docs/guia.md#lo-que-no-se-probó-y-límites)");
+    expect((await cli(await ready(to("límites"), files), ["check"])).err).toContain("E4.1: docs/guia.md no tiene la sección #límites");
   });
 
   it("los IDs de v2 de deployments.json salen en la página; los de v1, no", async () => {

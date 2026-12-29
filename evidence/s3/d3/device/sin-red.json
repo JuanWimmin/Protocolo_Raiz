@@ -1,0 +1,22 @@
+{
+    "schema":  "raiz-offline-check/1",
+    "checkedAt":  "2026-12-29T05:45:26Z",
+    "phones":  [
+                   {
+                       "manufacturer":  "samsung",
+                       "model":  "SM-X520",
+                       "android":  "17",
+                       "airplaneMode":  true,
+                       "wifi":  false,
+                       "activeNetwork":  null
+                   },
+                   {
+                       "manufacturer":  "motorola",
+                       "model":  "moto g04",
+                       "android":  "14",
+                       "airplaneMode":  true,
+                       "wifi":  false,
+                       "activeNetwork":  null
+                   }
+               ]
+}

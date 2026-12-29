@@ -514,6 +514,64 @@ Resultado esperado: nivel A, con la fecha y la lista de revocación del informe;
 
 </details>
 
+### D3 · Pagar y cobrar sin señal en la app
+
+Repositorio [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_Raiz) · versión [`v0.6.0-beta.1`](https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.6.0-beta.1) · commit [`371c796a69f53d005ebb6db5880b2c7295628eef`](https://github.com/JuanWimmin/Protocolo_Raiz/commit/371c796a69f53d005ebb6db5880b2c7295628eef)
+
+| | Qué se comprueba | Dónde está | Cómo se comprueba |
+|---|---|---|---|
+| D3.1 | El tag firmado resuelve al SHA del commit | [Release `v0.6.0-beta.1`](https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.6.0-beta.1)<br>[Run de `android-release`: construyó, firmó y atestiguó el APK](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/52449828006) | Automática |
+| D3.2 | El Release pasa `verify-apk`: procedencia, tag firmado, SHA-256, sin secretos, lockfiles, SBOM, instalación y prueba de humo | [Run de `verify-apk` sobre el Release](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/52456670225)<br>[Qué comprueba y cómo se repite](docs/release.md) | Automática |
+| D3.3 | El CI está en verde con los 733 tests del pago sin señal. Estados de un bolsillo y de un pago: `PocketStatesTest`. El sobre, byte a byte: `PocketVectorsTest`. Recibo de otro bolsillo o de otra llave: `ReceiptCheckTest`. Sobres ya vistos, también tras reiniciar: `PocketStoreTest`. Plazo, y sin estimación del ledger: `OfflineReaderPhoneTest`. Textos en español e inglés: `StringResourcesTest`. Etiquetas de accesibilidad: `PocketA11yTest`, `EnvelopeInboxA11yTest` y `ReceiveEnvelopeA11yTest`. Lo que lleva el QR: `EnvelopePrivacyTest` | [Run de `android`. Su resumen nombra los tests uno a uno, y GitHub lo enseña con sesión iniciada](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/52443967615)<br>[El recorrido entero, con una red de mentira](android/app/src/test/java/com/raiz/app/data/pocket/PocketJourneyTest.kt)<br>[Los vectores que comparten la app, el contrato y el relayer](contracts/vectors/pocket) | Automática |
+| D3.4 | Entre un teléfono y una tableta, un pago firmado en modo avión se aceptó sin señal y se cobró en testnet al volver la señal. Otro lo cobró una tercera cuenta desde una terminal. Cobrar otra vez el primero se rechaza: su llave ya pagó | [El informe: qué pasó en cada paso](evidence/s3/d3/device/README.md#guion-y-resultados)<br>[Separar el dinero](https://stellar.expert/explorer/testnet/tx/1e8474beba8d501fd0a4b802e691ac9fdbeb67a414b68371c894a3d4d2e6bd72)<br>[El pago que se cobró solo al volver la señal](https://stellar.expert/explorer/testnet/tx/fb11115a56dfa75617e625dcaa37a41cba79d03cfc19712bffd6003ea1dd2323)<br>[El que cobró la tercera cuenta](https://stellar.expert/explorer/testnet/tx/c9078bbbe3b7175ae82b86713b20e663c113ef9f906e6174b8ffc931a3183279)<br>[El contrato rechaza el segundo cobro](evidence/s3/d3/device/reuso.txt)<br>[Los dos aparatos, sin red](evidence/s3/d3/device/sin-red.json) | Automática<br>Persona: el modo avión, el rechazo y las pantallas solo los puede mirar alguien |
+| D3.5 | Informe de cada aparato: modelo, versión de Android, funciones de su almacén de llaves, lo que decidió el verificador con las llaves de quien paga, la prueba de la segunda firma y los límites. Cobró una tableta Samsung en lugar del Redmi Note 13 del SOW, que el equipo ya no tiene | [Los dos aparatos y sus llaves](evidence/s3/d3/device/README.md#los-aparatos-y-la-app)<br>[Lo que no se probó, y límites](evidence/s3/d3/device/README.md#lo-que-no-se-probó-y-límites)<br>[El guion](docs/checklist-offline.md)<br>[La prueba de la segunda firma](android/app/src/androidTest/java/com/raiz/app/data/pocket/SecondSignatureTest.kt) | Persona: salió de dos aparatos, y para repetirlo también hacen falta dos |
+| D3.6 | Capturas de separar el dinero, pagar y cobrar | [Las capturas, por flujo](evidence/s3/d3/device/README.md#capturas)<br>[Los archivos](evidence/s3/d3/device/capturas) | Persona: lo que se ve en una pantalla solo lo puede mirar alguien |
+
+<details>
+<summary>Órdenes para repetirlo</summary>
+
+**D3.1**, desde `Protocolo_Raiz`:
+
+```bash
+bash scripts/verify-tag.sh v0.6.0-beta.1
+```
+
+Resultado esperado: lo firma una llave de `allowed_signers` y apunta a ese commit de `main` (`371c796a69f53d005ebb6db5880b2c7295628eef`)
+
+**D3.1**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts release --repo JuanWimmin/Protocolo_Raiz --tag v0.6.0-beta.1
+```
+
+Resultado esperado: el Release está publicado, es inmutable y sus adjuntos tienen los SHA-256 que publica
+
+**D3.2**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts run --repo JuanWimmin/Protocolo_Raiz --id 52456670225 --workflow verify-apk.yml --commit 371c796a69f53d005ebb6db5880b2c7295628eef --job 'Tests de los verificadores' --job 'Procedencia, tag, SHA-256, secretos, firma y SBOM' --job 'Humo en emulador' --job Lockfiles --job Resumen
+```
+
+Resultado esperado: las comprobaciones de `verify-apk` están en verde sobre ese commit
+
+**D3.3**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts run --repo JuanWimmin/Protocolo_Raiz --id 52443967615 --workflow android.yml --commit 371c796a69f53d005ebb6db5880b2c7295628eef --job 'test (tests JVM)' --job 'privacy (frontera de privacidad)' --job 'i18n (textos ES/EN)' --job 'a11y (etiquetas de accesibilidad)'
+```
+
+Resultado esperado: el run está en verde y es de ese commit
+
+**D3.4**, desde `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts tx 1e8474beba8d501fd0a4b802e691ac9fdbeb67a414b68371c894a3d4d2e6bd72 fb11115a56dfa75617e625dcaa37a41cba79d03cfc19712bffd6003ea1dd2323 c9078bbbe3b7175ae82b86713b20e663c113ef9f906e6174b8ffc931a3183279
+```
+
+Resultado esperado: todas están en testnet y salieron bien
+
+</details>
+
 ## Cómo repetirlo todo
 
 Hacen falta Node 24, Python 3, `git`, `bash` y `gh` con sesión iniciada.

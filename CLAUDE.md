@@ -33,7 +33,7 @@ deployments.json, manifest.json   el despliegue de v2. deployments.v1.json es el
 ## Qué leer según lo que vayas a tocar
 
 - **Los contratos:** [`docs/contracts/reference.md`](docs/contracts/reference.md) (cada función, evento y error), [`keys.md`](docs/contracts/keys.md) (qué guardan y cuánto vive), [`roles.md`](docs/contracts/roles.md) (admin, operador y `upgrade`).
-- **El pago diferido, en desarrollo:** [`docs/protocol/pocket-envelope-v1.md`](docs/protocol/pocket-envelope-v1.md), la especificación común del contrato `pocket`, la app y el relayer.
+- **El pago diferido, sin señal:** [`docs/protocol/pocket-envelope-v1.md`](docs/protocol/pocket-envelope-v1.md), la especificación común del contrato `pocket`, la app y el relayer.
 - **La app:** [`docs/architecture.md`](docs/architecture.md) y [`docs/data-inventory.md`](docs/data-inventory.md).
 - **El relayer:** su repositorio. [`docs/relayer-api.md`](docs/relayer-api.md) es una copia fijada.
 - **Cualquier cosa:** [`CONTRIBUTING.md`](CONTRIBUTING.md), [`docs/limits.md`](docs/limits.md) y [`docs/threat-model.md`](docs/threat-model.md).

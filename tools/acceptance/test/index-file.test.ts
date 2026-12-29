@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isRepoPath, isUrl, parseIndex } from "../src/index-file.ts";
+import { isRepoLink, isRepoPath, isUrl, parseIndex } from "../src/index-file.ts";
 import { sampleIndex, text } from "./helpers/index.ts";
 
 const problems = (change: (index: ReturnType<typeof sampleIndex>) => void): string => {
@@ -28,7 +28,7 @@ describe("el índice", () => {
 
   it("no vale si falta una fila que pide el SOW, si sobra o si están en otro orden", () => {
     expect(problems((index) => index.deliverables[0]!.rows.pop())).toContain("E1.rows: tienen que ser E1.1");
-    expect(problems((index) => index.deliverables.pop())).toContain("deliverables: tienen que ser E1, E2, E3, E4, D1, D2");
+    expect(problems((index) => index.deliverables.pop())).toContain("deliverables: tienen que ser E1, E2, E3, E4, D1, D2, D3");
     expect(problems((index) => index.deliverables[1]!.rows.reverse())).toContain("E2.rows");
   });
 
@@ -60,5 +60,15 @@ describe("el índice", () => {
     expect(isRepoPath("evidence/e3/device/")).toBe(true);
     expect(isRepoPath("../fuera.md")).toBe(false);
     expect(isRepoPath("/etc/hosts")).toBe(false);
+  });
+
+  it("solo un Markdown puede llevar sección", () => {
+    expect(isRepoLink("docs/limits.md")).toBe(true);
+    expect(isRepoLink("docs/limits.md#el-pago-sin-señal")).toBe(true);
+    expect(isRepoLink("docs/limits.md#")).toBe(false);
+    expect(isRepoLink("docs/limits.md#una#otra")).toBe(false);
+    expect(isRepoLink("docs/limits.md#a) [otro](https://x.org")).toBe(false);
+    expect(isRepoLink("../fuera.md#titulo")).toBe(false);
+    expect(isRepoLink("contracts/pool/src/lib.rs#L10")).toBe(false);
   });
 });

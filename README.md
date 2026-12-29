@@ -33,6 +33,8 @@ Quien aporta gana **puntos** que se canjean por premios del territorio, y la par
 
 **Pagar.** La app lee el código QR del comercio y pregunta al contrato cuánto es el aporte y cuánto el total: lo que se ve en pantalla es lo que se firma. El Pool pasa el precio entero al comercio y el aporte al fondo, en la misma transacción, y la app guarda el recibo en el teléfono. El evento público no lleva la dirección de quien pagó, aunque la transacción sí la muestra.
 
+**Pagar sin señal.** Con internet, quien paga separa dinero en el contrato `pocket`. Después, sin red, su teléfono firma el pago y lo enseña en un QR. El teléfono del comercio lo comprueba y lo cobra al volver la señal: hasta entonces es una promesa firmada. El aporte que se ve lo calcula el teléfono, y el definitivo lo pone el contrato al cobrar. Ese pago no da puntos a la persona. Tiene [sus propios límites](docs/limits.md#el-pago-sin-señal).
+
 **Tener credencial.** Quien opera el territorio entrega un código de invitación a cada residente. El residente lo escribe en la app, el relayer lo comprueba y el contrato emite la credencial.
 
 **Proponer, votar y ejecutar.**
@@ -58,20 +60,20 @@ Con más detalle, quién firma cada cosa y dónde queda cada dato: [docs/archite
 
 | Pieza | Qué hace | Dónde |
 |---|---|---|
-| **App Android** | Pagar, cobrar, votar, canjear premios, ver el fondo. En español y en inglés | [`android/`](android) |
+| **App Android** | Pagar y cobrar, también sin señal, votar, canjear premios y ver el fondo. En español y en inglés | [`android/`](android) |
 | **Pool** | Cobra los pagos, guarda el fondo de cada territorio y el registro de comercios | [`contracts/pool`](contracts/pool) |
 | **Governance** | Credenciales, propuestas, votos y recuento. Sin `transfer()`: la credencial no se puede ceder | [`contracts/governance`](contracts/governance) |
 | **Treasury** | Comprueba que la propuesta pasó y la paga. No custodia nada | [`contracts/treasury`](contracts/treasury) |
 | **Rewards** | Puntos por aportar (1 por cada 0,01 USDC), premios y canjes | [`contracts/rewards`](contracts/rewards) |
 | **`yield_adapter`** | Pone a rendir en Blend v2 la parte ociosa del fondo. Cambiar de fuente es desplegar otro adaptador | [`contracts/yield_adapter`](contracts/yield_adapter) |
-| **`pocket`** | Pago diferido: paga a los comercios los sobres que alguien firmó sin señal, con fondos que bloqueó antes. En desarrollo: la app ya separa el dinero, paga y cobra sin señal, y falta probarlo entero con dos teléfonos | [`contracts/pocket`](contracts/pocket), [especificación](docs/protocol/pocket-envelope-v1.md) |
+| **`pocket`** | Pago diferido: paga a los comercios los sobres que alguien firmó sin señal, con fondos que bloqueó antes. La app lo usa desde la 0.6.0-beta.1, probada [entre un teléfono y una tableta](evidence/s3/d3/device/README.md) | [`contracts/pocket`](contracts/pocket), [especificación](docs/protocol/pocket-envelope-v1.md) |
 | **`raiz-relayer`** | Firma las altas de comercios y las credenciales, reparte USDC de prueba y publica un índice de eventos. Del pago diferido, firma los recibos y cobra sobres | [su repositorio](https://github.com/JuanWimmin/raiz-relayer) |
 | **Herramientas** | Desplegar con evidencia, mantener vivos los contratos, medir el aporte, sembrar un territorio | [`tools/`](tools) |
 
 | Capa | Tecnología |
 |---|---|
 | Contratos | Rust 1.97.1, `soroban-sdk` 30 |
-| App | Kotlin, Jetpack Compose, Material 3 y Hilt. Android 8 o posterior; las wallets passkey piden Android 9 |
+| App | Kotlin, Jetpack Compose, Material 3 y Hilt. Android 8 o posterior; las wallets passkey piden Android 9, y pagar sin señal, Android 12 |
 | Stellar en la app | `kmp-stellar-sdk` 1.6.0 (Soneso): RPC de Soroban, Horizon y smart accounts |
 | Wallet | Passkey (WebAuthn) o frase semilla de 12 palabras |
 | Depósito | SEP-10 y SEP-24 contra el anchor de prueba del SDF: [qué hace y qué no](docs/sep10-sep24-limits.md) |
@@ -237,7 +239,7 @@ Lo que RAÍZ **no** hace ni garantiza está en [docs/limits.md](docs/limits.md) 
 
 - **SOW Instaward** (sep–oct 2026), cerrado: el relayer sacó la clave del admin del APK, cada ejecución del fondo enlaza a su transacción y la app deposita con SEP-10 y SEP-24. [Evidencia](docs/evidencia_sow/README.md).
 - **SOW 2** (dic 2026): contratos v2 con credenciales por invitación, aporte que se puede apagar, eventos sin la dirección de quien paga, consentimiento de comercios, app en dos idiomas, y despliegues y versiones que cualquiera puede comprobar. [Evidencia](EVIDENCE.md).
-- **SOW 3**, en curso: pagar sin señal. El contrato `pocket` ya está en testnet, con [su especificación](docs/protocol/pocket-envelope-v1.md) y [su informe](evidence/s3/d1/REPORT.md). El relayer firma los recibos y cobra los sobres desde su versión 0.6.0. La app ya paga y cobra sin señal en `main`: falta probarla con dos teléfonos y publicarla. La prueba de cada entregable, en [EVIDENCE.md](EVIDENCE.md#sow-3).
+- **SOW 3**, en curso: pagar sin señal. El contrato `pocket` ya está en testnet, con [su especificación](docs/protocol/pocket-envelope-v1.md) y [su informe](evidence/s3/d1/REPORT.md). El relayer firma los recibos y cobra los sobres desde su versión 0.6.0. La app paga y cobra sin señal desde la 0.6.0-beta.1, probada [entre un teléfono y una tableta en modo avión](evidence/s3/d3/device/README.md). Faltan el modelo de amenazas completo, las mediciones y la versión candidata. La prueba de cada entregable, en [EVIDENCE.md](EVIDENCE.md#sow-3).
 
 El roadmap a largo plazo es **F1–F6**, en la propuesta de protocolo de ahorro ([`docs/NuevaPropuesta/`](docs/NuevaPropuesta)): **F1** Blend directo ✅ → **F2** Cadena de Barrio (círculos de ahorro) → **F3** custodia de enjambre y atestación vecinal → **F4** metas, retos y sorteo → **F5** enjambre frontera → **F6** voto secreto.
 

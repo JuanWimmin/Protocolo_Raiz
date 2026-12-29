@@ -1,0 +1,5 @@
+2026-12-29 05:50:54 UTC · red de pruebas de Stellar
+Se repite pocket.redeem con los argumentos del pago 1, ya cobrado en la transacción fb11115a56dfa75617e625dcaa37a41cba79d03cfc19712bffd6003ea1dd2323:
+contrato CB3DKXZDCHI4PPX2FOPRXAEOJ3CJMDJ6EPXOURMI7H7ZAYRKWWHCKKZ3, bolsillo 7d6fc358953d2b4b500b85be3370b27047e16267aa62fab25459a22ef7167fbe, llave 0, comercio GCPQCDR42WIJS2P6UJV26BXEOOP7FDHGOVR4UP3RZFGZMD7HL2T2ECUL, monto 125000000, con aporte
+
+❌ error: transaction simulation failed: HostError: Error(Contract, #608)

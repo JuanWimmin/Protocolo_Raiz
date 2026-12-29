@@ -1,9 +1,8 @@
 /** Recorre el índice y vuelve a comprobar cada fila: sus enlaces y sus órdenes. */
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { AcceptanceError, describeError } from "./errors.ts";
-import { type Check, type EvidenceIndex, isUrl, type Row } from "./index-file.ts";
+import { type Check, type EvidenceIndex, isUrl, repoLinkProblem, type Row } from "./index-file.ts";
 import { type Remote, request } from "./remote.ts";
 import { shell } from "./render.ts";
 
@@ -57,7 +56,8 @@ export function run(check: Check, checkouts: Checkouts, timeoutMs = COMMAND_TIME
 /** El enlace lleva a algo: la ruta está en el repositorio o la URL responde. */
 async function checkLink(to: string, root: string, remote: Remote): Promise<void> {
   if (!isUrl(to)) {
-    if (!existsSync(join(root, to))) throw new AcceptanceError("CLAIM", `${to} no está en el repositorio`);
+    const problem = repoLinkProblem(root, to);
+    if (problem !== null) throw new AcceptanceError("CLAIM", problem);
     return;
   }
   const response = await request(to, remote);
