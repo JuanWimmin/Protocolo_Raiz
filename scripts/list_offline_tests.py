@@ -30,8 +30,8 @@ GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
         "Quien cobra: comprueba sin señal, guarda la promesa y la cobra al volver la señal",
         (
             "data.pocket.EnvelopeReceiverTest", "data.pocket.OfflineReaderPhoneTest", "data.pocket.LedgerClockTest", "data.pocket.OnlineReaderTest",
-            "data.pocket.MerchantCheckTest", "data.pocket.EnvelopeSettlerTest", "data.pocket.HelpCollectTest", "data.pocket.Settle*Test",
-            "ui.cobros.*ViewModelTest", "ui.cobros.EnvelopeInboxTest",
+            "data.pocket.MerchantCheckTest", "data.pocket.EnvelopeSettlerTest", "data.pocket.OneUseAccountsTest", "data.pocket.HelpCollectTest",
+            "data.pocket.Settle*Test", "ui.cobros.*ViewModelTest", "ui.cobros.EnvelopeInboxTest",
         ),
     ),
     ("Los estados, y lo que se guarda en el teléfono", ("data.pocket.PocketStatesTest", "data.pocket.PocketStoreTest", "data.pocket.OfflineMoneyTest", "data.pocket.PocketSyncTest")),

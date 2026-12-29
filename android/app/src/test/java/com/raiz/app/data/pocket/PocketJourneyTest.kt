@@ -1,5 +1,6 @@
 package com.raiz.app.data.pocket
 
+import com.raiz.app.data.chain.FakeContractInvoker
 import com.raiz.app.data.chain.FakeSigner
 import com.raiz.app.data.chain.V2Fixtures
 import com.raiz.app.data.model.RaizErrorCode
@@ -28,7 +29,7 @@ import org.junit.runners.Parameterized.Parameters
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(Parameterized::class)
-class PocketJourneyTest(payWith: Wallet, private val collectWith: Wallet, private val answers: Boolean) {
+class PocketJourneyTest(payWith: Wallet, collectWith: Wallet, private val answers: Boolean) {
     enum class Wallet { SEED, PASSKEY }
 
     private val world = PayerWorld()
@@ -83,8 +84,10 @@ class PocketJourneyTest(payWith: Wallet, private val collectWith: Wallet, privat
         shop.reopen()
         val sales = shop.received().associate { it.container.envelope.amount to (it.settlement as Settlement.Collected) }
         assertEquals(mapOf(125_000_000L to 2_500_000L, 32_000_000L to 0L), sales.mapValues { it.value.contribution })
-        assertEquals("con su frase cobra él, y si no, el relayer", if (collectWith == Wallet.SEED) 1 else 2, world.asked.count { it == "/v1/envelopes" })
+        assertEquals("los dos por el relayer", 2, world.asked.count { it == "/v1/envelopes" })
         assertEquals("cada uno se cobró una vez", setOf(0, 1), entry().paid.keys)
+        val sent = world.chain.records.filterIsInstance<FakeContractInvoker.Submitted>().filter { it.call.function == "redeem" }
+        assertEquals("ni el comercio ni quien ayuda pagaron nada", 0 to emptyList<Any>(), shop.accounts.asked + helper.accounts.asked to sent)
 
         // Vuelve la de quien paga. Hasta que pase el plazo, el tercero sigue siendo del comercio.
         withSignal(world.app.sync)

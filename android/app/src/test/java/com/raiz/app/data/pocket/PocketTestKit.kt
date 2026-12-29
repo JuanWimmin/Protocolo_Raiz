@@ -1,16 +1,21 @@
 package com.raiz.app.data.pocket
 
 import com.raiz.app.data.chain.ContractEvent
+import com.raiz.app.data.chain.FakeSigner
 import com.raiz.app.data.chain.LedgerEvent
 import com.raiz.app.data.chain.ScRead
 import com.raiz.app.data.chain.ScWrite
+import com.raiz.app.data.chain.TxSigner
 import com.raiz.app.data.chain.V2Fixtures
 import com.raiz.app.data.log.AppLog
+import com.raiz.app.data.model.RaizErrorCode
+import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.pocket.PocketFixtures.POCKET
 import com.raiz.app.data.pocket.PocketFixtures.POCKET_ID
 import com.raiz.app.data.pocket.PocketFixtures.statusAfter
 import com.raiz.app.data.pocket.PocketFixtures.terms
 import com.raiz.app.data.pocket.PocketFixtures.text
+import com.soneso.stellar.sdk.StrKey
 import com.soneso.stellar.sdk.scval.Scv
 import com.soneso.stellar.sdk.xdr.SCValXdr
 import java.io.IOException
@@ -56,6 +61,27 @@ class FakeSettleScheduler : SettleScheduler {
 
     override fun ensure() {
         asked += "ensure"
+    }
+}
+
+/** Cuentas nuevas de mentira: cada vez, una distinta. Con [isUp] apagado, Friendbot no contesta. */
+class FakeOneUseAccounts(var isUp: Boolean = true, private val hasSignal: () -> Boolean = { true }) : OneUseAccounts {
+    /** Cuántas se pidieron, con las que no llegaron. */
+    var asked = 0
+        private set
+
+    val created = mutableListOf<String>()
+
+    /** Lo que pasa con cada una antes de que esté lista. */
+    var before: suspend () -> Unit = {}
+
+    override suspend fun create(): RaizResult<TxSigner> {
+        asked++
+        before()
+        if (!isUp || !hasSignal()) return RaizResult.Error(RaizErrorCode.NETWORK_ERROR, "sin Friendbot")
+        val account = StrKey.encodeEd25519PublicKey(ByteArray(32) { asked.toByte() })
+        created += account
+        return RaizResult.Success(FakeSigner(account))
     }
 }
 

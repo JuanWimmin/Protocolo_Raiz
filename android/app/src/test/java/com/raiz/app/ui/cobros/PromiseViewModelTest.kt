@@ -40,10 +40,10 @@ class PromiseViewModelTest {
 
     private val world = PayerWorld()
 
-    /** Con su frase, el comercio cobra él mismo. */
+    /** Con frase semilla. */
     private val seedShop = MerchantPhone(world)
 
-    /** Con passkey no puede sin pedir la huella: cobra el relayer. */
+    /** Con passkey, que para cobrar no hace falta. */
     private val shop = MerchantPhone(world, WalletSigner.SmartAccount(MERCHANT) { error("cobrar no pide la passkey") })
 
     /** 12,5 que ese comercio aceptó. */
@@ -74,7 +74,26 @@ class PromiseViewModelTest {
             assertEquals(txHash, (screen.now().promise?.settlement as Settlement.Collected).txHash)
             assertTrue("ya no hay nada que mirar", watching.isCompleted)
         }
-        assertEquals("con su frase no hizo falta el relayer", 1, posts())
+        assertEquals("los dos por el relayer", 2, posts())
+    }
+
+    /** [TM-PKT-246] La persona no tiene que hacer nada, ni enterarse de por dónde se cobra. */
+    @Test
+    fun `si el servicio no contesta lo cobra este telefono, y mientras tanto se ve que lo esta cobrando`() = runTest {
+        val container = accepted()
+        shop.signal(true)
+        world.relayerIsUp = false
+        val account = CompletableDeferred<Unit>()
+        shop.accounts.before = { account.await() }
+        val screen = shop.promiseViewModel(container)
+        val watching = watching(screen)
+        assertEquals(PromiseState.SENDING, screen.now().promise?.state(shop.phone.now))
+        account.complete(Unit)
+        runCurrent()
+        assertEquals(PromiseView.COLLECTED, screen.now().view)
+        val (txHash, _) = world.contract.entries.getValue(container.pocketId).paid.getValue(0)
+        assertEquals(txHash, (screen.now().promise?.settlement as Settlement.Collected).txHash)
+        assertTrue(watching.isCompleted)
     }
 
     /** [TM-PKT-186] */
@@ -97,6 +116,7 @@ class PromiseViewModelTest {
     fun `si lo cobra otro telefono, este se entera`() = runTest {
         val container = accepted()
         world.relayerIsUp = false
+        shop.accounts.isUp = false
         val screen = shop.promiseViewModel(container)
         val watching = watching(screen)
         assertEquals(PromiseView.WAITING, screen.now().view)
@@ -122,8 +142,9 @@ class PromiseViewModelTest {
         screen.collect()
         assertEquals(UiText.Resource(R.string.collect_now_no_answer), screen.now().problem)
 
-        // Contesta la red, y el servicio que los cobra dice que no.
+        // Contesta la red, el servicio que los cobra dice que no, y desde aquí tampoco se puede.
         shop.hasSignal = true
+        shop.accounts.isUp = false
         world.insteadOfSettling = { world.refusal(503, "TX_OUTCOME_UNKNOWN") }
         screen.collect()
         assertEquals(UiText.Resource(R.string.collect_now_same), screen.now().problem)
@@ -144,6 +165,7 @@ class PromiseViewModelTest {
         screen.collect()
         assertEquals(UiText.Resource(R.string.collect_now_no_signal), screen.now().problem)
         shop.signal(true)
+        shop.accounts.isUp = false
         world.insteadOfSettling = { world.paid("ab".repeat(32)) }
         val watching = watching(screen)
         assertEquals(PromiseState.SENDING, screen.now().promise?.state(shop.phone.now))
@@ -151,7 +173,7 @@ class PromiseViewModelTest {
         watching.cancel()
     }
 
-    /** [TM-PKT-218] Con el servicio sin contestar, cada pago tarda minuto y medio en fallar. */
+    /** [TM-PKT-218] Con el servicio sin contestar, a cada pago se le espera medio minuto. */
     @Test
     fun `el que se mira se cobra antes que los demas`() = runTest {
         shop.connect()
@@ -174,6 +196,7 @@ class PromiseViewModelTest {
         val pocket = world.ready(count = 4)
         val payments = List(4) { world.pay(pocket).second.also { ok(shop.app.settler.accept(it)) } }
         shop.signal(true)
+        shop.accounts.isUp = false
         val answers = List(4) { CompletableDeferred<Unit>() }
         world.insteadOfSettling = {
             answers[posts() - 1].await()
@@ -198,6 +221,7 @@ class PromiseViewModelTest {
     fun `si alguien dijo que no, se insiste con mas calma`() = runTest {
         val container = accepted()
         world.insteadOfSettling = { world.refusal(422, "CONTRACT_ERROR") }
+        shop.accounts.isUp = false
         shop.signal(true)
         val screen = shop.promiseViewModel(container)
         val watching = watching(screen)
@@ -216,6 +240,7 @@ class PromiseViewModelTest {
         val container = accepted()
         shop.signal(true)
         world.insteadOfSettling = { world.refusal(503, "RPC_UNREACHABLE") }
+        shop.accounts.isUp = false
         val screen = shop.promiseViewModel(container)
         val watching = watching(screen)
         val seen = mutableSetOf<PromiseState?>()
@@ -237,6 +262,7 @@ class PromiseViewModelTest {
     fun `enviado y sin respuesta no es cobrado ni fallido`() = runTest {
         val container = accepted()
         world.insteadOfSettling = { world.paid("ab".repeat(32)) }
+        shop.accounts.isUp = false
         shop.signal(true)
         val screen = shop.promiseViewModel(container)
         val watching = watching(screen)

@@ -84,6 +84,10 @@ class PocketClient @Inject constructor(
             }
         }
 
+    /** El aporte que pondría el contrato si [redeem] se enviara ahora, o por qué no lo cobraría. No envía nada, y no pide una cuenta. */
+    suspend fun quoteRedeem(pocketId: String, envelope: Envelope, signature: String): RaizResult<Long> =
+        onPocket { d -> calls.read("pocket.redeem", { redeemCall(d, pocketId, envelope, signature) }) { ScRead.amount(it, "redeem") } }
+
     /**
      * Cobra un sobre desde cualquier cuenta `G…`, que paga la comisión. El dinero va al comercio del sobre.
      *

@@ -69,9 +69,11 @@ Una transacción lleva siempre quién la firma, cuándo entró y todo lo que se 
 
 Las transacciones de una wallet passkey las envía un servicio de terceros. No por eso ocultan a la persona: la dirección de su wallet va dentro.
 
+Si el relayer no cobra un pago sin señal, lo cobra el teléfono con una cuenta que crea para eso y no vuelve a usar. Esa cuenta se queda en la red, y su transacción dice el comercio y el monto. No dice de qué teléfono salió.
+
 ## El relayer
 
-El relayer firma en nombre del operador: registra comercios, da credenciales y reparte USDC de prueba. Los pagos con señal y los votos no pasan por él. Del pago diferido firma los recibos, y puede cobrar sus sobres.
+El relayer firma en nombre del operador: registra comercios, da credenciales y reparte USDC de prueba. Los pagos con señal y los votos no pasan por él. Del pago diferido firma los recibos y cobra los sobres.
 
 | Qué guarda | Para qué | Cuánto dura |
 |---|---|---|
@@ -139,7 +141,7 @@ Los que están en internet ven la IP del teléfono, además de esto:
 |---|---|---|
 | RPC de Soroban, de la Stellar Development Foundation | La dirección de la wallet y cada operación, también las que solo se simulan y no se envían. Del pago sin señal, cada bolsillo en el que queda algo por saber y, si falta cobrar un pago, su comercio | Siempre que se usa la app y, si queda un pago sin señal por cobrar, también con la app cerrada |
 | Horizon, de la misma fundación | La dirección de la wallet o de la cuenta de depósito. Cada pocos segundos, si la pantalla del saldo está abierta | Al mirar el saldo y el historial, y al depositar. Si la wallet es de un comercio, también para saber si puede cobrar sin señal: al volver la señal, en Cobros, al escanear uno de esos pagos y cuando uno no se puede cobrar. Si queda alguno por cobrar, también con la app cerrada |
-| Friendbot, de la misma fundación | La dirección de una cuenta nueva | Al pedir XLM de prueba y al crear una cuenta de depósito |
+| Friendbot, de la misma fundación | La dirección de una cuenta nueva. Si es para cobrar un pago sin señal, esa cuenta firma el cobro, y con ella se ve en la red qué comercio cobró y cuánto | Al pedir XLM de prueba, al crear una cuenta de depósito y cuando el relayer no cobra un pago sin señal. Esto último, también con la app cerrada |
 | El servicio que envía las transacciones de las wallets passkey | Cada operación de una wallet passkey, con su firma. Al crear la wallet, el identificador y la clave pública de la passkey | Al crear la wallet y en cada operación |
 | El gestor de contraseñas del teléfono | El dominio que RAÍZ usa para las passkeys y un nombre genérico. No sabe qué se firma | Al crear la passkey, al volver a entrar y en cada firma |
 | El anchor de prueba | La cuenta, el monto, el idioma y todo lo que la persona escriba en su página | Al depositar |

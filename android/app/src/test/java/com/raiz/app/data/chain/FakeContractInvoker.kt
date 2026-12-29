@@ -136,11 +136,12 @@ class FakeContractInvoker : ContractInvoker {
         val answer = submissions[call.function] ?: anySubmission
             ?: throw AssertionError("la puerta falsa no tiene respuesta para enviar ${call.function}")
         val result = answer(call, signer)
-        // El diario, como en la puerta real: firmada antes de enviar y cerrada si hubo veredicto.
+        // El diario, como en la puerta real: firmada antes de enviar y cerrada si hubo veredicto. La que venció también se firmó.
         val outcome = (result as? ChainResult.Ok)?.value
-        if (outcome != null && journal != null) {
-            journal.signed(outcome.txHash, validUntilSec = 0L, sequence = 0L)
-            if (outcome !is TxOutcome.Pending) journal.settled(outcome.txHash)
+        val txHash = outcome?.txHash ?: ((result as? ChainResult.Failed)?.failure as? ChainFailure.Expired)?.txHash
+        if (txHash != null && journal != null) {
+            journal.signed(txHash, validUntilSec = 0L, sequence = 0L)
+            if (outcome !is TxOutcome.Pending) journal.settled(txHash)
         }
         return result
     }

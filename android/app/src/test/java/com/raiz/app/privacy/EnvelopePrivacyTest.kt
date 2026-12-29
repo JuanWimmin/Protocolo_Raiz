@@ -4,6 +4,7 @@ import com.raiz.app.data.chain.FakeContractInvoker
 import com.raiz.app.data.chain.FakeSigner
 import com.raiz.app.data.chain.V2Fixtures
 import com.raiz.app.data.chain.hexToBytes
+import com.raiz.app.data.pocket.EnvelopeContainer
 import com.raiz.app.data.pocket.MerchantPhone
 import com.raiz.app.data.pocket.PayerWorld
 import com.raiz.app.data.pocket.PayerWorld.Companion.ok
@@ -48,18 +49,26 @@ class EnvelopePrivacyTest {
     private fun nothingTells(wallet: WalletSigner) = runTest {
         val account = Trace(wallet.address, Address(wallet.address).getBytes())
         val merchantName = Trace("Café")
-        world.ready(count = 3, wallet)
+        world.ready(count = 4, wallet)
         val opening = said()
         assertTrue("el detector ve la cuenta donde sí va: al abrir", opening.any(account::isIn))
 
         world.chain.records.clear()
         shop.connect()
-        // Uno lo cobra el comercio, otro se lo cobra alguien por el relayer, y el tercero no lo cobra nadie.
+        // Uno lo cobra el comercio, otro se lo cobra alguien, el tercero lo cobra su teléfono sin el relayer, y el cuarto no lo cobra nadie.
         val pocket = world.saved().pockets.single()
-        val containers = List(3) { world.pay(pocket).second }
-        ok(shop.app.settler.accept((shop.scan(containers[0]) as Reading.Mine).envelope.container))
-        shop.app.settler.settleAll()
+        val containers = List(4) { world.pay(pocket).second }
+        suspend fun collect(container: EnvelopeContainer) {
+            ok(shop.app.settler.accept((shop.scan(container) as Reading.Mine).envelope.container))
+            shop.app.settler.settleAll()
+        }
+        collect(containers[0])
         ok(helper.app.settler.settleForAnother((helper.scan(containers[1]) as Reading.Another).envelope.container))
+        world.relayerIsUp = false
+        collect(containers[2])
+        world.relayerIsUp = true
+        val senders = world.chain.records.filterIsInstance<FakeContractInvoker.Submitted>().map { it.signer }
+        assertEquals("paga una cuenta que no es de nadie", shop.accounts.created to 1, senders to senders.size)
         val watching = launch { world.app.sync.follow(flowOf(true)) }
         runCurrent()
         watching.cancel()

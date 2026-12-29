@@ -116,6 +116,7 @@ class PayerWorld {
         return when (val done = contract.redeem(pocketId, envelope, sent.getValue("signature"))) {
             is FakePocketContract.Redeemed.Yes -> if (contract.silent) throw IOException("se cortó") else paid(done.txHash)
             is FakePocketContract.Redeemed.No -> when (done.number) {
+                13 -> refusal(422, "NO_TRUSTLINE")
                 104 -> refusal(404, "MERCHANT_NOT_FOUND")
                 601 -> refusal(404, "POCKET_NOT_FOUND")
                 608 -> refusal(409, "ENVELOPE_CONFLICT")
@@ -198,9 +199,11 @@ class PayerWorld {
             RoleResolver(GovernanceClient(chain, V2Fixtures.source), pool, wallet), phone,
         )
 
+        private val noAccounts = OneUseAccounts { throw AssertionError("quien paga no cobra") }
+
         /** Lo que hace la app sola en cuanto tiene señal. Aquí no hay nada que cobrar: de eso se encarga el teléfono del comercio. */
         val sync = PocketSync(
-            clock, EnvelopeSettler(store, tracker, pocket, relayer, source, wallet, account, scheduler, phone, log), signer, keeper,
+            clock, EnvelopeSettler(store, tracker, pocket, relayer, source, noAccounts, account, scheduler, phone, log), signer, keeper,
             account, scheduler,
         )
     }

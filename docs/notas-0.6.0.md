@@ -11,6 +11,7 @@
 - **El aporte se decide antes de firmar**, como en los pagos con señal. Sin señal la cifra la calcula el teléfono, y la pantalla lo dice. Al cobrarse se ve la que puso el contrato.
 - **Lo que no gastes lo recuperas con un toque**, unas 72 horas después de separarlo.
 - **Otro teléfono con internet puede cobrarlo por el comercio.** El dinero le llega al comercio, no a quien lo escanea.
+- **Cobrar no cuesta nada**, ni al comercio ni a quien le ayuda. La comisión de la red la paga RAÍZ. Si su servicio no contesta, el teléfono lo cobra igual, con XLM de prueba de una cuenta que crea para eso.
 
 También cambian dos cosas en lo que ya había:
 
@@ -80,6 +81,7 @@ Para ver lo que ve un comercio sin señal, el segundo teléfono tiene que ser de
 - **You decide on the contribution before signing**, as in online payments. Offline, the phone works out the figure, and the screen says so. When the payment is collected, you see the one the contract set.
 - **You take back what you do not spend with one tap**, about 72 hours after you set it aside.
 - **Another phone with internet can collect it for the merchant.** The money goes to the merchant, not to whoever scans it.
+- **Collecting costs nothing**, neither to the merchant nor to whoever helps. RAÍZ pays the network fee. If its service does not answer, the phone collects it anyway, with test XLM from an account it creates for that.
 
 Two things also change in what was already there:
 

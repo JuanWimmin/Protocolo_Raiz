@@ -1,7 +1,9 @@
 package com.raiz.app.data.pocket
 
 import android.content.ContextWrapper
-import com.raiz.app.data.chain.FakeSigner
+import com.raiz.app.data.chain.ChainResult
+import com.raiz.app.data.chain.FakeContractInvoker.Companion.contractError
+import com.raiz.app.data.chain.V2Fixtures.ASSET
 import com.raiz.app.data.chain.V2Fixtures.GOVERNANCE
 import com.raiz.app.data.chain.V2Fixtures.MERCHANT
 import com.raiz.app.data.chain.V2Fixtures.OTHER_MERCHANT
@@ -16,7 +18,6 @@ import com.raiz.app.data.pocket.MerchantStanding.NOT_A_MERCHANT
 import com.raiz.app.data.pocket.MerchantStanding.UNKNOWN
 import com.raiz.app.data.stellar.DeploymentsLoader
 import com.raiz.app.data.stellar.HorizonStream
-import com.raiz.app.data.wallet.WalletSigner
 import com.raiz.app.ui.pay.PayFixtures
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -74,16 +75,12 @@ class MerchantCheckTest {
     /** [TM-PKT-237] La red ya dijo que no se le puede pagar. Sin señal, el teléfono aceptaría otra venta como si nada. */
     @Test
     fun `si un cobro falla por la cuenta, despues no se acepta otro sin señal`() = runTest {
-        val seed = WalletSigner.Account(FakeSigner(MERCHANT))
-        val passkey = WalletSigner.SmartAccount(MERCHANT) { null }
-        val cases = listOf(
-            seed to RaizErrorCode.MERCHANT_NOT_FOUND,
-            passkey to RaizErrorCode.MERCHANT_NOT_FOUND,
-            passkey to RaizErrorCode.NO_TRUSTLINE,
-        )
-        for ((wallet, problem) in cases) {
-            val phone = MerchantPhone(world, wallet)
+        // Lo dice el relayer. Si no contesta, se lo dice el contrato a este teléfono.
+        for (relayer in listOf(true, false)) for (problem in listOf(RaizErrorCode.MERCHANT_NOT_FOUND, RaizErrorCode.NO_TRUSTLINE)) {
+            val phone = MerchantPhone(world)
             world.contract.merchants += MERCHANT
+            world.contract.withoutUsdc.clear()
+            world.relayerIsUp = true
             phone.connect()
             val pocket = world.ready(count = 2)
             val (accepted, next) = List(2) { world.pay(pocket).second }
@@ -93,13 +90,14 @@ class MerchantCheckTest {
                 world.contract.merchants.clear()
             } else {
                 phone.receives = false
-                world.insteadOfSettling = { world.refusal(422, "NO_TRUSTLINE") }
+                world.contract.withoutUsdc += MERCHANT
             }
+            world.relayerIsUp = relayer
             phone.app.settler.settleAll()
             assertEquals(problem, phone.received().single().problem)
 
             phone.hasSignal = false
-            assertEquals("$problem", Reading.Refused(Refusal.UNCONFIRMED), phone.scan(next))
+            assertEquals("$problem, relayer: $relayer", Reading.Refused(Refusal.UNCONFIRMED), phone.scan(next))
         }
     }
 
@@ -117,9 +115,16 @@ class MerchantCheckTest {
                 world.insteadOfSettling = { world.refusal(422, "NO_TRUSTLINE") }
                 horizon = { awaitCancellation() }
             },
+            "al contestarle el contrato a este teléfono" to {
+                world.insteadOfSettling = { world.refusal(503, "RPC_UNREACHABLE") }
+                world.chain.onSimulate("redeem") {
+                    hasSignal = false
+                    ChainResult.Failed(contractError(13, ASSET))
+                }
+            },
         )
         for ((moment, cut) in cuts) {
-            val phone = MerchantPhone(world, WalletSigner.SmartAccount(MERCHANT) { null })
+            val phone = MerchantPhone(world)
             phone.connect()
             val pocket = world.ready(count = 2)
             val (accepted, next) = List(2) { world.pay(pocket).second }

@@ -102,6 +102,16 @@ class PocketClientTest {
     }
 
     @Test
+    fun `si un sobre se cobraria se pregunta con la misma llamada, sin enviarla`() = runTest {
+        suspend fun quote() = client.quoteRedeem(POCKET_ID, envelope, vector.text("signature"))
+        fake.simulateReturns("redeem", returned("redeem"))
+        assertEquals("el aporte", RaizResult.Success(redemption.contribution), quote())
+        assertEquals(recorded("redeem"), (fake.records.single() as FakeContractInvoker.Simulated).call.asXdr())
+        fake.simulateFails("redeem", 608, POCKET)
+        assertEquals(RaizErrorCode.ENVELOPE_USED, codeOf(quote()))
+    }
+
+    @Test
     fun `cada funcion, struct, enum y evento es el que exporta el contrato`() {
         val exported = V2Fixtures.exported("pocket")
         for (spec in PocketClient.FUNCTIONS) {

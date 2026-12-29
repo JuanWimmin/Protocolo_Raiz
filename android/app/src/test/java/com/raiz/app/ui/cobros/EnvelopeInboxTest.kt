@@ -36,7 +36,7 @@ class EnvelopeInboxTest {
 
     private val world = PayerWorld()
 
-    /** Con passkey: lo que cobra, lo cobra el relayer. */
+    /** Con passkey, que para cobrar no hace falta. */
     private val shop = MerchantPhone(world, WalletSigner.SmartAccount(MERCHANT) { error("cobrar no pide la passkey") })
 
     /** Pagos de estos montos, que el comercio aceptó uno detrás de otro. */
@@ -123,6 +123,7 @@ class EnvelopeInboxTest {
     fun `si alguno se rechazo, se insiste con mas calma`() = runTest {
         accepted(125_000_000)
         world.insteadOfSettling = { world.refusal(422, "CONTRACT_ERROR") }
+        shop.accounts.isUp = false
         val watching = watching(shop.inboxViewModel())
         fun posts() = world.asked.count { it == "/v1/envelopes" }
         assertEquals(1, posts())

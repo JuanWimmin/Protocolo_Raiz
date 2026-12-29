@@ -4,7 +4,7 @@ import com.raiz.app.data.chain.ChainFailure
 import com.raiz.app.data.chain.ChainResult
 import com.raiz.app.data.chain.FakeContractInvoker
 import com.raiz.app.data.chain.FakeContractInvoker.Companion.LEDGER
-import com.raiz.app.data.chain.FakeSigner
+import com.raiz.app.data.chain.FakeContractInvoker.Companion.contractError
 import com.raiz.app.data.chain.GovernanceClient
 import com.raiz.app.data.chain.PocketClient
 import com.raiz.app.data.chain.PoolClient
@@ -17,15 +17,13 @@ import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.pocket.Envelopes.event
 import com.raiz.app.data.pocket.Envelopes.first
 import com.raiz.app.data.pocket.Envelopes.onLedger
-import com.raiz.app.data.pocket.Envelopes.passkeyMerchant
 import com.raiz.app.data.pocket.Envelopes.second
 import com.raiz.app.data.pocket.Envelopes.status
 import com.raiz.app.data.pocket.PocketFixtures.statusAfter
 import com.raiz.app.data.relayer.RelayerClient
 import com.raiz.app.data.relayer.relayerHttpConfig
 import com.raiz.app.data.stellar.RoleResolver
-import com.raiz.app.data.wallet.SignerWallet
-import com.raiz.app.data.wallet.WalletSigner
+import com.raiz.app.data.wallet.FakeSignerWallet
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -34,8 +32,10 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import java.io.IOException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -58,8 +58,13 @@ class EnvelopeSettlerTest {
     private val posted = mutableListOf<Int>()
     private var relayer: (Int) -> Pair<Int, String> = { throw IOException("sin relayer") }
 
-    private var signer: suspend () -> WalletSigner? = { null }
+    /** Las cuentas de un solo uso. Si el test no dice otra cosa, tampoco las hay. */
+    private val accounts = FakeOneUseAccounts(isUp = false)
     private var store = PocketStore(disk)
+
+    init {
+        chain.simulateReturns("redeem", ScWrite.i128(CONTRIBUTION))
+    }
 
     /** La app recién abierta: del disco para arriba, todo es nuevo. */
     private fun settler(): EnvelopeSettler {
@@ -75,17 +80,14 @@ class EnvelopeSettlerTest {
                 respond(answer, HttpStatusCode.fromValue(status), headersOf(HttpHeaders.ContentType, "application/json"))
             },
         ) { relayerHttpConfig() }
-        val wallet = object : SignerWallet {
-            override suspend fun signer(): WalletSigner? = this@EnvelopeSettlerTest.signer()
-            override fun redeemedTerritory(address: String): String? = null
-        }
+        val wallet = FakeSignerWallet(null)
         return EnvelopeSettler(
             store = store,
             tracker = EnvelopeTracker(OnlineReader(pocket, deployment), pocket, deployment),
             pocket = pocket,
             relayer = RelayerClient(http, baseUrl = "https://relayer.test", log = log),
             deployment = deployment,
-            wallet = wallet,
+            accounts = accounts,
             // Aquí nadie ha confirmado la cuenta, y entonces no se pregunta por ella.
             merchants = MerchantCheck(
                 pool = PoolClient(chain, V2Fixtures.source),
@@ -126,7 +128,16 @@ class EnvelopeSettlerTest {
         return this
     }
 
-    private fun sentByWallet() = chain.records.filterIsInstance<FakeContractInvoker.Submitted>()
+    private fun sentByPhone() = chain.records.filterIsInstance<FakeContractInvoker.Submitted>()
+
+    /** Lo que envía este teléfono entra. */
+    private fun collectsAlone() {
+        accounts.isUp = true
+        chain.onSubmit("redeem") { _, _ ->
+            collectedOnChain(first, OTHER_TX)
+            ChainResult.Ok(TxOutcome.Confirmed(SubmittedCall(ScWrite.i128(CONTRIBUTION), listOf(event(first, CONTRIBUTION))), OTHER_TX, LEDGER))
+        }
+    }
 
     // ── Aceptar ─────────────────────────────────────────────────────────────────────────────
 
@@ -145,9 +156,10 @@ class EnvelopeSettlerTest {
 
     // ── Por el relayer ──────────────────────────────────────────────────────────────────────
 
-    /** [TM-PKT-55] Sin sesión: el sobre ya dice a quién se paga. */
+    /** [TM-PKT-55] Sin sesión: el sobre ya dice a quién se paga. [TM-PKT-242] Y sin que este teléfono firme ni pague nada. */
     @Test
     fun `con la sesion cerrada, el sobre se cobra por el relayer`() = runTest {
+        accounts.isUp = true
         chain.simulateReturns("status", status())
         relayer = {
             collectedOnChain(first, TX)
@@ -159,26 +171,7 @@ class EnvelopeSettlerTest {
         assertEquals(listOf(0), posted)
         assertEquals(false, settler.settleAll())
         assertEquals("cobrado, no se vuelve a mandar", listOf(0), posted)
-    }
-
-    @Test
-    fun `una wallet passkey, o la de otra cuenta, cobra por el relayer`() = runTest {
-        val wallets = mapOf(
-            first to WalletSigner.Account(FakeSigner(V2Fixtures.SIGNER)),
-            passkeyMerchant to WalletSigner.SmartAccount(passkeyMerchant.envelope.merchant) { throw AssertionError("no se pide la passkey") },
-        )
-        for ((envelope, wallet) in wallets) {
-            signer = { wallet }
-            chain.simulateReturns("status", status())
-            relayer = {
-                collectedOnChain(envelope, TX)
-                paid(TX)
-            }
-            settler().accepting(envelope).settleAll()
-            assertTrue("${received(envelope)}", received(envelope).settlement is Settlement.Collected)
-        }
-        assertEquals(listOf(0, 2), posted)
-        assertEquals(emptyList<Any>(), sentByWallet())
+        assertEquals("ni una cuenta ni una transacción de este teléfono", 0 to 0, accounts.asked to sentByPhone().size)
     }
 
     /** [TM-PKT-56] */
@@ -213,6 +206,7 @@ class EnvelopeSettlerTest {
 
     @Test
     fun `pagado sin que se encuentre su transaccion no es cobrado todavia`() = runTest {
+        accounts.isUp = true
         chain.simulateReturns("status", status())
         relayer = {
             collectedOnChain(first, OTHER_TX)
@@ -231,7 +225,7 @@ class EnvelopeSettlerTest {
         collectedOnChain(first, OTHER_TX)
         assertEquals(false, settler.settleAll())
         assertEquals(Settlement.Collected(OTHER_TX, LEDGER, CONTRIBUTION), received().settlement)
-        assertEquals("y no se manda más", listOf(0), posted)
+        assertEquals("y no se manda más", listOf(0) to 0, posted to sentByPhone().size)
     }
 
     @Test
@@ -259,15 +253,15 @@ class EnvelopeSettlerTest {
         val settler = settler().accepting()
         val start = phone.now
         settler.settleAll()
-        assertEquals(RaizErrorCode.RATE_LIMITED, received().problem)
-        assertEquals(Pause(start, 3_600_000), received().pause)
+        val told = RaizErrorCode.RATE_LIMITED to Pause(start, 3_600_000)
+        assertEquals(told, received().run { problem to pause })
 
-        // La wallet del comercio lo intenta, y no puede: no tiene XLM.
-        signer = { WalletSigner.Account(FakeSigner(first.envelope.merchant)) }
-        chain.onSubmit("redeem") { _, _ -> ChainResult.Failed(ChainFailure.Rejected("la cuenta no existe en la red")) }
         repeat(2) { settler.settleAll() }
-        assertEquals(2, sentByWallet().size)
-        signer = { null }
+        assertEquals("mientras, lo intenta el teléfono", 3, accounts.asked)
+        assertEquals("y si no puede, se sigue viendo hasta cuándo", told, received().run { problem to pause })
+        chain.simulateFails("redeem", 13, V2Fixtures.ASSET)
+        settler.settleAll()
+        assertEquals("salvo que haya algo que arreglar", RaizErrorCode.NO_TRUSTLINE, received().problem)
 
         phone.now = start + 3_600_000 - 1
         assertEquals(true, settler.settleAll())
@@ -279,6 +273,34 @@ class EnvelopeSettlerTest {
         phone.now -= 2 * 24 * 3_600_000
         settler.settleAll()
         assertEquals("el teléfono iba adelantado y se puso en hora", listOf(0, 0, 0), posted)
+    }
+
+    /** [TM-PKT-251] Si se olvidara, se le preguntaría cada minuto, y la pantalla diría que no contesta. */
+    @Test
+    fun `la espera que pide el relayer se respeta, acabe como acabe el envio de este telefono`() = runTest {
+        accounts.isUp = true
+        val outcomes = mapOf(
+            "sin respuesta" to ChainResult.Ok(TxOutcome.Pending(OTHER_TX)),
+            "vencido sin entrar" to ChainResult.Failed(ChainFailure.Expired(OTHER_TX, "venció")),
+        )
+        for ((case, outcome) in outcomes) {
+            disk.entries.clear()
+            posted.clear()
+            chain.records.clear()
+            chain.simulateReturns("status", status())
+            chain.onSubmit("redeem") { _, _ -> outcome }
+            relayer = { error(429, "RATE_LIMITED", """{"retryAfterSeconds":3600}""") }
+            val pause = Pause(phone.now, 3_600_000)
+            val settler = settler().accepting()
+            repeat(3) {
+                settler.settleAll()
+                assertEquals(case, pause, received().pause)
+                phone.now += 60_000
+            }
+            assertEquals("$case: se le preguntó una vez", listOf(0), posted)
+            assertEquals("$case: y mientras lo intenta el teléfono", 3, sentByPhone().size)
+        }
+        assertEquals("se sabe que no entró, y se dice hasta cuándo pidió esperar", RaizErrorCode.RATE_LIMITED to null, received().run { problem to sending })
     }
 
     @Test
@@ -323,90 +345,153 @@ class EnvelopeSettlerTest {
         assertEquals(RaizErrorCode.OUTCOME_UNKNOWN, received().problem)
         assertNull(received().sending)
 
-        signer = { WalletSigner.Account(FakeSigner(first.envelope.merchant)) }
-        chain.onSubmit("redeem") { _, _ ->
-            collectedOnChain(first, TX)
-            ChainResult.Ok(TxOutcome.Confirmed(SubmittedCall(ScWrite.i128(CONTRIBUTION), emptyList()), TX, LEDGER))
-        }
-        assertEquals("y con la suya se cobra", false, settler.settleAll())
-        assertEquals(listOf(0), posted)
-    }
-
-    // ── Con la frase del comercio ───────────────────────────────────────────────────────────
-
-    /** [TM-PKT-58] */
-    @Test
-    fun `con su frase cobra el propio comercio, sin el relayer`() = runTest {
-        signer = { WalletSigner.Account(FakeSigner(first.envelope.merchant)) }
-        chain.simulateReturns("status", status())
-        chain.onSubmit("redeem") { _, _ ->
-            collectedOnChain(first, TX)
-            ChainResult.Ok(TxOutcome.Confirmed(SubmittedCall(ScWrite.i128(CONTRIBUTION), listOf(event(first, CONTRIBUTION))), TX, LEDGER))
-        }
-        assertEquals(false, settler().accepting().settleAll())
-        assertEquals(Settlement.Collected(TX, LEDGER, CONTRIBUTION), received().settlement)
-        assertEquals("el hash se anota antes de enviar", Sending(phone.now, TX), received().sending)
-        assertTrue(sentByWallet().single().journaled)
-        assertEquals(emptyList<Int>(), posted)
-    }
-
-    @Test
-    fun `si su cuenta no tiene XLM, cobra el relayer`() = runTest {
-        signer = { WalletSigner.Account(FakeSigner(first.envelope.merchant)) }
-        chain.simulateReturns("status", status())
-        chain.onSubmit("redeem") { _, _ -> ChainResult.Failed(ChainFailure.Rejected("la cuenta no existe en la red")) }
-        relayer = {
-            collectedOnChain(first, TX)
-            paid(TX)
-        }
-        assertEquals(false, settler().accepting().settleAll())
-        assertEquals(1, sentByWallet().size)
-        assertEquals(listOf(0), posted)
+        collectsAlone()
+        assertEquals("y con una nueva se cobra", false, settler.settleAll())
         assertTrue(received().settlement is Settlement.Collected)
     }
 
-    /** [TM-PKT-215] No salió nada: sin señal no es que el pago tenga un problema. */
+    // ── Con una cuenta de un solo uso ───────────────────────────────────────────────────────
+
+    /** [TM-PKT-58] Ni el relayer caído, ni saturado, ni mintiendo dejan sin cobrar. */
     @Test
-    fun `quedarse sin red al enviarlo no es un problema del pago`() = runTest {
-        signer = { WalletSigner.Account(FakeSigner(first.envelope.merchant)) }
-        chain.simulateReturns("status", status())
-        chain.onSubmit("redeem") { _, _ ->
-            chain.onSimulate("status") { ChainResult.Failed(ChainFailure.Network("sin red")) }
-            ChainResult.Failed(ChainFailure.Network("se fue la señal"))
+    fun `si la red dice que falta por cobrar, lo cobra el telefono, diga lo que diga el relayer`() = runTest {
+        val answers = mapOf<String, (Int) -> Pair<Int, String>>(
+            "no contesta" to { throw IOException("sin relayer") },
+            "se le acabó el tiempo" to { error(503, "TX_TIMEOUT") },
+            "pide esperar" to { error(429, "RATE_LIMITED", """{"retryAfterSeconds":3600}""") },
+            "no sabe qué pasó con el suyo" to { error(503, "TX_OUTCOME_UNKNOWN") },
+            "atiende otro contrato" to { error(404, "POCKET_NOT_FOUND") },
+            "lo rechaza" to { error(422, "ENVELOPE_REJECTED") },
+            "dice que ya lo pagó" to { paid(TX) },
+        )
+        for ((case, answer) in answers) {
+            disk.entries.clear()
+            chain.records.clear()
+            chain.simulateReturns("status", status())
+            relayer = answer
+            collectsAlone()
+            assertEquals(case, false, settler().accepting().settleAll())
+            assertEquals(case, Settlement.Collected(OTHER_TX, LEDGER, CONTRIBUTION), received().settlement)
+            assertEquals("$case: paga la cuenta nueva", accounts.created.last(), sentByPhone().single().signer)
+            assertTrue(case, sentByPhone().single().journaled)
         }
-        assertEquals(true, settler().accepting().settleAll())
-        assertEquals("como si no se hubiera intentado", ReceivedEnvelope(first, phone.now), received())
-        assertEquals("y por el relayer tampoco", emptyList<Int>(), posted)
+        assertEquals("se le pidió siempre primero", answers.size, posted.size)
+        assertEquals("una cuenta por envío", answers.size, accounts.created.toSet().size)
     }
 
+    /** [TM-PKT-243] Si no, un pago que no se puede cobrar pediría una cuenta cada minuto. */
     @Test
-    fun `que la wallet no se pueda leer no impide cobrar`() = runTest {
-        signer = { throw SecurityException("cifrado roto") }
+    fun `si el contrato no lo cobraria no se crea ninguna cuenta, y se dice por que`() = runTest {
+        accounts.isUp = true
         chain.simulateReturns("status", status())
-        relayer = {
-            collectedOnChain(first, TX)
-            paid(TX)
+        val problems = mapOf(
+            contractError(104, V2Fixtures.POOL) to RaizErrorCode.MERCHANT_NOT_FOUND,
+            contractError(13, V2Fixtures.ASSET) to RaizErrorCode.NO_TRUSTLINE,
+        )
+        for ((why, problem) in problems) {
+            disk.entries.clear()
+            chain.onSimulate("redeem") { ChainResult.Failed(why) }
+            relayer = { throw IOException("sin relayer") }
+            assertEquals(true, settler().accepting().settleAll())
+            assertEquals("aunque el relayer no conteste", problem, received().problem)
+            assertNull(received().sending)
+
+            relayer = { error(429, "RATE_LIMITED", """{"retryAfterSeconds":3600}""") }
+            settler().settleAll()
+            assertEquals("ni diga otra cosa", problem, received().problem)
         }
-        assertEquals(false, settler().accepting().settleAll())
+        assertEquals(0 to 0, accounts.asked to sentByPhone().size)
     }
 
-    /** [TM-PKT-59] El envío del comercio dio error, pero el sobre ya estaba cobrado: por él o por otro. */
+    /** [TM-PKT-250] La red son varios servidores, y el que contesta puede ir por detrás del que la creó. */
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun `antes de cambiar de camino se lee el bolsillo`() = runTest {
-        signer = { WalletSigner.Account(FakeSigner(first.envelope.merchant)) }
+    fun `si la red no ve todavia la cuenta nueva, se espera y se cobra con esa misma`() = runTest {
         chain.simulateReturns("status", status())
+        accounts.isUp = true
+        val blind = ChainResult.Failed(ChainFailure.Rejected("la cuenta que firma no existe en la red"))
+        var tries = 0
         chain.onSubmit("redeem") { _, _ ->
-            collectedOnChain(first, OTHER_TX)
-            ChainResult.Failed(FakeContractInvoker.contractError(608, PocketFixtures.POCKET))
+            if (++tries < 3) {
+                blind
+            } else {
+                collectedOnChain(first, OTHER_TX)
+                ChainResult.Ok(TxOutcome.Confirmed(SubmittedCall(ScWrite.i128(CONTRIBUTION), listOf(event(first, CONTRIBUTION))), OTHER_TX, LEDGER))
+            }
         }
         assertEquals(false, settler().accepting().settleAll())
         assertEquals(Settlement.Collected(OTHER_TX, LEDGER, CONTRIBUTION), received().settlement)
-        assertEquals(emptyList<Int>(), posted)
+        assertEquals("con la misma cuenta", List(3) { accounts.created.single() }, sentByPhone().map { it.signer })
+        assertEquals("dejándole tiempo", 4_000L, currentTime)
+
+        disk.entries.clear()
+        chain.records.clear()
+        chain.simulateReturns("status", status())
+        chain.onSubmit("redeem") { _, _ -> blind }
+        assertEquals("y si no la ve nunca, se deja para luego", true, settler().accepting().settleAll())
+        assertEquals(6 to 2, sentByPhone().size to accounts.asked)
+        assertEquals(Sending(phone.now, txHash = null, unanswered = true), received().sending)
     }
 
+    /** Lo que no es de la cuenta del comercio lo explica mejor el relayer, que también ha mirado la firma. */
+    @Test
+    fun `si no lo cobra ninguno de los dos, se queda lo que dijo el relayer`() = runTest {
+        chain.simulateReturns("status", status())
+        val broken = listOf(
+            ChainFailure.Host("Crypto", "la firma no vale"), ChainFailure.Rejected("no se aceptó"), ChainFailure.Malformed("no se entiende"),
+            contractError(608, PocketFixtures.POCKET),
+        )
+        for (why in broken) {
+            disk.entries.clear()
+            chain.onSimulate("redeem") { ChainResult.Failed(why) }
+            relayer = { error(422, "ENVELOPE_REJECTED") }
+            settler().accepting().settleAll()
+            assertEquals("$why", RaizErrorCode.ENVELOPE_INVALID to null, received().run { problem to sending })
+
+            relayer = { throw IOException("sin relayer") }
+            settler().settleAll()
+            assertEquals("$why", null to Sending(phone.now, txHash = null, unanswered = true), received().run { problem to sending })
+        }
+    }
+
+    /** [TM-PKT-59] El relayer dio error, pero el sobre ya estaba cobrado: por él o por otro. */
+    @Test
+    fun `antes de cambiar de camino se lee el bolsillo`() = runTest {
+        accounts.isUp = true
+        chain.simulateReturns("status", status())
+        relayer = {
+            collectedOnChain(first, OTHER_TX)
+            error(503, "TX_TIMEOUT")
+        }
+        assertEquals(false, settler().accepting().settleAll())
+        assertEquals(Settlement.Collected(OTHER_TX, LEDGER, CONTRIBUTION), received().settlement)
+        assertEquals("no hacía falta otro envío", 0 to 0, accounts.asked to sentByPhone().size)
+    }
+
+    /** El cobro del relayer entra mientras se crea la cuenta, o se adelanta otro teléfono. */
+    @Test
+    fun `si otro lo cobra antes, el envio de este telefono falla y el pago sale cobrado`() = runTest {
+        accounts.isUp = true
+        chain.simulateReturns("status", status())
+        chain.onSubmit("redeem") { _, _ ->
+            collectedOnChain(first, TX)
+            ChainResult.Failed(contractError(608, PocketFixtures.POCKET))
+        }
+        assertEquals(false, settler().accepting().settleAll())
+        assertEquals(Settlement.Collected(TX, LEDGER, CONTRIBUTION), received().settlement)
+        assertNull(received().problem)
+    }
+
+    /** [TM-PKT-244] El hash se anota antes de enviar: con él se sabe después qué pasó, aunque la app se cierre. */
     @Test
     fun `mientras no se sepa si su envio entro, no se manda otro por ningun camino`() = runTest {
-        signer = { WalletSigner.Account(FakeSigner(first.envelope.merchant)) }
+        accounts.isUp = true
+        // El minuto se cuenta desde que se firma, y no desde que se le pidió al relayer.
+        accounts.before = { phone.now += 30_000 }
+        relayer = {
+            phone.now += 30_000
+            throw IOException("sin relayer")
+        }
         chain.simulateReturns("status", status())
         chain.submitPending("redeem", TX)
         assertEquals(true, settler().accepting().settleAll())
@@ -419,11 +504,46 @@ class EnvelopeSettlerTest {
         chain.simulateReturns("status", status())
         phone.now += 60_000 - 1
         assertEquals(true, settler().settleAll())
-        assertEquals(1, sentByWallet().size)
-        assertEquals(emptyList<Int>(), posted)
+        assertEquals(listOf(0) to 1, posted to sentByPhone().size)
         phone.now += 1
         settler().settleAll()
-        assertEquals("pasado un minuto ya no puede entrar", 2, sentByWallet().size)
+        assertEquals("pasado un minuto ya no puede entrar", listOf(0, 0) to 2, posted to sentByPhone().size)
+        assertEquals("y el segundo sale de otra cuenta", 2, accounts.created.toSet().size)
+
+        collectedOnChain(first, TX)
+        assertEquals("había entrado el primero", false, settler().settleAll())
+        assertEquals(Settlement.Collected(TX, LEDGER, CONTRIBUTION), received().settlement)
+    }
+
+    /** [TM-PKT-215] */
+    @Test
+    fun `quedarse sin red a mitad no es un problema del pago`() = runTest {
+        val noSignal = ChainFailure.Network("se fue la señal")
+        fun signalGoes() = chain.onSimulate("status") { ChainResult.Failed(noSignal) }
+        val moments = mapOf<String, () -> Unit>(
+            "al mandárselo al relayer" to {
+                relayer = {
+                    signalGoes()
+                    throw IOException("se fue la señal")
+                }
+            },
+            "al enviarlo desde aquí" to {
+                relayer = { throw IOException("sin relayer") }
+                chain.onSubmit("redeem") { _, _ ->
+                    signalGoes()
+                    ChainResult.Failed(noSignal)
+                }
+            },
+        )
+        accounts.isUp = true
+        for ((moment, cut) in moments) {
+            disk.entries.clear()
+            chain.simulateReturns("status", status())
+            cut()
+            assertEquals(moment, true, settler().accepting().settleAll())
+            assertEquals(moment, ReceivedEnvelope(first, phone.now, sending = Sending(phone.now, txHash = null, unanswered = true)), received())
+        }
+        assertEquals("sin señal no se pide ninguna cuenta", 1, accounts.asked)
     }
 
     // ── Cuando algo se corta ────────────────────────────────────────────────────────────────
@@ -460,11 +580,10 @@ class EnvelopeSettlerTest {
         assertEquals("por el relayer", listOf(0, 0), posted)
 
         phone.now += 60_000
-        signer = { WalletSigner.Account(FakeSigner(first.envelope.merchant)) }
+        accounts.isUp = true
         chain.submitPending("redeem", TX)
         repeat(2) { assertEquals(true, settler.settleAll()) }
-        assertEquals("con su frase", 1, sentByWallet().size)
-        assertEquals("y sin el relayer", listOf(0, 0), posted)
+        assertEquals("y por aquí", listOf(0, 0, 0) to 1, posted to sentByPhone().size)
 
         collectedOnChain(first, TX)
         disk.full = false
@@ -583,10 +702,11 @@ class EnvelopeSettlerTest {
     fun `el registro no lleva identificadores`() = runTest {
         chain.simulateReturns("status", status())
         relayer = { error(422, "ENVELOPE_REJECTED") }
-        signer = { throw SecurityException(first.envelope.merchant) }
+        accounts.isUp = true
+        chain.submitPending("redeem", TX)
         val settler = settler().accepting()
         settler.settleAll()
-        val ids = listOf(first.envelope.merchant, first.pocketId, first.contract, Envelopes.digest(first), first.signature)
+        val ids = listOf(first.envelope.merchant, first.pocketId, first.contract, Envelopes.digest(first), first.signature, accounts.created.single())
         chain.onSimulate("status") { throw IllegalStateException(ids.joinToString()) }
         settler.settleAll()
         assertTrue("quedan avisos de los dos fallos", log.lines.size >= 2)

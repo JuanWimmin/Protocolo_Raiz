@@ -48,7 +48,7 @@ class CollectTextsTest {
         }
     }
 
-    /** [TM-PKT-222] Quien ayuda usa el mismo servicio, y cobra para la misma cuenta. */
+    /** [TM-PKT-222] Quien ayuda cobra para la misma cuenta, y cuenta con el mismo servicio y la misma reserva. */
     @Test
     fun `se propone otro telefono solo cuando puede servir`() {
         val now = waiting.acceptedAtMillis

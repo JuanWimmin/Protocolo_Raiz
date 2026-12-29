@@ -57,6 +57,7 @@ class FakePocketContract(private val chain: FakeContractInvoker) {
         chain.onSubmit("open") { call, _ -> sent { open(call, keep = true) } }
         chain.onSimulate("status") { call -> entry(call)?.let { ChainResult.Ok(status(it)) } ?: error(601) }
         chain.onSubmit("refund") { call, _ -> sent { refund(call) } }
+        chain.onSimulate("redeem") { call -> quoted(call) }
         chain.onSubmit("redeem") { call, _ -> redeemed(call) }
         chain.onEntry = { _, key -> ChainResult.Ok(entries[pocketIdOf(key)]?.let(::record)) }
         chain.onTransaction = { hash ->
@@ -102,11 +103,11 @@ class FakePocketContract(private val chain: FakeContractInvoker) {
         return hash
     }
 
-    /** Cobra como el contrato, con sus motivos y en su orden. Devuelve el aporte y la transacción, o el número del error. */
-    fun redeem(pocketId: String, envelope: Envelope, signature: String): Redeemed {
-        val entry = entries[pocketId] ?: return Redeemed.No(601)
+    /** Por qué no lo cobraría, con los motivos del contrato y en su orden. `null` si lo cobra. */
+    private fun refusal(pocketId: String, envelope: Envelope, signature: String): Int? {
+        val entry = entries[pocketId] ?: return 601
         val key = entry.terms.publicKeys.getOrNull(envelope.keyIndex)
-        val why = when {
+        return when {
             chain.ledger > entry.terms.redeemUntil -> 610
             envelope.amount <= 0 -> 604
             envelope.amount > entry.terms.cap -> 609
@@ -114,9 +115,14 @@ class FakePocketContract(private val chain: FakeContractInvoker) {
             envelope.keyIndex in entry.paid || entry.refunded -> 608
             !EnvelopeSignature.verify(key, envelope.message(PocketRef(PocketFixtures.deployment.networkPassphrase, POCKET, pocketId)), signature) -> 0
             envelope.merchant !in merchants -> 104
+            envelope.merchant in withoutUsdc -> 13
             else -> null
         }
-        if (why != null) return Redeemed.No(why)
+    }
+
+    /** Cobra como el contrato. Devuelve el aporte y la transacción, o el número del error. */
+    fun redeem(pocketId: String, envelope: Envelope, signature: String): Redeemed {
+        refusal(pocketId, envelope, signature)?.let { return Redeemed.No(it) }
         val contribution = contributionOf(envelope)
         return Redeemed.Yes(contribution, collect(pocketId, envelope, contribution))
     }
@@ -131,22 +137,40 @@ class FakePocketContract(private val chain: FakeContractInvoker) {
     /** Los comercios que conoce el Pool. */
     val merchants = mutableSetOf(V2Fixtures.MERCHANT)
 
-    private fun redeemed(call: ContractCall): ChainResult<TxOutcome<SubmittedCall>> {
-        if (lost) return ChainResult.Ok(TxOutcome.Pending(hash()))
+    /** Los que no han activado el USDC del fondo. */
+    val withoutUsdc = mutableSetOf<String>()
+
+    private class Collecting(val pocketId: String, val envelope: Envelope, val signature: String)
+
+    private fun collecting(call: ContractCall): Collecting {
         val args = call.args.associate { it.name to it.value }
-        val pocketId = ScRead.bytes32(args.getValue("pocket_id"), "pocket_id")
         val envelope = Envelope(
             keyIndex = ScRead.u32(args.getValue("key_index"), "key_index").toInt(),
             merchant = ScRead.address(args.getValue("merchant"), "merchant"),
             amount = ScRead.amount(args.getValue("amount"), "amount"),
             contribute = ScRead.bool(args.getValue("contribute"), "contribute"),
         )
-        return when (val done = redeem(pocketId, envelope, ScRead.bytes(args.getValue("signature"), 64, "signature"))) {
-            is Redeemed.No -> when (done.number) {
-                0 -> ChainResult.Failed(ChainFailure.Host("crypto", "la firma no vale"))
-                104 -> ChainResult.Failed(contractError(104, V2Fixtures.POOL))
-                else -> error(done.number.toLong())
-            }
+        return Collecting(ScRead.bytes32(args.getValue("pocket_id"), "pocket_id"), envelope, ScRead.bytes(args.getValue("signature"), 64, "signature"))
+    }
+
+    private fun refused(number: Int): ChainResult.Failed = when (number) {
+        0 -> ChainResult.Failed(ChainFailure.Host("crypto", "la firma no vale"))
+        13 -> ChainResult.Failed(contractError(13, V2Fixtures.ASSET))
+        104 -> ChainResult.Failed(contractError(104, V2Fixtures.POOL))
+        else -> error(number.toLong())
+    }
+
+    private fun quoted(call: ContractCall): ChainResult<SCValXdr> = with(collecting(call)) {
+        refusal(pocketId, envelope, signature)?.let(::refused) ?: ChainResult.Ok(ScWrite.i128(contributionOf(envelope)))
+    }
+
+    private fun redeemed(call: ContractCall): ChainResult<TxOutcome<SubmittedCall>> {
+        if (lost) return ChainResult.Ok(TxOutcome.Pending(hash()))
+        val asked = collecting(call)
+        val pocketId = asked.pocketId
+        val envelope = asked.envelope
+        return when (val done = redeem(pocketId, envelope, asked.signature)) {
+            is Redeemed.No -> refused(done.number)
             is Redeemed.Yes -> {
                 val event = entries.getValue(pocketId).paid.getValue(envelope.keyIndex).second
                 if (silent) ChainResult.Ok(TxOutcome.Pending(done.txHash))
