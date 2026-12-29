@@ -152,8 +152,8 @@ JDK 17 y el SDK de Android.
 
 ```bash
 cd android
-./gradlew :app:assembleDebug
-./gradlew :app:testDebugUnitTest
+bash ./gradlew :app:assembleDebug
+bash ./gradlew :app:testDebugUnitTest
 ```
 
 Crea `android/local.properties` con tus claves (no se versiona). Solo **nombres**, sin valores:

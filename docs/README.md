@@ -55,7 +55,7 @@ Cada herramienta tiene su documento junto al código o en esta carpeta:
 | `tools/acceptance` | Hace el índice de evidencia y lo comprueba | [tools/acceptance/README.md](../tools/acceptance/README.md) |
 | `tools/seed` | Da de alta un territorio con sus comercios | [onboarding-territorio.md](onboarding-territorio.md) |
 | `tools/metric` | Calcula la métrica del aporte desde la cadena | [metric.md](metric.md) |
-| `tools/pocket-vectors` | Genera los vectores de prueba del pago diferido y los comprueba | [protocol/pocket-envelope-v1.md](protocol/pocket-envelope-v1.md#11-vectores) |
+| `tools/pocket-vectors` | Genera los vectores de prueba del pago diferido y los comprueba. También lee un pago y comprueba sus firmas | [protocol/pocket-envelope-v1.md](protocol/pocket-envelope-v1.md#11-vectores) |
 
 Los enlaces, los comandos y los tests que citan estos documentos se comprueban en cada pull request, con [`scripts/check_docs.py`](../scripts/check_docs.py).
 

@@ -18,6 +18,8 @@ node src/cli.ts verify --relayer ../../../raiz-relayer    # vuelve a comprobar c
 ```
 
 `verify` abre los enlaces de cada fila y corre sus órdenes, que son las mismas que enseña la página.
+Algunas son de otras herramientas: antes hay que correr `npm ci --ignore-scripts` en `tools/evidence`,
+`tools/metric`, `tools/ttl` y `tools/pocket-vectors`, y en `raiz-relayer`.
 El workflow `acceptance` corre `check` en cada pull request y `verify` a mano.
 
 ## Cómo se completa una fila

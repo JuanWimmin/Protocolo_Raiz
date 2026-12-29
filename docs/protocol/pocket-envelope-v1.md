@@ -347,7 +347,7 @@ El texto del QR es el prefijo `raiz:sobre:2:` seguido de 324 bytes en base64url 
 | 256 | 4 | `key_id` del operador |
 | 260 | 64 | Firma del recibo |
 
-Son siempre 445 caracteres, que caben en un QR de versión 16 con corrección M. No hay más de un texto para el mismo contenedor.
+Son siempre 445 caracteres, que caben en un QR de versión 16 con corrección M. No hay más de un texto para el mismo contenedor. Con uno guardado en un archivo, `node src/cli.ts read <archivo>`, en `tools/pocket-vectors`, comprueba sus dos firmas sin red y dice qué lleva. Solo lee los del contrato de `deployments.pocket.json`: los de otro, como los de los vectores, los rechaza con `contract`.
 
 **El contenedor no lleva los mensajes firmados, y quien lo lee tiene que rearmarlos con los campos.** Si llevara los bytes ya hechos, alguien podría dar por buena la firma de unos bytes y mostrar otros datos. Por lo mismo faltan dos campos: la red va implícita en el identificador del contrato, que depende de ella, y el activo lo pone la app.
 
