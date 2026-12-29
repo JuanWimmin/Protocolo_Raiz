@@ -9,7 +9,8 @@
  *   - sin nada de eso, lo que se afirma es que los documentos están donde dicen sus enlaces.
  * Los enlaces los abre el CI en todas las que no están pendientes.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { AcceptanceError, describeError } from "./errors.ts";
 
 export const SCHEMA = "raiz-evidence-index/1";
@@ -20,7 +21,7 @@ export interface Text {
   en: string;
 }
 
-/** `to` es una URL https o una ruta del repositorio `Protocolo_Raiz`. */
+/** `to` es una URL https o una ruta del repositorio `Protocolo_Raiz`. La de un Markdown puede llevar la sección que se abre. */
 export interface Link {
   text: Text;
   to: string;
@@ -61,7 +62,7 @@ export interface EvidenceIndex {
 }
 
 /** Los entregables de cada SOW, en el orden de la página. Los del 3 entran según se entregan. */
-export const SOWS: Readonly<Record<string, readonly string[]>> = { "SOW 2": ["E1", "E2", "E3", "E4"], "SOW 3": ["D1", "D2"] };
+export const SOWS: Readonly<Record<string, readonly string[]>> = { "SOW 2": ["E1", "E2", "E3", "E4"], "SOW 3": ["D1", "D2", "D3"] };
 
 /**
  * Las verificaciones que pide la sección 6.1 de cada SOW (la tabla de aceptación del día 28 y la
@@ -114,6 +115,14 @@ export const REQUIRED: Readonly<Record<string, Readonly<Record<string, string>>>
     "D2.2": "el run de CI en verde, con sus tests: reinicio, idempotencia, cuenta que paga la comisión y verificador",
     "D2.3": "un cobro enviado por el relayer y otro por la CLI, en testnet",
     "D2.4": "la salida del verificador para las llaves de los teléfonos de prueba",
+  },
+  D3: {
+    "D3.1": "el tag firmado resuelve al SHA del commit",
+    "D3.2": "el Release pasa verify-apk",
+    "D3.3": "el run de CI en verde, con sus tests: máquina de estados, vectores y ES/EN",
+    "D3.4": "dos aparatos en modo avión: un pago aceptado, cobrado después en testnet, y su repetición rechazada",
+    "D3.5": "informe de cada aparato, con el guion, el resultado del verificador, el de la segunda firma y los límites",
+    "D3.6": "capturas de separar el dinero, pagar y cobrar",
   },
 };
 
@@ -187,7 +196,7 @@ export function parseIndex(source: string): EvidenceIndex {
       for (const [i, link] of links.entries()) {
         const { text: label, to } = object(link, `${where}.links[${i}]`, ["text", "to"]);
         text(label, `${where}.links[${i}].text`);
-        if (typeof to !== "string" || !(isUrl(to) || isRepoPath(to))) fail(`${where}.links[${i}].to`, "tiene que ser una URL https o una ruta del repositorio");
+        if (typeof to !== "string" || !(isUrl(to) || isRepoLink(to))) fail(`${where}.links[${i}].to`, "tiene que ser una URL https o una ruta del repositorio");
       }
       const checks = list(row["checks"], `${where}.checks`);
       for (const [i, check] of checks.entries()) {
@@ -222,6 +231,24 @@ export const isUrl = (to: string): boolean => URL.canParse(to) && new URL(to).pr
 
 /** Una ruta relativa, con `/`, que no sale del repositorio. */
 export const isRepoPath = (to: string): boolean => /^[\w.-]+(?:\/[\w.-]+)*\/?$/.test(to) && !to.split("/").some((part) => part === ".." || part === ".");
+
+/** Lo mismo y, si es un Markdown, con la sección que se abre: `docs/limits.md#el-pago-sin-señal`. */
+export const isRepoLink = (to: string): boolean => {
+  const [path = "", section, ...rest] = to.split("#");
+  return isRepoPath(path) && rest.length === 0 && (section === undefined || (path.endsWith(".md") && /^[\p{L}\p{N}_-]+$/u.test(section)));
+};
+
+/** Qué falla en un enlace del repositorio, o `null`: el archivo está y, si el enlace lleva sección, el documento la tiene. */
+export function repoLinkProblem(root: string, to: string): string | null {
+  const [path = "", section] = to.split("#");
+  if (!existsSync(join(root, path))) return `${to} no está en el repositorio`;
+  if (section !== undefined && !sectionsOf(readFileSync(join(root, path), "utf8")).has(section)) return `${path} no tiene la sección #${section}`;
+  return null;
+}
+
+/** Las secciones de un Markdown, con el nombre que les pone GitHub: el título en minúsculas, sin signos y con guiones por espacios. */
+const sectionsOf = (markdown: string): Set<string> =>
+  new Set([...markdown.matchAll(/^#{1,6} +(.+?)\s*$/gm)].map(([, title = ""]) => title.toLowerCase().replace(/[^\p{L}\p{M}\p{N} _-]/gu, "").replaceAll(" ", "-")));
 
 export function readIndex(path: string): EvidenceIndex {
   let source: string;

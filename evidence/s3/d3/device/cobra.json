@@ -1,0 +1,28 @@
+{
+    "schema":  "raiz-device-evidence/2",
+    "capturedAt":  "2026-12-29T05:42:50Z",
+    "device":  {
+                   "manufacturer":  "samsung",
+                   "model":  "SM-X520",
+                   "android":  "17",
+                   "sdk":  37,
+                   "securityPatch":  "2026-11-05",
+                   "build":  "CP2A.260605.016.X520XXSBDZK3",
+                   "keystore":  [
+                                    "android.hardware.hardware_keystore=300",
+                                    "android.hardware.keystore.app_attest_key"
+                                ]
+               },
+    "app":  {
+                "package":  "com.raiz.app",
+                "versionName":  "0.6.0-beta.1",
+                "versionCode":  60021,
+                "debuggable":  false,
+                "apkSha256":  "0698449ede0b22ed978d9ecb2b132eb2871b45bf79e7ed50d3bcef56c46b4707",
+                "signingCertSha256":  "BE:90:E9:B9:39:09:5D:EA:66:58:DD:AB:E7:46:50:7C:FA:42:02:33:81:A5:8E:2C:77:25:A9:5F:7F:6F:0B:65",
+                "releaseApk":  "raiz-0.6.0-beta.1.apk"
+            },
+    "recordings":  [
+
+                   ]
+}

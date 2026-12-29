@@ -65,7 +65,7 @@ flowchart TB
 | Treasury | Comprueba que una propuesta está aprobada y la paga del fondo | [`contracts/treasury`](../contracts/treasury/src/lib.rs) |
 | Rewards | Da puntos por los aportes y lleva los premios y sus canjes | [`contracts/rewards`](../contracts/rewards/src/lib.rs) |
 | `yield_adapter` | Deposita en Blend la parte del fondo que el operador invierte, y lleva la cuenta de cada territorio | [`contracts/yield_adapter`](../contracts/yield_adapter/src/lib.rs) |
-| `pocket` | Pago diferido: paga sobres firmados sin señal con fondos bloqueados antes. Está en desarrollo: la app ya separa el dinero, paga y cobra, y falta probarlo entero con dos teléfonos | [`contracts/pocket`](../contracts/pocket/src/lib.rs), [especificación](protocol/pocket-envelope-v1.md) |
+| `pocket` | Pago diferido: paga sobres firmados sin señal con fondos bloqueados antes. La app lo usa desde la 0.6.0-beta.1, probada [entre un teléfono y una tableta](../evidence/s3/d3/device/README.md) | [`contracts/pocket`](../contracts/pocket/src/lib.rs), [especificación](protocol/pocket-envelope-v1.md) |
 | RPC de Soroban y Horizon | Las dos puertas a la red. Por el RPC pasan los contratos y sus eventos; por Horizon, las cuentas clásicas y la conversión del depósito | Los de la Stellar Development Foundation para testnet |
 | Relayer de wallets passkey | Envía y paga las transacciones de una wallet passkey | Un servicio público; su dirección, en [`PasskeyWalletManager.kt`](../android/app/src/main/java/com/raiz/app/data/stellar/PasskeyWalletManager.kt) |
 | Friendbot | Regala XLM de prueba a una cuenta nueva. Si el relayer no cobra un pago sin señal, con eso se paga la comisión de la red | De la misma fundación, y solo existe en testnet |
@@ -142,7 +142,7 @@ Con un precio de menos de 50 stroops el aporte se redondea a cero y el pago vale
 
 ### Pago sin señal
 
-Está en desarrollo. Esto es lo que hace **el teléfono de quien paga**:
+Esto es lo que hace **el teléfono de quien paga**:
 
 1. **Con señal, separa el dinero.** La persona elige el tope de cada pago y cuántos quiere. La app comprueba primero que lo separado vaya a servir: que el relayer y los contratos sean los que conoce, que el aporte siga siendo el que calcula y que haya comercios a los que pagar. Crea una llave por pago en el hardware del teléfono y llama a `pocket.open`, que bloquea el tope y su aporte. Lo que se bloquea lo dice el contrato, y si al firmar pide otra cifra no se firma.
 2. **Pide los recibos.** La app manda al relayer los certificados de esas llaves. Si el relayer los da por buenos, firma un recibo por llave, y ya se puede pagar. Si no, el dinero queda en el contrato hasta el reembolso, y la app dice qué día vuelve.

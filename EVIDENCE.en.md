@@ -514,6 +514,64 @@ Expected result: level A, with the report's date and revocation list; it needs "
 
 </details>
 
+### D3 · Offline payment and collection in the app
+
+Repository [JuanWimmin/Protocolo_Raiz](https://github.com/JuanWimmin/Protocolo_Raiz) · version [`v0.6.0-beta.1`](https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.6.0-beta.1) · commit [`371c796a69f53d005ebb6db5880b2c7295628eef`](https://github.com/JuanWimmin/Protocolo_Raiz/commit/371c796a69f53d005ebb6db5880b2c7295628eef)
+
+| | What is checked | Where it is | How it is checked |
+|---|---|---|---|
+| D3.1 | The signed tag resolves to the commit's SHA | [Release `v0.6.0-beta.1`](https://github.com/JuanWimmin/Protocolo_Raiz/releases/tag/v0.6.0-beta.1)<br>[`android-release` run: it built, signed and attested the APK](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/52449828006) | Automatic |
+| D3.2 | The Release passes `verify-apk`: provenance, signed tag, SHA-256, no secrets, lockfiles, SBOM, install and smoke test | [`verify-apk` run on the Release](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/52456670225)<br>[What it checks and how to repeat it (Spanish)](docs/release.md) | Automatic |
+| D3.3 | CI is green with the 733 offline payment tests. States of a pocket and of a payment: `PocketStatesTest`. The envelope, byte for byte: `PocketVectorsTest`. A receipt for another pocket or key: `ReceiptCheckTest`. Envelopes already seen, also after a restart: `PocketStoreTest`. Expiry, and no ledger estimate: `OfflineReaderPhoneTest`. Spanish and English texts: `StringResourcesTest`. Accessibility labels: `PocketA11yTest`, `EnvelopeInboxA11yTest` and `ReceiveEnvelopeA11yTest`. What the QR carries: `EnvelopePrivacyTest` | [`android` run. Its summary lists the tests one by one, and GitHub shows it to signed-in users](https://github.com/JuanWimmin/Protocolo_Raiz/actions/runs/52443967615)<br>[The whole journey, with a fake network](android/app/src/test/java/com/raiz/app/data/pocket/PocketJourneyTest.kt)<br>[The vectors shared by the app, the contract and the relayer](contracts/vectors/pocket) | Automatic |
+| D3.4 | Between a phone and a tablet, a payment signed in airplane mode was accepted offline and settled on testnet once the signal came back. A third account settled another from a terminal. Settling the first one again is rejected: its key has already paid | [The report: what happened at each step (Spanish)](evidence/s3/d3/device/README.md#guion-y-resultados)<br>[Setting the money aside](https://stellar.expert/explorer/testnet/tx/1e8474beba8d501fd0a4b802e691ac9fdbeb67a414b68371c894a3d4d2e6bd72)<br>[The payment that settled by itself once the signal came back](https://stellar.expert/explorer/testnet/tx/fb11115a56dfa75617e625dcaa37a41cba79d03cfc19712bffd6003ea1dd2323)<br>[The one settled by the third account](https://stellar.expert/explorer/testnet/tx/c9078bbbe3b7175ae82b86713b20e663c113ef9f906e6174b8ffc931a3183279)<br>[The contract rejects the second settlement (Spanish)](evidence/s3/d3/device/reuso.txt)<br>[Both devices, with no network](evidence/s3/d3/device/sin-red.json) | Automatic<br>Person: only a person can look at the airplane mode, the rejection and the screens |
+| D3.5 | A report per device: model, Android version, Keystore feature flags, the verifier's decision on the payer's keys, the second-signature test and the limits. A Samsung tablet collected instead of the SOW's Redmi Note 13, which the team no longer has | [Both devices and their keys (Spanish)](evidence/s3/d3/device/README.md#los-aparatos-y-la-app)<br>[What was not tested, and limits (Spanish)](evidence/s3/d3/device/README.md#lo-que-no-se-probó-y-límites)<br>[The test script (Spanish)](docs/checklist-offline.md)<br>[The second-signature test](android/app/src/androidTest/java/com/raiz/app/data/pocket/SecondSignatureTest.kt) | Person: it came from two devices, and repeating it needs two as well |
+| D3.6 | Screenshots of the pocket, payment and collection flows | [The screenshots, by flow (Spanish)](evidence/s3/d3/device/README.md#capturas)<br>[The files](evidence/s3/d3/device/capturas) | Person: only a person can look at what a screen shows |
+
+<details>
+<summary>Commands to repeat it</summary>
+
+**D3.1**, from `Protocolo_Raiz`:
+
+```bash
+bash scripts/verify-tag.sh v0.6.0-beta.1
+```
+
+Expected result: a key in `allowed_signers` signs it, and it points to that commit on `main` (`371c796a69f53d005ebb6db5880b2c7295628eef`)
+
+**D3.1**, from `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts release --repo JuanWimmin/Protocolo_Raiz --tag v0.6.0-beta.1
+```
+
+Expected result: the Release is published and immutable, and its files match the SHA-256 sums it publishes
+
+**D3.2**, from `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts run --repo JuanWimmin/Protocolo_Raiz --id 52456670225 --workflow verify-apk.yml --commit 371c796a69f53d005ebb6db5880b2c7295628eef --job 'Tests de los verificadores' --job 'Procedencia, tag, SHA-256, secretos, firma y SBOM' --job 'Humo en emulador' --job Lockfiles --job Resumen
+```
+
+Expected result: the `verify-apk` checks are green on that commit
+
+**D3.3**, from `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts run --repo JuanWimmin/Protocolo_Raiz --id 52443967615 --workflow android.yml --commit 371c796a69f53d005ebb6db5880b2c7295628eef --job 'test (tests JVM)' --job 'privacy (frontera de privacidad)' --job 'i18n (textos ES/EN)' --job 'a11y (etiquetas de accesibilidad)'
+```
+
+Expected result: the run is green and belongs to that commit
+
+**D3.4**, from `Protocolo_Raiz/tools/acceptance`:
+
+```bash
+node src/cli.ts tx 1e8474beba8d501fd0a4b802e691ac9fdbeb67a414b68371c894a3d4d2e6bd72 fb11115a56dfa75617e625dcaa37a41cba79d03cfc19712bffd6003ea1dd2323 c9078bbbe3b7175ae82b86713b20e663c113ef9f906e6174b8ffc931a3183279
+```
+
+Expected result: all of them are on testnet and succeeded
+
+</details>
+
 ## How to repeat all of it
 
 You need Node 24, Python 3, `git`, `bash` and a signed-in `gh`.

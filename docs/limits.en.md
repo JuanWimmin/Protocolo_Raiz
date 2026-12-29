@@ -52,7 +52,7 @@ A payment event does not carry the address of whoever paid, so the payments to m
 
 ## Offline payments
 
-They are under development, and have limits of their own:
+They have limits of their own:
 
 - **The money is set aside beforehand, online, and stays locked.** Whatever is left can be recovered after about three days, not before.
 - **The phone needs Android 12 and has to keep the keys in its hardware.** On some phones the hardware makes sure each key is used only once (level A); on others, Android does (level B). The app says which one applies.

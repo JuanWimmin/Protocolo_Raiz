@@ -12,7 +12,7 @@ import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { AcceptanceError, describeError } from "./errors.ts";
-import { type EvidenceIndex, isUrl, readIndex } from "./index-file.ts";
+import { type EvidenceIndex, isUrl, readIndex, repoLinkProblem } from "./index-file.ts";
 import { checkClaims, checkRelease, checkRun, checkTransactions, type Remote } from "./remote.ts";
 import { type Contracts, type Deployments, type Language, PAGES, render } from "./render.ts";
 import { type Checkouts, folderOf, summary, verify } from "./verify.ts";
@@ -109,7 +109,10 @@ export function offline(root: string, checkouts: Checkouts): string[] {
   const index = readIndex(join(root, "evidence/index.json"));
   const problems: string[] = [];
   for (const row of index.deliverables.flatMap((deliverable) => deliverable.rows)) {
-    for (const { to } of row.links) if (!isUrl(to) && !existsSync(join(root, to))) problems.push(`${row.id}: ${to} no está en el repositorio`);
+    for (const { to } of row.links) {
+      const problem = isUrl(to) ? null : repoLinkProblem(root, to);
+      if (problem !== null) problems.push(`${row.id}: ${problem}`);
+    }
     for (const check of row.checks) {
       // Sin la copia del relayer, sus órdenes no se pueden mirar aquí: las corre verify.
       if (check.run[0] === "gh" || (check.in.startsWith("raiz-relayer") && checkouts["raiz-relayer"] === null)) continue;

@@ -1,0 +1,7 @@
+raiz.teléfono=samsung SM-X520, Android 17, parche 2026-11-05
+raiz.funciones=[android.hardware.hardware_keystore 300, android.hardware.keystore.app_attest_key 0]
+raiz.llave=nivel de seguridad 1, usos 1, origen 1
+raiz.certificados=[5, 5, 5]
+raiz.segunda firma con la llave en memoria=KeyPermanentlyInvalidatedException: Key permanently invalidated
+raiz.segunda firma pidiendo la llave=la llave ya no está
+raiz.segunda de dos firmas a la vez=SignatureException: android.security.KeyStoreException: Invalid key blob (internal Keystore code: -33 message: system/security/keystore2/src/operation.rs:905: KeystoreOperation::finish

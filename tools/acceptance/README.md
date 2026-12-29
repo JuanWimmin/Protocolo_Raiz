@@ -22,7 +22,8 @@ El workflow `acceptance` corre `check` en cada pull request y `verify` a mano.
 
 ## Cómo se completa una fila
 
-1. Quita `pending` y pon en `links` dónde está la prueba: una URL https o una ruta del repositorio.
+1. Quita `pending` y pon en `links` dónde está la prueba: una URL https o una ruta del repositorio. La
+   de un Markdown puede llevar detrás la sección que se abre: `#el-pago-sin-señal`.
 2. Pon en `checks` la orden que la recomprueba. No hay shell: `run` es la lista de argumentos, y el
    programa es `node`, `python3`, `bash` (con un archivo del repositorio) o `gh`. `in` empieza por
    `Protocolo_Raiz` o `raiz-relayer`. Con `output`, la orden tiene que escribir además ese texto.
