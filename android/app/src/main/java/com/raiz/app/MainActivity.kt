@@ -11,15 +11,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Eco
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.CircularProgressIndicator
@@ -32,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,8 +38,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.raiz.app.ui.theme.RaizBackground
 import com.raiz.app.ui.theme.RaizBlack
-import com.raiz.app.ui.theme.RaizWhite
 import com.raiz.app.ui.theme.RaizYellow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -632,12 +631,8 @@ private fun RaizApp(
  * El [AnimatedVisibility] padre (en MainActivity.setContent) gestiona el fade-out.
  * Este composable gestiona el fade-in + scale-in del contenido logo/tagline.
  *
- * Diseño:
- *   - Fondo negro [RaizBlack] — contraste máximo con el ícono amarillo.
- *   - Ícono hoja [Icons.Outlined.Eco] en [RaizYellow] (64 dp).
- *   - Texto "RAÍZ" en displayLarge + letter spacing amplio, color [RaizYellow].
- *   - Tagline "Tu paga, el barrio crece" en blanco suave.
- *   - Todo el bloque escala de 0.75→1.0 con spring y aparece con fadeIn (400 ms).
+ * El fondo es el claro de la app: sobre uno oscuro se pierden las hojas del logo. Desde Android 12, además, es como sigue la pantalla de
+ * arranque del sistema, que enseña el icono sobre un fondo claro.
  */
 @Composable
 private fun SplashIntro() {
@@ -648,7 +643,7 @@ private fun SplashIntro() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(RaizBlack),
+            .background(RaizBackground),
         contentAlignment = Alignment.Center,
     ) {
         AnimatedVisibility(
@@ -666,11 +661,10 @@ private fun SplashIntro() {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Eco,
+                Image(
+                    painter = painterResource(R.drawable.logo_raiz),
                     contentDescription = null,
-                    tint = RaizYellow,
-                    modifier = Modifier.size(64.dp),
+                    modifier = Modifier.size(width = 105.dp, height = 132.dp),
                 )
                 Text(
                     text = stringResource(R.string.app_name),
@@ -678,12 +672,12 @@ private fun SplashIntro() {
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 6.sp,
                     ),
-                    color = RaizYellow,
+                    color = RaizBlack,
                 )
                 Text(
                     text = stringResource(R.string.main_activity_splash_tagline),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = RaizWhite.copy(alpha = 0.75f),
+                    color = RaizBlack.copy(alpha = 0.7f),
                 )
             }
         }

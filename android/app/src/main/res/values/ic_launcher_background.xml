@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Verde RAÍZ — fondo del adaptive icon; se ve en las esquinas que la
-         máscara del launcher recorta (coincide con el verde del arte). -->
-    <color name="ic_launcher_background">#0F6E56</color>
+    <!-- El fondo del icono es el de la app. Sobre negro o verde se perderían las hojas del logo; sobre amarillo, las raíces. -->
+    <color name="ic_launcher_background">#FAFAF7</color>
 </resources>

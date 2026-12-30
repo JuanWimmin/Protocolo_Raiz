@@ -1,5 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- «monochrome» es para quien tiene los iconos del color del fondo de pantalla, desde Android 13: solo cuenta la forma. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background" />
-    <foreground android:drawable="@drawable/raiz_launcher_art" />
+    <foreground>
+        <inset
+            android:drawable="@drawable/logo_raiz"
+            android:insetLeft="29.19%"
+            android:insetTop="24.39%"
+            android:insetRight="28.17%"
+            android:insetBottom="22.04%" />
+    </foreground>
+    <monochrome>
+        <inset
+            android:drawable="@drawable/logo_raiz"
+            android:insetLeft="29.19%"
+            android:insetTop="24.39%"
+            android:insetRight="28.17%"
+            android:insetBottom="22.04%" />
+    </monochrome>
 </adaptive-icon>
