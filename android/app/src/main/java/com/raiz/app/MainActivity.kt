@@ -89,7 +89,9 @@ import com.raiz.app.ui.security.LockState
 import com.raiz.app.ui.session.SessionRole
 import com.raiz.app.ui.session.backToHome
 import com.raiz.app.ui.session.closeSession
+import com.raiz.app.ui.session.leaveScreen
 import com.raiz.app.ui.session.openNewTab
+import com.raiz.app.ui.session.openScreen
 import com.raiz.app.ui.session.openTab
 import com.raiz.app.ui.theme.RaizTheme
 import com.raiz.app.ui.treasury.YieldScreen
@@ -284,7 +286,7 @@ private fun RaizApp(
         scope.launch {
             sessionRole.load()
             hasWallet = true
-            nav.navigate(Routes.WALLET) {
+            nav.openScreen(Routes.WALLET) {
                 popUpTo(Routes.WELCOME) { inclusive = true }
             }
             resolvingRoleAfterLogin = false
@@ -295,7 +297,7 @@ private fun RaizApp(
     // Si se recalculara con `hasWallet` (mutable), al crear una wallet el flag
     // pasa a true → el grafo del NavHost se reconstruye con start=WALLET y
     // RESETEA la navegación a Inicio, saltándose ChooseRoleScreen. Por eso lo
-    // fijamos con remember y navegamos siempre de forma explícita con nav.navigate.
+    // fijamos con remember y navegamos siempre de forma explícita con nav.openScreen.
     val start = remember { if (initiallyHasWallet) Routes.WALLET else Routes.WELCOME }
 
     // Envuelve el NavHost en un Box para poder superponer el loading overlay
@@ -307,75 +309,75 @@ private fun RaizApp(
 
         composable(Routes.WELCOME) {
             WelcomeScreen(
-                onSignIn = { nav.navigate(Routes.LOGIN) },
-                onCreateAccount = { nav.navigate(Routes.REGISTER) },
-                onSeeDashboard = { nav.navigate(Routes.DASHBOARD) },
+                onSignIn = { nav.openScreen(Routes.LOGIN) },
+                onCreateAccount = { nav.openScreen(Routes.REGISTER) },
+                onSeeDashboard = { nav.openScreen(Routes.DASHBOARD) },
             )
         }
 
         // ── Flujo REGISTRO (cuenta nueva) ─────────────────────────────────
 
-        composable(Routes.REGISTER) {
+        composable(Routes.REGISTER) { entry ->
             // Usuario elige entre passkey o frase semilla para crear su cuenta.
             CrearCuentaScreen(
                 passkeyEnabled = passkeyEnabled,
-                onBack = { nav.popBackStack() },
-                onPasskey = { nav.navigate(Routes.CREATE_PASSKEY_WALLET) },
-                onSeedPhrase = { nav.navigate(Routes.CREATE_WALLET) },
+                onBack = { nav.leaveScreen(entry) },
+                onPasskey = { nav.openScreen(Routes.CREATE_PASSKEY_WALLET) },
+                onSeedPhrase = { nav.openScreen(Routes.CREATE_WALLET) },
             )
         }
 
         // ── Flujo LOGIN (cuenta existente) ────────────────────────────────
 
-        composable(Routes.LOGIN) {
+        composable(Routes.LOGIN) { entry ->
             // Usuario ya tiene cuenta: passkey (si disponible) o importar semilla.
             IniciarSesionScreen(
                 passkeyEnabled = passkeyEnabled,
-                onBack = { nav.popBackStack() },
+                onBack = { nav.leaveScreen(entry) },
                 // Login exitoso: resuelve el rol on-chain y navega a WALLET.
                 onWalletReady = { navigateAfterLogin() },
-                onImportSeed = { nav.navigate(Routes.IMPORT_WALLET_LOGIN) },
+                onImportSeed = { nav.openScreen(Routes.IMPORT_WALLET_LOGIN) },
                 // Passkey no encontrada: lleva al flujo de REGISTRO (cuenta nueva).
-                onNoAccount = { nav.navigate(Routes.REGISTER) },
+                onNoAccount = { nav.openScreen(Routes.REGISTER) },
             )
         }
 
-        composable(Routes.IMPORT_WALLET_LOGIN) {
+        composable(Routes.IMPORT_WALLET_LOGIN) { entry ->
             // Importar semilla en contexto de LOGIN: comportamiento igual que LOGIN passkey.
             ImportWalletScreen(
-                onBack = { nav.popBackStack() },
+                onBack = { nav.leaveScreen(entry) },
                 onWalletReady = { navigateAfterLogin() },
             )
         }
 
-        composable(Routes.CREATE_PASSKEY_WALLET) {
+        composable(Routes.CREATE_PASSKEY_WALLET) { entry ->
             CreatePasskeyWalletScreen(
-                onBack = { nav.popBackStack() },
+                onBack = { nav.leaveScreen(entry) },
                 onWalletReady = {
                     hasWallet = true
-                    nav.navigate(Routes.CHOOSE_ROLE) {
+                    nav.openScreen(Routes.CHOOSE_ROLE) {
                         popUpTo(Routes.WELCOME) { inclusive = true }
                     }
                 },
             )
         }
-        composable(Routes.CREATE_WALLET) {
+        composable(Routes.CREATE_WALLET) { entry ->
             CreateWalletScreen(
-                onBack = { nav.popBackStack() },
+                onBack = { nav.leaveScreen(entry) },
                 onWalletReady = {
                     hasWallet = true
-                    nav.navigate(Routes.CHOOSE_ROLE) {
+                    nav.openScreen(Routes.CHOOSE_ROLE) {
                         popUpTo(Routes.WELCOME) { inclusive = true }
                     }
                 },
             )
         }
-        composable(Routes.IMPORT_WALLET) {
+        composable(Routes.IMPORT_WALLET) { entry ->
             ImportWalletScreen(
-                onBack = { nav.popBackStack() },
+                onBack = { nav.leaveScreen(entry) },
                 onWalletReady = {
                     hasWallet = true
-                    nav.navigate(Routes.CHOOSE_ROLE) {
+                    nav.openScreen(Routes.CHOOSE_ROLE) {
                         popUpTo(Routes.WELCOME) { inclusive = true }
                     }
                 },
@@ -398,19 +400,19 @@ private fun RaizApp(
             ChooseRoleScreen(
                 onTourist = {
                     sessionRole.choose(UserRole.TOURIST)
-                    nav.navigate(Routes.WALLET) {
+                    nav.openScreen(Routes.WALLET) {
                         popUpTo(Routes.CHOOSE_ROLE) { inclusive = true }
                     }
                 },
                 onMerchant = {
                     // Navega a BecomeMerchant sin sacar ChooseRole del backstack —
                     // si el usuario cancela/retrocede, vuelve aquí.
-                    nav.navigate(Routes.BECOME_MERCHANT_ONBOARDING)
+                    nav.openScreen(Routes.BECOME_MERCHANT_ONBOARDING)
                 },
                 onResident = {
                     // Navega a la pantalla de residente sin sacar ChooseRole
                     // del backstack — si cancela, vuelve aquí.
-                    nav.navigate(Routes.BECOME_RESIDENT)
+                    nav.openScreen(Routes.BECOME_RESIDENT)
                 },
             )
         }
@@ -418,12 +420,12 @@ private fun RaizApp(
         // Onboarding de residente: persiste RESIDENT y entra a la app. El
         // territorio sale de la invitación: la credencial se obtiene después,
         // canjeando el código desde Propuestas (REDEEM_INVITE).
-        composable(Routes.BECOME_RESIDENT) {
+        composable(Routes.BECOME_RESIDENT) { entry ->
             BecomeResidentScreen(
-                onBack = { nav.popBackStack() },
+                onBack = { nav.leaveScreen(entry) },
                 onConfirm = {
                     sessionRole.choose(UserRole.RESIDENT)
-                    nav.navigate(Routes.WALLET) {
+                    nav.openScreen(Routes.WALLET) {
                         // CHOOSE_ROLE es la raíz del onboarding presente en el
                         // backstack (WELCOME ya fue removido al entrar aquí), así
                         // que pop inclusive deja un backstack limpio en [WALLET].
@@ -439,28 +441,28 @@ private fun RaizApp(
             WalletScreen(
                 // Flujo legacy: QR con solo la dirección G... (cobro abierto)
                 onPayMerchant = { merchantAddress ->
-                    nav.navigate("${Routes.PAY_PREFIX}/$merchantAddress")
+                    nav.openScreen("${Routes.PAY_PREFIX}/$merchantAddress")
                 },
                 // Flujo orden de cobro: QR generado por CobrosScreen con monto fijo
                 onPayMerchantConMonto = { merchantAddress, amountStroops ->
-                    nav.navigate("${Routes.PAY_PREFIX}/$merchantAddress?amount=$amountStroops")
+                    nav.openScreen("${Routes.PAY_PREFIX}/$merchantAddress?amount=$amountStroops")
                 },
                 onNavigateProfile   = { goTo(Routes.PROFILE) },
                 onNavigateRewards   = { goTo(Routes.REWARDS) },
                 onNavigateMap       = { goTo(Routes.MAP) },
-                onNavigateDashboard = { nav.navigate(Routes.DASHBOARD) },
+                onNavigateDashboard = { nav.openScreen(Routes.DASHBOARD) },
                 onNavigateProposals = { goTo(Routes.PROPOSALS) },
                 onNavigateCobros    = { goTo(Routes.COBROS) },
-                onNavigateDeposit   = { nav.navigate(Routes.DEPOSIT) },
-                onNavigatePocket    = { nav.navigate(Routes.POCKET) },
+                onNavigateDeposit   = { nav.openScreen(Routes.DEPOSIT) },
+                onNavigatePocket    = { nav.openScreen(Routes.POCKET) },
                 onPayOffline        = { merchantAddress, amountStroops -> payOffline(nav, merchantAddress, amountStroops) },
                 onEnvelope          = { receiveEnvelope(nav, it) },
                 currentRole = currentRole,
             )
         }
         pocketScreens(nav)
-        composable(Routes.DEPOSIT) {
-            DepositScreen(onBack = { nav.popBackStack() })
+        composable(Routes.DEPOSIT) { entry ->
+            DepositScreen(onBack = { nav.leaveScreen(entry) })
         }
         // Ruta PAY: merchant_address obligatorio, amount_stroops opcional.
         // Si amount_stroops > 0 llega desde un QR de orden de cobro.
@@ -476,11 +478,11 @@ private fun RaizApp(
             ),
         ) { entry ->
             PayScreen(
-                onDone = { nav.popBackStack() },
+                onDone = { nav.leaveScreen(entry) },
                 onHome = { nav.backToHome() },
                 // Sin señal no se pudo ni empezar: se paga a ese mismo comercio con un sobre.
                 onPayOffline = {
-                    nav.popBackStack()
+                    nav.leaveScreen(entry)
                     payOffline(nav, entry.arguments?.getString("merchant_address"), entry.arguments?.getLong("amount_stroops"))
                 },
             )
@@ -492,10 +494,10 @@ private fun RaizApp(
                 onNavigateMap       = { goTo(Routes.MAP) },
                 onNavigateProposals = { goTo(Routes.PROPOSALS) },
                 onNavigateCobros    = { goTo(Routes.COBROS) },
-                onBecomeMerchant    = { nav.navigate(Routes.BECOME_MERCHANT) },
-                onRedeemInvite      = { nav.navigate(Routes.REDEEM_INVITE) },
+                onBecomeMerchant    = { nav.openScreen(Routes.BECOME_MERCHANT) },
+                onRedeemInvite      = { nav.openScreen(Routes.REDEEM_INVITE) },
                 // Aviso de "depósito en camino" antes de cerrar sesión → terminarlo en Depositar.
-                onNavigateDeposit   = { nav.navigate(Routes.DEPOSIT) },
+                onNavigateDeposit   = { nav.openScreen(Routes.DEPOSIT) },
                 onLogout = {
                     onLogout()
                     hasWallet = false
@@ -508,12 +510,12 @@ private fun RaizApp(
 
         // BecomeMerchant desde Perfil (mid-session).
         // onSuccess solo actualiza el rol; no navega fuera de Perfil.
-        composable(Routes.BECOME_MERCHANT) {
+        composable(Routes.BECOME_MERCHANT) { entry ->
             BecomeMerchantScreen(
-                onBack = { nav.popBackStack() },
+                onBack = { nav.leaveScreen(entry) },
                 onSuccess = {
                     sessionRole.choose(UserRole.MERCHANT)
-                    nav.popBackStack()
+                    nav.leaveScreen(entry)
                 },
             )
         }
@@ -521,12 +523,12 @@ private fun RaizApp(
         // BecomeMerchant desde el onboarding (ChooseRole).
         // onSuccess persiste el rol y lleva directo a la app.
         // onBack vuelve a ChooseRole (ChooseRole sigue en el backstack).
-        composable(Routes.BECOME_MERCHANT_ONBOARDING) {
+        composable(Routes.BECOME_MERCHANT_ONBOARDING) { entry ->
             BecomeMerchantScreen(
-                onBack = { nav.popBackStack() },
+                onBack = { nav.leaveScreen(entry) },
                 onSuccess = {
                     sessionRole.choose(UserRole.MERCHANT)
-                    nav.navigate(Routes.WALLET) {
+                    nav.openScreen(Routes.WALLET) {
                         popUpTo(Routes.CHOOSE_ROLE) { inclusive = true }
                     }
                 },
@@ -546,7 +548,7 @@ private fun RaizApp(
         composable(Routes.MAP) {
             BarrioMapScreen(
                 onPayMerchant = { merchantAddress ->
-                    nav.navigate("${Routes.PAY_PREFIX}/$merchantAddress")
+                    nav.openScreen("${Routes.PAY_PREFIX}/$merchantAddress")
                 },
                 onNavigateHome      = { goTo(Routes.WALLET) },
                 onNavigateProfile   = { goTo(Routes.PROFILE) },
@@ -563,8 +565,8 @@ private fun RaizApp(
                 onNavigateHome    = { goTo(Routes.WALLET) },
                 onNavigateMap     = { goTo(Routes.MAP) },
                 onNavigateProfile = { goTo(Routes.PROFILE) },
-                onCreateProposal  = { nav.navigate(Routes.CREATE_PROPOSAL) },
-                onRedeemInvite    = { nav.navigate(Routes.REDEEM_INVITE) },
+                onCreateProposal  = { nav.openScreen(Routes.CREATE_PROPOSAL) },
+                onRedeemInvite    = { nav.openScreen(Routes.REDEEM_INVITE) },
                 currentRole = currentRole,
             )
         }
@@ -572,21 +574,21 @@ private fun RaizApp(
         // Perfil. Con el canje hecho la persona ya es residente: se guarda el rol
         // y se abre una Propuestas nueva (la de antes, si la había, aún cree que
         // no lo es).
-        composable(Routes.REDEEM_INVITE) {
+        composable(Routes.REDEEM_INVITE) { entry ->
             RedeemInviteScreen(
-                onBack = { nav.popBackStack() },
+                onBack = { nav.leaveScreen(entry) },
                 onDone = {
                     sessionRole.choose(UserRole.RESIDENT)
                     nav.openNewTab(Routes.PROPOSALS)
                 },
             )
         }
-        composable(Routes.CREATE_PROPOSAL) {
+        composable(Routes.CREATE_PROPOSAL) { entry ->
             CreateProposalScreen(
-                onBack    = { nav.popBackStack() },
+                onBack    = { nav.leaveScreen(entry) },
                 onSuccess = {
                     // Vuelve a la lista de propuestas.
-                    nav.popBackStack()
+                    nav.leaveScreen(entry)
                 },
             )
         }
@@ -615,14 +617,14 @@ private fun RaizApp(
         }
 
         // Dashboard de transparencia — accesible sin login
-        composable(Routes.DASHBOARD) {
+        composable(Routes.DASHBOARD) { entry ->
             DashboardScreen(
-                onBack       = { nav.popBackStack() },
-                onOpenYield  = { nav.navigate(Routes.YIELD) },
+                onBack       = { nav.leaveScreen(entry) },
+                onOpenYield  = { nav.openScreen(Routes.YIELD) },
             )
         }
-        composable(Routes.YIELD) {
-            YieldScreen(onBack = { nav.popBackStack() })
+        composable(Routes.YIELD) { entry ->
+            YieldScreen(onBack = { nav.leaveScreen(entry) })
         }
     } // fin NavHost
 

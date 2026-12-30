@@ -1,11 +1,14 @@
 package com.raiz.app.ui.qr
 
+import android.app.Activity
 import androidx.compose.ui.res.stringResource
 import com.google.zxing.client.android.Intents
 import com.raiz.app.R
 import com.raiz.app.a11y.AppLanguage
 import com.raiz.app.a11y.ScreenRule
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -39,6 +42,22 @@ class QrScannerTest(private val language: AppLanguage) {
         }
         assertEquals(expected, asked.getStringExtra(Intents.Scan.MISSING_CAMERA_PERMISSION_DIALOG_MESSAGE))
         assertEquals("el título de ese aviso lo pone la biblioteca", "RAÍZ", title)
+    }
+
+    /** Con dos, al leer el QR aparecería la otra cámara, y habría que leerlo otra vez. */
+    @Test
+    fun `dos toques abren una sola camara, y cerrada se puede abrir otra vez`() {
+        lateinit var scan: () -> Unit
+        screen.show { scan = rememberQrScanner("QR") {} }
+        val activity = shadowOf(screen.compose.activity)
+        screen.compose.runOnUiThread { repeat(2) { scan() } }
+        val camera = activity.nextStartedActivityForResult
+        assertNotNull("se abre", camera)
+        assertNull("una sola", activity.nextStartedActivityForResult)
+
+        screen.compose.runOnUiThread { activity.receiveResult(camera.intent, Activity.RESULT_CANCELED, null) }
+        screen.compose.runOnUiThread { scan() }
+        assertNotNull("otra vez", activity.nextStartedActivityForResult)
     }
 
     companion object {
