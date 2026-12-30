@@ -1,7 +1,9 @@
 package com.raiz.app.ui.security
 
+import android.os.Build
 import androidx.activity.ComponentDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -10,6 +12,7 @@ import androidx.lifecycle.Lifecycle
 import com.raiz.app.a11y.AppLanguage
 import com.raiz.app.a11y.ScreenRule
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -26,15 +29,16 @@ class LockGateTest {
 
     private val lock = LockState()
     private var starts = 0
+    private var taps = 0
     private var unlockRequests = 0
     private var exits = 0
 
-    private fun start(locks: Boolean = false) {
+    private fun start(locks: Boolean = false, android: Int = Build.VERSION.SDK_INT) {
         lock.start(locks)
         screen.show {
-            LockGate(lock, onUnlock = { unlockRequests++ }, onLeave = { exits++ }) {
+            LockGate(lock, onUnlock = { unlockRequests++ }, onLeave = { exits++ }, android = android) {
                 remember { starts++ }
-                Text(APP)
+                TextButton(onClick = { taps++ }) { Text(APP) }
             }
         }
     }
@@ -45,6 +49,19 @@ class LockGateTest {
     }
 
     private fun leave() = change { lock.leave(locks = true, turning = false) }
+
+    /** La app se va. Compose sigue componiendo con ella detrás. */
+    private fun goAway() {
+        screen.compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        leave()
+    }
+
+    private fun comeBack() {
+        screen.compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        change { lock.arrive(locks = true) }
+    }
+
+    private fun lockIsOpen() = ShadowDialog.getShownDialogs().any { it.isShowing }
 
     /** Android dice que la pantalla de bloqueo ya se puede tocar, o que ya no. */
     private fun focus(on: Boolean = true) = change { ShadowDialog.getLatestDialog().window!!.decorView.dispatchWindowFocusChanged(on) }
@@ -122,6 +139,57 @@ class LockGateTest {
         assertEquals("con la respuesta pendiente, no", 2, unlockRequests)
         change { lock.refuse() }
         assertEquals("era que se había ido: con la app ya delante, sí", 3, unlockRequests)
+    }
+
+    /**
+     * [TM-PKT-288] Al irse la persona, Android retira las ventanas de la app. Hasta Android 9, si una se está empezando a dibujar, se cierra la app
+     * entera. Le podía pasar a la pantalla de bloqueo, que se abría justo entonces.
+     */
+    @Test
+    fun `hasta Android 9, la pantalla de bloqueo se abre al volver, y no mientras la app se va`() {
+        start(android = Build.VERSION_CODES.P)
+        for (unlocks in listOf(true, false, true)) {
+            goAway()
+            assertFalse(lockIsOpen())
+            comeBack()
+            assertShown(LOCK)
+            if (unlocks) change { lock.unlock() }
+        }
+    }
+
+    /** Puede pasar al encender la pantalla del teléfono. */
+    @Test
+    fun `hasta Android 9, si la app vuelve y se va antes de dibujar nada, tampoco se abre`() {
+        start(android = Build.VERSION_CODES.P)
+        goAway()
+        change {
+            lock.arrive(locks = true)
+            lock.leave(locks = true, turning = false)
+        }
+        assertFalse(lockIsOpen())
+    }
+
+    @Test
+    fun `hasta Android 9, al volver no se puede tocar la app mientras se abre la pantalla de bloqueo`() {
+        start(android = Build.VERSION_CODES.P)
+        goAway()
+        screen.compose.mainClock.autoAdvance = false
+        comeBack()
+        assertFalse("todavía no se ha abierto", lockIsOpen())
+        screen.compose.onNodeWithText(APP).performClick()
+        assertEquals(0, taps)
+
+        screen.compose.mainClock.autoAdvance = true
+        screen.compose.waitForIdle()
+        assertShown(LOCK)
+    }
+
+    /** Si se abriera al volver, se podría ver un momento un diálogo de la app. */
+    @Test
+    fun `desde Android 10, la pantalla de bloqueo se abre al irse, y al volver ya esta puesta`() {
+        start(android = Build.VERSION_CODES.Q)
+        goAway()
+        assertTrue(lockIsOpen())
     }
 
     @Test

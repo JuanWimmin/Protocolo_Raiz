@@ -37,6 +37,19 @@ class LockStateTest {
         assertEquals("y al girar en segundo plano, también", true to true, state())
     }
 
+    /** Hasta Android 9, la pantalla de bloqueo solo está abierta mientras la app se ve. */
+    @Test
+    fun `la app se ve desde que la persona llega hasta que se va, tambien mientras gira el telefono`() {
+        lock.start(locks = true)
+        assertFalse(lock.visible)
+        lock.arrive(locks = true)
+        assertTrue(lock.visible)
+        turn()
+        assertTrue(lock.visible)
+        lock.leave(locks = true, turning = false)
+        assertFalse(lock.visible)
+    }
+
     /** El botón de desbloquear pide el PIN del teléfono: sin él, la app se quedaba tapada hasta cerrarla. */
     @Test
     fun `si se quita el PIN del telefono con la app detras, al volver no se queda bloqueada`() {
