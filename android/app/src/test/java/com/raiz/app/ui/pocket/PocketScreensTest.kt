@@ -1,6 +1,9 @@
 package com.raiz.app.ui.pocket
 
 import android.content.ClipboardManager
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -84,6 +87,22 @@ class PocketScreensTest {
     }
 
     // ── El bolsillo ─────────────────────────────────────────────────────────────────────────
+
+    /** [TM-PKT-279] Con el dinero en camino no se deja esta pantalla: es la que dice cómo acaba. */
+    @Test
+    fun `lo que conviene saber se abre antes de separar el dinero y con el bolsillo listo`() {
+        var state by mutableStateOf(newForm)
+        var opened = 0
+        screen.show { PocketContent(state, PocketActions(onRisks = { opened++ })) }
+        button("Lo que conviene saber").performClick()
+        state = pocketState()
+        button("Lo que conviene saber").performClick()
+        assertEquals(2, opened)
+        state = newForm.copy(work = PocketWork.OPENING)
+        button("Lo que conviene saber").assertIsNotEnabled()
+        state = pocketState().copy(work = PocketWork.REFUNDING)
+        button("Lo que conviene saber").assertIsNotEnabled()
+    }
 
     /** [TM-PKT-132] */
     @Test

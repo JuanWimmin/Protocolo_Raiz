@@ -3,6 +3,7 @@ package com.raiz.app.ui.pocket
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -22,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -42,6 +44,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -184,17 +187,32 @@ internal fun PocketCard(
 
 /**
  * Un dato y su valor, que un lector de pantalla dice juntos. Con la letra grande el valor va debajo: a su lado, el rótulo se queda
- * sin sitio y sale partido por letras.
+ * sin sitio y sale partido por letras. Con [onExplain], tocar la fila cuenta qué quiere decir el valor.
  */
 @Composable
-internal fun DetailRow(label: String, value: String, valueColor: Color = RaizBlack, strong: Boolean = false) {
+internal fun DetailRow(
+    label: String,
+    value: String,
+    valueColor: Color = RaizBlack,
+    strong: Boolean = false,
+    onExplain: (() -> Unit)? = null,
+) {
     val whole = Modifier
         .fillMaxWidth()
-        .semantics(mergeDescendants = true) {}
+        .then(
+            if (onExplain == null) {
+                Modifier.semantics(mergeDescendants = true) {}
+            } else {
+                Modifier.clickable(onClickLabel = stringResource(R.string.risks_explain), role = Role.Button, onClick = onExplain)
+            },
+        )
+    val shown: @Composable (Modifier) -> Unit = { modifier ->
+        if (onExplain == null) RowValue(value, valueColor, strong, modifier) else ExplainedValue(value, modifier)
+    }
     if (LocalDensity.current.fontScale > BIG_LETTERS) {
         Column(modifier = whole) {
             RowLabel(label, strong)
-            RowValue(value, valueColor, strong)
+            shown(Modifier)
         }
     } else {
         Row(modifier = whole, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -205,7 +223,7 @@ internal fun DetailRow(label: String, value: String, valueColor: Color = RaizBla
                     .weight(1f)
                     .alignByBaseline(),
             )
-            RowValue(value, valueColor, strong, Modifier.alignByBaseline())
+            shown(Modifier.alignByBaseline())
         }
     }
 }
@@ -223,6 +241,15 @@ private fun RowValue(text: String, color: Color, strong: Boolean, modifier: Modi
         color = color,
         modifier = modifier,
     )
+}
+
+/** Un valor que se puede tocar: como los enlaces, en verde. */
+@Composable
+private fun ExplainedValue(text: String, modifier: Modifier) {
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text = text, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = RaizGreen)
+        Icon(Icons.Outlined.Info, contentDescription = null, tint = RaizGreen, modifier = Modifier.size(16.dp))
+    }
 }
 
 /** Cómo acabó algo, o por qué no se puede. Un lector de pantalla lo dice en cuanto aparece. */

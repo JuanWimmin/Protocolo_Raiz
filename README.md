@@ -233,13 +233,59 @@ En PKCS12 la llave lleva la contraseña del keystore: `RAIZ_KEY_PASSWORD` es la 
 
 Lo que RAÍZ **no** hace ni garantiza está en [docs/limits.md](docs/limits.md) ([in English](docs/limits.en.md)). Para reportar una vulnerabilidad: [SECURITY.md](SECURITY.md).
 
+### Lo que conviene saber del pago sin señal
+
+La app lo enseña con las mismas palabras desde la versión que sigue a la 0.6.0-beta.1. Se abre desde «Pagar sin señal», «Mis cobros» y el Perfil. Los demás límites del pago sin señal están en [docs/limits.md](docs/limits.md#el-pago-sin-señal).
+
+<!-- Desde aquí escribe scripts/sync_risks.py (es): no se edita a mano. -->
+
+- **Es una prueba, no dinero real.** RAÍZ funciona en la red de pruebas de Stellar y nadie ha auditado su seguridad. Quien administra el contrato que guarda el dinero separado puede cambiar sus reglas en cualquier momento.
+- **No es un pago privado.** Cualquiera puede ver en la red qué cuenta separó el dinero y qué comercios lo cobraron, cuánto y cuándo. No se puede borrar.
+
+**Si pagas**
+
+- **El dinero que separas queda bloqueado.** Solo sirve para pagar sin señal. Lo que sobre lo recuperas unos tres días después, con un botón, y antes no se puede. No desinstales la app mientras tanto.
+- **Un pago firmado no se puede anular.** Vale hasta que acabe su plazo. Si el comercio dice que no le salió, enséñale el mismo QR, que está en Mis sobres: no se cobra dos veces. Si le firmas otro, puede cobrar los dos.
+- **Con tu teléfono desbloqueado, otra persona puede pagar.** Puede gastar el dinero que tengas separado. Enciende el bloqueo biométrico en Perfil: cada pago pedirá tu huella, tu rostro o tu PIN.
+
+**Si cobras**
+
+- **Hasta que veas «Cobrado», es una promesa.** Si el pago no llega a la red antes de su plazo, ya no vale, y quien pagó recupera su dinero. Abre la app con internet cuanto antes. Lo que arriesgas es la suma de lo que has aceptado y aún no se ha cobrado.
+- **Sin señal no se sabe si un pago ya se usó.** El mismo QR se puede enseñar en dos cajas tuyas, y solo se cobra una vez. En el nivel A, el hardware del teléfono que paga impide firmar otro pago con la misma llave. En el nivel B lo controla Android: un teléfono modificado podría firmar dos, y solo se paga el primero que llegue a la red.
+- **El recibo de RAÍZ no confirma el pago.** Dice lo que RAÍZ vio al firmarlo: que el dinero estaba separado, y el nivel del teléfono. Puede ser viejo. Y podría ser falso si alguien robara la clave de RAÍZ, o la de un fabricante de teléfonos. Con internet, la app mira la red.
+
+<!-- Hasta aquí escribe scripts/sync_risks.py. -->
+
+### Offline payments: good to know
+
+The app shows this in the same words, starting with the version after 0.6.0-beta.1. It opens from “Pay offline”, “My charges” and the Profile. The other limits of offline payments are in [docs/limits.en.md](docs/limits.en.md#offline-payments).
+
+<!-- Desde aquí escribe scripts/sync_risks.py (en): no se edita a mano. -->
+
+- **This is a test, not real money.** RAÍZ runs on Stellar's test network, and nobody has audited its security. Whoever administers the contract that holds the money set aside can change its rules at any time.
+- **It isn't a private payment.** Anyone can see on the network which account set the money aside and which merchants collected it, how much and when. It can't be erased.
+
+**If you're paying**
+
+- **The money you set aside is locked.** You can only use it to pay offline. About three days later you can take back what's left, with a button, and not before. Don't uninstall the app until then.
+- **A signed payment can't be cancelled.** It's good until its deadline. If the merchant says it didn't work, show them the same QR, in My envelopes: it can't be collected twice. If you sign another one, they can collect both.
+- **With your phone unlocked, someone else can pay.** They can spend the money you've set aside. Turn on the biometric lock in Profile: every payment will ask for your fingerprint, face or PIN.
+
+**If you're collecting**
+
+- **Until you see “Collected”, it's a promise.** If the payment doesn't reach the network by its deadline, it's worth nothing and the payer gets the money back. Open the app with internet as soon as you can. What you risk is the total you've accepted that hasn't been collected yet.
+- **Offline, you can't tell if a payment was already used.** The same QR can be shown at two of your tills, and it's collected only once. At level A, the paying phone's hardware won't sign another payment with the same key. At level B Android is in charge of that: a modified phone could sign two, and only the first to reach the network gets paid.
+- **RAÍZ's receipt doesn't confirm the payment.** It says what RAÍZ saw when signing it: that the money was set aside, and the phone's level. It can be old. And it could be false if someone stole RAÍZ's key, or a phone maker's. With internet, the app checks the network.
+
+<!-- Hasta aquí escribe scripts/sync_risks.py. -->
+
 ---
 
 ## 8. Estado y roadmap 📍
 
 - **SOW Instaward** (sep–oct 2026), cerrado: el relayer sacó la clave del admin del APK, cada ejecución del fondo enlaza a su transacción y la app deposita con SEP-10 y SEP-24. [Evidencia](docs/evidencia_sow/README.md).
 - **SOW 2** (dic 2026): contratos v2 con credenciales por invitación, aporte que se puede apagar, eventos sin la dirección de quien paga, consentimiento de comercios, app en dos idiomas, y despliegues y versiones que cualquiera puede comprobar. [Evidencia](EVIDENCE.md).
-- **SOW 3**, en curso: pagar sin señal. El contrato `pocket` ya está en testnet, con [su especificación](docs/protocol/pocket-envelope-v1.md) y [su informe](evidence/s3/d1/REPORT.md). El relayer firma los recibos y cobra los sobres desde su versión 0.6.0. La app paga y cobra sin señal desde la 0.6.0-beta.1, probada [entre un teléfono y una tableta en modo avión](evidence/s3/d3/device/README.md). Faltan el modelo de amenazas completo, las mediciones y la versión candidata. La prueba de cada entregable, en [EVIDENCE.md](EVIDENCE.md#sow-3).
+- **SOW 3**, en curso: pagar sin señal. El contrato `pocket` ya está en testnet, con [su especificación](docs/protocol/pocket-envelope-v1.md) y [su informe](evidence/s3/d1/REPORT.md). El relayer firma los recibos y cobra los sobres desde su versión 0.6.0. La app paga y cobra sin señal desde la 0.6.0-beta.1, probada [entre un teléfono y una tableta en modo avión](evidence/s3/d3/device/README.md). El [modelo de amenazas](docs/threat-model.md) lleva el test de cada promesa. Faltan las mediciones y la versión candidata. La prueba de cada entregable, en [EVIDENCE.md](EVIDENCE.md#sow-3).
 
 El roadmap a largo plazo es **F1–F6**, en la propuesta de protocolo de ahorro ([`docs/NuevaPropuesta/`](docs/NuevaPropuesta)): **F1** Blend directo ✅ → **F2** Cadena de Barrio (círculos de ahorro) → **F3** custodia de enjambre y atestación vecinal → **F4** metas, retos y sorteo → **F5** enjambre frontera → **F6** voto secreto.
 

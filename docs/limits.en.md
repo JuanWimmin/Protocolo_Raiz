@@ -52,19 +52,38 @@ A payment event does not carry the address of whoever paid, so the payments to m
 
 ## Offline payments
 
-They have limits of their own:
+They have limits of their own. Starting with the version after 0.6.0-beta.1, the app shows these in “Good to know”, in the same words:
 
-- **The money is set aside beforehand, online, and stays locked.** Whatever is left can be recovered after about three days, not before.
-- **The phone needs Android 12 and has to keep the keys in its hardware.** On some phones the hardware makes sure each key is used only once (level A); on others, Android does (level B). The app says which one applies. At level B, a modified phone could sign many payments with the same key: the first one to reach the contract is paid, and the other merchants lose theirs.
-- **Until the merchant collects it, the payment is a signed promise.** If it is not collected in time it is no longer valid, and whoever paid can take that money back.
+<!-- Desde aquí escribe scripts/sync_risks.py (en): no se edita a mano. -->
+
+- **This is a test, not real money.** RAÍZ runs on Stellar's test network, and nobody has audited its security. Whoever administers the contract that holds the money set aside can change its rules at any time.
+- **It isn't a private payment.** Anyone can see on the network which account set the money aside and which merchants collected it, how much and when. It can't be erased.
+
+**If you're paying**
+
+- **The money you set aside is locked.** You can only use it to pay offline. About three days later you can take back what's left, with a button, and not before. Don't uninstall the app until then.
+- **A signed payment can't be cancelled.** It's good until its deadline. If the merchant says it didn't work, show them the same QR, in My envelopes: it can't be collected twice. If you sign another one, they can collect both.
+- **With your phone unlocked, someone else can pay.** They can spend the money you've set aside. Turn on the biometric lock in Profile: every payment will ask for your fingerprint, face or PIN.
+
+**If you're collecting**
+
+- **Until you see “Collected”, it's a promise.** If the payment doesn't reach the network by its deadline, it's worth nothing and the payer gets the money back. Open the app with internet as soon as you can. What you risk is the total you've accepted that hasn't been collected yet.
+- **Offline, you can't tell if a payment was already used.** The same QR can be shown at two of your tills, and it's collected only once. At level A, the paying phone's hardware won't sign another payment with the same key. At level B Android is in charge of that: a modified phone could sign two, and only the first to reach the network gets paid.
+- **RAÍZ's receipt doesn't confirm the payment.** It says what RAÍZ saw when signing it: that the money was set aside, and the phone's level. It can be old. And it could be false if someone stole RAÍZ's key, or a phone maker's. With internet, the app checks the network.
+
+<!-- Hasta aquí escribe scripts/sync_risks.py. -->
+
+And there are more:
+
+- **To pay, the phone needs Android 12 and has to keep the keys in its hardware.** The app checks it before setting the money aside, and says which level the phone is, A or B.
 - **After restarting the phone with no signal, the app cannot tell whether the deadline to pay has passed.** It warns about it and lets the person pay: the merchant is the one who checks it. Once the signal is back, it can tell again.
-- **Anyone holding the unlocked phone can pay with the money set aside,** even if the wallet uses a passkey. With the app's biometric lock, which is turned on in Profile, every payment asks for fingerprint, face or PIN. But it can be turned off there without them: it does not stop someone who takes the phone with the app already open.
+- **The biometric lock is off by default, and turning it off asks for nothing.** It does not stop someone who takes the phone with the app already open. While it is off, the money set aside can be spent, even if the wallet uses a passkey: the fingerprint is asked for when setting it aside.
 - **The merchant must have used the app online in the last 24 hours, and must not have restarted the phone since.** Otherwise the app cannot tell whether a payment is still in time, and does not accept it. My charges says until what time it can.
-- **Two phones with no signal cannot warn each other.** Whoever pays can show the same QR at two tills, and both accept it. It is collected only once.
 - **Automatic collection depends on the phone.** Some close apps to save battery. The app says before when it is best to open it online, and another phone with the app and signal can collect it.
 - **Collecting from the app needs the RAÍZ relayer or, if it fails, Friendbot, which exists only on testnet.** The relayer pays the network fee. If it does not collect the payment, the phone does, from a new account that gets XLM from Friendbot. Neither the merchant nor whoever helps pays anything. If both fail, the app says so and keeps trying. Outside the app, any account with XLM can collect it. With real money, someone would have to provide that second fee.
 - **The person does not get the points.** They stay in the `pocket` contract.
 - **After uninstalling the app you need the pocket identifier** to ask for whatever is left. The app shows it, and anyone can ask with it: the money always goes back to the wallet that set it aside.
+- **The phone works out the contribution shown offline.** The contract sets the final figure when the payment is collected. If the admin changed the 2% while money is set aside, the payments already signed with a contribution might not be collected: [what would happen (Spanish)](threat-model.md#el-pool-cambia-el-2-).
 
 ## Other lists
 

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «Lo que conviene saber» (ui/pocket/RisksScreen.kt), en español. Tras cambiar algo, corre `python3 -I scripts/sync_risks.py`. -->
+<resources>
+    <string name="risks_title">Lo que conviene saber</string>
+    <string name="risks_intro">Riesgos y límites del pago sin señal.</string>
+
+    <string name="risk_test_title">Es una prueba, no dinero real</string>
+    <string name="risk_test_text">RAÍZ funciona en la red de pruebas de Stellar y nadie ha auditado su seguridad. Quien administra el contrato que guarda el dinero separado puede cambiar sus reglas en cualquier momento.</string>
+    <string name="risk_public_title">No es un pago privado</string>
+    <string name="risk_public_text">Cualquiera puede ver en la red qué cuenta separó el dinero y qué comercios lo cobraron, cuánto y cuándo. No se puede borrar.</string>
+
+    <string name="risks_paying">Si pagas</string>
+    <string name="risk_locked_title">El dinero que separas queda bloqueado</string>
+    <string name="risk_locked_text">Solo sirve para pagar sin señal. Lo que sobre lo recuperas unos tres días después, con un botón, y antes no se puede. No desinstales la app mientras tanto.</string>
+    <string name="risk_final_title">Un pago firmado no se puede anular</string>
+    <string name="risk_final_text">Vale hasta que acabe su plazo. Si el comercio dice que no le salió, enséñale el mismo QR, que está en Mis sobres: no se cobra dos veces. Si le firmas otro, puede cobrar los dos.</string>
+    <string name="risk_phone_title">Con tu teléfono desbloqueado, otra persona puede pagar</string>
+    <string name="risk_phone_text">Puede gastar el dinero que tengas separado. Enciende el bloqueo biométrico en Perfil: cada pago pedirá tu huella, tu rostro o tu PIN.</string>
+
+    <string name="risks_collecting">Si cobras</string>
+    <string name="risk_promise_title">Hasta que veas «Cobrado», es una promesa</string>
+    <string name="risk_promise_text">Si el pago no llega a la red antes de su plazo, ya no vale, y quien pagó recupera su dinero. Abre la app con internet cuanto antes. Lo que arriesgas es la suma de lo que has aceptado y aún no se ha cobrado.</string>
+    <string name="risk_reuse_title">Sin señal no se sabe si un pago ya se usó</string>
+    <string name="risk_reuse_text">El mismo QR se puede enseñar en dos cajas tuyas, y solo se cobra una vez. En el nivel A, el hardware del teléfono que paga impide firmar otro pago con la misma llave. En el nivel B lo controla Android: un teléfono modificado podría firmar dos, y solo se paga el primero que llegue a la red.</string>
+    <string name="risk_receipt_title">El recibo de RAÍZ no confirma el pago</string>
+    <string name="risk_receipt_text">Dice lo que RAÍZ vio al firmarlo: que el dinero estaba separado, y el nivel del teléfono. Puede ser viejo. Y podría ser falso si alguien robara la clave de RAÍZ, o la de un fabricante de teléfonos. Con internet, la app mira la red.</string>
+
+    <string name="risks_back">Volver</string>
+    <string name="risks_got_it">Entendido</string>
+    <string name="risks_explain">ver qué quiere decir</string>
+</resources>

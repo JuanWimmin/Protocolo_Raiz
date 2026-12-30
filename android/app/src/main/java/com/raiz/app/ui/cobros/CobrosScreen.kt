@@ -68,6 +68,7 @@ import com.raiz.app.ui.i18n.resolve
 import com.raiz.app.ui.i18n.usdcNumber
 import com.raiz.app.ui.i18n.usdcText
 import com.raiz.app.ui.pocket.Notice
+import com.raiz.app.ui.pocket.RisksLink
 import com.raiz.app.ui.qr.rememberQrScanner
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
@@ -78,7 +79,7 @@ import com.raiz.app.ui.util.StellarExpert
  * Pantalla de cobros — exclusiva para el rol MERCHANT.
  *
  * Contenido:
- *   1. Escanear un pago sin señal ([onScanned]) y, si los hay, los que faltan por cobrar.
+ *   1. Escanear un pago sin señal ([onScanned]), lo que conviene saber de ellos ([onRisks]) y, si los hay, los que faltan por cobrar.
  *   2. QR grande del address del comerciante (para que el pagador escanee).
  *   3. Resumen: total cobrado (la suma de los precios, sin el aporte) + número de cobros.
  *   4. Lista de cobros v2 (eventos `payment_v2` del comercio), con su territorio, el aporte aparte
@@ -90,6 +91,7 @@ import com.raiz.app.ui.util.StellarExpert
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CobrosScreen(
+    onRisks: () -> Unit,
     onNavigateHome: () -> Unit = {},
     onNavigateMap: () -> Unit = {},
     onNavigateProfile: () -> Unit = {},
@@ -162,6 +164,7 @@ fun CobrosScreen(
                 inbox = inbox,
                 onMontoCambiado = viewModel::onMontoCambiado,
                 onScan = scan,
+                onRisks = onRisks,
                 onPromise = onPromise,
                 onPromises = onPromises,
             )
@@ -179,6 +182,7 @@ internal fun CobrosContent(
     inbox: InboxState,
     onMontoCambiado: (String) -> Unit = {},
     onScan: () -> Unit = {},
+    onRisks: () -> Unit = {},
     onPromise: (ReceivedEnvelope) -> Unit = {},
     onPromises: () -> Unit = {},
 ) {
@@ -189,6 +193,7 @@ internal fun CobrosContent(
     ) {
         // Los pagos sin señal van antes que nada de lo que necesita internet, y aparte de las ventas.
         item { ScanCard(inbox, onScan) }
+        item { RisksLink(onRisks) }
         if (inbox.blocked != null) item { Notice(inbox.blocked.resolve()) }
         // Mientras se lee la lista no se sabe qué falta en ella.
         val blocks = inbox.blocks(state.sales).filter { it.kind != InboxBlock.Kind.PAID || !state.loading }

@@ -18,6 +18,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -48,6 +51,8 @@ import com.raiz.app.ui.pocket.PageTitle
 import com.raiz.app.ui.pocket.PocketCard
 import com.raiz.app.ui.pocket.PocketPage
 import com.raiz.app.ui.pocket.Progress
+import com.raiz.app.ui.pocket.Risk
+import com.raiz.app.ui.pocket.RiskDialog
 import com.raiz.app.ui.pocket.SideButton
 import com.raiz.app.ui.pocket.SoftText
 import com.raiz.app.ui.pocket.SoftYellow
@@ -161,6 +166,8 @@ private fun ClosingPage(title: String, actions: ReceiveActions, content: @Compos
 @Composable
 private fun MinePage(envelope: IncomingEnvelope, state: ReceiveState, actions: ReceiveActions) {
     val amount = exactUsdcText(envelope.container.envelope.amount)
+    var explainsLevel by rememberSaveable { mutableStateOf(false) }
+    if (explainsLevel) RiskDialog(Risk.REUSE, onClose = { explainsLevel = false })
     PocketPage(
         actions = {
             state.problem?.let { Notice(it.resolve()) }
@@ -194,7 +201,9 @@ private fun MinePage(envelope: IncomingEnvelope, state: ReceiveState, actions: R
         state.otherAmount?.let { Notice(stringResource(R.string.collect_other_amount, exactUsdcText(it), amount)) }
         PocketCard(spacing = 8.dp) {
             DetailRow(stringResource(R.string.collect_row_until), deadlineText(envelope.collectByMillis, state.nowMillis))
-            envelope.level?.let { DetailRow(stringResource(R.string.collect_row_phone), stringResource(it.label)) }
+            envelope.level?.let {
+                DetailRow(stringResource(R.string.collect_row_phone), stringResource(it.label), onExplain = { explainsLevel = true })
+            }
             Text(stringResource(R.string.collect_estimate), style = note, color = SoftText)
         }
         PocketCard(background = SoftYellow, spacing = 4.dp) {

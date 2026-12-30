@@ -33,6 +33,9 @@ import com.raiz.app.ui.pocket.PocketSamples.threeDaysLater
 import com.raiz.app.ui.pocket.PocketSamples.waiting
 import com.raiz.app.ui.pocket.PocketUiState
 import com.raiz.app.ui.pocket.PocketWork
+import com.raiz.app.ui.pocket.Risk
+import com.raiz.app.ui.pocket.RiskDialog
+import com.raiz.app.ui.pocket.RisksScreen
 import com.raiz.app.ui.pocket.SentState
 import com.raiz.app.ui.pocket.Unfinished
 import org.junit.Rule
@@ -59,6 +62,8 @@ class PocketA11yTest(private val sample: Sample<Any>, language: AppLanguage) {
             is EnvelopeUiState -> EnvelopeContent(state, onDone = {}, onTransaction = {})
             is HomeLine -> OfflineHomeRow(state, onClick = {})
             is Unfinished -> OfflineLogoutDialog(state, onStay = {}, onLeave = {})
+            is Risk -> RiskDialog(state, onClose = {})
+            RISKS -> RisksScreen(onBack = {})
             else -> error("$state")
         }
     }
@@ -72,21 +77,21 @@ class PocketA11yTest(private val sample: Sample<Any>, language: AppLanguage) {
         private val POCKET = listOf<Sample<Any>>(
             Sample("no se puede leer lo guardado", controls = 1, PocketUiState(blocked = RaizErrorCode.OFFLINE_STORE_UNREADABLE.toUiText())),
             Sample("el teléfono no sirve", controls = 1, pocketState(pocket = null).copy(supported = false)),
-            Sample("separar dinero", controls = 4, newForm),
-            Sample("separar cinco", controls = 4, newForm.copy(form = newForm.form.copy(count = 5))),
-            Sample("preguntando cuánto", controls = 4, newForm.copy(form = PocketSamples.form.copy(cost = Cost.Asking))),
-            Sample("sin internet para separar", controls = 4, newForm.copy(form = PocketSamples.form.copy(cost = PocketSamples.failed))),
+            Sample("separar dinero", controls = 5, newForm),
+            Sample("separar cinco", controls = 5, newForm.copy(form = newForm.form.copy(count = 5))),
+            Sample("preguntando cuánto", controls = 5, newForm.copy(form = PocketSamples.form.copy(cost = Cost.Asking))),
+            Sample("sin internet para separar", controls = 5, newForm.copy(form = PocketSamples.form.copy(cost = PocketSamples.failed))),
             Sample("separando", controls = 1, newForm.copy(work = PocketWork.OPENING)),
             Sample("no se sabe si se separó", controls = 3, pocketState(doubtful)),
             Sample("no se sabe si se separó, y casi no queda plazo", controls = 2, pocketState(doubtful, now = nextDay)),
             Sample("sin recibos", controls = 3, pocketState(one.copy(stage = PocketStage.OPEN, receipts = emptyList()))),
             Sample("rechazado", controls = 3, pocketState(rejected)),
             Sample("rechazado, tres días después", controls = 3, pocketState(rejected, now = threeDaysLater)),
-            Sample("listo", controls = 2, pocketState()),
-            Sample("con pagos de todas las clases", controls = 10, pocketState(five, sent = everyState.values.toList(), left = 4)),
-            Sample("recién reiniciado", controls = 2, pocketState(now = rebooted)),
-            Sample("con otro bolsillo", controls = 4, pocketState(others = listOf(old))),
-            Sample("con otro bolsillo, y todo prometido", controls = 4, pocketState(sent = listOf(promised), others = listOf(old))),
+            Sample("listo", controls = 3, pocketState()),
+            Sample("con pagos de todas las clases", controls = 11, pocketState(five, sent = everyState.values.toList(), left = 4)),
+            Sample("recién reiniciado", controls = 3, pocketState(now = rebooted)),
+            Sample("con otro bolsillo", controls = 5, pocketState(others = listOf(old))),
+            Sample("con otro bolsillo, y todo prometido", controls = 5, pocketState(sent = listOf(promised), others = listOf(old))),
             Sample("gastado", controls = 4, pocketState(sent = listOf(waiting), left = 0)),
             Sample("recuperando", controls = 2, pocketState(left = 0, now = threeDaysLater).copy(work = PocketWork.REFUNDING)),
         )
@@ -121,8 +126,11 @@ class PocketA11yTest(private val sample: Sample<Any>, language: AppLanguage) {
             Sample("cerrar sesión con todo", controls = 2, Unfinished(2, 402_900_000, 265_200_000, sent = 2, 250_000_000, received = 3, 125_000_000)),
         )
 
+        private const val RISKS = "lo que conviene saber"
+        private val EXPLAINED = listOf<Sample<Any>>(Sample(RISKS, controls = 1, RISKS), Sample("un riesgo solo", controls = 1, Risk.REUSE))
+
         @JvmStatic
         @Parameters(name = "{0} · {1}")
-        fun parameters(): List<Array<Any>> = (POCKET + PAY + ENVELOPES + HOME + LOGOUT).inBothLanguages()
+        fun parameters(): List<Array<Any>> = (POCKET + PAY + ENVELOPES + HOME + LOGOUT + EXPLAINED).inBothLanguages()
     }
 }

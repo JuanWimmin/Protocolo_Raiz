@@ -48,12 +48,12 @@ class EnvelopeInboxA11yTest(private val sample: Sample<Any>, language: AppLangua
         private val blocked = InboxState(blocked = RaizErrorCode.OFFLINE_STORE_UNREADABLE.toUiText())
 
         private val COBROS = listOf<Sample<Any>>(
-            Sample("Cobros sin pagos sin señal", controls = 2, cobros to emptyInbox),
-            Sample("Cobros con uno de cada", controls = 5, cobros to fullInbox),
-            Sample("Cobros sin internet", controls = 5, cobrosFailed to fullInbox),
-            Sample("Cobros con una venta", controls = 3, cobrosWithSale to emptyInbox),
-            Sample("Cobros sin poder leer lo guardado", controls = 2, cobros to blocked),
-            Sample("Cobros de quien no es comercio", controls = 2, cobros to emptyInbox.copy(standing = MerchantStanding.NOT_A_MERCHANT)),
+            Sample("Cobros sin pagos sin señal", controls = 3, cobros to emptyInbox),
+            Sample("Cobros con uno de cada", controls = 6, cobros to fullInbox),
+            Sample("Cobros sin internet", controls = 6, cobrosFailed to fullInbox),
+            Sample("Cobros con una venta", controls = 4, cobrosWithSale to emptyInbox),
+            Sample("Cobros sin poder leer lo guardado", controls = 3, cobros to blocked),
+            Sample("Cobros de quien no es comercio", controls = 3, cobros to emptyInbox.copy(standing = MerchantStanding.NOT_A_MERCHANT)),
         )
 
         private val LIST = listOf<Sample<Any>>(

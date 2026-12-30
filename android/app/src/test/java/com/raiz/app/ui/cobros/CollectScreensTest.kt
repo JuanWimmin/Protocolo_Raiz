@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -102,6 +103,19 @@ class CollectScreensTest {
         show(reading("sin señal").copy(reading = Reading.Mine(CollectSamples.offline.copy(level = AttestationLevel.A))))
         screen.assertReads("Teléfono de quien paga", "Nivel A")
         screen.assertSilent("Nivel B")
+    }
+
+    /** [TM-PKT-280] «Nivel B» no le dice nada a quien cobra, y saberlo le sirve antes de aceptar. */
+    @Test
+    fun `tocar el nivel cuenta que quiere decir, sin aceptar el pago`() {
+        val accepted = mutableListOf<IncomingEnvelope>()
+        show(reading("sin señal"), ReceiveActions(onAccept = { accepted += it }))
+        button("Nivel B").performClick()
+        screen.assertReads("Sin señal no se sabe si un pago ya se usó", "En el nivel B lo controla Android")
+        button("Entendido").performClick()
+        screen.assertSilent("En el nivel B lo controla Android")
+        assertEquals(emptyList<IncomingEnvelope>(), accepted)
+        button("Aceptar 12,5 USDC").assertIsEnabled()
     }
 
     /** De un recibo que no se pudo comprobar no se cree nada. */
@@ -372,6 +386,14 @@ class CollectScreensTest {
             "Escanear un pago sin señal", "Este teléfono puede comprobarlos hasta mañana a las 9:40.", "Por cobrar · 1 promesa firmada",
             "12,5 USDC", "Se cobra al volver la señal. No está en tus ventas.", "Ya pagado · 1 pago sin señal", "No se pudieron cargar los cobros.",
         )
+    }
+
+    @Test
+    fun `lo que conviene saber se abre tambien sin internet`() {
+        var opened = 0
+        screen.show { CobrosContent(cobrosFailed, fullInbox, onRisks = { opened++ }) }
+        button("Lo que conviene saber").performClick()
+        assertEquals(1, opened)
     }
 
     @Test

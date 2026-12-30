@@ -8,11 +8,18 @@ import androidx.navigation.navArgument
 import com.raiz.app.Routes
 import com.raiz.app.data.pocket.SentEnvelope
 import com.raiz.app.ui.session.backToHome
+import com.raiz.app.ui.session.leaveScreen
+import com.raiz.app.ui.session.openScreen
 
-/** Las pantallas del pago sin señal de quien paga. */
+/** Las pantallas del pago sin señal de quien paga, y lo que conviene saber, que también se abre desde Mis cobros y desde Perfil. */
 internal fun NavGraphBuilder.pocketScreens(nav: NavController) {
     composable(Routes.POCKET) {
-        PocketScreen(onPay = { payOffline(nav) }, onShow = { showEnvelope(nav, it) }, onHome = { nav.backToHome() })
+        PocketScreen(
+            onPay = { payOffline(nav) },
+            onShow = { showEnvelope(nav, it) },
+            onRisks = { nav.openScreen(Routes.RISKS) },
+            onHome = { nav.backToHome() },
+        )
     }
     composable(Routes.POCKET_PAY_ROUTE, offlinePayArguments) {
         OfflinePayScreen(onSigned = { showEnvelope(nav, it) }, onPocket = { openPocket(nav) })
@@ -20,6 +27,8 @@ internal fun NavGraphBuilder.pocketScreens(nav: NavController) {
     composable(Routes.ENVELOPE_ROUTE, envelopeArguments) {
         EnvelopeQrScreen(onDone = { openPocket(nav) })
     }
+    composable(Routes.RISKS) { entry -> RisksScreen(onBack = { nav.leaveScreen(entry) }) }
+    composable(Routes.COLLECT_RISKS) { entry -> RisksScreen(onBack = { nav.leaveScreen(entry) }, collecting = true) }
 }
 
 /** Lo que lee [OfflinePayViewModel] de su ruta. Los dos se pueden callar: se eligen en la pantalla. */
