@@ -16,6 +16,7 @@ import com.raiz.app.ui.pay.MainDispatcherRule
 import com.raiz.app.ui.pay.PayFixtures
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
@@ -114,6 +115,19 @@ class OfflinePayViewModelTest {
         screen.updateAmount("0")
         assertNull(screen.now().payment)
         assertTrue(world.keys.signed.isEmpty())
+    }
+
+    /** [TM-PKT-275] Si la pantalla dejara firmar antes de saberlo, el bloqueo de la app no serviría. */
+    @Test
+    fun `en cuanto se puede firmar ya se sabe si hay que pedir la huella`() = runTest {
+        world.ready()
+        world.merchants.before = { awaitCancellation() }
+        for (unlock in listOf(true, false)) {
+            val screen = world.payViewModel(unlock = unlock)
+            assertEquals(OfflinePayView.LOADING, screen.now().view)
+            screen.look()
+            assertEquals(false to unlock, screen.now().run { loading to requireUnlock })
+        }
     }
 
     @Test

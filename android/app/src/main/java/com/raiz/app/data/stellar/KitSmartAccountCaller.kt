@@ -21,6 +21,8 @@ internal class RefusedToSign(val failure: ChainFailure) : Exception(failure.diag
  * Si a la persona se le enseñó lo que mueve la llamada ([ContractCall.shown]), solo se firma eso, y una vez. Se mira en el
  * último momento: antes de pedir la passkey para cada cosa que va a firmar, la biblioteca pregunta aquí con qué reglas de la
  * cuenta. Si no llega a preguntarlo, la wallet no ha firmado: diga lo que diga la red, no ha pagado.
+ *
+ * Lo que puede mandar cualquiera ([ContractCall.byAnyone]) sale sin la passkey. Si se la piden, no sale.
  */
 internal class KitSmartAccountCaller(
     override val accountId: String,
@@ -36,18 +38,19 @@ internal class KitSmartAccountCaller(
                 throw RefusedToSign(ChainFailure.Host("Auth", "la passkey no es la de esa wallet"))
             }
             val check: ResolveContextRuleIds = { entry, _ ->
+                if (call.byAnyone) throw RefusedToSign(ChainFailure.Host("Auth", "la red pide la passkey para algo que no la necesita"))
                 if (maybeSigned || !call.isAsShown(entry.rootInvocation)) {
                     throw RefusedToSign(ChainFailure.NotAsShown("la passkey iba a firmar algo distinto de lo que se enseñó"))
                 }
                 kit.rulesFor(entry.rootInvocation).also { maybeSigned = true }
             }
-            // Si no se enseñó ninguna cifra, elige la biblioteca, y no avisa de cuándo firma.
+            // Si no se enseñó ninguna cifra, elige la biblioteca, y no avisa de cuándo firma ni de cuándo envía.
             if (call.shown == null) maybeSigned = true
             val result = kit.transactionOperations.contractCall(
                 target = call.contractId,
                 targetFn = call.function,
                 targetArgs = call.args.map { it.value },
-                resolveContextRuleIds = check.takeIf { call.shown != null },
+                resolveContextRuleIds = check.takeIf { call.shown != null || call.byAnyone },
             )
             if (!maybeSigned) throw RefusedToSign(ChainFailure.NotAsShown("la red no pidió la firma de esta wallet"))
             KitOutcomes.of(result)

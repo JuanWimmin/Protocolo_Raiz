@@ -24,13 +24,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -41,7 +39,8 @@ import com.raiz.app.ui.i18n.NO_VALUE
 import com.raiz.app.ui.i18n.exactUsdcText
 import com.raiz.app.ui.i18n.resolve
 import com.raiz.app.ui.qr.rememberQrScanner
-import com.raiz.app.ui.security.biometricConfirm
+import com.raiz.app.ui.security.DeviceConfirm
+import com.raiz.app.ui.security.rememberDeviceConfirm
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGrayLight
 import com.raiz.app.ui.theme.RaizGreen
@@ -53,9 +52,9 @@ fun OfflinePayScreen(
     onSigned: (SentEnvelope) -> Unit,
     onPocket: () -> Unit,
     viewModel: OfflinePayViewModel = hiltViewModel(),
+    confirm: DeviceConfirm = rememberDeviceConfirm(),
 ) {
     val state by viewModel.state.collectAsState()
-    val activity = LocalContext.current as? FragmentActivity
 
     // Al volver a la app puede haberse acabado el plazo, o haber llegado señal.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -80,7 +79,7 @@ fun OfflinePayScreen(
             onContribution = viewModel::toggleContribution,
             onSign = { shown ->
                 if (state.requireUnlock) {
-                    biometricConfirm(activity, signTitle, unlockSubtitle) { viewModel.sign(shown) }
+                    confirm(signTitle, unlockSubtitle) { viewModel.sign(shown) }
                 } else {
                     viewModel.sign(shown)
                 }

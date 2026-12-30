@@ -360,12 +360,16 @@ class SorobanContractInvoker internal constructor(
      *
      * Esta puerta firma solo como cuenta fuente. Si la simulación pide la autorización de otra
      * dirección (por ejemplo, una wallet passkey `C…` como `payer`), esa entrada necesitaría su
-     * propia firma. Y si a quien firma se le enseñó lo que iba a mover, solo se firma eso.
+     * propia firma. Y si a quien firma se le enseñó lo que iba a mover, solo se firma eso. En lo que puede mandar cualquiera
+     * no hay nada que autorizar.
      */
     private fun refusalToSign(call: ContractCall, simulation: SimulateTransactionResponse): ChainFailure? {
         val entries = simulation.results?.singleOrNull()?.parseAuth().orEmpty()
         if (entries.any { it.credentials is SorobanCredentialsXdr.Address }) {
             return ChainFailure.Host("Auth", "la llamada pide la firma de una dirección que no es la cuenta fuente")
+        }
+        if (call.byAnyone && entries.isNotEmpty()) {
+            return ChainFailure.Host("Auth", "la llamada no necesita permiso de nadie, y la simulación pide el de la cuenta fuente")
         }
         if (call.shown != null && entries.singleOrNull()?.let { call.isAsShown(it.rootInvocation) } != true) {
             return ChainFailure.NotAsShown("la simulación pide autorizar algo distinto de lo que se enseñó")

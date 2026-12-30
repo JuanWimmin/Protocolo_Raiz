@@ -413,8 +413,9 @@ class RelayerClient(
 
     private fun RelayerErrorBody.detail(key: String): String? = (details?.get(key) as? JsonPrimitive)?.contentOrNull
 
+    /** Lo que pide esperar, y un día como mucho: es lo más que pide el de RAÍZ. */
     private fun RelayerErrorBody.retryAfterSeconds(): Long? =
-        if (code == "RATE_LIMITED") detail("retryAfterSeconds")?.toLongOrNull()?.takeIf { it > 0 } else null
+        if (code == "RATE_LIMITED") detail("retryAfterSeconds")?.toLongOrNull()?.takeIf { it > 0 }?.coerceAtMost(ONE_DAY_SECONDS) else null
 
     /**
      * `POST /v1/faucet` → 20 USDC de Blend a `address`. G… recibe un
@@ -667,6 +668,8 @@ class RelayerClient(
         private const val HEALTH_REQUEST_TIMEOUT_MS = 10_000L
         private const val HEALTH_CONNECT_TIMEOUT_MS = 5_000L
         private const val SETTLE_TIMEOUT_MS = 30_000L
+
+        private const val ONE_DAY_SECONDS = 24 * 60 * 60L
         private const val HEADER_IDEMPOTENCY_KEY = "idempotency-key"
 
         /** La ruta del canje del código de invitación, bajo `/v1/`. */

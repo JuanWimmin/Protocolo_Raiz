@@ -26,6 +26,9 @@ class FakeEnvelopeKeys : EnvelopeKeys {
     /** ¿Tiene el teléfono lo que hace falta? */
     var phoneIsGood = true
 
+    /** Un teléfono modificado: las llaves no desaparecen al firmar. */
+    var modified = false
+
     /** Lo que pasa justo antes de dar los certificados. */
     var onCertificates: () -> Unit = {}
 
@@ -66,7 +69,8 @@ class FakeEnvelopeKeys : EnvelopeKeys {
 
     override suspend fun sign(pocketId: String, index: Int, message: ByteArray): RaizResult<ByteArray?> {
         if (silent) return FAILED
-        val key = pairs.remove("$pocketId/$index") ?: return RaizResult.Success(null)
+        val key = pairs["$pocketId/$index"] ?: return RaizResult.Success(null)
+        if (!modified) pairs.remove("$pocketId/$index")
         signed += message
         onSign()
         // El de verdad cambia de hilo: si al volver ya no hay pantalla, no trae la firma, y la llave se gastó igual.

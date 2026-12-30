@@ -135,7 +135,7 @@ class PocketClient @Inject constructor(
     /** Recupera lo que sobre después de `redeem_until`. Lo puede enviar cualquiera: el dinero vuelve a quien lo abrió. */
     suspend fun refund(signer: TxSigner, pocketId: String, journal: TxJournal? = null): RaizResult<TxOutcome<Long>> =
         onPocket { d ->
-            calls.submit("pocket.refund", signer, journal, { REFUND.call(d.contract, ScWrite.bytes32(pocketId)) }) { confirmed, _ ->
+            calls.submit("pocket.refund", signer, journal, { refundCall(d, pocketId) }) { confirmed, _ ->
                 ScRead.amount(confirmed.value.returnValue, "refund")
             }
         }
@@ -143,7 +143,7 @@ class PocketClient @Inject constructor(
     /** Lo mismo desde una wallet passkey. */
     suspend fun refund(account: SmartAccountCaller, pocketId: String): RaizResult<TxOutcome<Long>> =
         onPocket { d ->
-            calls.submitThrough("pocket.refund", account, { REFUND.call(d.contract, ScWrite.bytes32(pocketId)) }) { confirmed, _ ->
+            calls.submitThrough("pocket.refund", account, { refundCall(d, pocketId) }) { confirmed, _ ->
                 ScRead.amount(confirmed.value.returnValue, "refund")
             }
         }
@@ -282,7 +282,10 @@ class PocketClient @Inject constructor(
             ScWrite.i128(envelope.amount),
             ScWrite.bool(envelope.contribute),
             ScWrite.bytes(signature, 64),
-        )
+        ).copy(byAnyone = true)
+
+        private fun refundCall(deployment: PocketDeployment, pocketId: String) =
+            REFUND.call(deployment.contract, ScWrite.bytes32(pocketId)).copy(byAnyone = true)
 
         internal fun decodeConfig(value: SCValXdr): PocketConfig {
             val f = POCKET_CONFIG.read(value)

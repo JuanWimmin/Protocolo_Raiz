@@ -230,6 +230,17 @@ class RelayerPocketTest {
         }
     }
 
+    /** [TM-PKT-260] Con una espera sin fin, un relayer estropeado dejaría sin usar el camino que paga RAÍZ. */
+    @Test
+    fun `el relayer no puede pedir que se espere mas de un dia`() = runTest {
+        suspend fun wait(seconds: String) =
+            (settle(429, error("RATE_LIMITED", """{"retryAfterSeconds":$seconds}""", retryable = true)) as EnvelopeSettlement.NotYet).retryAfterSeconds
+        assertEquals(86_400L, wait("86400"))
+        assertEquals(86_400L, wait("86401"))
+        assertEquals(86_400L, wait("${Long.MAX_VALUE}"))
+        for (none in listOf("0", "-1", "null", "\"pronto\"")) assertNull(none, wait(none))
+    }
+
     /** Un POST sin respuesta pudo llegar. Repetirlo no cobra dos veces. */
     @Test
     fun `sin respuesta no se sabe, y se puede repetir`() = runTest {

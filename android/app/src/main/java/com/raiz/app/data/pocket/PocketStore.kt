@@ -41,8 +41,9 @@ internal fun pocketKey(contract: String, pocketId: String) = "pocket/$contract/$
 internal fun sentKey(contract: String, pocketId: String, keyIndex: Int) = "sent/$contract/$pocketId/$keyIndex"
 
 /** La regla 11 de la especificación: contrato, bolsillo e índice, y no de qué wallet del teléfono es el comercio. */
-internal fun receivedKey(container: EnvelopeContainer) =
-    "received/${container.contract}/${container.pocketId}/${container.envelope.keyIndex}"
+internal fun receivedKey(contract: String, pocketId: String, keyIndex: Int) = "received/$contract/$pocketId/$keyIndex"
+
+internal fun receivedKey(container: EnvelopeContainer) = receivedKey(container.contract, container.pocketId, container.envelope.keyIndex)
 
 internal fun merchantKey(pool: String, address: String) = "merchant/$pool/$address"
 
@@ -55,11 +56,14 @@ class PocketRecords internal constructor(private val byKey: Map<String, PocketRe
     /** Cuántas entradas no se entienden. Siguen guardadas, y no se tocan. */
     val unreadable: Int get() = byKey.values.count { it == null }
 
-    /** ¿Aceptó ya este teléfono un sobre de esa llave? */
+    /** ¿Sabe este teléfono que esa llave ya firmó un pago? Porque aceptó uno, o porque la red dijo que ya había pagado. */
     fun hasSeen(container: EnvelopeContainer): Boolean = receivedKey(container) in this
 
     /** El que aceptó, si se entiende lo guardado. */
     fun received(container: EnvelopeContainer): ReceivedEnvelope? = this[receivedKey(container)] as? ReceivedEnvelope
+
+    /** Lo que dijo la red de esa llave, si dijo que ya había pagado. */
+    fun spent(container: EnvelopeContainer): SpentKey? = this[receivedKey(container)] as? SpentKey
 
     /** Lo que dijo la red de esa cuenta, si dijo que puede cobrar. */
     fun confirmedMerchant(pool: String, address: String): ConfirmedMerchant? = this[merchantKey(pool, address)] as? ConfirmedMerchant
@@ -99,7 +103,7 @@ class PocketStore internal constructor(private val storage: PocketStorage, priva
 
     /** Aplica [step] a como esté guardado ahora ese registro, que puede haber cambiado desde que se leyó [record]. */
     suspend fun <T : PocketRecord> update(record: T, step: (T) -> T): RaizResult<T> = change { records ->
-        // Una clave es siempre de la misma clase de registro.
+        // Lo que hay en una clave no cambia de clase: [add] no pisa nada.
         @Suppress("UNCHECKED_CAST")
         val now = records[record.key] as T? ?: return@change RaizResult.Error(RaizErrorCode.NOT_FOUND, "ese registro ya no está")
         val next = step(now)

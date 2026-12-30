@@ -6,6 +6,7 @@ import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.pocket.EnvelopeContainer
 import com.raiz.app.data.pocket.EnvelopeSettler.Companion.IN_FLIGHT_MILLIS
 import com.raiz.app.data.pocket.MerchantPhone
+import com.raiz.app.data.pocket.OnlineCheck
 import com.raiz.app.data.pocket.PayerWorld
 import com.raiz.app.data.pocket.PayerWorld.Companion.ok
 import com.raiz.app.data.pocket.Settlement
@@ -108,6 +109,22 @@ class PromiseViewModelTest {
         shop.signal(true)
         testScheduler.advanceTimeBy(10_001)
         assertEquals(PromiseView.COLLECTED, screen.now().view)
+        assertTrue(watching.isCompleted)
+    }
+
+    /** [TM-PKT-269] Con dos firmas de la misma llave solo cobra la primera que llega. Si fue la otra, este se entera al volver la señal. */
+    @Test
+    fun `si la llave ya pago otra cosa se dice, y no se envia nada`() = runTest {
+        val container = accepted()
+        shop.signal(false)
+        val screen = shop.promiseViewModel(container)
+        val watching = watching(screen)
+        world.contract.collect(container.copy(envelope = container.envelope.copy(amount = 1)))
+        shop.signal(true)
+        testScheduler.advanceTimeBy(10_001)
+        assertEquals(PromiseView.CLOSED, screen.now().view)
+        assertEquals(Settlement.Void(OnlineCheck.Reason.USED), screen.now().promise?.settlement)
+        assertEquals(0 to 0, posts() to shop.accounts.asked)
         assertTrue(watching.isCompleted)
     }
 

@@ -94,6 +94,24 @@ class PocketClientTest {
         assertEquals(recorded("refund"), kit.calls.single().asXdr())
     }
 
+    /** [TM-PKT-259] Al separar dinero se comprueba la cifra. A cobrar y a recuperarlo el contrato no le pide permiso a nadie. */
+    @Test
+    fun `para cobrar y para recuperar el dinero no se autoriza nada, ni con semilla ni con passkey`() = runTest {
+        fake.submitConfirms("open", returned("open"), eventsOf("open"))
+        client.open(signer, terms, LOCKED)
+        assertEquals(false to moved(SIGNER), fake.calls.last().run { byAnyone to shown })
+
+        fake.submitConfirms("redeem", returned("redeem"), eventsOf("redeem"))
+        redeem()
+        fake.submitConfirms("refund", returned("refund"), eventsOf("refund"))
+        client.refund(signer, POCKET_ID)
+        fake.transactionConfirms(returned("refund"))
+        client.refund(kit, POCKET_ID)
+        val sent = fake.calls.takeLast(2) + kit.calls
+        assertEquals(listOf("redeem", "refund", "refund"), sent.map { it.function })
+        assertTrue(sent.all { it.byAnyone })
+    }
+
     @Test
     fun `lo que se bloquearia se pregunta con la misma llamada, sin enviarla`() = runTest {
         fake.simulateReturns("open", returned("open"))

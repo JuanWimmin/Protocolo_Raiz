@@ -19,6 +19,7 @@ import com.raiz.app.data.pocket.Envelopes.first
 import com.raiz.app.data.pocket.Envelopes.onLedger
 import com.raiz.app.data.pocket.Envelopes.second
 import com.raiz.app.data.pocket.Envelopes.status
+import com.raiz.app.data.pocket.PocketFixtures.POCKET
 import com.raiz.app.data.pocket.PocketFixtures.statusAfter
 import com.raiz.app.data.relayer.RelayerClient
 import com.raiz.app.data.relayer.relayerHttpConfig
@@ -687,6 +688,42 @@ class EnvelopeSettlerTest {
         assertEquals(false, settler.hasWork())
         assertEquals(false, settler.settleAll())
         assertEquals("con la app abierta se intenta igual", listOf(0), posted)
+    }
+
+    /**
+     * [TM-PKT-262] Con la clave de los recibos robada se firma el recibo de un bolsillo que no existe, y sin señal se acepta. Hasta el
+     * final de su plazo puede que solo falte que se vea. Después no lo va a cobrar nadie, y hay que decirlo.
+     */
+    @Test
+    fun `un pago de un bolsillo que la red no conoce se cierra al acabar su plazo, y no antes`() = runTest {
+        val end = first.receipt.redeemUntil
+        chain.simulateFails("status", 601, POCKET)
+        val settler = settler()
+        settler.accept(first, first.receipt.level)
+        var ledger: ChainResult<Long> = ChainResult.Ok(end - 1)
+        chain.onLatestLedger = { ledger }
+        assertEquals("puede que falte que se vea", true, settler.settleAll())
+        assertEquals(RaizErrorCode.POCKET_NOT_FOUND to null, received().run { problem to settlement })
+
+        ledger = ChainResult.Failed(ChainFailure.Network("sin red"))
+        assertEquals("no se sabe qué ledger es", true, settler.settleAll())
+        assertNull(received().settlement)
+
+        ledger = ChainResult.Ok(end)
+        assertEquals("no queda nada que intentar", false, settler.settleAll())
+        assertEquals(Settlement.Void(OnlineCheck.Reason.EXPIRED), received().settlement)
+        assertEquals("ni se manda", emptyList<Int>() to 0, posted to sentByPhone().size)
+    }
+
+    /** Con señal se acepta un pago aunque traiga un recibo inventado, y entonces su plazo no quiere decir nada. */
+    @Test
+    fun `si el recibo no se comprobo, su plazo no cierra el pago`() = runTest {
+        chain.simulateFails("status", 601, POCKET)
+        chain.onLatestLedger = { ChainResult.Ok(first.receipt.redeemUntil + 1) }
+        val settler = settler()
+        settler.accept(first, level = null)
+        assertEquals(true, settler.settleAll())
+        assertNull(received().settlement)
     }
 
     @Test
