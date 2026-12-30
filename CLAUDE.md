@@ -26,7 +26,7 @@ scripts/        verificadores (APK, tag, documentos, textos) y evidencia del tel
 docs/           la documentación. docs/contracts/ es la referencia de los contratos
 evidence/       la evidencia por entregable; de index.json salen EVIDENCE.md y EVIDENCE.en.md
 fixtures/       el territorio de muestra, La Candelaria
-landing/        raizapp.xyz. Se publica a mano en el repositorio JuanWimmin.github.io
+landing/        copia de raizapp.xyz. La que se publica, a mano, es la del repositorio JuanWimmin.github.io, con dos páginas más: no copies esta encima
 deployments.json, manifest.json   el despliegue de v2. deployments.v1.json es el de la v1; deployments.pocket.json, el de pocket
 ```
 
