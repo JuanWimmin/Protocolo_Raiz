@@ -10,7 +10,7 @@ Los textos entre comillas son los de la app en español. En un teléfono en otro
 
 ## Antes de empezar
 
-- **Dos teléfonos conectados por USB a un PC con Windows.** El que paga necesita Android 12 y las llaves en su hardware. Al que cobra le basta Android 8.0.
+- **Dos teléfonos conectados por USB a un PC con Windows.** El que paga necesita Android 12 y las llaves en su hardware. Al que cobra le basta Android 8.0, o Android 9 con la 0.6.0-beta.1.
 - **El APK del Release en los dos**, comprobado como dicen sus notas.
 - **Quien paga, con 28,56 USDC libres.** Es lo que se bloquea para dos pagos de hasta 14 USDC, con su aporte. Una cuenta nueva pide 30 de prueba en Inicio. Si ya había separado dinero y gastó esos pagos, en el paso 3 toca antes "Separar dinero otra vez".
 - **Quien cobra, con su cuenta registrada como comercio** y lista para recibir USDC.
