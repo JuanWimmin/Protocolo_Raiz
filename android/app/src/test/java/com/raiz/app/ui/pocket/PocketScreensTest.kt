@@ -19,6 +19,7 @@ import com.raiz.app.a11y.BogotaTime
 import com.raiz.app.a11y.ScreenRule
 import com.raiz.app.data.pocket.AttestationLevel
 import com.raiz.app.data.pocket.PocketStage
+import com.raiz.app.data.pocket.SentEnvelope
 import com.raiz.app.data.pocket.Settlement
 import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.pocket.PocketSamples.collected
@@ -322,6 +323,39 @@ class PocketScreensTest {
         assertReads(screen.compose.activity.getString(R.string.pocket_pay_unknown_title))
         assertEquals("una vez", 1, screen.compose.onAllNodesWithText(stranger.title).fetchSemanticsNodes().size)
         button("Firmar y mostrar el QR").assertIsNotEnabled()
+    }
+
+    /** [TM-PKT-283] */
+    @Test
+    fun `antes de firmar otro al mismo comercio se avisa, y se puede ver el que ya tiene`() {
+        val opened = mutableListOf<SentEnvelope>()
+        show(payState().copy(waiting = listOf(waiting)), OfflinePayActions(onShow = { opened += it }))
+        assertReads(
+            "Ya le firmaste un pago a este comercio",
+            "Son 12,5 USDC, y aún no consta que lo haya cobrado. Si no le salió, enséñale el mismo QR: no se cobra dos veces. Si firmas otro, puede cobrar los dos.",
+        )
+        button("Firmar y mostrar el QR").assertIsEnabled()
+        button("Ver ese QR").performClick()
+        assertEquals(listOf(waiting), opened)
+    }
+
+    @Test
+    fun `si tiene varios se dice cuanto suman, y se ven en Mis sobres`() {
+        var opened = 0
+        show(payState().copy(waiting = listOf(PocketSamples.sent(1, 32_000_000), waiting)), OfflinePayActions(onPocket = { opened++ }))
+        assertReads("Ya le firmaste 2 pagos a este comercio", "Suman 15,7 USDC, y aún no consta que los haya cobrado.", "Si firmas otro, puede cobrarlos todos.")
+        assertSilent("Ver ese QR")
+        button("Ver mis sobres").performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test
+    fun `sin elegir ese comercio no hay aviso, y mientras se firma no se va a otro QR`() {
+        var state by mutableStateOf(payState(payState().merchants[1]).copy(waiting = listOf(waiting)))
+        screen.show { OfflinePayContent(state, OfflinePayActions()) }
+        assertSilent("Ya le firmaste")
+        state = payState().copy(waiting = listOf(waiting), signing = true)
+        button("Ver ese QR").assertIsNotEnabled()
     }
 
     /** Si la firma se perdió con la última llave, la pantalla se queda sin pagos: tiene que decir por qué. */

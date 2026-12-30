@@ -167,13 +167,10 @@ internal data class PocketUiState(
     /** Lo que volverá de [pocket]. */
     fun leftover(pocket: SavedPocket): Long = money?.leftover(pocket) ?: 0
 
-    fun stateOf(payment: SentEnvelope): SentState = payment.state(pocketOf(payment), now)
+    fun stateOf(payment: SentEnvelope): SentState = payment.state(money?.pocketOf(payment), now)
 
     /** ¿Tiene sentido firmar ahora [payment], que quedó a medias? Pasado el plazo, ningún comercio lo aceptaría. */
-    fun canSign(payment: SentEnvelope): Boolean = pocketOf(payment)?.let { now.canPay(it, left = 1) } ?: false
-
-    private fun pocketOf(payment: SentEnvelope): SavedPocket? =
-        money?.pockets?.find { it.contract == payment.contract && it.terms.pocketId == payment.pocketId }
+    fun canSign(payment: SentEnvelope): Boolean = money?.pocketOf(payment)?.let { now.canPay(it, left = 1) } ?: false
 
     private companion object {
         const val WORTH_OPENING_MILLIS = 60 * 60 * 1_000L

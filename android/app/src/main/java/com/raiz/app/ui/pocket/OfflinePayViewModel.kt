@@ -73,6 +73,8 @@ internal data class OfflinePayState(
     val now: Moment = Moment(),
     val merchants: List<Payee> = emptyList(),
     val payee: Payee? = null,
+    /** Los pagos ya firmados que no constan como cobrados y todavía se pueden cobrar, a cualquier comercio. */
+    val waiting: List<SentEnvelope> = emptyList(),
     /** Quien paga dijo que sí a un comercio que no está en la lista. */
     val acceptsUnknown: Boolean = false,
     val amountInput: String = "",
@@ -111,6 +113,9 @@ internal data class OfflinePayState(
     val contribution: Long? get() = amount.takeIf { it > 0 && !overCap }?.let { if (contribute) Contribution.of(it) else 0 }
 
     val total: Long? get() = contribution?.let { amount + it }
+
+    /** Los que ya tiene el comercio elegido. El que se firma en esta pantalla no es otro. */
+    val already: List<SentEnvelope> get() = waiting.filter { it.envelope.merchant == payee?.address && it.key != prepared?.key }
 
     /** Los datos del pago no se tocan mientras se firma, ni cuando ya está guardado sin firmar. */
     val editable: Boolean get() = !signing && prepared == null
@@ -160,9 +165,13 @@ class OfflinePayViewModel @Inject constructor(
                 val pocket = mine.data.current
                 val left = pocket?.let { signer.left(it).getOrNull() } ?: 0
                 val now = Moment.of(clock, phone)
+                val waiting = mine.data.sent.filter { it.state(mine.data.pocketOf(it), now) == SentState.WAITING }
                 // Lo de la huella, a la vez que lo demás: hasta entonces la pantalla no deja firmar.
                 _state.update {
-                    it.copy(loading = false, blocked = null, pocket = pocket, left = left, now = now, requireUnlock = wallet.requiresUnlock())
+                    it.copy(
+                        loading = false, blocked = null, pocket = pocket, left = left, now = now, waiting = waiting,
+                        requireUnlock = wallet.requiresUnlock(),
+                    )
                 }
             }
         }

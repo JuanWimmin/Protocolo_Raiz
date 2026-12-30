@@ -105,6 +105,8 @@ class PocketA11yTest(private val sample: Sample<Any>, language: AppLanguage) {
             Sample("por encima del tope", controls = 4, payState(amount = "27")),
             Sample("comercio desconocido", controls = 5, payState(stranger)),
             Sample("firma a medias", controls = 4, payState().copy(prepared = everyState.getValue(SentState.UNFINISHED))),
+            Sample("con un pago sin cobrar", controls = 5, payState().copy(waiting = listOf(waiting))),
+            Sample("con varios pagos sin cobrar", controls = 5, payState().copy(waiting = listOf(waiting, PocketSamples.sent(1, 32_000_000)))),
         )
 
         private val ENVELOPES = everyState.map { (state, payment) ->

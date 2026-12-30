@@ -5,10 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.QrCode2
@@ -17,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,10 +49,10 @@ import com.raiz.app.ui.theme.RaizGrayLight
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizWhite
 
-/** Pagar sin señal. Acaba en el QR del sobre firmado ([onSigned]). */
+/** Pagar sin señal. Acaba en el QR del sobre firmado, y también abre el de uno que el comercio no ha cobrado ([onShow]). */
 @Composable
 fun OfflinePayScreen(
-    onSigned: (SentEnvelope) -> Unit,
+    onShow: (SentEnvelope) -> Unit,
     onPocket: () -> Unit,
     viewModel: OfflinePayViewModel = hiltViewModel(),
     confirm: DeviceConfirm = rememberDeviceConfirm(),
@@ -61,7 +64,7 @@ fun OfflinePayScreen(
     LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.look() } }
 
     val signed = state.signed
-    LaunchedEffect(signed) { if (signed != null) onSigned(signed) }
+    LaunchedEffect(signed) { if (signed != null) onShow(signed) }
 
     BackHandler(enabled = state.signing) {}
 
@@ -85,6 +88,7 @@ fun OfflinePayScreen(
                 }
             },
             onDiscard = viewModel::discard,
+            onShow = onShow,
             onPocket = onPocket,
         ),
     )
@@ -99,6 +103,7 @@ internal class OfflinePayActions(
     val onContribution: () -> Unit = {},
     val onSign: (OfflinePayment) -> Unit = {},
     val onDiscard: () -> Unit = {},
+    val onShow: (SentEnvelope) -> Unit = {},
     val onPocket: () -> Unit = {},
 )
 
@@ -151,6 +156,7 @@ private fun PayPage(payee: Payee, state: OfflinePayState, actions: OfflinePayAct
 ) {
     PageTitle(stringResource(R.string.pocket_pay_title)) { OfflineTag() }
     PayeeCard(payee, state, actions)
+    if (state.already.isNotEmpty()) AlreadySigned(state.already, state, actions)
     AmountField(stringResource(R.string.pocket_pay_amount), state.amountInput, actions.onAmount, enabled = state.editable)
     if (state.overCap) {
         state.pocket?.let { Notice(stringResource(R.string.pocket_pay_over_cap, exactUsdcText(it.terms.cap))) }
@@ -182,6 +188,38 @@ private fun PayPage(payee: Payee, state: OfflinePayState, actions: OfflinePayAct
     }
     if (state.now.unknown) Text(stringResource(R.string.pocket_pay_no_clock), style = MaterialTheme.typography.bodyMedium, color = MidText)
 }
+
+/**
+ * Un pago firmado no se puede anular: si el comercio dice que no le salió y se le firma otro, puede cobrar los dos. Se avisa y no se
+ * impide, porque también puede ser otra compra.
+ */
+@Composable
+private fun AlreadySigned(payments: List<SentEnvelope>, state: OfflinePayState, actions: OfflinePayActions) =
+    PocketCard(background = SoftYellow, spacing = 4.dp) {
+        Text(
+            text = pluralStringResource(R.plurals.pocket_pay_again_title, payments.size, payments.size),
+            style = paragraph.copy(fontWeight = FontWeight.SemiBold),
+            color = RaizBlack,
+        )
+        Text(
+            text = pluralStringResource(R.plurals.pocket_pay_again_text, payments.size, exactUsdcText(payments.sumOf { it.envelope.amount })),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MidText,
+        )
+        val one = payments.singleOrNull()
+        TextButton(
+            onClick = { if (one != null) actions.onShow(one) else actions.onPocket() },
+            enabled = !state.signing,
+            modifier = Modifier.heightIn(min = 48.dp),
+            contentPadding = PaddingValues(0.dp),
+        ) {
+            Text(
+                text = stringResource(if (one != null) R.string.pocket_pay_again_show else R.string.pocket_pay_none_open),
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = if (state.signing) SoftText else RaizGreen,
+            )
+        }
+    }
 
 @Composable
 internal fun OfflineTag() = Tag(stringResource(R.string.pocket_pay_tag), background = RaizBlack, color = RaizWhite)

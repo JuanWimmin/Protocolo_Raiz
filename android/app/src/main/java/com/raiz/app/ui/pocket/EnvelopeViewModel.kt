@@ -100,7 +100,7 @@ class EnvelopeViewModel @Inject constructor(
             is RaizResult.Error -> _state.update { it.copy(blocked = mine.code.toUiText()) }
             is RaizResult.Success -> {
                 val payment = mine.data.sent.find { it.pocketId == pocketId && it.envelope.keyIndex == index }
-                val pocket = payment?.let { mine.data.pockets.find { saved -> payment in mine.data.sentWith(saved) } }
+                val pocket = payment?.let { mine.data.pocketOf(it) }
                 _state.update {
                     it.copy(
                         loading = false,

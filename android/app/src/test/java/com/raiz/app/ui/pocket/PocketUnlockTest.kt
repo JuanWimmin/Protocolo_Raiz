@@ -58,7 +58,7 @@ class PocketUnlockTest {
     private fun readyToSign(unlock: Boolean) {
         runBlocking { world.ready() }
         val viewModel = world.payViewModel(MERCHANT, 125_000_000, unlock = unlock)
-        screen.show { OfflinePayScreen(onSigned = { shown += it }, onPocket = {}, viewModel = viewModel, confirm = confirm) }
+        screen.show { OfflinePayScreen(onShow = { shown += it }, onPocket = {}, viewModel = viewModel, confirm = confirm) }
     }
 
     /** [TM-PKT-271] */
@@ -80,6 +80,17 @@ class PocketUnlockTest {
         assertTrue(asked.isEmpty())
     }
 
+    /** Es enseñar uno que ya se firmó: no se firma nada. */
+    @Test
+    fun `ver el QR que ya tiene ese comercio no pide la huella`() {
+        val (first) = runBlocking { world.pay(world.ready(count = 2)) }
+        val viewModel = world.payViewModel(MERCHANT, 125_000_000, unlock = true)
+        screen.show { OfflinePayScreen(onShow = { shown += it }, onPocket = {}, viewModel = viewModel, confirm = confirm) }
+        tap("Ver ese QR", below = true)
+        assertEquals(listOf(first), shown)
+        assertTrue(asked.isEmpty())
+    }
+
     /** [TM-PKT-272] La ventana donde Android pide la huella es la de la app. Si no la hay, no se da por pedida. */
     @Test
     fun `si no hay donde pedir la huella, no se firma`() {
@@ -90,7 +101,7 @@ class PocketUnlockTest {
         runBlocking { world.ready() }
         val viewModel = world.payViewModel(MERCHANT, 125_000_000, unlock = true)
         // Con quien la pide de verdad: la ventana de los tests no es de las que sirven.
-        screen.show { OfflinePayScreen(onSigned = { shown += it }, onPocket = {}, viewModel = viewModel) }
+        screen.show { OfflinePayScreen(onShow = { shown += it }, onPocket = {}, viewModel = viewModel) }
         tap("Firmar y mostrar el QR")
         assertEquals(0 to 0, signed() to shown.size)
     }

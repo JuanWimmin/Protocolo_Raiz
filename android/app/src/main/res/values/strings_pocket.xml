@@ -187,6 +187,16 @@
     <string name="pocket_pay_unknown_title">Not on this phone\'s list</string>
     <string name="pocket_pay_unknown_text">Without a signal there\'s no way to tell if it\'s a RAÍZ merchant. If it isn\'t, it can\'t collect this payment.</string>
     <string name="pocket_pay_unknown_accept">I want to pay them anyway</string>
+    <!-- El comercio elegido ya tiene pagos firmados que no constan como cobrados. %1$d: cuántos; %1$s: cuánto dinero. -->
+    <plurals name="pocket_pay_again_title">
+        <item quantity="one">You already signed a payment to this merchant</item>
+        <item quantity="other">You already signed %1$d payments to this merchant</item>
+    </plurals>
+    <plurals name="pocket_pay_again_text">
+        <item quantity="one">It\'s for %1$s, and it\'s not confirmed as collected yet. If it didn\'t work, show them the same QR: it can\'t be collected twice. If you sign another one, they can collect both.</item>
+        <item quantity="other">They add up to %1$s, and they\'re not confirmed as collected yet. If one didn\'t work, show them its same QR: it can\'t be collected twice. If you sign another one, they can collect them all.</item>
+    </plurals>
+    <string name="pocket_pay_again_show">See that QR</string>
     <string name="pocket_pay_amount">Amount</string>
     <string name="pocket_pay_over_cap">With this pocket you can pay up to %1$s each time.</string>
     <string name="pocket_pay_contribute">Contribute to the territory</string>

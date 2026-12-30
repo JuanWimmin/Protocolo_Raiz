@@ -155,6 +155,17 @@
     <string name="pocket_pay_unknown_title">No está en la lista de este teléfono</string>
     <string name="pocket_pay_unknown_text">Sin señal no se puede saber si es un comercio de RAÍZ. Si no lo es, no podrá cobrar este pago.</string>
     <string name="pocket_pay_unknown_accept">Quiero pagarle de todos modos</string>
+    <plurals name="pocket_pay_again_title">
+        <item quantity="one">Ya le firmaste un pago a este comercio</item>
+        <item quantity="many">Ya le firmaste %1$d pagos a este comercio</item>
+        <item quantity="other">Ya le firmaste %1$d pagos a este comercio</item>
+    </plurals>
+    <plurals name="pocket_pay_again_text">
+        <item quantity="one">Son %1$s, y aún no consta que lo haya cobrado. Si no le salió, enséñale el mismo QR: no se cobra dos veces. Si firmas otro, puede cobrar los dos.</item>
+        <item quantity="many">Suman %1$s, y aún no consta que los haya cobrado. Si alguno no le salió, enséñale su mismo QR: no se cobra dos veces. Si firmas otro, puede cobrarlos todos.</item>
+        <item quantity="other">Suman %1$s, y aún no consta que los haya cobrado. Si alguno no le salió, enséñale su mismo QR: no se cobra dos veces. Si firmas otro, puede cobrarlos todos.</item>
+    </plurals>
+    <string name="pocket_pay_again_show">Ver ese QR</string>
     <string name="pocket_pay_amount">Monto</string>
     <string name="pocket_pay_over_cap">Con este bolsillo puedes pagar hasta %1$s cada vez.</string>
     <string name="pocket_pay_contribute">Aportar al territorio</string>
