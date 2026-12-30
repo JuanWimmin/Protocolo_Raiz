@@ -142,7 +142,7 @@ El Wasm se compila con la CLI de Stellar 30 o posterior, desde `contracts/`: `st
 
 ## Trampas conocidas
 
-- **TTL.** Lo que guarda un contrato vence, y leerlo no lo alarga. Los contratos de v2 alargan lo que se usa; lo demás, `tools/ttl` ([`docs/ttl.md`](docs/ttl.md)). Si una lectura toca algo archivado, el SDK de la app falla con "Signer required for write call".
+- **TTL.** Lo que guarda un contrato vence, y leerlo no lo alarga. Los contratos de v2 alargan lo que se usa; lo demás, `tools/ttl` ([`docs/ttl.md`](docs/ttl.md)). Lo vencido se archiva, no se pierde: la app lo lee igual, y lo restaura la siguiente transacción que lo toque, que cuesta más. La app de v1 no puede leerlo: falla con "Signer required for write call".
 - **Una wallet passkey es un contrato de su dueño** y nace con 7 días de vida. RAÍZ no se la alarga.
 - **`getEvents`.** El RPC guarda unos 7 días. Recorre unos 10 000 ledgers por llamada y devuelve cursor aunque la página venga vacía: se sigue hasta que deje de avanzar.
 - **Testnet se reinicia** unas pocas veces al año y borra todo. La evidencia archivada se comprueba sin red.

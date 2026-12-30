@@ -73,7 +73,7 @@ Con más detalle, quién firma cada cosa y dónde queda cada dato: [docs/archite
 | Capa | Tecnología |
 |---|---|
 | Contratos | Rust 1.97.1, `soroban-sdk` 30 |
-| App | Kotlin, Jetpack Compose, Material 3 y Hilt. Android 8 o posterior; las wallets passkey piden Android 9, y pagar sin señal, Android 12 |
+| App | Kotlin, Jetpack Compose, Material 3 y Hilt. Android 8 o posterior; las wallets passkey piden Android 9, y pagar sin señal, Android 12. La 0.6.0-beta.1 no abre en Android 8: arreglado en la versión que sigue |
 | Stellar en la app | `kmp-stellar-sdk` 1.6.0 (Soneso): RPC de Soroban, Horizon y smart accounts |
 | Wallet | Passkey (WebAuthn) o frase semilla de 12 palabras |
 | Depósito | SEP-10 y SEP-24 contra el anchor de prueba del SDF: [qué hace y qué no](docs/sep10-sep24-limits.md) |
