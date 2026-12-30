@@ -3,10 +3,6 @@ package com.raiz.app
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.viewModels
-import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
-import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
-import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.Spring
@@ -40,8 +36,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -84,8 +78,9 @@ import com.raiz.app.ui.pocket.payOffline
 import com.raiz.app.ui.pocket.pocketScreens
 import com.raiz.app.ui.profile.ProfileScreen
 import com.raiz.app.ui.rewards.RewardsScreen
+import com.raiz.app.ui.security.LockActivity
 import com.raiz.app.ui.security.LockGate
-import com.raiz.app.ui.security.LockState
+import com.raiz.app.ui.security.biometricConfirm
 import com.raiz.app.ui.session.SessionRole
 import com.raiz.app.ui.session.backToHome
 import com.raiz.app.ui.session.closeSession
@@ -122,7 +117,7 @@ import javax.inject.Inject
  *   - Poner al día el pago sin señal cada vez que la hay (PocketSync).
  */
 @AndroidEntryPoint
-class MainActivity : FragmentActivity() {
+class MainActivity : LockActivity() {
 
     @Inject lateinit var walletManager: WalletManager
     @Inject lateinit var passkeyManager: PasskeyWalletManager
@@ -131,15 +126,12 @@ class MainActivity : FragmentActivity() {
     @Inject lateinit var pocketSync: PocketSync
     @Inject lateinit var connectivity: ConnectivityMonitor
 
-    private val lock: LockState by viewModels()
-
     /** true = mostrar la intro de arranque (se auto-descarta ~1.2 s después). */
     private var showIntro by mutableStateOf(true)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        lock.start(locks())
         // Girar el teléfono no es arrancar.
         showIntro = savedInstanceState == null
         // El pago sin señal: mientras la app está a la vista, también bloqueada. No enseña nada. Si la wallet es de frase y del
@@ -154,12 +146,7 @@ class MainActivity : FragmentActivity() {
             RaizTheme {
                 Box(modifier = Modifier.fillMaxSize()) {
 
-                    LockGate(
-                        opened = lock.opened,
-                        locked = lock.locked,
-                        onUnlock = ::requestUnlock,
-                        onLeave = { moveTaskToBack(true) },
-                    ) {
+                    LockGate(lock, onUnlock = ::requestUnlock, onLeave = { moveTaskToBack(true) }) {
                         RaizApp(
                             initiallyHasWallet = walletManager.hasUsableWallet(),
                             // Rol persistido en reaperturas (null → default TOURIST).
@@ -199,39 +186,14 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    override fun onStart() {
-        super.onStart()
-        lock.arrive(locks())
-    }
+    override fun locks(): Boolean = appLock.isActive() && walletManager.hasUsableWallet()
 
-    override fun onStop() {
-        super.onStop()
-        lock.leave(locks(), turning = isChangingConfigurations)
-    }
-
-    /** El bloqueo está activado y hay una wallet que proteger. */
-    private fun locks(): Boolean = appLock.isActive() && walletManager.hasUsableWallet()
-
-    private fun requestUnlock() {
-        val executor = ContextCompat.getMainExecutor(this)
-        val prompt = BiometricPrompt(
-            this,
-            executor,
-            object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    showIntro = false  // No mostrar la intro después de un desbloqueo
-                    lock.unlock()
-                }
-                // En error/cancelación queda bloqueado; el botón de LockScreen reintenta.
-            },
-        )
-        val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(getString(R.string.main_activity_unlock_title))
-            .setSubtitle(getString(R.string.main_activity_unlock_subtitle))
-            .setAllowedAuthenticators(BIOMETRIC_STRONG or DEVICE_CREDENTIAL)
-            .build()
-        prompt.authenticate(info)
-    }
+    /** Abre la app si la persona se identifica. Si no, queda bloqueada; el botón de LockScreen reintenta. */
+    private fun requestUnlock() = biometricConfirm(
+        this,
+        title = getString(R.string.main_activity_unlock_title),
+        subtitle = getString(R.string.main_activity_unlock_subtitle),
+    ) { showIntro = false } // No mostrar la intro después de un desbloqueo
 }
 
 /**
