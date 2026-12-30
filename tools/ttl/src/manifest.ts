@@ -1,7 +1,8 @@
 /**
- * El manifiesto de claves (`ttl-manifest.json`, esquema `raiz-ttl-manifest/1`; plan del SOW 2,
- * 10.2): qué entradas de cada contrato tiene que mantener vivas la CLI y cómo se enumeran. El
- * formato, con ejemplos, está en el README.
+ * El manifiesto de claves (esquema `raiz-ttl-manifest/1`; plan del SOW 2, 10.2): qué entradas de
+ * cada contrato tiene que mantener vivas la CLI y cómo se enumeran. Hay uno por despliegue:
+ * `ttl-manifest.json`, el de los cinco contratos de v2, y `pocket-manifest.json`, el de `pocket`.
+ * El formato, con ejemplos, está en el README.
  *
  * El validador está hecho a mano, sin dependencias: recorre el documento entero, junta todos
  * los problemas y dice de cada uno qué campo falla y por qué.
@@ -20,9 +21,14 @@ export const MANIFEST_SCHEMA = "raiz-ttl-manifest/1";
 export const PENDING = "PENDIENTE-DESPLIEGUE-V2";
 
 export type Durability = "instance" | "persistent";
-export type Lifecycle = "debe-vivir" | "puede-archivarse";
+/**
+ * `debe-vivir`: la CLI la enumera y la mantiene. Las otras dos no se enumeran. `puede-archivarse`:
+ * se restaura cuando haga falta. `vive-hasta-su-plazo`: la llamada que la crea la deja viva hasta
+ * que deja de hacer falta, como lo de un bolsillo de `pocket`; después puede archivarse.
+ */
+export type Lifecycle = "debe-vivir" | "puede-archivarse" | "vive-hasta-su-plazo";
 
-/** Un argumento fijo de una clave `static`: el valor como texto, o un campo de `deployments.json`. */
+/** Un argumento fijo de una clave `static`: el valor como texto, o un campo del archivo de despliegue. */
 export type ArgValue = string | { deployments: string };
 
 /** Una clase de un contrato de RAÍZ del manifiesto. */
@@ -52,7 +58,7 @@ export interface ClassDecl {
   args: ArgType[];
   durability: Durability;
   lifecycle: Lifecycle;
-  /** `null`: no se enumera (solo una clase que puede archivarse). */
+  /** `null`: no se enumera (solo una clase que no debe vivir siempre). */
   enumerate: Enumerate | null;
   /** Es legítimo que la entrada no exista. */
   optional: boolean;
@@ -62,7 +68,7 @@ export interface ClassDecl {
 export interface ContractDecl {
   id: string;
   wasmHash: string;
-  /** Campo de `config()` → campo de `deployments.json` con el que tiene que coincidir. */
+  /** Campo de `config()` → campo del archivo de despliegue con el que tiene que coincidir. */
   config: Record<string, string>;
   classes: ClassDecl[];
 }
@@ -72,7 +78,7 @@ export type Executable = "stellar-asset" | "wasm";
 /** Un contrato que no es de RAÍZ y que tiene entradas que RAÍZ necesita vivas. */
 export interface ForeignDecl {
   id: string;
-  /** El campo de `deployments.json` que tiene que llevar el mismo ID. */
+  /** El campo del archivo de despliegue que tiene que llevar el mismo ID. */
   deployments: string;
   executable: Executable;
   wasmHash?: string | undefined;
@@ -95,9 +101,18 @@ const FIELD = /^[A-Za-z_][A-Za-z0-9_]{0,31}$/;
 const HEX32 = /^[0-9a-f]{64}$/;
 const RULES = ["static", "forEach", "range", "list"];
 
-/** Los campos de `deployments.json` (esquema 2) que el manifiesto puede nombrar. */
+/** Lo que se dice de una clase que no se enumera, según su ciclo de vida. */
+const NOT_ENUMERATED: Record<Exclude<Lifecycle, "debe-vivir">, string> = {
+  "puede-archivarse": "una clase que puede archivarse no se enumera (null)",
+  "vive-hasta-su-plazo": "una clase que vive hasta su plazo no se enumera (null): la mantiene su contrato",
+};
+
+/**
+ * Los campos del archivo de despliegue que el manifiesto puede nombrar. `admin`, `operator` y
+ * `blendPool` solo los trae el de v2; `pool`, solo el de `pocket`.
+ */
 export function deploymentsFields(contracts: readonly string[]): string[] {
-  return ["admin", "operator", "asset.contract", "asset.issuer", "blendPool", ...contracts.map((c) => `contracts.${c}.id`)];
+  return ["admin", "operator", "asset.contract", "asset.issuer", "blendPool", "pool", ...contracts.map((c) => `contracts.${c}.id`)];
 }
 
 type Json = Record<string, unknown>;
@@ -176,7 +191,7 @@ export function parseManifest(raw: unknown, file: string): Manifest {
     for (const [field, target] of Object.entries(configRaw ?? {})) {
       const at = `${path}.config.${field}`;
       if (!FIELD.test(field)) c.fail(at, "no es el nombre de un campo de config()");
-      else if (typeof target !== "string" || !fields.includes(target)) c.fail(at, `${JSON.stringify(target)} no es un campo de deployments.json (${fields.join(", ")})`);
+      else if (typeof target !== "string" || !fields.includes(target)) c.fail(at, `${JSON.stringify(target)} no es un campo del archivo de despliegue (${fields.join(", ")})`);
       else config[field] = target;
     }
     contracts[name] = {
@@ -198,7 +213,7 @@ export function parseManifest(raw: unknown, file: string): Manifest {
     if (executable === "wasm" && d["wasmHash"] === undefined) c.fail(`${path}.wasmHash`, "falta: un contrato ajeno con Wasm declara su hash");
     if (executable === "stellar-asset" && d["wasmHash"] !== undefined) c.fail(`${path}.wasmHash`, "el contrato de un activo no tiene Wasm");
     const deployments = d["deployments"];
-    if (typeof deployments !== "string" || !fields.includes(deployments)) c.fail(`${path}.deployments`, `${JSON.stringify(deployments)} no es un campo de deployments.json`);
+    if (typeof deployments !== "string" || !fields.includes(deployments)) c.fail(`${path}.deployments`, `${JSON.stringify(deployments)} no es un campo del archivo de despliegue`);
     foreign[name] = {
       id: contractId(c, d["id"], `${path}.id`),
       deployments: typeof deployments === "string" ? deployments : "",
@@ -250,13 +265,13 @@ function classes(c: Checker, raw: unknown, path: string, contract: string, field
       } else args.push(type as ArgType);
     });
     const durability = c.oneOf<Durability>(d["durability"], `${at}.durability`, ["instance", "persistent"]);
-    const lifecycle = c.oneOf<Lifecycle>(d["lifecycle"], `${at}.lifecycle`, ["debe-vivir", "puede-archivarse"]);
+    const lifecycle = c.oneOf<Lifecycle>(d["lifecycle"], `${at}.lifecycle`, ["debe-vivir", "puede-archivarse", "vive-hasta-su-plazo"]);
     const optional = d["optional"] === undefined ? false : d["optional"];
     if (typeof optional !== "boolean") c.fail(`${at}.optional`, "tiene que ser true o false");
     const enumerate = d["enumerate"] === null ? null : rule(c, d["enumerate"], `${at}.enumerate`, args, fields, foreign);
     if (d["enumerate"] === null && lifecycle === "debe-vivir") c.fail(`${at}.enumerate`, "una clase que debe vivir tiene que enumerarse");
-    if (d["enumerate"] !== null && d["enumerate"] !== undefined && lifecycle === "puede-archivarse") {
-      c.fail(`${at}.enumerate`, "una clase que puede archivarse no se enumera (null)");
+    if (d["enumerate"] !== null && d["enumerate"] !== undefined && lifecycle !== undefined && lifecycle !== "debe-vivir") {
+      c.fail(`${at}.enumerate`, NOT_ENUMERATED[lifecycle]);
     }
     const when = d["when"] === undefined ? undefined : whenOf(c, d["when"], `${at}.when`);
     if (when !== undefined && (lifecycle !== "debe-vivir" || durability !== "persistent")) {
@@ -309,8 +324,8 @@ function rule(c: Checker, raw: unknown, path: string, args: ArgType[], fields: s
           } else {
             const ref = c.object(value, `${at}[${j}]`, ["deployments"]);
             const target = ref?.["deployments"];
-            if (typeof target !== "string" || !fields.includes(target)) c.fail(`${at}[${j}].deployments`, `${JSON.stringify(target)} no es un campo de deployments.json`);
-            else if (type !== "Address") c.fail(`${at}[${j}]`, `un campo de deployments.json es una dirección y el argumento es ${type}`);
+            if (typeof target !== "string" || !fields.includes(target)) c.fail(`${at}[${j}].deployments`, `${JSON.stringify(target)} no es un campo del archivo de despliegue`);
+            else if (type !== "Address") c.fail(`${at}[${j}]`, `un campo del archivo de despliegue es una dirección y el argumento es ${type}`);
             else parsed.push({ deployments: target });
           }
         });

@@ -1,9 +1,11 @@
 # CI de tools/ttl, la CLI de TTL (plan del SOW 2, 10.2; E4, T1, T2 y T3). No usa secretos ni toca
 # la red de Stellar: typecheck y tests, con una red falsa en memoria, y verify de la evidencia.
 #
-#   ttl   typecheck y tests de tools/ttl: el manifiesto versionado tiene la forma del esquema y
-#         exactamente las clases de contracts/key-classes.json, y lleva los ID y hashes de
-#         deployments.json cuando es de v2; la codificación de las claves coincide con la
+#   ttl   typecheck y tests de tools/ttl: los dos manifiestos versionados, el de los cinco contratos y
+#         el de pocket, tienen la forma del esquema, exactamente las clases de su inventario
+#         (contracts/key-classes.json y contracts/vectors/pocket/key-classes.json) y los ID y hashes
+#         de su despliegue (deployments.json y deployments.pocket.json), y ningún inventario de
+#         contracts/ se queda sin manifiesto; la codificación de las claves coincide con la
 #         referencia de Rust (contracts/vectors/storage_keys.json); check y plan validan, enumeran,
 #         trocean y escriben todo o nada; submit comprueba el plan, envía en orden y relee;
 #         footprints simula cada función y clasifica las claves de sus huellas; todo contra la red

@@ -1,21 +1,28 @@
 # tools/ttl — la CLI de TTL de RAÍZ v2
 
-Mantiene vivas las entradas de los contratos de RAÍZ (plan del SOW 2, 10.2). Lee de
-`ttl-manifest.json` qué entradas deben vivir y cómo se enumeran, las enumera contra la red con
-`getLedgerEntries` (sin simular lecturas), las valida y:
+Mantiene vivas las entradas de los contratos de RAÍZ (plan del SOW 2, 10.2). Lee de un manifiesto
+qué entradas deben vivir y cómo se enumeran, las enumera contra la red con `getLedgerEntries` (sin
+simular lecturas), las valida y:
 
 - `check` dice qué está por debajo de un umbral (solo lee);
 - `plan` escribe un plan de extensión: transacciones `ExtendFootprintTTL` **sin firmar**, con los
   recursos y la comisión de la simulación;
 - `submit` comprueba el plan contra sí mismo y contra la red, lo firma tal cual, lo envía y relee;
-- `footprints` simula cada función pública de los cinco contratos y comprueba que toda clave de
-  RAÍZ de sus huellas esté en lo que la CLI enumera (completitud, segundo nivel);
-- `fill` copia al manifiesto los ID y hashes de `deployments.json` tras el despliegue;
+- `footprints` simula cada función pública de los contratos y comprueba que toda clave suya que
+  salga en las huellas esté en lo que la CLI enumera (completitud, segundo nivel);
+- `fill` copia al manifiesto los ID y hashes de un despliegue nuevo;
 - `report` y `verify` escriben y comprueban, sin red, la evidencia de una corrida en testnet.
 
 `check`, `plan` y `footprints` solo leen y simulan. `submit` es lo único que firma y envía, y solo
 los XDR de un plan, con la clave de una variable de entorno. `fill`, `report` y `verify` no usan
 la red. Node 24, sin más dependencias que `@stellar/stellar-sdk`.
+
+Hay dos manifiestos, porque hay dos despliegues, y la CLI se corre con uno cada vez:
+
+| Contratos | Manifiesto | Despliegue | Inventario de claves |
+| --- | --- | --- | --- |
+| Los cinco de v2 | `ttl-manifest.json` | [`deployments.json`](../../deployments.json) | [`contracts/key-classes.json`](../../contracts/key-classes.json) |
+| `pocket`, el del pago diferido | `pocket-manifest.json` | [`deployments.pocket.json`](../../deployments.pocket.json) | [`contracts/vectors/pocket/key-classes.json`](../../contracts/vectors/pocket/key-classes.json) |
 
 ```bash
 cd tools/ttl
@@ -49,12 +56,19 @@ node src/cli.ts report --dir <carpeta>
 node src/cli.ts verify --dir ../../evidence/e4/ttl --deployments ../../deployments.json
 ```
 
+Con `pocket` son las mismas órdenes, sin listas. Por ejemplo:
+
+```bash
+node src/cli.ts check --manifest pocket-manifest.json --deployments ../../deployments.pocket.json \
+  --key-classes ../../contracts/vectors/pocket/key-classes.json --threshold-days 14
+```
+
 | Opción | Qué es |
 | --- | --- |
-| `--manifest` | El manifiesto de claves (formato abajo). |
-| `--deployments` | `deployments.json` del despliegue, esquema `raiz-deployments/2` (plan 4.5). |
+| `--manifest` | El manifiesto de claves, `ttl-manifest.json` o `pocket-manifest.json` (formato abajo). |
+| `--deployments` | El archivo de su despliegue: `deployments.json`, esquema `raiz-deployments/2` (plan 4.5), o `deployments.pocket.json`, esquema `raiz-pocket-deployment/1`. |
 | `--list NOMBRE=ARCHIVO` | El archivo de cada lista que usa el manifiesto (regla `list`). Una por lista; faltar una es un error de uso. |
-| `--key-classes ARCHIVO` | `check`, `plan` y `footprints`, opcional: `contracts/key-classes.json`. El manifiesto tiene que tener exactamente sus clases (abajo). |
+| `--key-classes ARCHIVO` | `check`, `plan` y `footprints`, opcional: el inventario de claves de esos contratos (la tabla de arriba). El manifiesto tiene que tener exactamente sus clases (abajo). |
 | `--rpc-url` | El RPC. Por defecto `https://soroban-testnet.stellar.org`. Tiene que ser de la red del manifiesto. |
 | `--threshold-days N` | `check`: el umbral. Por debajo: TTL menor que N días. Un TTL igual al umbral no está por debajo. |
 | `--source G…` | `plan`: la cuenta que paga y firma. Tiene que existir: su secuencia fija la de las transacciones. `footprints`: la cuenta de origen de las simulaciones; tiene que existir y no firma nada. |
@@ -65,7 +79,7 @@ node src/cli.ts verify --dir ../../evidence/e4/ttl --deployments ../../deploymen
 | `--secret-env NOMBRE` | `submit`: la variable de entorno con la clave secreta (`S…`) de la cuenta que paga el plan. Nunca un argumento ni un archivo. |
 | `--out ARCHIVO` | `submit`, opcional: también escribe ahí el resultado. Se sobrescribe: el de la última pasada vale por los anteriores. `footprints`, opcional: el informe, entero o nada; el archivo no puede existir. |
 | `--dir CARPETA` | `report` y `verify`: la carpeta de la evidencia (abajo), como `--dir` de `tools/evidence` y de `tools/metric`. |
-| `--deployments` (`verify`) | Opcional: la evidencia tiene que ser de ese `deployments.json` (la huella de su contenido es la del plan). |
+| `--deployments` (`verify`) | Opcional: la evidencia tiene que ser de ese archivo de despliegue (la huella de su contenido es la del plan). |
 
 Los días se pasan a ledgers con el ritmo que publica la red (`ledgerTargetCloseTimeMilliseconds`;
 en testnet, 5 s: 17 280 ledgers por día), redondeando hacia arriba.
@@ -93,9 +107,9 @@ Los errores salen como `error (CÓDIGO): mensaje`, con un código estable: `MANI
 
 ## El manifiesto (`raiz-ttl-manifest/1`)
 
-`ttl-manifest.json`, versionado aquí, declara los cinco contratos de v2. Sus clases salen de
-`contracts/key-classes.json`, en el mismo orden y con la misma variante, argumentos, durabilidad y
-ciclo de vida; donde el Anexo D del plan difiere, manda `key-classes.json`. La instancia y el
+`ttl-manifest.json`, versionado aquí, declara los cinco contratos de v2, y `pocket-manifest.json`,
+`pocket`. Sus clases salen de su inventario, en el mismo orden y con la misma variante, argumentos,
+durabilidad y ciclo de vida; donde el Anexo D del plan difiere, manda el inventario. La instancia y el
 Wasm de cada contrato no se declaran: se enumeran siempre y deben vivir.
 
 ```jsonc
@@ -108,7 +122,7 @@ Wasm de cada contrato no se declaran: se enumeran siempre y deben vivir.
     "pool": {
       "id": "C…",                       // o "PENDIENTE-DESPLIEGUE-V2"
       "wasmHash": "…64 hex…",           // o "PENDIENTE-DESPLIEGUE-V2"
-      "config": { "treasury": "contracts.treasury.id" },  // campo de config() → campo de deployments.json
+      "config": { "treasury": "contracts.treasury.id" },  // campo de config() → campo del archivo de despliegue
       "classes": [
         { "variant": "Merchant", "args": ["Address"], "durability": "persistent", "lifecycle": "debe-vivir",
           "enumerate": { "rule": "forEach", "source": { "contract": "pool", "variant": "TerritoryMerchants" } },
@@ -126,8 +140,10 @@ Cada clase:
   `BytesN<32>`, `u32` y `u64`, los que usan las claves de v2.
 - `durability`: `instance` (la clave vive dentro de la entrada de instancia del contrato) o
   `persistent` (una entrada propia).
-- `lifecycle`: `debe-vivir` o `puede-archivarse`. Lo que puede archivarse lleva `"enumerate": null`
-  y no se toca.
+- `lifecycle`: `debe-vivir`, `puede-archivarse` o `vive-hasta-su-plazo`. Las dos últimas llevan
+  `"enumerate": null` y la CLI no las toca. Lo que puede archivarse se restaura cuando haga falta.
+  Lo que vive hasta su plazo lo deja vivo la llamada que lo crea hasta que deja de servir: solo pasa
+  en `pocket`, con el registro de un bolsillo y sus llaves.
 - `optional`: es legítimo que la entrada no exista (p. ej. el censo de un territorio sin
   credenciales). Sin `optional`, una entrada enumerada que falta es un error (`MISSING`).
 - `when` (opcional, solo persistentes que deben vivir): la entrada debe vivir solo si el campo
@@ -148,8 +164,9 @@ dependen de una ya leída. Las entradas índice (fuentes de `forEach`, contadore
 leen de la red; una índice archivada que aún devuelve su valor sigue enumerando a sus hijas y se
 reporta archivada.
 
-Campos de `deployments.json` que puede nombrar el manifiesto: `admin`, `operator`,
-`asset.contract`, `asset.issuer`, `blendPool` y `contracts.<nombre>.id`.
+Campos del archivo de despliegue que puede nombrar el manifiesto: `asset.contract`,
+`asset.issuer` y `contracts.<nombre>.id`; en el de los cinco contratos, además, `admin`, `operator`
+y `blendPool`; y en el de `pocket`, `pool`, el Pool por el que cobra.
 
 ### Decisiones del manifiesto
 
@@ -168,19 +185,29 @@ Campos de `deployments.json` que puede nombrar el manifiesto: `admin`, `operator
   activo (SAC) son claves `static` de un contrato que no es de RAÍZ: `Balance(Address)`
   persistente, `optional` (sin saldo no hay entrada). No son clases de RAÍZ. La CLI comprueba que
   el ID es el de `deployments.json` y que el contrato es el de un activo (`stellar-asset`).
+- **`pocket`, en su propio manifiesto.** Se despliega aparte, con su archivo y su inventario de
+  claves, y así una cosa no espera a la otra ni cambia los planes ya archivados. La CLI mantiene su
+  instancia, su código y su saldo en el contrato del activo, que es el dinero de todos los
+  bolsillos. El registro de un bolsillo y sus llaves no: `open` los deja vivos hasta unos 30 días
+  después del último cobro posible, y ningún índice de la cadena los lista.
+- **Un umbral de 14 días para `pocket`.** El contrato del activo solo deja un saldo vivo 30 días, y
+  los renueva cuando el saldo se mueve o se lee en una transacción y le quedan menos de 29. Con
+  `--threshold-days 30`, `check` lo señalaría casi siempre, mientras la CLI no lo haya alargado.
+  Con 14 avisa, si la CLI no lo ha alargado antes, cuando nadie abre ni cobra un bolsillo en unas
+  dos semanas.
 
 ### Tras el despliegue: `fill`
 
 `npm run manifest:fill` (`node src/cli.ts fill --manifest ttl-manifest.json --deployments
-../../deployments.json`) copia al manifiesto el `id` y el `wasmHash` de cada contrato y el `id`
-del activo desde `deployments.json` (esquema 2), y cambia solo esos valores: el resto del texto
-del manifiesto, con su formato y sus finales de línea, queda igual. Sin red. Se niega si los dos
-archivos no son de la misma red, si a `deployments.json` le falta un contrato del manifiesto o si
-un contrato ajeno lleva un `wasmHash` de relleno (se copia a mano). Escribe todo o nada; otra
-pasada no cambia nada.
+../../deployments.json`), y `npm run manifest:fill:pocket` para el de `pocket`, copia al manifiesto
+el `id` y el `wasmHash` de cada contrato y el `id` del activo desde el archivo del despliegue, y
+cambia solo esos valores: el resto del texto del manifiesto, con su formato y sus finales de línea,
+queda igual. Sin red. Se niega si los dos archivos no son de la misma red, si al del despliegue le
+falta un contrato del manifiesto o si un contrato ajeno lleva un `wasmHash` de relleno (se copia a
+mano). Escribe todo o nada; otra pasada no cambia nada.
 
-`test/fill.test.ts` falla si el manifiesto lleva relleno o no coincide con el `deployments.json` de la
-raíz del repo: un despliegue nuevo y su manifiesto van en el mismo pull request.
+`test/fill.test.ts` falla si uno de los dos manifiestos lleva relleno o no coincide con el archivo de
+su despliegue, en la raíz del repo: un despliegue nuevo y su manifiesto van en el mismo pull request.
 
 ## El archivo de una lista (`raiz-ttl-list/1`)
 
@@ -209,11 +236,11 @@ elementos. La huella del archivo va al plan.
 1. El manifiesto tiene la forma del esquema (todos los problemas a la vez, con el campo que
    falla) y ya no lleva relleno. Con `--key-classes`, tiene exactamente sus clases (`CLASSES`;
    antes de tocar la red).
-2. El manifiesto y `deployments.json` (esquema 2) dicen la misma red, los mismos ID y hashes.
+2. El manifiesto y el archivo de su despliegue dicen la misma red, los mismos ID y hashes.
 3. Las listas cuadran con sus clases.
 4. El RPC es de la red del manifiesto.
 5. Cada contrato existe y ejecuta el Wasm declarado; el ajeno, el contrato de un activo.
-6. `config()` de cada contrato, simulado, devuelve las referencias de `deployments.json`.
+6. `config()` de cada contrato, simulado, devuelve las referencias de ese archivo.
 7. Cada entrada enumerada existe, o su clase es `optional`; las de instancia, dentro de la
    instancia de su contrato. Las entradas índice y los `when` se pueden leer (`INDEX`).
 
@@ -339,19 +366,22 @@ archivo no se puede escribir, lo dice y el resultado queda en la salida.
 
 ## Completitud de clases (primer nivel)
 
-`contracts/key-classes.json` (esquema `raiz-key-classes/1`) lo escriben los contratos: sus clases
-de clave, con argumentos, durabilidad y ciclo de vida. El manifiesto tiene que tener las mismas,
-ninguna más: lo comprueba `test/classes.test.ts` con el manifiesto versionado, y `check` y `plan`
+Los inventarios de claves (esquema `raiz-key-classes/1`) los escriben los contratos: sus clases de
+clave, con argumentos, durabilidad y ciclo de vida. Cada manifiesto tiene que tener las del suyo,
+ninguna más: lo comprueba `test/classes.test.ts` con los dos versionados, y `check` y `plan`
 con `--key-classes`, que hace de una clase que falta, que sobra o que difiere un fallo (`CLASSES`,
 salida 4, sin archivos), antes de tocar la red. Las clases de `foreign` no son de RAÍZ y no
 cuentan.
+
+El mismo test busca los inventarios que hay en `contracts/` y falla si uno no tiene manifiesto: un
+contrato nuevo no se queda fuera sin que se note.
 
 ## Completitud por huellas (segundo nivel): `footprints`
 
 El primer nivel ve si al manifiesto le falta una clase; no ve una regla de enumeración mal escrita
 (un `forEach` con otra fuente, un `range` con otro contador), que deja fuera claves que existen.
-`footprints` simula cada función pública de los cinco contratos contra la red y exige que toda
-clave de un contrato de RAÍZ que aparezca en sus huellas esté en lo que la CLI enumera, o tenga
+`footprints` simula cada función pública de los contratos del manifiesto contra la red y exige que
+toda clave de un contrato de RAÍZ que aparezca en sus huellas esté en lo que la CLI enumera, o tenga
 una razón declarada para no estarlo. Valida igual que `check` (con `--key-classes`, también el
 primer nivel) y no firma ni envía nada: basta una cuenta de origen que exista (`--source`).
 
@@ -361,14 +391,18 @@ primer nivel) y no firma ni envía nada: basta una cuenta de origen que exista (
 - **Cada función tiene un caso o una razón** (`CASES` en `src/footprints.ts`). Hoy, con razón:
   cada `__constructor` (solo corre al crear el contrato) y `yield_adapter.deposit` (solo corre
   dentro de `pool.deposit_idle_to_vault`, que le transfiere antes el activo; sola, falla siempre,
-  y su huella va dentro de la de esa función). Un caso cuyos argumentos no cuadran con la firma
-  de la cadena cuenta como sin caso.
+  y su huella va dentro de la de esa función). En `pocket`, además, `redeem`, `refund` y `status`:
+  piden un bolsillo ya abierto, y ningún índice de la cadena los lista. La que crea sus claves es
+  `open`, y esa sí se simula. Un caso cuyos argumentos no cuadran con la firma de la cadena cuenta
+  como sin caso.
 - **Los argumentos salen del estado real**, de lo que la CLI enumera y de sus valores: el
   territorio con más comercios y el primero de su índice; el territorio con más fondo líquido para
   retirar o invertir; el de más porciones para rescatar; un comercio con trustline del activo
   para cobrar (paga el emisor del activo, que no necesita saldo); la primera credencial de la
   lista; la propuesta abierta para votar, la cerrada para contar, la aprobada para ejecutar; la
   primera ejecución, el primer premio, el último canje sin reclamar y el artesano de su premio.
+  En `pocket`, `open` lleva una llave con un tope de 1 USDC (separa 1,02, con su aporte); lo paga
+  también el emisor, y sus plazos salen del último ledger.
   Las direcciones y los bytes nuevos (un comercio o un territorio por registrar) se derivan de una
   etiqueta fija: son los mismos en cada corrida.
 - **Sin el estado que pide una función** (ninguna propuesta, una lista de credenciales vacía), el
@@ -383,7 +417,7 @@ primer nivel) y no firma ni envía nada: basta una cuenta de origen que exista (
 | --- | --- | --- |
 | `enumerated` | Está en lo que la CLI enumera (también una `optional` ausente, o un saldo del activo que enumera). | No |
 | `new` | No existe, la llamada la escribe y es de una clase que se enumera, y la misma llamada escribe el índice del que la CLI la sacará: el contador de su `range` o una entrada de la fuente de su `forEach`; las de una `list` las trae la lista. | No |
-| `may-archive` | De una clase con `enumerate: null` (`Vote`, `Points`, `Redemption`), con su variante, sus argumentos y sus tipos. | No |
+| `may-archive` | De una clase con `enumerate: null` (`Vote`, `Points` y `Redemption`; en `pocket`, `Pocket` y `Key`), con su variante, sus argumentos y sus tipos. | No |
 | `absent` | De una clase del manifiesto, no existe y la llamada solo la lee. | No |
 | `auth` | El nonce de una autorización (`LedgerKeyNonce`), bajo la cuenta o el contrato que firma. | No |
 | `foreign` | De otro contrato (el activo, Blend) o su código. | No |
@@ -398,9 +432,10 @@ primer nivel) y no firma ni envía nada: basta una cuenta de origen que exista (
    la misma llamada escribe el índice del que la CLI las sacará cuando existan (`new`); si no, son
    un hallazgo (`new-without-index`): esa clave nacería y la CLI no la encontraría nunca. Una que
    no existe y la llamada solo lee no tiene nada que mantener (`absent`).
-2. **Clases con `enumerate: null`** (`Vote`, `Points`, `Redemption`): pueden archivarse y la CLI
-   no las mantiene a propósito, así que valen sin estar enumeradas (`may-archive`), existan o no,
-   siempre que la clave sea de la clase.
+2. **Clases con `enumerate: null`** (`Vote`, `Points` y `Redemption`, que pueden archivarse, y en
+   `pocket`, `Pocket` y `Key`, que su contrato deja vivas hasta su plazo): la CLI no las mantiene a
+   propósito, así que valen sin estar enumeradas (`may-archive`), existan o no, siempre que la clave
+   sea de la clase.
 3. **Entradas de otros contratos y de cuentas**: no son de RAÍZ. Se listan en el informe y no
    cuentan (`foreign`, `account`), salvo las que la CLI sí enumera, como los saldos del Pool y del
    adaptador en el activo, que salen como `enumerated`. Los nonce de autorización (`auth`) los crea

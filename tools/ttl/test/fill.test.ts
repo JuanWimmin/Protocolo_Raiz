@@ -1,8 +1,8 @@
 /**
  * `npm run manifest:fill` (`ttl fill`): tras el despliegue de v2, el manifiesto lleva los ID y los
  * hashes de `deployments.json` en lugar del relleno, y nada más cambia. Y la guarda del
- * repositorio: el manifiesto versionado no puede llevar relleno ni otros valores que los del
- * `deployments.json` de la raíz.
+ * repositorio: los dos manifiestos versionados no pueden llevar relleno ni otros valores que los
+ * de su archivo de despliegue, `deployments.json` y `deployments.pocket.json`, en la raíz.
  */
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -13,7 +13,8 @@ import { TtlError } from "../src/errors.ts";
 import { fillManifest, manifestDrift } from "../src/fill.ts";
 import { PENDING } from "../src/manifest.ts";
 import { contractIdFor, sha256 } from "./helpers/fake-network.ts";
-import { capture, MANIFEST_FILE, NAMES, REPO_DIR, removeTempDirs, scenario, TTL_DIR, tempDir, unfilledManifest } from "./helpers/scenario.ts";
+import { pocketScene } from "./helpers/pocket-scene.ts";
+import { capture, MANIFEST_FILE, NAMES, POCKET_MANIFEST_FILE, REPO_DIR, removeTempDirs, scenario, TTL_DIR, tempDir, unfilledManifest } from "./helpers/scenario.ts";
 
 afterEach(removeTempDirs);
 
@@ -151,16 +152,34 @@ describe("ttl fill (npm run manifest:fill)", () => {
     expect(await main(["fill", "--manifest", path], capture().io)).toBe(EXIT.USAGE);
   });
 
-  it("es la orden manifest:fill de package.json, sobre el manifiesto versionado y el deployments.json de la raíz", async () => {
+  it("el de pocket se rellena igual, desde deployments.pocket.json", async () => {
+    const s = await pocketScene();
+    const text = await readFile(POCKET_MANIFEST_FILE, "utf8");
+    const d = await deploymentsOf(s.deploymentsPath);
+    const filled = fillManifest(text, d);
+    expect(filled.changes.map((c) => [c.field, c.to])).toEqual([
+      ["contracts.pocket.id", s.ids.pocket],
+      ["contracts.pocket.wasmHash", s.wasmHash],
+      ["foreign.asset.id", s.ids.asset],
+    ]);
+    expect(manifestDrift(filled.text, d)).toEqual([]);
+    expect(manifestDrift(text, d)[0]).toMatch(/^contracts\.pocket\.id: el manifiesto dice C\w+ y deployments\.pocket\.json dice C\w+$/);
+  });
+
+  it("son las órdenes manifest:fill y manifest:fill:pocket de package.json, sobre cada manifiesto versionado y su archivo de la raíz", async () => {
     const pkg = JSON.parse(await readFile(join(TTL_DIR, "package.json"), "utf8")) as { scripts: Record<string, string> };
     expect(pkg.scripts["manifest:fill"]).toBe("node src/cli.ts fill --manifest ttl-manifest.json --deployments ../../deployments.json");
+    expect(pkg.scripts["manifest:fill:pocket"]).toBe("node src/cli.ts fill --manifest pocket-manifest.json --deployments ../../deployments.pocket.json");
   });
 });
 
-// La guarda del repositorio: el deployments.json de la raíz manda.
-describe("el manifiesto versionado y el deployments.json de la raíz", () => {
-  it("el manifiesto lleva los ID y los hashes del despliegue, sin relleno (si no: npm run manifest:fill)", async () => {
-    const d = await deploymentsOf(join(REPO_DIR, "deployments.json"));
-    expect(manifestDrift(await readFile(MANIFEST_FILE, "utf8"), d)).toEqual([]);
+// La guarda del repositorio: mandan los archivos de despliegue de la raíz.
+describe("los manifiestos versionados y los archivos de despliegue de la raíz", () => {
+  it.each([
+    ["deployments.json", "manifest:fill", MANIFEST_FILE],
+    ["deployments.pocket.json", "manifest:fill:pocket", POCKET_MANIFEST_FILE],
+  ])("el de %s lleva los ID y los hashes del despliegue, sin relleno (si no: npm run %s)", async (deployments, _, manifest) => {
+    const d = await deploymentsOf(join(REPO_DIR, deployments));
+    expect(manifestDrift(await readFile(manifest, "utf8"), d)).toEqual([]);
   });
 });

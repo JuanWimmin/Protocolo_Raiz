@@ -3,14 +3,15 @@
  *
  * Validación (10.2, "Lo que valida antes de escribir nada"):
  *  - el manifiesto tiene la forma del esquema y ya no lleva relleno;
- *  - el manifiesto y `deployments.json` dicen la misma red, los mismos ID y los mismos hashes;
+ *  - el manifiesto y el archivo de su despliegue (`deployments.json` o `deployments.pocket.json`)
+ *    dicen la misma red, los mismos ID y los mismos hashes;
  *  - el RPC es de la red del manifiesto;
  *  - cada contrato existe y ejecuta el Wasm declarado (el ajeno, el contrato de un activo);
- *  - `config()` de cada contrato devuelve las referencias de `deployments.json`;
+ *  - `config()` de cada contrato devuelve las referencias de ese archivo;
  *  - cada clave enumerada existe, o su clase es `optional`; las de instancia, dentro de la
  *    entrada de instancia de su contrato.
  *
- * Enumeración: de las reglas del manifiesto, de `deployments.json`, de las listas de quien opera
+ * Enumeración: de las reglas del manifiesto, del archivo de despliegue, de las listas de quien opera
  * y de las entradas índice, que se leen con `getLedgerEntries`, sin simular. Las clases se
  * resuelven por niveles: primero las que no dependen de otra (`static`, `list`), después las que
  * dependen de una ya leída (`forEach` de su fuente, `range` de su contador).
@@ -19,6 +20,7 @@
  * entrada se desalojó: `liveUntilLedgerSeq` ausente, 0 o que no pasa del último ledger) o
  * ausente. El tamaño es el del XDR de su `LedgerEntryData`.
  */
+import { basename } from "node:path";
 import { Account, Address, contract, Contract, TimeoutInfinite, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { deploymentsValue, readDeployments, type Deployments } from "./deployments.ts";
 import { TtlError } from "./errors.ts";
@@ -100,7 +102,7 @@ export async function survey(inputs: SurveyInputs): Promise<Survey> {
   if (pending.length > 0) {
     throw new TtlError(
       "MANIFEST",
-      `el manifiesto aún lleva el relleno ${PENDING} en ${pending.join(", ")}: tras el despliegue, copia los ID y los hashes de deployments.json`,
+      `el manifiesto aún lleva el relleno ${PENDING} en ${pending.join(", ")}: tras el despliegue, copia los ID y los hashes de ${basename(inputs.deploymentsPath)}`,
     );
   }
   const { deployments, sha256: deploymentsSha } = await readDeployments(inputs.deploymentsPath);
@@ -241,25 +243,50 @@ function classRank(e: EntryState, rank: Map<string, number>): number {
   return rank.get(`${e.contract}.${e.class}`) ?? 0;
 }
 
-/** El manifiesto y `deployments.json` dicen la misma red, los mismos ID y los mismos hashes. */
+/** El manifiesto y el archivo de su despliegue dicen la misma red, los mismos ID y los mismos hashes. */
 function agreement(m: Manifest, d: Deployments): void {
   const problems: string[] = [];
   const differ = (field: string, a: string, b: string, quote = false): void => {
-    if (a !== b) problems.push(quote ? `${field}: el manifiesto dice "${a}" y deployments.json dice "${b}"` : `${field}: el manifiesto dice ${a} y deployments.json dice ${b}`);
+    if (a !== b) problems.push(quote ? `${field}: el manifiesto dice "${a}" y ${d.file} dice "${b}"` : `${field}: el manifiesto dice ${a} y ${d.file} dice ${b}`);
   };
   differ("network", m.network, d.network, true);
   differ("networkPassphrase", m.networkPassphrase, d.networkPassphrase, true);
   for (const [name, c] of Object.entries(m.contracts)) {
     const deployed = d.contracts[name];
     if (deployed === undefined) {
-      problems.push(`contracts.${name}: está en el manifiesto y no en deployments.json`);
+      problems.push(`contracts.${name}: está en el manifiesto y no en ${d.file}`);
       continue;
     }
     differ(`contracts.${name}.id`, c.id, deployed.id);
     differ(`contracts.${name}.wasmHash`, c.wasmHash, deployed.wasmHash);
   }
   for (const [name, f] of Object.entries(m.foreign)) differ(`foreign.${name}.id`, f.id, deploymentsValue(d, f.deployments) ?? "(nada)");
+  for (const { path, field } of namedFields(m)) {
+    if (deploymentsValue(d, field) === undefined) problems.push(`${path}: ${d.file} no tiene ${field}`);
+  }
   if (problems.length > 0) throw new TtlError("MISMATCH", problems.join("\n"));
+}
+
+/**
+ * Los campos del archivo de despliegue que el manifiesto nombra en `config` y en los argumentos de
+ * sus claves fijas. Su esquema admite los de los dos archivos, y cada uno trae los suyos.
+ */
+function namedFields(m: Manifest): { path: string; field: string }[] {
+  const out: { path: string; field: string }[] = [];
+  for (const [name, c] of Object.entries(m.contracts)) {
+    for (const [field, target] of Object.entries(c.config)) out.push({ path: `contracts.${name}.config.${field}`, field: target });
+  }
+  for (const [group, all] of [["contracts", m.contracts], ["foreign", m.foreign]] as const) {
+    for (const [name, c] of Object.entries(all)) {
+      for (const { variant, enumerate } of c.classes) {
+        if (enumerate?.rule !== "static") continue;
+        for (const arg of (enumerate.keys ?? []).flat()) {
+          if (typeof arg !== "string") out.push({ path: `${group}.${name}.classes.${variant}`, field: arg.deployments });
+        }
+      }
+    }
+  }
+  return out;
 }
 
 async function readLists(m: Manifest, paths: Record<string, string>): Promise<Record<string, OperatorList>> {
@@ -297,7 +324,7 @@ async function readLists(m: Manifest, paths: Record<string, string>): Promise<Re
   return out;
 }
 
-/** `config()` de cada contrato, simulado, devuelve las referencias de `deployments.json`. */
+/** `config()` de cada contrato, simulado, devuelve las referencias del archivo de su despliegue. */
 async function checkConfig(net: TtlNetwork, m: Manifest, d: Deployments): Promise<void> {
   const problems: string[] = [];
   for (const [name, c] of Object.entries(m.contracts)) {
@@ -324,7 +351,7 @@ async function checkConfig(net: TtlNetwork, m: Manifest, d: Deployments): Promis
       else if (got.type !== "scvAddress") problems.push(`${name}: config().${field} no es una dirección (es un ${scValTypeName(got)})`);
       else {
         const text = Address.fromScAddress(got.address).toString();
-        if (text !== want) problems.push(`${name}: config().${field} es ${text} y deployments.json (${target}) dice ${want}`);
+        if (text !== want) problems.push(`${name}: config().${field} es ${text} y ${d.file} (${target}) dice ${want}`);
       }
     }
   }

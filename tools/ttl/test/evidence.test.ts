@@ -72,6 +72,8 @@ describe("ttl report y ttl verify", () => {
       expect(report).toContain(`| ${t.feeCharged} |`);
     }
     expect(report).toContain(`Plan \`${plan["planHash"]}\`, leído en el ledger ${plan["ledger"]}: 3 transacciones para 26 entradas`);
+    expect(report).toContain("--deployments <deployments.json>`");
+    expect(report).toContain(`\`deployments.json\` \`${plan["inputs"]["deployments"]}\``);
     expect(report).toContain("## TTL antes y después");
     expect(report).toMatch(/\| governance Proposal \| 3 \| \d+ \(\d+(,\d)? días\) \| \d+ \(\d+(,\d)? días\) \| 3 de 3 \|/);
     expect(report).toContain("## Huellas");

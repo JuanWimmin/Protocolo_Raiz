@@ -50,11 +50,32 @@ Los comandos, las opciones y los códigos de salida están en [tools/ttl/README.
 
 ### El manifiesto
 
-[`ttl-manifest.json`](../tools/ttl/ttl-manifest.json) dice qué clases de datos tienen los contratos y cómo encontrar cada dato. Son 43 clases, las mismas que [`key-classes.json`](../contracts/key-classes.json): 40 deben vivir y 3 pueden archivarse. Además cubre cada contrato, su código y los saldos del Pool y del adaptador en el contrato del activo.
+[`ttl-manifest.json`](../tools/ttl/ttl-manifest.json) dice qué clases de datos tienen los cinco contratos y cómo encontrar cada dato. Son 43 clases, las mismas que [`key-classes.json`](../contracts/key-classes.json): 40 deben vivir y 3 pueden archivarse. Además cubre cada contrato, su código y los saldos del Pool y del adaptador en el contrato del activo. El contrato del pago sin señal, `pocket`, tiene [el suyo](#el-contrato-del-pago-sin-señal).
 
 Casi todo se encuentra leyendo la red. Por ejemplo, los comercios salen de la lista de su territorio. Las credenciales no: ningún contrato guarda la lista de residentes, y quien corre la herramienta le da un archivo con las direcciones.
 
 El manifiesto lleva la dirección de cada contrato y la huella de su código, y la herramienta exige que coincidan con [`deployments.json`](../deployments.json) y con la red. Si en su lugar lleva el texto `PENDIENTE-DESPLIEGUE-V2`, nadie ha copiado aún los de un despliegue, y la herramienta se niega a correr.
+
+### El contrato del pago sin señal
+
+`pocket` se despliega aparte, y la herramienta lo mantiene con otro manifiesto, [`pocket-manifest.json`](../tools/ttl/pocket-manifest.json), que tiene que coincidir con [`deployments.pocket.json`](../deployments.pocket.json) y con la red. Lo que guarda se reparte así:
+
+| Qué | Quién lo mantiene vivo |
+|---|---|
+| El contrato y su código | El despliegue los deja en 180 días, y cada bolsillo los sube hasta su plazo si les falta. Si nadie lo usa, la herramienta |
+| Un bolsillo y sus llaves | El propio contrato: al abrirlo los deja vivos hasta unos 30 días después del último cobro posible. La herramienta no los toca |
+| Su saldo en el contrato del activo, que es el dinero de todos los bolsillos | Cada transferencia, pero solo hasta 30 días, el plazo que pone el contrato del activo. Si nadie abre ni cobra en ese tiempo, la herramienta |
+
+Por eso, con `pocket` conviene pedir a `check` 14 días y no 30: el uso solo deja ese saldo en unos 30 días, así que con 30 saldría casi siempre, salvo que la herramienta lo haya alargado.
+
+Si ese saldo se archiva, el dinero no se pierde: lo restaura la transacción que lo necesite, y lo paga quien la envía. Lo explica [la especificación](protocol/pocket-envelope-v1.md#57-cuánto-vive-lo-guardado).
+
+```bash
+cd tools/ttl
+npm ci --ignore-scripts
+node src/cli.ts check --manifest pocket-manifest.json --deployments ../../deployments.pocket.json \
+  --key-classes ../../contracts/vectors/pocket/key-classes.json --threshold-days 14
+```
 
 ## Quién lo paga
 
@@ -111,4 +132,4 @@ La red pone el precio del alquiler según cuánto estado guarda en ese momento. 
 ## Lo que no cubre
 
 - **Las wallets passkey.** Cada una es un contrato de su dueño, y RAÍZ no alarga su vida. En octubre de 2026 se vio que [nacen con 7 días](evidencia_sow/d3/README.md). Archivada, una wallet puede recibir. Para pagar hay que restaurarla, y no se ha probado que la app lo haga.
-- **Los contratos de otros.** El de Blend y el del activo los mantiene quien los usa. Del activo, la herramienta solo alarga los saldos del Pool y del adaptador.
+- **Los contratos de otros.** El de Blend y el del activo los mantiene quien los usa. Del activo, la herramienta solo alarga los saldos del Pool, del adaptador y de `pocket`.

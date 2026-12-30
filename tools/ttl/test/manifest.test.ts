@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { TtlError } from "../src/errors.ts";
 import { PENDING, parseManifest, pendingFields } from "../src/manifest.ts";
-import { MANIFEST_FILE, unfilledManifest } from "./helpers/scenario.ts";
+import { MANIFEST_FILE, POCKET_MANIFEST_FILE, unfilledManifest } from "./helpers/scenario.ts";
 
 async function committed(): Promise<Record<string, any>> {
   return JSON.parse(await readFile(MANIFEST_FILE, "utf8")) as Record<string, any>;
@@ -64,6 +64,28 @@ describe("el manifiesto de v2", () => {
   });
 });
 
+describe("el manifiesto de pocket", () => {
+  const pocket = async () => parseManifest(JSON.parse(await readFile(POCKET_MANIFEST_FILE, "utf8")), "pocket-manifest.json");
+
+  it("es del mismo esquema, con un solo contrato, sin relleno y con su saldo en el contrato del activo", async () => {
+    const manifest = await pocket();
+    expect(Object.keys(manifest.contracts)).toEqual(["pocket"]);
+    expect(pendingFields(manifest)).toEqual([]);
+    expect(manifest.contracts["pocket"]?.config).toEqual({ pool: "pool", asset: "asset.contract" });
+    expect(manifest.foreign["asset"]?.classes).toEqual([
+      expect.objectContaining({ variant: "Balance", lifecycle: "debe-vivir", optional: true, enumerate: { rule: "static", keys: [[{ deployments: "contracts.pocket.id" }]] } }),
+    ]);
+  });
+
+  it("el registro de un bolsillo y sus llaves no se enumeran: viven hasta su plazo", async () => {
+    const persistent = (await pocket()).contracts["pocket"]?.classes.filter((c) => c.durability === "persistent");
+    expect(persistent?.map((c) => [c.variant, c.lifecycle, c.enumerate])).toEqual([
+      ["Pocket", "vive-hasta-su-plazo", null],
+      ["Key", "vive-hasta-su-plazo", null],
+    ]);
+  });
+});
+
 describe("un manifiesto mal formado", () => {
   it("si no es un objeto, lo dice", () => {
     expect(problems([])).toContain("ttl-manifest.json: no es un objeto JSON");
@@ -77,7 +99,7 @@ describe("un manifiesto mal formado", () => {
       ["ID", (m) => (m["contracts"]["pool"]["id"] = "CPOOL"), "contracts.pool.id: no es un ID de contrato (C…) ni el relleno PENDIENTE-DESPLIEGUE-V2"],
       ["hash", (m) => (m["contracts"]["pool"]["wasmHash"] = "ABC"), "contracts.pool.wasmHash: no es un hash de 64 cifras hexadecimales en minúscula ni el relleno"],
       ["durabilidad", (m) => (m["contracts"]["pool"]["classes"][7]["durability"] = "temporary"), 'contracts.pool.classes[7].durability: tiene que ser "instance" o "persistent"'],
-      ["ciclo de vida", (m) => (m["contracts"]["pool"]["classes"][7]["lifecycle"] = "vive"), 'contracts.pool.classes[7].lifecycle: tiene que ser "debe-vivir" o "puede-archivarse"'],
+      ["ciclo de vida", (m) => (m["contracts"]["pool"]["classes"][7]["lifecycle"] = "vive"), 'contracts.pool.classes[7].lifecycle: tiene que ser "debe-vivir", "puede-archivarse" o "vive-hasta-su-plazo"'],
       ["tipo de argumento", (m) => (m["contracts"]["pool"]["classes"][7]["args"] = ["String"]), 'contracts.pool.classes[7].args[0]: el tipo "String" no está entre los que la CLI sabe codificar'],
       ["regla", (m) => (m["contracts"]["pool"]["classes"][7]["enumerate"] = { rule: "each" }), 'contracts.pool.classes[7].enumerate.rule: tiene que ser "static", "forEach", "range" o "list"'],
       [
@@ -106,6 +128,11 @@ describe("un manifiesto mal formado", () => {
         "contracts.governance.classes[9].enumerate: una clase que puede archivarse no se enumera (null)",
       ],
       [
+        "vive hasta su plazo y se enumera",
+        (m) => (classOf(m, "governance", "Proposal")["lifecycle"] = "vive-hasta-su-plazo"),
+        "contracts.governance.classes[5].enumerate: una clase que vive hasta su plazo no se enumera (null): la mantiene su contrato",
+      ],
+      [
         "clase repetida",
         (m) => m["contracts"]["rewards"]["classes"].push(classOf(m, "rewards", "RewardCount")),
         "contracts.rewards.classes[9].variant: RewardCount ya está en rewards",
@@ -128,7 +155,7 @@ describe("un manifiesto mal formado", () => {
       [
         "referencia de config() a otro campo",
         (m) => (m["contracts"]["pool"]["config"]["treasury"] = "contracts.tesoreria.id"),
-        'contracts.pool.config.treasury: "contracts.tesoreria.id" no es un campo de deployments.json',
+        'contracts.pool.config.treasury: "contracts.tesoreria.id" no es un campo del archivo de despliegue',
       ],
       [
         "clave static ajena con argumentos de más",

@@ -88,8 +88,9 @@ Uso:
           los contratos, con la lista de funciones de su Wasm en la cadena, y comprueba que cada
           clave de RAÍZ de sus huellas esté en lo enumerado o tenga su razón. El informe, en JSON,
           va a ARCHIVO (que no puede existir), entero o nada.
-  fill    Tras el despliegue (npm run manifest:fill): copia al manifiesto M el ID y el hash del Wasm
-          de cada contrato, y el ID del activo, desde D. Cambia solo esos valores. Sin red.
+  fill    Tras el despliegue (npm run manifest:fill, o manifest:fill:pocket): copia al manifiesto M
+          el ID y el hash del Wasm de cada contrato, y el ID del activo, desde D. Cambia solo esos
+          valores. Sin red.
   report  Sin red. Comprueba la evidencia de CARPETA (plan/, submit.json y footprints.json, como
           evidence/e4/ttl/) y escribe su REPORT.md, que no puede existir.
   verify  Sin red. Comprueba la evidencia de CARPETA: el plan cuadra consigo mismo, el resultado
@@ -97,7 +98,9 @@ Uso:
           --deployments, las entradas son las de D. Sin CARPETA, lo dice y sale con 0.
 
   --list           El archivo de cada lista del manifiesto (regla list), p. ej. credentials=creds.json.
-  --key-classes    contracts/key-classes.json: el manifiesto tiene que tener exactamente sus clases.
+  --key-classes    El inventario de claves de esos contratos: contracts/key-classes.json o, con pocket,
+                   contracts/vectors/pocket/key-classes.json. El manifiesto tiene que tener
+                   exactamente sus clases.
   --inclusion-fee  Comisión de inclusión por transacción, de ${DEFAULT_INCLUSION_FEE} (por defecto) a ${MAX_INCLUSION_FEE} stroops.
   --rpc-url        Por defecto, ${DEFAULT_RPC_URL}.
 

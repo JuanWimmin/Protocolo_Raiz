@@ -1,9 +1,10 @@
 /**
- * Las funciones públicas de los cinco contratos y un Wasm que las declara, para la red falsa.
+ * Las funciones públicas de los contratos y un Wasm que las declara, para la red falsa.
  *
  * `FUNCTIONS` copia las firmas de la especificación (`contractspecv0`) que trae en la cadena el
- * Wasm de cada contrato del despliegue de ensayo de testnet (16-dic). `wasmWithSpec` arma un
- * módulo Wasm mínimo con esa sección, que el SDK lee igual que la de un contrato compilado.
+ * Wasm de cada contrato del despliegue de ensayo de testnet (16-dic), y `POCKET_FUNCTIONS`, las
+ * del Wasm de `pocket` que dice `deployments.pocket.json` (leídas el 29-dic). `wasmWithSpec` arma
+ * un módulo Wasm mínimo con esa sección, que el SDK lee igual que la de un contrato compilado.
  */
 import { xdr } from "@stellar/stellar-sdk";
 import type { Name } from "./scenario.ts";
@@ -89,7 +90,20 @@ export const FUNCTIONS: Record<Name, string[]> = {
   ],
 };
 
+export const POCKET_FUNCTIONS: string[] = [
+  "open(payer: Address, pocket_id: BytesN<32>, public_keys: Vec<BytesN<65>>, cap: I128, valid_until: U32, redeem_until: U32, attestation_hash: BytesN<32>)",
+  "config()",
+  "redeem(pocket_id: BytesN<32>, key_index: U32, merchant: Address, amount: I128, contribute: Bool, signature: BytesN<64>)",
+  "refund(pocket_id: BytesN<32>)",
+  "status(pocket_id: BytesN<32>)",
+  "upgrade(new_wasm_hash: BytesN<32>)",
+  "version()",
+  "__constructor(admin: Address, pool: Address)",
+];
+
 function typeOf(text: string): xdr.ScSpecTypeDef {
+  const list = /^Vec<(.+)>$/.exec(text);
+  if (list !== null) return xdr.ScSpecTypeDef.scSpecTypeVec(new xdr.ScSpecTypeVec({ elementType: typeOf(list[1] as string) }));
   const bytes = /^BytesN<(\d+)>$/.exec(text);
   if (bytes !== null) return xdr.ScSpecTypeDef.scSpecTypeBytesN(new xdr.ScSpecTypeBytesN({ n: Number(bytes[1]) }));
   const simple: Record<string, () => xdr.ScSpecTypeDef> = {

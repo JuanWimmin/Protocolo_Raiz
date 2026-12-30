@@ -23,7 +23,7 @@ Cómo se reparten el trabajo los contratos y la herramienta, quién lo paga y cu
   - `debe-vivir`: el contrato la extiende un paso en cada llamada que termina bien y la lee o la escribe. Pasa por `raiz_common::get_entry`, `set_entry` y `bump_entry` (`contracts/raiz-common/src/lib.rs`).
   - `puede-archivarse`: ninguna llamada la extiende. Archivada, la restaura la transacción que la toque, y la paga quien firma.
   - `vive-hasta-su-plazo`: solo en `pocket`. La llamada que la crea la deja viva hasta que deja de hacer falta, porque eso se sabe desde el principio. Después puede archivarse, y la restaura la transacción que la toque.
-- **Enumeración.** Cómo encuentra `tools/ttl` cada entrada de la clase. Es lo que dice su manifiesto, [`ttl-manifest.json`](../../tools/ttl/ttl-manifest.json):
+- **Enumeración.** Cómo encuentra `tools/ttl` cada entrada de la clase. Es lo que dicen sus dos manifiestos, [`ttl-manifest.json`](../../tools/ttl/ttl-manifest.json), de los cinco, y [`pocket-manifest.json`](../../tools/ttl/pocket-manifest.json):
   - `static`: la clave no tiene argumentos;
   - `forEach`: una clave por cada elemento de una lista que vive en otra entrada, del mismo contrato o de otro;
   - `range`: una clave por cada entero por debajo de un contador;
@@ -47,7 +47,7 @@ Cada contrato tiene dos entradas más, que no son claves de su `DataKey`:
 |---|---|---|---|---|---|
 | Los cinco | instancia | `persistent` | `debe-vivir` | Por contrato, con su ID | El constructor, al máximo; cada llamada que cambia estado y termina bien, un paso al nivel de quien la paga; `upgrade` |
 | Los cinco | Wasm | `persistent` | `debe-vivir` | Por contrato, por el hash de su ejecutable | Las mismas llamadas, a la vez que la instancia |
-| `pocket` | instancia y Wasm | `persistent` | `debe-vivir` | `tools/ttl` todavía no lo incluye | El constructor y `upgrade`, al máximo; `open` y `redeem`, hasta el plazo de su bolsillo si les falta (`ttl_per_key_class_instance_and_wasm`) |
+| `pocket` | instancia y Wasm | `persistent` | `debe-vivir` | Igual que los cinco, en su manifiesto | El constructor y `upgrade`, al máximo; `open` y `redeem`, hasta el plazo de su bolsillo si les falta (`ttl_per_key_class_instance_and_wasm`) |
 
 En los cinco, todo pasa por `raiz_common::bump_shared_of`, que llama a `extend_ttl_with_limits` del host sobre las dos entradas a la vez.
 
@@ -211,10 +211,10 @@ Está explicado en [la especificación](../protocol/pocket-envelope-v1.md#57-cu�
 - **Las tres clases `puede-archivarse`:** `Vote`, `Points` y `Redemption`.
 - **Lo que se borra:** `Merchant` en `deregister_merchant` y `Credential` en `revoke_credential`.
 - **Las entradas de otros contratos.** La única excepción es la instancia y el Wasm del adaptador, que sube el Pool. Quedan fuera:
-  - los saldos del Pool y del adaptador en el contrato del activo;
+  - los saldos del Pool, del adaptador y de `pocket` en el contrato del activo, que los deja vivos unos 30 días cada vez que se mueven;
   - la posición del adaptador en Blend.
 
-  Los saldos los cubre `tools/ttl`, en el apartado `foreign` de su manifiesto. La posición en Blend no la extiende ninguna pieza de RAÍZ.
+  Los saldos los cubre `tools/ttl`, en el apartado `foreign` de sus manifiestos. La posición en Blend no la extiende ninguna pieza de RAÍZ.
 
 ## Coste
 
@@ -235,8 +235,8 @@ Según `tools/evidence/README.md`, `verify` no comprueba ninguna de las dos: sal
   - Lo escribe el test `key_classes_json` de `contracts/vectors`, a partir de `DataKey::class()` de cada crate. Ese `match` es exhaustivo: una variante nueva sin clase no compila.
   - Se regenera con `UPDATE_VECTORS=1 cargo test -p raiz-vectors`, desde `contracts/`. Sin esa variable, el test falla si el archivo no coincide.
   - No lleva la enumeración ni las llamadas que extienden: eso está aquí.
-- **`contracts/vectors/pocket/key-classes.json`** es lo mismo para `pocket`, y lo escribe el test `pocket_key_classes_json`. Va aparte porque `pocket` no se despliega con los cinco. `tools/ttl` todavía no lo lee.
+- **`contracts/vectors/pocket/key-classes.json`** es lo mismo para `pocket`, y lo escribe el test `pocket_key_classes_json`. Va aparte porque `pocket` no se despliega con los cinco.
 - **`keys_md_has_one_row_per_class`**, en el mismo crate, comprueba que la tabla de esta página tiene una fila por cada clase de los dos archivos, con la misma durabilidad y el mismo ciclo de vida, y ninguna más. Si cambia una clase, hay que cambiar las dos cosas.
-- **[`tools/ttl`](../../tools/ttl/README.md)** tiene en su manifiesto una entrada por cada clase de `key-classes.json`, y ninguna más. Lo comprueban sus tests en cada PR.
+- **[`tools/ttl`](../../tools/ttl/README.md)** tiene un manifiesto por inventario, con una entrada por cada clase y ninguna más. Lo comprueban sus tests en cada PR, que también fallan si aparece un inventario sin manifiesto.
   - Los contratos extienden lo que se usa, una llamada cada vez. La herramienta cubre la inactividad: lo que debe vivir y nadie toca, como la instancia y el Wasm de un contrato sin llamadas, el Wasm nuevo tras `upgrade` o los datos de un territorio sin actividad.
   - Lo archivado lo reporta y no lo restaura.

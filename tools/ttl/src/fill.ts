@@ -1,6 +1,7 @@
 /**
- * `ttl fill` (`npm run manifest:fill`): tras el despliegue de v2, copia al manifiesto el ID y el
- * hash del Wasm de cada contrato, y el ID de cada contrato ajeno, desde `deployments.json`.
+ * `ttl fill` (`npm run manifest:fill`, y `manifest:fill:pocket` para el de `pocket`): tras un
+ * despliegue, copia al manifiesto el ID y el hash del Wasm de cada contrato, y el ID de cada
+ * contrato ajeno, desde el archivo de ese despliegue.
  *
  * Cambia solo esos valores: reemplaza su texto en el archivo y deja todo lo demás igual, byte a
  * byte (formato, notas, fines de línea). Antes comprueba que el manifiesto es válido y que los
@@ -81,18 +82,18 @@ function parse(text: string): Manifest {
   return parseManifest(raw, "el manifiesto");
 }
 
-/** Lo que el manifiesto tendría que decir según `deployments.json`, campo a campo, en su orden. */
+/** Lo que el manifiesto tendría que decir según el archivo de despliegue, campo a campo, en su orden. */
 function targets(m: Manifest, d: Deployments): Array<{ field: string; current: string; wanted: string }> {
   const problems: string[] = [];
-  if (m.network !== d.network) problems.push(`network: el manifiesto es de "${m.network}" y deployments.json de "${d.network}"`);
+  if (m.network !== d.network) problems.push(`network: el manifiesto es de "${m.network}" y ${d.file} de "${d.network}"`);
   if (m.networkPassphrase !== d.networkPassphrase) {
-    problems.push(`networkPassphrase: el manifiesto es de "${m.networkPassphrase}" y deployments.json de "${d.networkPassphrase}"`);
+    problems.push(`networkPassphrase: el manifiesto es de "${m.networkPassphrase}" y ${d.file} de "${d.networkPassphrase}"`);
   }
   const out: Array<{ field: string; current: string; wanted: string }> = [];
   for (const [name, c] of Object.entries(m.contracts)) {
     const deployed = d.contracts[name];
     if (deployed === undefined) {
-      problems.push(`contracts.${name}: está en el manifiesto y no en deployments.json`);
+      problems.push(`contracts.${name}: está en el manifiesto y no en ${d.file}`);
       continue;
     }
     out.push({ field: `contracts.${name}.id`, current: c.id, wanted: deployed.id });
@@ -100,15 +101,15 @@ function targets(m: Manifest, d: Deployments): Array<{ field: string; current: s
   }
   for (const [name, f] of Object.entries(m.foreign)) {
     const id = deploymentsValue(d, f.deployments);
-    if (id === undefined) problems.push(`foreign.${name}.id: deployments.json no tiene ${f.deployments}`);
+    if (id === undefined) problems.push(`foreign.${name}.id: ${d.file} no tiene ${f.deployments}`);
     else out.push({ field: `foreign.${name}.id`, current: f.id, wanted: id });
-    if (f.wasmHash === PENDING) problems.push(`foreign.${name}.wasmHash: deployments.json no trae el hash de un contrato ajeno; cópialo a mano`);
+    if (f.wasmHash === PENDING) problems.push(`foreign.${name}.wasmHash: ${d.file} no trae el hash de un contrato ajeno; cópialo a mano`);
   }
   if (problems.length > 0) throw new TtlError("MISMATCH", problems.join("\n"));
   return out;
 }
 
-/** El manifiesto con los valores de `deployments.json`, y qué cambió. Sin cambios, el mismo texto. */
+/** El manifiesto con los valores del archivo de despliegue, y qué cambió. Sin cambios, el mismo texto. */
 export function fillManifest(text: string, d: Deployments): { text: string; changes: FillChange[] } {
   const changes = targets(parse(text), d)
     .filter((t) => t.current !== t.wanted)
@@ -128,13 +129,13 @@ export function fillManifest(text: string, d: Deployments): { text: string; chan
 }
 
 /**
- * Los campos en los que el manifiesto no dice lo de `deployments.json` (relleno incluido), como
+ * Los campos en los que el manifiesto no dice lo del archivo de despliegue (relleno incluido), como
  * los dice `check`. Vacío si coinciden. Es la guarda del test del repositorio.
  */
 export function manifestDrift(text: string, d: Deployments): string[] {
   return targets(parse(text), d)
     .filter((t) => t.current !== t.wanted)
-    .map((t) => `${t.field}: el manifiesto dice ${t.current} y deployments.json dice ${t.wanted}`);
+    .map((t) => `${t.field}: el manifiesto dice ${t.current} y ${d.file} dice ${t.wanted}`);
 }
 
 /** Lee el manifiesto como texto. */
