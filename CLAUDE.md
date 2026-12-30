@@ -160,6 +160,6 @@ La usa quien tenga la app 0.4.0. Sus contratos están en [`deployments.v1.json`]
 - **La clave maestra de su cuenta admin está filtrada** desde el APK 0.1.0, y por eso tiene peso 0. NUNCA volver a darle peso. Firma otra clave, `raiz-admin-signer`: si se pierde, se pierde el admin de v1.
 - Sus contratos no alargan el TTL. Las propuestas 5 a 8 vencen a fin de diciembre de 2026, y los contratos, hacia el 21 de enero de 2027.
 
-## Sub-agentes y comandos de `.claude/`
+## El comando de `.claude/`
 
-Son anteriores a v2 y no están al día: usan los nombres, la especificación y los scripts de la v1. `/test-contracts` sigue sirviendo. **No uses `/deploy-testnet` ni `/seed-testnet`**: corren los scripts de v1. Los de v2 son los workflows `deploy-testnet`, `deploy-pocket` y `seed-territory`, y los lanza una persona.
+`/test-contracts` compila los Wasm y corre todos los tests de los contratos. Para desplegar y sembrar no hay ninguno: son los workflows `deploy-testnet`, `deploy-pocket` y `seed-territory`, y los lanza una persona.

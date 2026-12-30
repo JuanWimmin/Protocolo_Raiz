@@ -2,10 +2,9 @@ package com.raiz.app.data.model
 
 /**
  * Constantes del dominio RAÍZ. Espejo de las constantes hardcodeadas en los
- * contratos Soroban (ver `docs/raiz_v2_spec_contratos.md`).
+ * contratos Soroban (ver `docs/contracts/reference.md`).
  *
- * Si cambian aquí, también cambian en el contrato — y viceversa. El
- * spec-auditor del workspace de contratos verifica esa coherencia.
+ * Si cambian aquí, también cambian en el contrato — y viceversa.
  */
 object RaizConstants {
     const val USDC_DECIMALS = 7
