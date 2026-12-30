@@ -34,7 +34,7 @@ import com.raiz.app.ui.theme.RaizWhite
 /**
  * Pantalla de bloqueo. Se muestra cuando el bloqueo de la app está activo y
  * aún no se ha autenticado. El desbloqueo lo dispara MainActivity con
- * `BiometricPrompt` (huella/rostro o PIN del dispositivo).
+ * [biometricConfirm] (huella/rostro o PIN del dispositivo).
  */
 @Composable
 fun LockScreen(onUnlock: () -> Unit) {
