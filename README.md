@@ -225,7 +225,7 @@ En PKCS12 la llave lleva la contraseña del keystore: `RAIZ_KEY_PASSWORD` es la 
 
 - **La app no lleva ninguna credencial del proyecto.** Las altas y las credenciales las firma el relayer; la app solo firma con claves creadas en el teléfono de la persona. Cada APK publicado se revisa: `python3 scripts/verify_apk_no_secrets.py <apk>`.
 - **La frase semilla** se guarda cifrada con una clave del Android Keystore, fuera de las copias de seguridad, y sus pantallas no se pueden capturar ni grabar.
-- **Bloqueo opcional** con huella, rostro o PIN: al abrir la app y antes de confirmar un pago.
+- **Bloqueo opcional** con huella, rostro o PIN, salvo en Android 9 y 10: al abrir la app y antes de confirmar un pago. Desde la versión que sigue a la 0.6.0-beta.1, también para apagarlo.
 - **La clave del admin** de los contratos está fuera de línea: nunca en CI ni en el relayer. Quien la tenga puede cambiar el código de los contratos.
 - **Quién puede hacer qué**, función por función, y qué pasa si alguien toma el relayer: [docs/contracts/roles.md](docs/contracts/roles.md).
 - **Quién puede atacar y hasta dónde llega**, con el test de cada promesa: [docs/threat-model.md](docs/threat-model.md).

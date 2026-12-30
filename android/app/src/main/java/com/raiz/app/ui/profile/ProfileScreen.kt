@@ -89,6 +89,8 @@ import com.raiz.app.ui.i18n.usdcText
 import com.raiz.app.ui.pocket.OfflineHomeViewModel
 import com.raiz.app.ui.pocket.OfflineLogoutDialog
 import com.raiz.app.ui.pocket.Unfinished
+import com.raiz.app.ui.security.DeviceConfirm
+import com.raiz.app.ui.security.rememberDeviceConfirm
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizError
 import com.raiz.app.ui.theme.RaizGreen
@@ -844,13 +846,17 @@ internal fun ConfigTab(
     }
 }
 
+/** El bloqueo de la app. Apagarlo pide la huella: si no, quien coja el teléfono con la app abierta podría apagarlo y pagar. */
 @Composable
 internal fun SecuritySettingsCard(
     enabled: Boolean,
     available: Boolean,
     onToggle: (Boolean) -> Unit,
+    confirm: DeviceConfirm = rememberDeviceConfirm(),
 ) {
     val title = stringResource(R.string.profile_security_title)
+    val turnOff = stringResource(R.string.profile_security_turn_off)
+    val turnOffConfirm = stringResource(R.string.profile_security_turn_off_confirm)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -878,7 +884,7 @@ internal fun SecuritySettingsCard(
         Switch(
             checked = enabled && available,
             enabled = available,
-            onCheckedChange = onToggle,
+            onCheckedChange = { on -> if (on) onToggle(true) else confirm(turnOff, turnOffConfirm) { onToggle(false) } },
             // El título es otro nodo: sin esto, un lector de pantalla no dice qué se enciende.
             modifier = Modifier.semantics { contentDescription = title },
             colors = SwitchDefaults.colors(

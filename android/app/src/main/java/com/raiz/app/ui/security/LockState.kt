@@ -28,6 +28,11 @@ class LockState : ViewModel() {
         opened = !locks
     }
 
+    /** La app vuelve a verse. Si entretanto se quitó el PIN del teléfono, no queda con qué desbloquearla: [locks] ya es falso, y se abre. */
+    fun arrive(locks: Boolean) {
+        if (!locks) unlock()
+    }
+
     /** La app deja de verse. [turning]: solo para cambiar de Activity. */
     fun leave(locks: Boolean, turning: Boolean) {
         if (locks && !turning) locked = true

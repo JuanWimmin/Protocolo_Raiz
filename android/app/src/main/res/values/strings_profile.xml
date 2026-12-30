@@ -64,6 +64,9 @@
 
     <!-- Bloqueo biométrico de la app. -->
     <string name="profile_security_title">Biometric lock</string>
-    <string name="profile_security_available">Asks for your fingerprint, face or device PIN when you open the app.</string>
+    <string name="profile_security_available">Asks for your fingerprint, face or PIN when you open the app and for every payment.</string>
     <string name="profile_security_unavailable">Set up a screen lock on your phone to turn it on.</string>
+    <!-- El aviso de Android que sale al apagarlo: el título y lo que va debajo. -->
+    <string name="profile_security_turn_off">Turn off the lock</string>
+    <string name="profile_security_turn_off_confirm">Confirm it\'s you</string>
 </resources>

@@ -199,6 +199,11 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        lock.arrive(locks())
+    }
+
     override fun onStop() {
         super.onStop()
         lock.leave(locks(), turning = isChangingConfigurations)

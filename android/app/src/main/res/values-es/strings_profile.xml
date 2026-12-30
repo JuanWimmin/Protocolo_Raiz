@@ -46,6 +46,8 @@
 
 
     <string name="profile_security_title">Bloqueo biométrico</string>
-    <string name="profile_security_available">Pide huella, rostro o PIN del dispositivo al abrir la app.</string>
+    <string name="profile_security_available">Pide huella, rostro o PIN al abrir la app y en cada pago.</string>
     <string name="profile_security_unavailable">Configura un bloqueo de pantalla en tu teléfono para activarlo.</string>
+    <string name="profile_security_turn_off">Apagar el bloqueo</string>
+    <string name="profile_security_turn_off_confirm">Confirma que eres tú</string>
 </resources>

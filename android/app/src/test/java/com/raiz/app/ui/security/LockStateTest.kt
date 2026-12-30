@@ -35,6 +35,18 @@ class LockStateTest {
         assertEquals("y al girar en segundo plano, también", true to true, state())
     }
 
+    /** El botón de desbloquear pide el PIN del teléfono: sin él, la app se quedaba tapada hasta cerrarla. */
+    @Test
+    fun `si se quita el PIN del telefono con la app detras, al volver no se queda bloqueada`() {
+        lock.start(locks = true)
+        lock.unlock()
+        lock.leave(locks = true, turning = false)
+        lock.arrive(locks = true)
+        assertEquals("con el PIN puesto, lo pide", true to true, state())
+        lock.arrive(locks = false)
+        assertEquals(false to true, state())
+    }
+
     @Test
     fun `sin wallet o con el bloqueo apagado no se bloquea`() {
         lock.start(locks = false)
