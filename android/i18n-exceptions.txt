@@ -27,7 +27,7 @@ text RedeemInviteUiState\(phase=\$\{\}, error=\$\{\}, retryable=\$\{\}, relayerC
 const Routes\.[A-Z_]+
 call composable
 call navArgument
-call nav\.navigate
+call nav\.openScreen
 
 # Claves de los elementos de una lista perezosa (`item(key)`).
 call item

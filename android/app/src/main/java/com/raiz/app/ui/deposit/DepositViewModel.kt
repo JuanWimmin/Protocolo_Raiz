@@ -375,8 +375,9 @@ class DepositViewModel @Inject constructor(
         }
     }
 
-    /** Paso previo a [DepositPhase.NEEDS_XLM]: friendbot (solo wallets de semilla). */
+    /** Paso previo a [DepositPhase.NEEDS_XLM]: friendbot (solo wallets de semilla). El segundo de dos toques seguidos no pide otra vez. */
     fun fundWithFriendbot() {
+        if (state.value.phase != DepositPhase.NEEDS_XLM) return
         viewModelScope.launch {
             val accountId = state.value.account
             _state.update { it.copy(phase = DepositPhase.PREPARING, stepLabel = STEP_FRIENDBOT, error = null) }

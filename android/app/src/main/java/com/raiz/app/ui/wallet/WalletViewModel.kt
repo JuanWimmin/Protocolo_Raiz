@@ -24,6 +24,7 @@ import com.raiz.app.ui.i18n.toUiText
 import com.soneso.stellar.sdk.KeyPair
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -148,6 +149,9 @@ class WalletViewModel @Inject constructor(
     )
     val state: StateFlow<WalletUiState> = _state.asStateFlow()
 
+    /** La acción del alta en marcha. Va de una en una: el botón se apaga al repintar, y el segundo de dos toques seguidos llega antes. */
+    private var setupJob: Job? = null
+
     init {
         observeAccount()
         loadPoolLine()
@@ -232,7 +236,8 @@ class WalletViewModel @Inject constructor(
      * y limita con cupos del lado del servidor).
      */
     fun requestUsdcFaucet() {
-        viewModelScope.launch {
+        if (setupJob?.isActive == true) return
+        setupJob = viewModelScope.launch {
             val accountId = walletManager.currentAccountId() ?: return@launch
             if (!relayerClient.isConfigured()) {
                 _state.update { current ->
@@ -284,7 +289,8 @@ class WalletViewModel @Inject constructor(
     private fun runSetupAction(
         action: suspend (signer: KeyPair?, accountId: String) -> RaizResult<Unit>?,
     ) {
-        viewModelScope.launch {
+        if (setupJob?.isActive == true) return
+        setupJob = viewModelScope.launch {
             val accountId = walletManager.currentAccountId() ?: return@launch
             val signer = walletManager.currentKeyPair()
             beginSetupAction()

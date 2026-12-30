@@ -11,6 +11,7 @@ import androidx.navigation.compose.rememberNavController
 import com.raiz.app.Routes
 import com.raiz.app.a11y.AppLanguage
 import com.raiz.app.a11y.ScreenRule
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -72,6 +73,16 @@ class SessionNavigationTest {
             go { openTab(it) }
             assertShown("$it de B")
         }
+    }
+
+    /** Con dos quedaría una debajo de Inicio al entrar otra vez, y el botón atrás la enseñaría con la sesión abierta. */
+    @Test
+    fun `cerrar la sesion con dos toques seguidos deja una sola bienvenida`() {
+        start()
+        go { openTab(Routes.PROFILE) }
+        go { repeat(2) { closeSession() } }
+        assertShown("bienvenida")
+        assertNull(nav.previousBackStackEntry)
     }
 
     @Test
