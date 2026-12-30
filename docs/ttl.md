@@ -92,7 +92,7 @@ Todas las cifras son de testnet y salen de transacciones que se pueden abrir en 
 
 ### Contratos v2
 
-Son de un despliegue de ensayo, `v0.0.0-ensayo.1`, no del que se entrega.
+Los costes de desplegar y el primero de alargar son de un despliegue de ensayo, `v0.0.0-ensayo.1`. El último es del que se entrega.
 
 **Desplegar.** Fue el 10 de diciembre de 2026 (UTC). El coste es casi todo alquiler: 319,51 de las 319,53 XLM. Subir un código lo deja con 7 días, y crear el contrato lo lleva a 180.
 
@@ -108,6 +108,13 @@ Son de un despliegue de ensayo, `v0.0.0-ensayo.1`, no del que se entrega.
 Esas 307 XLM compraron 173 días: unas 1,8 XLM al día por los cinco contratos.
 
 **Alargar los datos con la herramienta.** Fue el 16 de diciembre de 2026 (17 de diciembre en UTC), en el ledger 6 290 836. Una transacción llevó 10 datos, 2 216 bytes en total, de entre 30 y 35 días hasta 125. Costó [1,4961 XLM](https://stellar.expert/explorer/testnet/tx/11c1595ec155258e7645c594ea99c835d74ad9b4e3cccbdf82df98a7619ceb7c), exactamente 14 960 798 stroops. Los contratos y su código no entraron: les quedaban 173 días.
+
+**Alargar los datos del despliegue que se entrega.** Fue el 30 de diciembre de 2026, en los ledgers 6 517 238 y 6 517 240. Todo quedó con al menos 120 días, hasta el 29 de abril de 2027, y lo pagó una cuenta de un solo uso. Los contratos y su código no entraron: les quedaban entre 167 y 180 días.
+
+| Qué se alargó | Datos | Le quedaban | Coste (XLM) |
+|---|---|---|---|
+| Los datos de los cinco contratos, 12 284 bytes | 33 | De 1 a 114 días | [1,6750](https://stellar.expert/explorer/testnet/tx/6513b472e2aefc91ae7f98ce2ae361d8dc579482556797b188c7a3c88f2daec9) |
+| El saldo de `pocket` en el contrato del activo | 1 | 29 días | [0,0523](https://stellar.expert/explorer/testnet/tx/386d46d8dd357b1903d416921031899185f75bd25bfab37be601e6abf3190e44) |
 
 Cada despliegue mide sus propios costes. El workflow [`deploy-testnet`](../.github/workflows/deploy-testnet.yml) los deja en `manifest.json`, campo `fees`, y en `evidence/e2/REPORT.md`.
 
