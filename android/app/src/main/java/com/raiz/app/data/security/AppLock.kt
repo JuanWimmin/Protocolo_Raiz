@@ -19,7 +19,8 @@ import javax.inject.Singleton
  * "ambos por capas").
  *
  * Es **opt-in** (default OFF) para no estorbar el demo ni la automatización;
- * en un build de producción debería venir ON. El toggle vive en Perfil.
+ * en un build de producción debería venir ON. El toggle vive en Perfil, y para
+ * apagarlo hay que identificarse.
  */
 @Singleton
 class AppLock @Inject constructor(
