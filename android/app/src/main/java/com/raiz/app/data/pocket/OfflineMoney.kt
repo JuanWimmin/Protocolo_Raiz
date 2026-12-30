@@ -26,6 +26,10 @@ data class OfflineMoney(
     fun sentWith(pocket: SavedPocket): List<SentEnvelope> =
         sent.filter { it.contract == pocket.contract && it.pocketId == pocket.terms.pocketId }
 
+    /** El bolsillo con el que se hizo [payment]. */
+    fun pocketOf(payment: SentEnvelope): SavedPocket? =
+        pockets.find { it.contract == payment.contract && it.terms.pocketId == payment.pocketId }
+
     /**
      * Lo que volverá de [pocket]: lo que sigue separado, menos lo prometido. El aporte de esos pagos es el que calcula la app.
      * Que haya pasado el plazo no los devuelve: el comercio pudo cobrarlos sin que este teléfono se entere, y eso lo dice la red.

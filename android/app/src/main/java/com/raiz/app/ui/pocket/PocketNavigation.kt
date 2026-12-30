@@ -22,7 +22,7 @@ internal fun NavGraphBuilder.pocketScreens(nav: NavController) {
         )
     }
     composable(Routes.POCKET_PAY_ROUTE, offlinePayArguments) {
-        OfflinePayScreen(onSigned = { showEnvelope(nav, it) }, onPocket = { openPocket(nav) })
+        OfflinePayScreen(onShow = { showEnvelope(nav, it) }, onPocket = { openPocket(nav) })
     }
     composable(Routes.ENVELOPE_ROUTE, envelopeArguments) {
         EnvelopeQrScreen(onDone = { openPocket(nav) })
@@ -62,7 +62,7 @@ internal fun payOffline(nav: NavController, merchant: String? = null, amount: Lo
     nav.navigate(Routes.POCKET_PAY + fixed) { launchSingleTop = true }
 }
 
-/** El QR de un pago. Si se acaba de firmar, ocupa el sitio de su formulario: volver atrás no puede ofrecer pagar otra vez. */
+/** El QR de un pago. Si se llega del formulario, ocupa su sitio: volver atrás no puede ofrecer pagar otra vez. */
 internal fun showEnvelope(nav: NavController, payment: SentEnvelope) =
     nav.navigate("${Routes.ENVELOPE}/${payment.pocketId}/${payment.envelope.keyIndex}") {
         launchSingleTop = true

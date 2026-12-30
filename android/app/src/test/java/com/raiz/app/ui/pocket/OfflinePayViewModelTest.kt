@@ -10,6 +10,7 @@ import com.raiz.app.data.model.RaizResult
 import com.raiz.app.data.pocket.Envelope
 import com.raiz.app.data.pocket.PayerWorld
 import com.raiz.app.data.pocket.PayerWorld.Companion.ok
+import com.raiz.app.data.pocket.SentEnvelope
 import com.raiz.app.ui.i18n.UiText
 import com.raiz.app.ui.i18n.toUiText
 import com.raiz.app.ui.pay.MainDispatcherRule
@@ -23,6 +24,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -141,6 +143,48 @@ class OfflinePayViewModelTest {
         screen.toggleContribution()
         screen.sign(shown)
         assertEquals(1, envelopes().size)
+    }
+
+    /** [TM-PKT-282] No se puede anular: si el comercio dice que no le salió y se le firma otro, puede cobrar los dos. */
+    @Test
+    fun `antes de firmar otro al mismo comercio se sabe cual tiene sin cobrar, y se puede pagar igual`() = runTest {
+        val pocket = world.ready(count = 4)
+        assertEquals("todavía nada", emptyList<SentEnvelope>(), ready().now().already)
+        val (first) = world.pay(pocket)
+        ok(world.app.signer.prepare(pocket, MERCHANT, "Café", 10_000_000, contribute = true))
+        assertEquals("a otro comercio, nada", emptyList<SentEnvelope>(), ready(merchant = PAYER).now().already)
+
+        val screen = ready()
+        assertEquals("solo el firmado", listOf(first), screen.now().already)
+        assertNotNull("no lo impide", screen.now().payment)
+        screen.sign()
+        assertNotNull(screen.now().signed)
+        assertEquals("el que se acaba de firmar no es otro", listOf(first), screen.now().already)
+        assertEquals("en el siguiente, los dos", 2, ready().now().already.size)
+    }
+
+    /** Con el primero gastado se puede separar más dinero, y lo firmado antes aún se puede cobrar. */
+    @Test
+    fun `tambien se sabe del que se firmo con el dinero de otro bolsillo`() = runTest {
+        val (first) = world.pay(world.ready())
+        assertNotEquals(first.pocketId, world.ready().terms.pocketId)
+        assertEquals(listOf(first), ready().now().already)
+    }
+
+    @Test
+    fun `uno cobrado, o que ya no se puede cobrar, no se avisa`() = runTest {
+        val pocket = world.ready(count = 3)
+        val (first, content) = world.pay(pocket)
+        world.pay(pocket)
+        val screen = ready()
+        assertEquals(2, screen.now().already.size)
+        world.contract.redeem(first.pocketId, first.envelope, content.signature)
+        world.app.keeper.refresh()
+        assertEquals("se entera sin volver a entrar", 1, screen.now().already.size)
+
+        world.passes(17_280 + 34_560 + 1)
+        world.ready()
+        assertEquals("su QR ya no sirve", emptyList<SentEnvelope>(), ready().now().already)
     }
 
     /** [TM-PKT-120] */
