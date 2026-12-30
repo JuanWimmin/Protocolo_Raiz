@@ -278,6 +278,10 @@ dependencies {
 
     // Stellar SDK (Soneso KMP) — Horizon + Soroban RPC + SEP-*
     implementation(libs.stellar.sdk)
+    constraints {
+        // Sin esto, en Android 8.0 y 8.1 la app no abre: libs.versions.toml dice por qué, y AddressCodecTest lo comprueba.
+        implementation(libs.commons.codec)
+    }
     // BigInteger usado por Scv.fromInt128 — trayéndolo a la API pública.
     implementation(libs.ionspin.bignum)
     // Conscrypt — provider TLS de Google. Se instala en RaizApplication.onCreate
