@@ -21,9 +21,8 @@ import com.raiz.app.ui.theme.RaizBackground
 /**
  * La app y, mientras esté bloqueada, la pantalla de bloqueo encima.
  *
- * Bloquear tapa la app, no la quita. Si se quitara, al volver del escáner, de la web del depósito o de otra app se perderían la
- * pantalla abierta y lo que traía: con el bloqueo activado, "Escanear y pagar" no llegaba nunca al pago. Solo en un arranque
- * bloqueado la app espera a que se desbloquee ([LockState.opened]) para empezar.
+ * Bloquear tapa la app, no la quita. Si se quitara, al volver de la web del depósito o de otra app se perderían la pantalla
+ * abierta y lo que traía. Solo en un arranque bloqueado la app espera a que se desbloquee ([LockState.opened]) para empezar.
  *
  * La pantalla de bloqueo es una ventana propia, porque los diálogos y las hojas de la app también lo son y quedarían encima.
  *

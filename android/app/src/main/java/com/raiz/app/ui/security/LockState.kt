@@ -18,7 +18,7 @@ class LockState : ViewModel() {
     var opened by mutableStateOf(false)
         private set
 
-    /** La app se ve, o se está cambiando de Activity para girarla. */
+    /** La app se ve, o la tapa su lector de QR, o se está cambiando de Activity para girarla. */
     var visible by mutableStateOf(false)
         private set
 
@@ -84,7 +84,7 @@ class LockState : ViewModel() {
 
     /**
      * La persona se ha identificado: se hace lo que pidió, y la app queda abierta. La pantalla del PIN la tapa, y entonces se bloquea, como
-     * siempre que deja de verse. Si no la abriera, habría que poner el PIN dos veces.
+     * al salir de la app. Si no la abriera, habría que poner el PIN dos veces.
      */
     fun unlock() {
         val onSuccess = action

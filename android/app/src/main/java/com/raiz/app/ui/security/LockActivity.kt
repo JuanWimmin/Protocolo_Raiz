@@ -8,7 +8,7 @@ import androidx.activity.viewModels
 import androidx.fragment.app.FragmentActivity
 import com.raiz.app.data.security.usesPinScreen
 
-/** Una Activity que se bloquea al salir de ella, y donde se puede pedir la huella, el rostro o el PIN ([biometricConfirm]). */
+/** Una Activity que se bloquea al salir de la app, y donde se puede pedir la huella, el rostro o el PIN ([biometricConfirm]). */
 abstract class LockActivity : FragmentActivity() {
 
     internal val lock: LockState by viewModels()
@@ -24,11 +24,14 @@ abstract class LockActivity : FragmentActivity() {
         if (answer.resultCode == RESULT_OK) lock.unlock() else lock.refuse()
     }
 
+    private val qrReader = QrReader(this, ::leave)
+
     /** El bloqueo está activado y hay una wallet que proteger. */
     protected abstract fun locks(): Boolean
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        application.registerActivityLifecycleCallbacks(qrReader)
         lock.start(locks(), left = savedInstanceState?.getBoolean(LEFT) ?: false)
     }
 
@@ -45,7 +48,14 @@ abstract class LockActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
-        lock.leave(locks(), turning = isChangingConfigurations, atPin = lock.asking && atPinScreen())
+        if (!qrReader.visible) leave()
+    }
+
+    private fun leave() = lock.leave(locks(), turning = isChangingConfigurations, atPin = lock.asking && atPinScreen())
+
+    override fun onDestroy() {
+        application.unregisterActivityLifecycleCallbacks(qrReader)
+        super.onDestroy()
     }
 
     /**
