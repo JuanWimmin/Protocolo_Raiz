@@ -18,6 +18,10 @@ class LockState : ViewModel() {
     var opened by mutableStateOf(false)
         private set
 
+    /** La app se ve, o se está cambiando de Activity para girarla. */
+    var visible by mutableStateOf(false)
+        private set
+
     /** Se ha pedido la huella, el rostro o el PIN, y falta la respuesta. */
     var asking by mutableStateOf(false)
         private set
@@ -55,12 +59,14 @@ class LockState : ViewModel() {
 
     /** La app vuelve a verse. Si entretanto se quitó el PIN del teléfono, no queda con qué desbloquearla: [locks] ya es falso, y se abre. */
     fun arrive(locks: Boolean) {
+        visible = true
         if (!locks) open()
     }
 
     /** La app deja de verse. No es irse si es para cambiar de Activity ([turning]), o si la tapa la pantalla del PIN que ella ha pedido ([atPin]). */
     fun leave(locks: Boolean, turning: Boolean, atPin: Boolean = false) {
         if (turning) return
+        visible = false
         waiting = false
         // Quien se fue mientras salía la pantalla del PIN la encuentra al volver, y lo que conteste entonces sí vale.
         left = !atPin

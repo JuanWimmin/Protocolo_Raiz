@@ -1,8 +1,8 @@
 package com.raiz.app.ui.security
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import android.os.Build
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -29,19 +29,24 @@ import com.raiz.app.ui.theme.RaizBackground
  *
  * @param onUnlock Pide la huella. Se llama solo ([LockState.asks]) y con el botón.
  * @param onLeave El botón Atrás con la app bloqueada.
+ * @param android La versión del teléfono. Solo la cambian los tests.
  */
 @Composable
 internal fun LockGate(
     lock: LockState,
     onUnlock: () -> Unit,
     onLeave: () -> Unit,
+    android: Int = Build.VERSION.SDK_INT,
     app: @Composable () -> Unit,
 ) {
     if (lock.opened) app()
     if (!lock.locked) return
 
-    // Tapa la app desde el primer momento, mientras se abre la ventana.
-    Box(modifier = Modifier.fillMaxSize().background(RaizBackground))
+    // Mientras se abre la ventana, tapa la app y no deja tocarla. Los diálogos de la app no los tapa: están en otra ventana.
+    Surface(modifier = Modifier.fillMaxSize(), color = RaizBackground) {}
+    // La pantalla de bloqueo se abre al irse, y al volver ya está puesta. Hasta Android 9 solo está abierta mientras la app se ve: al irse, Android
+    // retira las ventanas, y si una se está empezando a dibujar, se cierra la app entera. A cambio, al volver se puede ver un momento un diálogo.
+    if (android < Build.VERSION_CODES.Q && !lock.visible) return
     Dialog(
         onDismissRequest = onLeave,
         properties = DialogProperties(
