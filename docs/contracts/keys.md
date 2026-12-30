@@ -184,7 +184,7 @@ Lo que hace hoy `raiz_common::upgrade` (`contracts/raiz-common/src/lib.rs`), que
 3. publica `upgraded`;
 4. sube instancia y Wasm un paso de operador, con `bump_shared_operator`.
 
-Después del cambio, el Wasm que sube es el nuevo. Ese Wasm nació al subirlo, con el mínimo de la red (120 959 ledgers en testnet). Queda con 120 959 + 119 630 = 240 589 ledgers, unos 14 días, si `upgrade` va en el mismo ledger que la subida, y con menos cuanto más tiempo pase entre las dos. El Wasm anterior no se toca. Lo fija `ct_upg_ttl_upgrade_extends_the_instance_and_the_new_wasm_one_operator_step` (`contracts/upgrade/tests/upgrade/main.rs`), en el entorno de test; en testnet no se comprobó.
+Después del cambio, el Wasm que sube es el nuevo. Ese Wasm nació al subirlo, con el mínimo de la red (120 959 ledgers en testnet). Queda con 120 959 + 119 630 = 240 589 ledgers, unos 14 días, si `upgrade` va en el mismo ledger que la subida, y con menos cuanto más tiempo pase entre las dos. El Wasm anterior no se toca. Lo fija `ct_upg_ttl_upgrade_extends_the_instance_and_the_new_wasm_one_operator_step` (`contracts/upgrade/tests/upgrade/main.rs`), en el entorno de test. En testnet se vio el 29 de diciembre de 2026, con [un Pool de ensayo](https://stellar.expert/explorer/testnet/tx/40b441a781a6de83badde1f47ce600b33f08ffadd191409008e815466ed970be) que se actualizó un ledger después de subir el código.
 
 Consecuencia: si en unos 14 días ninguna llamada de operador lo sube, el código nuevo se archiva. La siguiente transacción que lo toque paga su restauración. Por eso el procedimiento de [roles.md](roles.md#b-actualizar-un-contrato) termina vigilando ese TTL.
 

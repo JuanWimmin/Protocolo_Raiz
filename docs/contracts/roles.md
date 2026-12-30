@@ -134,11 +134,24 @@ La decisión D-26 dice que el admin corta a un relayer comprometido con `set_ope
 
 ## Procedimientos para quien tiene la clave del admin
 
-**No ejecutados contra la red.** Cada comando se comprobó contra `--help` de stellar-cli 30.0.1, sin red. En testnet no se ha probado ninguno, ni lo que cuestan.
+**Con los contratos oficiales no se ha ejecutado ninguno.** Los dos se ensayaron en testnet el 29 de diciembre de 2026, con la CLI 30.0.1 y contratos de ensayo, y salieron como están escritos:
+
+| Qué se ensayó | Qué pasó | Lo que costó |
+|---|---|---|
+| Rotar el operador en [el Pool](https://stellar.expert/explorer/testnet/tx/6cccaef54a3feb6b9df5d0751a5fe0bb0c234fa41c65a65df5257f5d37d13424), [Governance](https://stellar.expert/explorer/testnet/tx/3fe7c25c75bb142118031dd6f42e448c23429e8859b83b123f5919861e8043c8) y [Rewards](https://stellar.expert/explorer/testnet/tx/51e0d710cbc6c31a38c0d2785b07423a66602317960327d1a7d8cb22003378f5) | En el Pool, `deregister_merchant` simulada con el operador anterior falla con 101, y con el nuevo pasa | 0,0004 XLM cada una |
+| Actualizar el Pool a otro código | El código nuevo quedó vivo 240 589 ledgers desde que se subió | [Subirlo](https://stellar.expert/explorer/testnet/tx/f031901ce50612c2e5c89cf1ccd85d2034cbcc987ea1baaef07f387b18fee923), 2,43 XLM. [`upgrade`](https://stellar.expert/explorer/testnet/tx/40b441a781a6de83badde1f47ce600b33f08ffadd191409008e815466ed970be), 2,39 XLM |
+| Actualizar `pocket` a otro código | El código nuevo quedó en el plazo máximo de la red | [Subirlo](https://stellar.expert/explorer/testnet/tx/dd1b6806c88ce42b4bd7dbed833813ed5802fa8439a5fcf61707c4fa64694a8e), 2,00 XLM. [`upgrade`](https://stellar.expert/explorer/testnet/tx/2a7f89cd23e900124921c82330a3da1b3e3d095b274cfd3c9f357890f9b7fcaa), 49,27 XLM |
+
+El otro código era el mismo con la feature `upgrade-fixture`, que solo cambia `version()`. `config` quedó igual en los dos, y volver al código de antes costó menos de 0,01 XLM.
+
+**Actualizar `pocket` es lo caro,** porque paga llevar el código nuevo de 7 días a unos 180. Los XLM salen de la cuenta del admin.
+
+No se ha ensayado firmar con un Ledger, ni un código que cambie la interfaz o lo que se guarda. Los comandos que no se usaron ahí se comprobaron contra `--help`.
 
 Convenciones:
 
-- `$ADMIN` es la dirección `G…` del admin. `$POOL`, `$GOVERNANCE`, `$REWARDS`, `$TREASURY` y `$ADAPTER` son los IDs de los contratos v2: ver [Dónde están los IDs](README.md#dónde-están-los-ids). `$PAGA` es cualquier cuenta que pague comisiones.
+- `$ADMIN` es la dirección `G…` del admin. **Esa cuenta tiene que existir en la red y tener XLM,** porque paga la comisión; si no, la primera orden contesta `Account not found`. El despliegue no la crea, y el 29 de diciembre de 2026 la de v2 y `pocket` no existía en testnet. La crea Friendbot con la dirección, sin la clave: `curl "https://friendbot.stellar.org/?addr=$ADMIN"`.
+- `$POOL`, `$GOVERNANCE`, `$REWARDS`, `$TREASURY` y `$ADAPTER` son los IDs de los contratos v2: ver [Dónde están los IDs](README.md#dónde-están-los-ids). `$PAGA` es cualquier cuenta que pague comisiones.
 - El argumento de una función va como `--<nombre> <valor>` después de `--`. Un `BytesN<32>`, en hexadecimal.
 - La firma del admin se hace en cuatro pasos, para que la clave no toque una máquina con red:
   1. construir la transacción;
@@ -218,7 +231,7 @@ Lo que significa: el contrato sigue en la misma dirección y con el mismo estado
 **Antes:**
 
 1. Anota el ledger actual (`stellar ledger latest --network testnet`).
-2. Lee `version` (hoy 2) y `config` del contrato.
+2. Lee `version` (hoy 2 en los cinco de v2, y 1 en `pocket`) y `config` del contrato.
 3. Apunta el hash del Wasm que ejecuta hoy:
 
    ```bash
@@ -287,7 +300,7 @@ Lo que significa: el contrato sigue en la misma dirección y con el mismo estado
      --topic "AAAADwAAAAh1cGdyYWRlZA==" --network testnet --output json
    ```
 
-6. **Vigilar el TTL del Wasm nuevo.** `upgrade` lo sube un paso de operador: queda con unos 14 días en testnet (240 589 ledgers si se actualizó en el mismo ledger de la subida; ver [keys.md](keys.md#upgrade-y-el-wasm-nuevo)). Cada llamada del admin o del operador le suma otro paso, y cada llamada de usuario un día, hasta 30.
+6. **Vigilar el TTL del Wasm nuevo.** En `pocket`, `upgrade` lo deja en el plazo máximo de la red, unos 180 días. En los cinco de v2 lo sube un paso de operador: queda con unos 14 días en testnet (240 589 ledgers si se actualizó en el mismo ledger de la subida; ver [keys.md](keys.md#upgrade-y-el-wasm-nuevo)). Cada llamada del admin o del operador le suma otro paso, y cada llamada de usuario un día, hasta 30.
 
    ```bash
    stellar ledger entry fetch contract-code --wasm-hash <hash> --network testnet --output json-formatted

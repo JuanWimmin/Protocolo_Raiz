@@ -25,6 +25,9 @@ flowchart TB
         horizon["Horizon"]
         passkeys["Relayer de<br/>wallets passkey"]
         anchor["Anchor de prueba<br/>testanchor.stellar.org"]
+        friendbot["Friendbot"]
+        google["Google<br/>lista de llaves revocadas"]
+        mapbox["Mapbox"]
     end
 
     subgraph red["Stellar testnet"]
@@ -33,21 +36,28 @@ flowchart TB
         governance["Governance"]
         rewards["Rewards"]
         adapter["yield_adapter"]
+        pocket["pocket<br/>pago sin señal"]
         asset["Contrato del activo<br/>USDC de Blend"]
         blend["Pool de Blend v2"]
     end
 
-    app -->|"registro de comercio y canje de invitación"| relayer
-    app -->|"lecturas simuladas y transacciones firmadas"| rpc
+    app -->|"registro de comercio, canje de invitación,<br/>USDC de prueba, certificados de un bolsillo<br/>y pagos sin señal"| relayer
+    app -->|"transacciones firmadas, lecturas y eventos"| rpc
     app -->|"operaciones de wallets passkey"| passkeys
     app -->|"cuentas clásicas y conversión del depósito"| horizon
     app -->|"SEP-1, SEP-10 y SEP-24"| anchor
-    relayer -->|"transacciones firmadas y eventos"| rpc
+    app -->|"XLM para una cuenta nueva: la wallet,<br/>la de depósito o la de un solo uso"| friendbot
+    app -->|"mapa y búsqueda de direcciones"| mapbox
+    relayer -->|"transacciones firmadas, lecturas y eventos"| rpc
     relayer -->|"firmantes y transacciones pasadas"| horizon
+    relayer -->|"al revisar un teléfono"| google
     rpc --> red
     horizon --> red
     passkeys --> red
     anchor -->|"paga el USDC del anchor"| red
+    friendbot -->|"XLM de prueba"| red
+    pocket -->|"pay_merchant"| pool
+    pocket -->|"transfer"| asset
     pool -->|"accrue_points"| rewards
     pool -->|"deposit y withdraw"| adapter
     pool -->|"transfer"| asset
@@ -59,7 +69,7 @@ flowchart TB
 | Pieza | Qué hace | Dónde está |
 |---|---|---|
 | App Android | Paga, con señal y sin ella, registra comercios, canjea invitaciones, propone, vota, ejecuta propuestas, canjea premios y deposita con el anchor. Guarda la wallet de la persona | [`android/`](../android) |
-| `raiz-relayer` | Firma las operaciones de la cuenta del operador. También publica un índice de eventos y la métrica del aporte. Del pago diferido, revisa los teléfonos, firma los recibos y cobra sobres | [Su repositorio](https://github.com/JuanWimmin/raiz-relayer) |
+| `raiz-relayer` | Firma las operaciones de la cuenta del operador y reparte USDC de prueba. También publica un índice de eventos y la métrica del aporte. Del pago diferido, revisa los teléfonos, firma los recibos y cobra sobres | [Su repositorio](https://github.com/JuanWimmin/raiz-relayer) |
 | Pool | Cobra los pagos y guarda el fondo de cada territorio y el registro de territorios y comercios | [`contracts/pool`](../contracts/pool/src/lib.rs) |
 | Governance | Emite y revoca credenciales, y lleva las propuestas, los votos y el recuento | [`contracts/governance`](../contracts/governance/src/lib.rs) |
 | Treasury | Comprueba que una propuesta está aprobada y la paga del fondo | [`contracts/treasury`](../contracts/treasury/src/lib.rs) |
@@ -79,21 +89,22 @@ La app lee los contratos v2 de su copia del archivo de despliegue, `android/app/
 
 ## Quién firma qué
 
-Una firma autoriza una transacción en la red. La única excepción de esta tabla son las llaves del operador, que firman peticiones al relayer.
+Casi siempre, una firma autoriza una transacción en la red. En esta tabla hay tres excepciones: las llaves de un bolsillo, que firman un pago sin señal; la clave de los recibos; y las llaves del operador, que firman peticiones al relayer.
 
 | Quién | Qué firma | Dónde está su clave |
 |---|---|---|
-| Quien paga | `Pool.pay_merchant`, su pago. `pocket.open`, el dinero que separa para pagar sin señal. `Rewards.redeem`, el canje de sus puntos por un premio | En su teléfono |
+| Quien paga | `Pool.pay_merchant`, su pago. `pocket.open`, el dinero que separa para pagar sin señal, y `pocket.refund`, para recuperar lo que sobró. `Rewards.redeem`, el canje de sus puntos por un premio | En su teléfono |
 | Las llaves de un bolsillo | Un pago sin señal cada una, y no firman nada más. No son la clave de la wallet, y se gastan al firmar | En el hardware de seguridad del teléfono de quien paga. De ahí no salen |
 | Quien reside | `Governance.create_proposal` y `Governance.vote`. Necesita una credencial del territorio | En su teléfono |
 | El comercio | Nada para cobrar, tampoco los pagos sin señal. `Pool.deregister_merchant`, si quiere darse de baja por sí mismo: el contrato lo admite, pero la app no lo ofrece | En su teléfono |
 | El artesano de un premio | `Rewards.claim_redemption`, para marcar un canje como entregado. La app no lo ofrece | En su wallet |
-| La cuenta del operador | El alta de territorios, comercios y premios; la baja de comercios; las credenciales de los territorios sin admin propio; `pocket.redeem`, para cobrar los pagos sin señal; y los movimientos del fondo entre el Pool y el adaptador | En el servidor del relayer |
+| La cuenta del operador | El alta de territorios, comercios y premios; la baja de comercios; las credenciales de los territorios sin admin propio; `pocket.redeem`, para cobrar los pagos sin señal; el USDC de prueba que se pide desde la app; y los movimientos del fondo entre el Pool y el adaptador | En el servidor del relayer |
+| La clave de los recibos | Los recibos de un bolsillo: que está en la red, y qué nivel de seguridad tiene cada una de sus llaves. No mueve dinero | En el servidor del relayer |
 | Una cuenta de un solo uso | `pocket.redeem`, cuando el relayer no cobra un pago sin señal. Solo paga la comisión de la red: el contrato no le pide permiso a nadie | En la memoria del teléfono que lo cobra, que la crea para ese envío y no la guarda |
 | El admin de un territorio | Las credenciales de su territorio, en lugar del operador. Es un rol opcional, que nombra el admin | La decide quien tenga ese rol |
 | El admin | `upgrade` en los cinco contratos y en `pocket`, `set_operator`, `set_territory_admin`, `set_cushion_bps` y `claim_blnd` | En frío: nunca en CI ni en el relayer |
 | Una llave del operador | Peticiones HTTP al relayer, nunca transacciones. Cada llave sirve para una sola cosa: invitaciones (`invites`), alta de territorios y baja de comercios (`registry`) o revocación de credenciales (`credentials`) | En el equipo de la persona que la usa. El relayer solo tiene la clave pública |
-| Cualquiera | `Governance.tally` y `Treasury.execute_proposal`, que no piden ningún rol | En su wallet |
+| Cualquiera | `Governance.tally`, `Treasury.execute_proposal` y `pocket.refund`, que no piden ningún rol. Lo que devuelve `pocket.refund` va siempre a quien separó el dinero | En su wallet |
 
 Tres consecuencias que conviene tener claras:
 
@@ -142,13 +153,44 @@ Con un precio de menos de 50 stroops el aporte se redondea a cero y el pago vale
 
 ### Pago sin señal
 
+```mermaid
+sequenceDiagram
+    participant P as Teléfono de quien paga
+    participant C as Teléfono de quien cobra
+    participant R as raiz-relayer
+    participant S as La red: pocket y el Pool
+
+    Note over P,S: Con señal, antes
+    P->>S: open: bloquea el tope de cada pago y su aporte
+    P->>R: los certificados de las llaves
+    R->>S: lee el bolsillo
+    R-->>P: firma un recibo para cada llave
+    C->>S: por qué ledger va, y si puede cobrar
+
+    Note over P,C: Sin señal
+    P->>P: firma el sobre con una llave de un solo uso
+    P->>C: un QR con el sobre y su recibo
+    C->>C: once comprobaciones, y la persona confirma el monto
+
+    Note over C,S: Al volver la señal
+    C->>R: el sobre
+    R->>S: redeem, y RAÍZ paga la comisión
+    opt Si el contrato dice que falta por cobrar
+        C->>S: redeem, desde una cuenta de un solo uso
+    end
+    C->>S: status y la transacción: está cobrado
+
+    Note over P,S: Acabado el plazo para cobrar, a los tres días
+    P->>S: refund: lo que sobró vuelve a quien lo separó
+```
+
 Esto es lo que hace **el teléfono de quien paga**:
 
 1. **Con señal, separa el dinero.** La persona elige el tope de cada pago y cuántos quiere. La app comprueba primero que lo separado vaya a servir: que el relayer y los contratos sean los que conoce, que el aporte siga siendo el que calcula y que haya comercios a los que pagar. Crea una llave por pago en el hardware del teléfono y llama a `pocket.open`, que bloquea el tope y su aporte. Lo que se bloquea lo dice el contrato, y si al firmar pide otra cifra no se firma.
 2. **Pide los recibos.** La app manda al relayer los certificados de esas llaves. Si el relayer los da por buenos, firma un recibo por llave, y ya se puede pagar. Si no, el dinero queda en el contrato hasta el reembolso, y la app dice qué día vuelve.
-3. **Sin señal, firma un sobre.** La persona elige el comercio de la lista guardada o de su QR, escribe el monto y decide si aporta. El sobre se guarda antes de firmarlo, y el QR solo aparece cuando la firma también está guardada. El aporte que se ve lo calcula el teléfono, y la pantalla lo dice.
+3. **Sin señal, firma un sobre.** Se puede durante cerca de un día desde que se separó el dinero, y la app enseña hasta qué hora. La persona elige el comercio de la lista guardada o de su QR, escribe el monto y decide si aporta. El sobre se guarda antes de firmarlo, y el QR solo aparece cuando la firma también está guardada. El aporte que se ve lo calcula el teléfono, y la pantalla lo dice.
 4. **Al volver la señal, mira qué pasó.** Un pago sale como cobrado cuando el contrato lo dice y se ve su transacción. Desde entonces las cifras son las del contrato.
-5. **Pasado el plazo, recupera lo que sobró.** Son unos tres días desde que se abrió. Lo puede pedir cualquiera, y siempre vuelve a la wallet que lo separó.
+5. **Acabado el plazo para cobrar, recupera lo que sobró.** Son unos tres días desde que separó el dinero: uno para pagar y dos más para que el comercio cobre. Lo puede pedir cualquiera, y siempre vuelve a la wallet que lo separó.
 
 Y esto, **el de quien cobra**:
 
@@ -200,3 +242,4 @@ Código: [`ui/become_merchant/`](../android/app/src/main/java/com/raiz/app/ui/be
 - [contracts/](contracts/README.md): cada función, evento, error y clave de los contratos.
 - [ttl.md](ttl.md): cómo se mantienen vivos los contratos y cuánto cuesta.
 - [deployment.md](deployment.md): del commit al despliegue, y cómo comprobarlo.
+- [gateway.md](gateway.md): cómo cobrar pagos sin señal y revisar los teléfonos sin depender del servidor de RAÍZ.

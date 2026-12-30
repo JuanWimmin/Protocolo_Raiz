@@ -15,6 +15,7 @@ The documents are in Spanish, except where this page says otherwise.
 - **If you review the delivery:** read [architecture.md](architecture.md) to learn what there is, and [limits.en.md](limits.en.md) (English) to learn what is not claimed. Then [EVIDENCE.en.md](../EVIDENCE.en.md) (English) says what is checked, where it is and with which command, and [threat-model.md](threat-model.md), what is promised and which test proves it.
 - **If you want to set up a territory:** before you decide, read [limits.en.md](limits.en.md) (English) and [data-inventory.md](data-inventory.md), which says what becomes public. Then follow [onboarding-territorio.md](onboarding-territorio.md). To deploy your own contracts and your own relayer, see [deployment.md](deployment.md).
 - **If you operate a deployment:** [contracts/roles.md](contracts/roles.md) has the admin procedures; [ttl.md](ttl.md), how to keep the contracts alive; and the [relayer manual](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/operations.md), the rest.
+- **If you want to collect offline payments on your own:** [gateway.md](gateway.md) says how to run your own gateway and check the phones, without depending on RAÍZ's server.
 - **If you are going to change the code:** start with [CONTRIBUTING.md](../CONTRIBUTING.md) and [architecture.md](architecture.md). For the contracts, [contracts/README.md](contracts/README.md). To build the app, [the README](../README.md#3-app-android).
 
 ## Current
@@ -34,6 +35,7 @@ These documents describe version 2.
 | [contracts/limits.md](contracts/limits.md) | The limits of the contracts, each with its value and its test |
 | [protocol/pocket-envelope-v1.md](protocol/pocket-envelope-v1.md) | The specification of deferred payments: what is signed, what the `pocket` contract does and what a merchant checks without signal |
 | [relayer-api.md](relayer-api.md) | The routes of the relayer, with their errors and quotas. It is a copy, pinned to a commit of its repository |
+| [gateway.md](gateway.md) | How to collect an offline payment from a terminal, run your own gateway and find out the level of a phone |
 | [onboarding-territorio.md](onboarding-territorio.md) | The steps to set up a territory, with its merchants and residents |
 | [consent/README.md](consent/README.md) | The consent a merchant accepts and how a new version is published |
 | [metric.md](metric.md) | What share of the payments carries a contribution, how it is measured and how to compute it again |

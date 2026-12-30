@@ -13,6 +13,7 @@ El proyecto son dos repositorios. En este están los contratos, la app y las her
 - **Si revisas la entrega:** lee [architecture.md](architecture.md) para saber qué hay y [limits.md](limits.md) para saber qué no se afirma. Después, [EVIDENCE.md](../EVIDENCE.md) dice qué se comprueba, dónde está y con qué orden, y [threat-model.md](threat-model.md), qué se promete y qué test lo prueba.
 - **Si quieres montar un territorio:** lee [limits.md](limits.md) y [data-inventory.md](data-inventory.md), que dice qué queda público, antes de decidir. Después sigue [onboarding-territorio.md](onboarding-territorio.md). Para desplegar tus propios contratos y tu relayer, [deployment.md](deployment.md).
 - **Si operas un despliegue:** [contracts/roles.md](contracts/roles.md) tiene los procedimientos del admin; [ttl.md](ttl.md), cómo mantener vivos los contratos; y el [manual del relayer](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/operations.md), lo demás.
+- **Si quieres cobrar pagos sin señal por tu cuenta:** [gateway.md](gateway.md) dice cómo correr una pasarela propia y revisar los teléfonos, sin depender del servidor de RAÍZ.
 - **Si vas a cambiar el código:** empieza por [CONTRIBUTING.md](../CONTRIBUTING.md) y [architecture.md](architecture.md). Para los contratos, [contracts/README.md](contracts/README.md). Para compilar la app, [el README](../README.md#3-app-android).
 
 ## Lo vigente
@@ -32,6 +33,7 @@ Estos documentos describen la versión 2.
 | [contracts/limits.md](contracts/limits.md) | Los límites de los contratos, con su valor y su test |
 | [protocol/pocket-envelope-v1.md](protocol/pocket-envelope-v1.md) | La especificación del pago diferido: qué se firma, qué hace el contrato `pocket` y qué comprueba el comercio sin señal |
 | [relayer-api.md](relayer-api.md) | Las rutas del relayer, con sus errores y sus cupos. Es una copia, fijada a un commit de su repositorio |
+| [gateway.md](gateway.md) | Cómo cobrar un pago sin señal desde una terminal, correr una pasarela propia y saber el nivel de un teléfono |
 | [onboarding-territorio.md](onboarding-territorio.md) | Los pasos para poner un territorio, con sus comercios y sus residentes |
 | [consent/README.md](consent/README.md) | El consentimiento que acepta un comercio y cómo se publica una versión nueva |
 | [metric.md](metric.md) | Qué proporción de los pagos lleva aporte, cómo se mide y cómo se vuelve a calcular |
