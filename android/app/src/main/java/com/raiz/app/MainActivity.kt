@@ -2,7 +2,6 @@ package com.raiz.app
 
 import android.os.Bundle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.Spring
@@ -89,6 +88,7 @@ import com.raiz.app.ui.session.openNewTab
 import com.raiz.app.ui.session.openScreen
 import com.raiz.app.ui.session.openTab
 import com.raiz.app.ui.theme.RaizTheme
+import com.raiz.app.ui.theme.drawBehindSystemBars
 import com.raiz.app.ui.treasury.YieldScreen
 import com.raiz.app.ui.wallet.WalletScreen
 import com.raiz.app.ui.welcome.ChooseRoleScreen
@@ -135,7 +135,7 @@ class MainActivity : LockActivity() {
             finish()
             return
         }
-        enableEdgeToEdge()
+        drawBehindSystemBars()
         // Girar el teléfono no es arrancar.
         showIntro = savedInstanceState == null
         // El pago sin señal: mientras la app está a la vista, también bloqueada. No enseña nada. Si la wallet es de frase y del
