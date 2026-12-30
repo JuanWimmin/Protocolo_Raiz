@@ -6,12 +6,18 @@ import com.raiz.app.data.chain.FakeContractInvoker
 import com.raiz.app.data.chain.FakeSmartAccountCaller
 import com.raiz.app.data.chain.PaymentVectors
 import com.raiz.app.data.chain.PaymentVectors.replacing
+import com.raiz.app.data.chain.PocketClient
 import com.raiz.app.data.chain.PoolClient
 import com.raiz.app.data.chain.ScWrite
+import com.raiz.app.data.chain.SmartAccountCaller
 import com.raiz.app.data.chain.SmartAccountSubmission
 import com.raiz.app.data.chain.V2Fixtures
+import com.raiz.app.data.chain.V2Fixtures.arr
+import com.raiz.app.data.chain.V2Fixtures.scVal
 import com.raiz.app.data.chain.accountEntryXdr
 import com.raiz.app.data.chain.sorobanDataXdr
+import com.raiz.app.data.pocket.PocketFixtures
+import com.raiz.app.data.pocket.PocketFixtures.text
 import com.soneso.stellar.sdk.Address
 import com.soneso.stellar.sdk.InvokeHostFunctionOperation
 import com.soneso.stellar.sdk.Network
@@ -26,9 +32,12 @@ import com.soneso.stellar.sdk.smartaccount.oz.WebAuthnProvider
 import com.soneso.stellar.sdk.smartaccount.oz.WebAuthnRegistrationResult
 import com.soneso.stellar.sdk.xdr.HostFunctionXdr
 import com.soneso.stellar.sdk.xdr.Int64Xdr
+import com.soneso.stellar.sdk.xdr.InvokeContractArgsXdr
+import com.soneso.stellar.sdk.xdr.SCSymbolXdr
 import com.soneso.stellar.sdk.xdr.SCValXdr
 import com.soneso.stellar.sdk.xdr.SorobanAddressCredentialsXdr
 import com.soneso.stellar.sdk.xdr.SorobanAuthorizationEntryXdr
+import com.soneso.stellar.sdk.xdr.SorobanAuthorizedFunctionXdr
 import com.soneso.stellar.sdk.xdr.SorobanAuthorizedInvocationXdr
 import com.soneso.stellar.sdk.xdr.SorobanCredentialsXdr
 import com.soneso.stellar.sdk.xdr.Uint32Xdr
@@ -68,11 +77,7 @@ class KitSmartAccountCallerTest {
     private var cutAfter = Int.MAX_VALUE
 
     private val network = LocalServer { path, body ->
-        when {
-            answered == cutAfter -> null
-            path == "/rpc" -> LocalServer.rpc(body, ::answer).also { answered++ }
-            else -> relayed(body)
-        }
+        if (answered == cutAfter) null else (if (path == "/rpc") LocalServer.rpc(body, ::answer) else relayed(body)).also { answered++ }
     }
     private val passkey = CountingPasskey()
 
@@ -90,12 +95,15 @@ class KitSmartAccountCallerTest {
     @After
     fun close() = network.close()
 
-    /** El pago de ese caso que la app le pasa a la biblioteca. */
-    private suspend fun payment(): ContractCall {
+    /** La llamada que la app le pasa a la biblioteca al hacer eso. */
+    private suspend fun callOf(action: suspend (SmartAccountCaller) -> Unit): ContractCall {
         val caller = FakeSmartAccountCaller(V2Fixtures.PAYER) { SmartAccountSubmission.Unknown("solo hace falta la llamada") }
-        PoolClient(FakeContractInvoker(), V2Fixtures.source).payMerchant(caller, PaymentVectors.quote(case))
+        action(caller)
         return caller.calls.single()
     }
+
+    private suspend fun payment(): ContractCall =
+        callOf { PoolClient(FakeContractInvoker(), V2Fixtures.source).payMerchant(it, PaymentVectors.quote(case)) }
 
     private fun send(call: ContractCall? = null): SmartAccountSubmission = runBlocking { caller.call(call ?: payment()) }
 
@@ -127,6 +135,41 @@ class KitSmartAccountCallerTest {
         assertEquals(0, passkey.uses)
         assertEquals(emptyList<Any>(), sent)
     }
+
+    /** [TM-PKT-277] Lo que autoriza es una transferencia a `pocket`: la que hizo el contrato al escribir sus vectores. */
+    @Test
+    fun `al separar dinero tampoco se firma otra cantidad ni otro destino`() {
+        val open = PocketFixtures.call("open")
+        val locked = open.text("returns").toLong()
+        val call = runBlocking {
+            callOf { PocketClient(FakeContractInvoker(), V2Fixtures.source, PocketFixtures.source).open(it, PocketFixtures.terms, locked) }
+        }
+        val moved = PocketFixtures.eventsOf("open").first()
+        val (_, from, to) = moved.topics
+        val transfer = invocation(moved.contractId, "transfer", listOf(from, to, moved.data))
+        val separated = invocation(PocketFixtures.POCKET, "open", open.arr("args").map { scVal(it.jsonObject.text("xdr")) }, listOf(transfer))
+        asked = listOf(separated)
+        assertEquals(SmartAccountSubmission.Applied(TX_HASH, LEDGER), send(call))
+
+        val others = mapOf(
+            "un stroop más" to separated.replacing(moved.data.toXdrBase64(), ScWrite.i128(locked + 1)),
+            "a otra cuenta" to separated.replacing(to.toXdrBase64(), ScWrite.address(V2Fixtures.SIGNER)),
+            "otra transferencia" to separated.copy(subInvocations = listOf(transfer, transfer)),
+        )
+        for ((what, other) in others) {
+            asked = listOf(other)
+            val failure = failureOf(send(call))
+            assertTrue("$what: $failure", failure is ChainFailure.NotAsShown)
+        }
+        assertEquals("solo el primero", 1, passkey.uses)
+        assertEquals(1, sent.size)
+    }
+
+    private fun invocation(contract: String, function: String, args: List<SCValXdr>, inside: List<SorobanAuthorizedInvocationXdr> = emptyList()) =
+        SorobanAuthorizedInvocationXdr(
+            SorobanAuthorizedFunctionXdr.ContractFn(InvokeContractArgsXdr(Address(contract).toSCAddress(), SCSymbolXdr(function), args)),
+            inside,
+        )
 
     /** Con dos firmas, el mismo pago se podría hacer dos veces. */
     @Test
@@ -187,6 +230,34 @@ class KitSmartAccountCallerTest {
         assertEquals(SmartAccountSubmission.Applied(TX_HASH, LEDGER), send(runBlocking { payment() }.copy(shown = null)))
         assertEquals(1, passkey.uses)
         assertEquals(listOf(2u, 2u), rulesOf(sent.single().single()))
+    }
+
+    /** [TM-PKT-258] Recuperar lo que sobra de un bolsillo no pide permiso a nadie. Si la red pide el de la wallet, ese contrato ya es otro. */
+    @Test
+    fun `lo que puede mandar cualquiera sale sin la passkey, y si la piden no sale`() {
+        val call = runBlocking { payment() }.copy(shown = null, byAnyone = true)
+        asked = emptyList()
+        assertEquals(SmartAccountSubmission.Applied(TX_HASH, LEDGER), send(call))
+        assertEquals(listOf(emptyList<Any>()), sent)
+
+        asked = listOf(agreed)
+        val failure = failureOf(send(call))
+        assertTrue("$failure", failure is ChainFailure.Host && failure.type == "Auth")
+        assertEquals("solo salió el primero", 1, sent.size)
+        assertEquals(0, passkey.uses)
+    }
+
+    /** Sin firma que pedir, la biblioteca no avisa de cuándo la envía: puede haber salido. */
+    @Test
+    fun `si la red se corta con algo que puede mandar cualquiera, no se dice que no salio`() {
+        val call = runBlocking { payment() }.copy(shown = null, byAnyone = true)
+        asked = emptyList()
+        send(call)
+        // La última respuesta es la que dice que ya entró. Se corta justo antes.
+        cutAfter = answered - 1
+        answered = 0
+        assertTrue(send(call) is SmartAccountSubmission.Unknown)
+        assertEquals("y había salido", 2, sent.size)
     }
 
     @Test

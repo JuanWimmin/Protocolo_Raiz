@@ -62,7 +62,10 @@ enum class Refusal {
     NOT_A_MERCHANT, CANNOT_RECEIVE, UNCONFIRMED,
 }
 
-/** Comprueba el QR de un pago sin señal en el teléfono de un comercio. No acepta ni guarda nada. */
+/**
+ * Comprueba el QR de un pago sin señal en el teléfono de un comercio. No acepta ninguno. Lo único que guarda es qué llaves dice la
+ * red que ya pagaron: el mismo QR puede volver cuando no haya señal.
+ */
 class EnvelopeReceiver @Inject constructor(
     private val deployment: PocketDeploymentSource,
     private val store: PocketStore,
@@ -94,19 +97,51 @@ class EnvelopeReceiver @Inject constructor(
         val mine = reason != EnvelopeCheck.Reason.MERCHANT
         // El mismo pago, y no otro de la misma llave: eso es que alguien intenta pagar dos veces con ella.
         if (mine) records.received(container)?.takeIf { it.container.envelope == container.envelope }?.let { return RaizResult.Success(Reading.Known(it)) }
+        val digest = container.envelope.digest(PocketRef(app.networkPassphrase, app.contract, container.pocketId))
+        val seen = seen(container, digest, records)
         if (hasSignal) {
             val level = container.receipt.level.takeIf { mine && (reason == null || reason > EnvelopeCheck.Reason.RECEIPT) }
-            withTimeoutOrNull(PATIENCE_MILLIS) { ask(container, address.takeIf { mine }, level, records) }?.let { return it }
+            val answer = withTimeoutOrNull(PATIENCE_MILLIS) { ask(container, address.takeIf { mine }, level, seen) }
+            if (answer != null) {
+                if (mine) remember(container, digest, answer, records)
+                return answer
+            }
         }
         return when {
             !mine -> refused(Refusal.MERCHANT)
             merchants.saved(address) != CONFIRMED -> refused(Refusal.UNCONFIRMED)
             reason == EnvelopeCheck.Reason.EXPIRED && ledger == null -> refused(Refusal.NO_ESTIMATE)
+            reason == EnvelopeCheck.Reason.SEEN && seen != null -> RaizResult.Success(seen)
             reason != null -> refused(Refusal.valueOf(reason.name))
             else -> {
                 val collectBy = clock.hourOf(container.receipt.redeemUntil, from = checkNotNull(ledger))
                 RaizResult.Success(Reading.Mine(IncomingEnvelope(container, container.receipt.level, collectBy, online = false)))
             }
+        }
+    }
+
+    /** Lo que se dice de un pago cuya llave este teléfono ya vio, o `null` si es nueva. */
+    private fun seen(container: EnvelopeContainer, digest: String, records: PocketRecords): Reading? {
+        if (!records.hasSeen(container)) return null
+        val spent = records.spent(container) ?: return Reading.Refused(Refusal.SEEN)
+        return if (spent.digest == digest) Reading.Paid(container) else Reading.Refused(Refusal.USED)
+    }
+
+    /**
+     * Si la red dice que esa llave ya pagó, se apunta. Cuál fue el pago se sabe al leer ese, y puede haberse leído antes otro. Si lo que hay
+     * guardado es un pago aceptado, se queda como está.
+     */
+    private suspend fun remember(container: EnvelopeContainer, digest: String, answer: RaizResult<Reading>, records: PocketRecords) {
+        val paid = when (answer.getOrNull()) {
+            is Reading.Paid -> digest
+            Reading.Refused(Refusal.USED) -> null
+            else -> return
+        }
+        val known = records.spent(container)
+        if (known == null) {
+            store.add(SpentKey(container.contract, container.pocketId, container.envelope.keyIndex, paid))
+        } else {
+            store.update(known) { it.copy(digest = it.digest ?: paid) }
         }
     }
 
@@ -118,7 +153,7 @@ class EnvelopeReceiver @Inject constructor(
         container: EnvelopeContainer,
         address: String?,
         level: AttestationLevel?,
-        records: PocketRecords,
+        seen: Reading?,
     ): RaizResult<Reading>? = coroutineScope {
         // Las dos preguntas a la vez: quien paga está esperando.
         val payment = async { network.check(container, address) }
@@ -128,7 +163,7 @@ class EnvelopeReceiver @Inject constructor(
             return@coroutineScope refused(Refusal.valueOf(standing.name))
         }
         when (val read = payment.await()) {
-            is RaizResult.Success -> answer(read.data, container, standing, level, records)
+            is RaizResult.Success -> answer(read.data, container, standing, level, seen)
             is RaizResult.Error -> read.takeIf { it.code == RaizErrorCode.POCKET_NOT_FOUND }
         }
     }
@@ -148,7 +183,7 @@ class EnvelopeReceiver @Inject constructor(
         container: EnvelopeContainer,
         standing: MerchantStanding?,
         level: AttestationLevel?,
-        records: PocketRecords,
+        seen: Reading?,
     ): RaizResult<Reading> = when (check) {
         is OnlineCheck.Paid -> RaizResult.Success(Reading.Paid(container))
         is OnlineCheck.Rejected -> refused(
@@ -160,7 +195,7 @@ class EnvelopeReceiver @Inject constructor(
             when {
                 standing == null -> RaizResult.Success(Reading.Another(envelope))
                 standing == UNKNOWN -> refused(Refusal.UNCONFIRMED)
-                records.hasSeen(container) -> refused(Refusal.SEEN)
+                seen != null -> RaizResult.Success(seen)
                 else -> RaizResult.Success(Reading.Mine(envelope))
             }
         }

@@ -68,6 +68,20 @@ class LedgerClockTest {
         assertEquals("con señal vuelve", 1_012L, clock().estimate())
     }
 
+    /** [TM-PKT-261] La hora la puede cambiar cualquiera en los ajustes. El plazo se mide con lo que lleva encendido. */
+    @Test
+    fun `cambiar la hora del telefono no cambia que ledger es`() = runTest {
+        networkSays(1_000)
+        clock().sync()
+        phone.elapsed += 60_000
+        val hour = phone.now
+        for (days in listOf(-30L, 30L)) {
+            phone.now = hour + days * 24 * 60 * 60 * 1_000
+            assertEquals("$days días", 1_027L, clock().estimate())
+            assertEquals("$days días", 1_012L, clock().reached())
+        }
+    }
+
     @Test
     fun `sin el contador de arranques no hay estimacion`() = runTest {
         networkSays(1_000)

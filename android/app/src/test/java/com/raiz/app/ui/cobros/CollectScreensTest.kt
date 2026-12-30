@@ -96,6 +96,14 @@ class CollectScreensTest {
         screen.assertSilent("Sin señal", "Comprobado en este teléfono")
     }
 
+    /** [TM-PKT-270] Quien cobra decide si se fía antes de aceptarlo. */
+    @Test
+    fun `el nivel del telefono de quien paga se ve antes de aceptar`() {
+        show(reading("sin señal").copy(reading = Reading.Mine(CollectSamples.offline.copy(level = AttestationLevel.A))))
+        screen.assertReads("Teléfono de quien paga", "Nivel A")
+        screen.assertSilent("Nivel B")
+    }
+
     /** De un recibo que no se pudo comprobar no se cree nada. */
     @Test
     fun `sin nivel comprobado no se dice ninguno`() {
@@ -341,6 +349,13 @@ class CollectScreensTest {
     fun `vencido dice que ya no vale, y no enseña el QR`() {
         show(promise("vencido"))
         screen.assertReads("No se pudo cobrar", "Se acabó el plazo para cobrarlo. Ya no vale.")
+        qr().assertDoesNotExist()
+    }
+
+    @Test
+    fun `si su llave ya habia pagado otra cosa se dice, y no enseña el QR`() {
+        show(promise("llave usada"))
+        screen.assertReads("No se pudo cobrar", "Su llave ya había pagado otra cosa. Este pago no vale.")
         qr().assertDoesNotExist()
     }
 

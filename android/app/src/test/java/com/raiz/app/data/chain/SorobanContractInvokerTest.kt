@@ -493,6 +493,31 @@ class SorobanContractInvokerTest {
         }
     }
 
+    /** [TM-PKT-257] Cobrar un sobre y recuperar lo que sobra no piden permiso a nadie. Si la red lo pide, ese contrato ya es otro. */
+    @Test
+    fun whatAnyoneCanSendIsNotSignedIfTheNetworkAsksForThePermissionOfTheSender() = runTest {
+        suspend fun send(asked: List<SorobanAuthorizedInvocationXdr>, signer: FakeSigner): ChainResult<TxOutcome<SubmittedCall>> {
+            requests.clear()
+            val invoker = invoker { request ->
+                when (request.method) {
+                    "simulateTransaction" -> asking(asked)
+                    "sendTransaction" -> sent("PENDING")
+                    "getTransaction" -> success(eventsInMeta = false)
+                    else -> beforeSending(request) ?: unexpected(request)
+                }
+            }
+            return invoker.submit(call.copy(byAnyone = true), signer, null)
+        }
+        val signer = FakeSigner(SIGNER)
+        confirmedOf(send(emptyList(), signer))
+        assertEquals(1, signer.signatures)
+
+        val failure = failureOf(send(listOf(agreed), signer))
+        assertTrue("$failure", failure is ChainFailure.Host && failure.type == "Auth")
+        assertEquals("no firma otra vez", 1, signer.signatures)
+        assertFalse("sendTransaction" in methods())
+    }
+
     /** El diario va antes que el envío: si no se pudo anotar qué transacción es, no se manda. */
     @Test
     fun whatTheJournalCannotWriteIsNotSent() = runTest {

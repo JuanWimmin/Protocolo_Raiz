@@ -371,7 +371,7 @@ La app del comercio trae la red, el contrato `pocket`, el activo y las claves de
 | 8 | `cap` | El monto pasa del tope |
 | 9 | `window` | `redeem_until` − `valid_until` es menor que 34 560, o negativo |
 | 10 | `expired` | El ledger estimado pasa de `valid_until`, o no hay estimación |
-| 11 | `seen` | Este teléfono ya aceptó un sobre de la misma llave: mismo contrato, `pocket_id` e índice |
+| 11 | `seen` | Este teléfono ya aceptó un sobre de la misma llave (mismo contrato, `pocket_id` e índice), o la red ya le dijo que esa llave había pagado |
 
 La lista de llaves vistas se guarda y sobrevive a los reinicios. Solo sabe lo que ha visto ese teléfono.
 
@@ -380,6 +380,8 @@ Ninguna de estas comprobaciones sabe cuánto costaba la compra. Si todo pasa, la
 **Con señal**, el comercio cobra en el momento. Se mantienen las comprobaciones 1 a 4, la de la firma, la del tope y la de la lista de llaves vistas, con la clave y el tope que da `status` en lugar de los del recibo. Comprueba además que la llave siga `Unused` y que no haya pasado `redeem_until`. Sobran el recibo, el margen y la estimación. Tampoco aquí hay dinero hasta que se confirma `redeem`.
 
 La llave se anota en la lista al aceptar el sobre, antes de enviar `redeem`, también con señal. Si no, el mismo QR podría pagar dos ventas en un solo teléfono, una con señal y otra sin ella, y en la cadena solo entraría un pago. Reintentar el cobro de un sobre ya aceptado no pasa otra vez por la lista.
+
+Hay un caso en que se anota sin aceptar nada: la red dice que la llave de un sobre para este comercio ya pagó, ese sobre u otro. El QR no lleva ese dato, y el mismo QR parecería bueno cuando no haya señal.
 
 **El sobre de otro comercio.** `redeem` no pide la firma de nadie, así que cualquier teléfono con señal puede cobrarlo por él. Se salta entonces la comprobación 4 y la de la lista, y hace las demás. La app enseña qué comercio recibe el dinero, no guarda el sobre ni anota su llave, y no lo cuenta como un pago suyo. Sin señal no se puede: se rechaza con `merchant`.
 

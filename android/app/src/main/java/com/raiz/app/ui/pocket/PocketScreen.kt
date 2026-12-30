@@ -60,7 +60,8 @@ import com.raiz.app.data.pocket.SentEnvelope
 import com.raiz.app.data.pocket.estimatedContribution
 import com.raiz.app.ui.i18n.exactUsdcText
 import com.raiz.app.ui.i18n.resolve
-import com.raiz.app.ui.security.biometricConfirm
+import com.raiz.app.ui.security.DeviceConfirm
+import com.raiz.app.ui.security.rememberDeviceConfirm
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGreen
 import com.raiz.app.ui.theme.RaizWhite
@@ -72,6 +73,7 @@ fun PocketScreen(
     onShow: (SentEnvelope) -> Unit,
     onHome: () -> Unit,
     viewModel: PocketViewModel = hiltViewModel(),
+    confirm: DeviceConfirm = rememberDeviceConfirm(),
 ) {
     val state by viewModel.state.collectAsState()
     val activity = LocalContext.current as? FragmentActivity
@@ -96,7 +98,7 @@ fun PocketScreen(
     val signTitle = stringResource(R.string.pocket_pay_sign)
     val unlockSubtitle = stringResource(R.string.pocket_unlock_subtitle)
     val unlock: (String, () -> Unit) -> Unit = { title, action ->
-        if (state.requireUnlock) biometricConfirm(activity, title, unlockSubtitle, action) else action()
+        if (state.requireUnlock) confirm(title, unlockSubtitle, action) else action()
     }
 
     PocketContent(

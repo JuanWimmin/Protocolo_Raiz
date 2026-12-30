@@ -40,14 +40,32 @@ class PocketStoreTest {
     fun `lo guardado sigue ahi con la app recien abierta`() = runTest {
         val received = received.copy(level = AttestationLevel.B, collectByMillis = 9)
         val merchant = ConfirmedMerchant(POCKET, PAYER, atMillis = 4)
-        for (record in listOf(pocket, received, sent, merchant)) assertEquals(RaizResult.Success(record), store.add(record))
+        val spent = SpentKey(POCKET, terms.pocketId, second.envelope.keyIndex, Envelopes.digest(second))
+        for (record in listOf(pocket, received, sent, merchant, spent)) assertEquals(RaizResult.Success(record), store.add(record))
         store.update(sent) { it.signed(second.signature) }
         val reopened = PocketStore(disk).records()
         assertEquals(listOf(pocket), reopened.pockets)
         assertEquals(listOf(received), reopened.received)
         assertEquals(received, reopened.received(first))
         assertEquals(merchant, reopened.confirmedMerchant(POCKET, PAYER))
+        assertEquals(spent, reopened.spent(second))
         assertEquals(listOf(sent.copy(signature = second.signature)), reopened.sent)
+    }
+
+    /** [TM-PKT-263] Que una llave ya pagó y que este teléfono aceptó un pago suyo van en la misma clave: lo primero que se supo se queda. */
+    @Test
+    fun `una llave que ya pago no se acepta, y lo aceptado no se pisa`() = runTest {
+        val spent = SpentKey(POCKET, terms.pocketId, first.envelope.keyIndex)
+        assertEquals(received.key, spent.key)
+        store.add(spent)
+        assertTrue(store.records().hasSeen(first))
+        assertEquals(RaizErrorCode.ENVELOPE_SEEN, codeOf(store.add(received)))
+        assertEquals(emptyList<ReceivedEnvelope>(), store.records().received)
+
+        val other = PocketStore(FakePocketStorage())
+        other.add(received)
+        assertEquals(RaizErrorCode.ENVELOPE_SEEN, codeOf(other.add(spent)))
+        assertEquals(listOf(received), other.records().received)
     }
 
     /** [TM-PKT-62] */
@@ -179,6 +197,8 @@ class PocketStoreTest {
         disk.entries["merchant/$POCKET/$PAYER"] = """{"type":"merchant","pool":"$POCKET","address":"$PAYER","atMillis":4}"""
         disk.entries[received.key] = """{"type":"received","container":$text,"acceptedAtMillis":2,"level":"A","collectByMillis":8,"sending":{"atMillis":5,"txHash":"aa","unanswered":true},""" +
             """"problem":"RATE_LIMITED","pause":{"sinceMillis":9,"millis":1},"settlement":{"type":"collected","txHash":"aa","ledger":7,"contribution":3}}"""
+        val spent = SpentKey(POCKET, terms.pocketId, keyIndex = 7, digest = "bb")
+        disk.entries[spent.key] = """{"type":"spent","contract":"$POCKET","pocketId":"${terms.pocketId}","keyIndex":7,"digest":"bb"}"""
         disk.entries[sent.key] = """{"type":"sent","owner":"$PAYER","contract":"$POCKET","pocketId":"${terms.pocketId}","envelope":""" +
             """{"keyIndex":1,"merchant":"${second.envelope.merchant}","amount":1,"contribute":false},"merchantName":"Panadería",""" +
             """"createdAtMillis":3,"signature":null,"lost":true,"settlement":{"type":"void","reason":"EXPIRED"}}"""
@@ -189,6 +209,7 @@ class PocketStoreTest {
         val records = store.records()
         assertEquals(0, records.unreadable)
         assertEquals(ConfirmedMerchant(POCKET, PAYER, 4), records.confirmedMerchant(POCKET, PAYER))
+        assertEquals(spent, records.spent(first.copy(envelope = first.envelope.copy(keyIndex = 7))))
         assertEquals(
             received.copy(
                 level = AttestationLevel.A,

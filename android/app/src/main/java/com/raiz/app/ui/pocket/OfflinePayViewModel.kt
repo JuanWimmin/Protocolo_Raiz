@@ -146,7 +146,7 @@ class OfflinePayViewModel @Inject constructor(
         val amount = savedStateHandle.get<Long>(ARG_AMOUNT) ?: 0
         viewModelScope.launch {
             val listed = merchants.all().values.payees()
-            _state.update { it.copy(merchants = listed, requireUnlock = wallet.requiresUnlock()) }
+            _state.update { it.copy(merchants = listed) }
             if (merchant.isNotEmpty()) request(PayRequest(merchant, amount.takeIf { it > 0 }))
             inbox.mine().collect { look() }
         }
@@ -160,7 +160,10 @@ class OfflinePayViewModel @Inject constructor(
                 val pocket = mine.data.current
                 val left = pocket?.let { signer.left(it).getOrNull() } ?: 0
                 val now = Moment.of(clock, phone)
-                _state.update { it.copy(loading = false, blocked = null, pocket = pocket, left = left, now = now) }
+                // Lo de la huella, a la vez que lo demás: hasta entonces la pantalla no deja firmar.
+                _state.update {
+                    it.copy(loading = false, blocked = null, pocket = pocket, left = left, now = now, requireUnlock = wallet.requiresUnlock())
+                }
             }
         }
     }

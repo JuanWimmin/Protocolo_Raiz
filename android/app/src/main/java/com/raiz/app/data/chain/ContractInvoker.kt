@@ -71,12 +71,16 @@ interface ContractInvoker {
  *
  * [shown] es el dinero que mueve, si la pantalla se lo enseñó a quien la va a firmar. Si al firmarla la red pide mover
  * otra cosa, no se firma ([ChainFailure.NotAsShown]).
+ *
+ * [byAnyone]: la puede mandar cualquiera, porque el contrato no le pide permiso a nadie. Si la red pide el de quien la manda, el
+ * contrato ya no es el que era, y no se firma.
  */
 data class ContractCall(
     val contractId: String,
     val function: String,
     val args: List<CallArg>,
     val shown: List<TokenTransfer>? = null,
+    val byAnyone: Boolean = false,
 )
 
 data class CallArg(val name: String, val value: SCValXdr)

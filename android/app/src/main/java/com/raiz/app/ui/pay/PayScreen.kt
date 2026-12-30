@@ -55,7 +55,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.raiz.app.R
 import com.raiz.app.data.model.MerchantCategory
@@ -68,7 +67,8 @@ import com.raiz.app.ui.i18n.textRes
 import com.raiz.app.ui.i18n.usdcText
 import com.raiz.app.ui.pocket.MainButton
 import com.raiz.app.ui.pocket.OfflineHomeViewModel
-import com.raiz.app.ui.security.biometricConfirm
+import com.raiz.app.ui.security.DeviceConfirm
+import com.raiz.app.ui.security.rememberDeviceConfirm
 import com.raiz.app.ui.theme.RaizBlack
 import com.raiz.app.ui.theme.RaizGrayLight
 import com.raiz.app.ui.theme.RaizGreen
@@ -98,6 +98,7 @@ fun PayScreen(
     onPayOffline: () -> Unit = {},
     viewModel: PayViewModel = hiltViewModel(),
     offline: OfflineHomeViewModel = hiltViewModel(),
+    confirm: DeviceConfirm = rememberDeviceConfirm(),
 ) {
     val state by viewModel.state.collectAsState()
     val offlineState by offline.state.collectAsState()
@@ -108,14 +109,20 @@ fun PayScreen(
     // CreatePasskeyWalletScreen. En la rama de cuenta G… se ignora.
     val context = LocalContext.current
 
-    BackHandler(enabled = (state as? PayUiState.Editing)?.submitting == true) {}
+    val editing = state as? PayUiState.Editing
+    BackHandler(enabled = editing?.submitting == true) {}
+
+    // El aviso biométrico se abre desde un botón, fuera de la composición: sus textos se leen aquí.
+    val biometricTitle = stringResource(R.string.pay_editing_biometric_title)
+    val biometricSubtitle = stringResource(R.string.pay_editing_biometric_subtitle)
+    val pay = { viewModel.confirm(context as? Activity) }
 
     PayContent(
         state = state,
         onAmountChange = viewModel::updateAmount,
         onToggleContribution = viewModel::toggleContribution,
         onRetryQuote = viewModel::retryQuote,
-        onConfirm = { viewModel.confirm(context as? Activity) },
+        onConfirm = { if (editing?.requireBiometric == true) confirm(biometricTitle, biometricSubtitle, pay) else pay() },
         onDone = onDone,
         onHome = onHome,
         onPayOffline = onPayOffline.takeIf { offlineState.canPay },
@@ -203,10 +210,6 @@ private fun PayEditing(
     onConfirm: () -> Unit,
     contentPadding: PaddingValues,
 ) {
-    val activity = LocalContext.current as? FragmentActivity
-    // El aviso biométrico se abre desde onClick, fuera de la composición: sus textos se leen aquí.
-    val biometricTitle = stringResource(R.string.pay_editing_biometric_title)
-    val biometricSubtitle = stringResource(R.string.pay_editing_biometric_subtitle)
     // Si no cabe (letra grande, pantalla pequeña), se desplaza; si cabe, el botón queda abajo.
     BoxWithConstraints(
         modifier = Modifier
@@ -255,18 +258,7 @@ private fun PayEditing(
                 )
             }
             Button(
-                onClick = {
-                    if (state.requireBiometric) {
-                        biometricConfirm(
-                            activity = activity,
-                            title = biometricTitle,
-                            subtitle = biometricSubtitle,
-                            onSuccess = onConfirm,
-                        )
-                    } else {
-                        onConfirm()
-                    }
-                },
+                onClick = onConfirm,
                 // Sin la simulación del estado actual del interruptor no se puede autorizar.
                 enabled = state.canConfirm,
                 modifier = Modifier

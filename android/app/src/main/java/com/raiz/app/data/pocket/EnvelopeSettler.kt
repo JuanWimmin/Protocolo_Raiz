@@ -220,15 +220,30 @@ class EnvelopeSettler @Inject constructor(
                 if (news != null) note(envelope) { it.settled(news) }
                 if (news == null) Seen.PAYABLE else Seen.NOTED
             }
-            // Que no haya señal no es un problema del sobre.
-            is RaizResult.Error -> if (seen.code == RaizErrorCode.NETWORK_ERROR) {
-                Seen.NO_ANSWER
-            } else {
-                // Y un envío sin respuesta puede seguir en camino.
-                note(envelope) { if (it.sending == null) it.failed(seen.code) else it }
-                Seen.NOTED
+            is RaizResult.Error -> when {
+                // Que no haya señal no es un problema del sobre.
+                seen.code == RaizErrorCode.NETWORK_ERROR -> Seen.NO_ANSWER
+                seen.code == RaizErrorCode.POCKET_NOT_FOUND && isOver(envelope) -> {
+                    note(envelope) { it.settled(Settlement.Void(OnlineCheck.Reason.EXPIRED)) }
+                    Seen.NOTED
+                }
+                else -> {
+                    // Y un envío sin respuesta puede seguir en camino.
+                    note(envelope) { if (it.sending == null) it.failed(seen.code) else it }
+                    Seen.NOTED
+                }
             }
         }
+
+    /**
+     * ¿Acabó el plazo de un bolsillo que la red no conoce? Hasta entonces puede que solo falte que se vea. Después no lo cobra nadie:
+     * con la clave de los recibos robada se firman recibos de bolsillos que no existen. El plazo es el del recibo, y solo vale si se
+     * comprobó: con señal se acepta un pago aunque traiga uno inventado.
+     */
+    private suspend fun isOver(envelope: ReceivedEnvelope): Boolean {
+        if (envelope.level == null) return false
+        return (pocket.latestLedger().getOrNull() ?: 0) >= envelope.container.receipt.redeemUntil
+    }
 
     /** Apunta que se va a enviar, o que se envía con esa transacción. [envelope], como estaba antes de este intento. */
     private suspend fun sending(envelope: ReceivedEnvelope, txHash: String?) {

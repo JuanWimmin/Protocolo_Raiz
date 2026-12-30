@@ -7,6 +7,7 @@ import com.raiz.app.data.chain.V2Fixtures.OTHER_MERCHANT
 import com.raiz.app.data.chain.V2Fixtures.POOL
 import com.raiz.app.data.chain.V2Fixtures.arr
 import com.raiz.app.data.chain.V2Fixtures.obj
+import com.raiz.app.data.chain.toHex
 import com.raiz.app.data.model.RaizErrorCode
 import com.raiz.app.data.pocket.PayerWorld.Companion.codeOf
 import com.raiz.app.data.pocket.PayerWorld.Companion.ok
@@ -72,6 +73,47 @@ class EnvelopeReceiverTest {
         shop.hasSignal = false
         shop.phone.boots = 8
         assertEquals(Refusal.NO_ESTIMATE, refusal(container))
+    }
+
+    /** [TM-PKT-264] La hora la puede cambiar cualquiera en los ajustes, y el plazo no sale de ella. */
+    @Test
+    fun `atrasar la hora del telefono no hace bueno un pago vencido`() = runTest {
+        val container = signed()
+        shop.hasSignal = false
+        shop.phone.elapsed += (container.receipt.validUntil - world.chain.ledger) * LedgerClock.LEDGER_MILLIS
+        assertEquals(Refusal.EXPIRED, refusal(container))
+        shop.phone.now -= 30 * 24 * 60 * 60 * 1_000L
+        assertEquals(Refusal.EXPIRED, refusal(container))
+    }
+
+    /** Un pago hecho sin la app, por quien robe la clave de los recibos: la llave es suya, y el recibo dice lo que quiera. */
+    private suspend fun forged(like: EnvelopeContainer, pocketId: String): EnvelopeContainer {
+        val pocket = PocketRef(world.deployment.networkPassphrase, world.deployment.contract, pocketId)
+        val keys = FakeEnvelopeKeys()
+        val receipt = like.receipt.copy(publicKey = ok(keys.create(pocket, 1)).single(), level = AttestationLevel.A)
+        return like.copy(
+            pocketId = pocketId,
+            signature = EnvelopeSignature.fromDer(checkNotNull(ok(keys.sign(pocketId, 0, like.envelope.message(pocket))))),
+            receipt = receipt,
+            receiptSignature = world.signsWith.sign(receipt.statement(pocket, world.deployment.asset, like.envelope.keyIndex)).toHex(),
+        )
+    }
+
+    /**
+     * [TM-PKT-265] Sin señal, lo único que dice que un bolsillo existe y que esa llave es suya es el recibo. Si se roba la clave que los
+     * firma, el comercio acepta pagos que nadie va a cobrar. Ese riesgo no lo quita la app. Con señal no pasa: manda la red.
+     */
+    @Test
+    fun `con la clave de los recibos robada se engaña a un comercio sin señal, y no a uno con ella`() = runTest {
+        val real = signed()
+        val invented = forged(real, pocketId = "ab".repeat(32))
+        val stolen = forged(real, real.pocketId)
+        shop.hasSignal = false
+        for (payment in listOf(invented, stolen)) assertEquals(AttestationLevel.A, (shop.scan(payment) as Reading.Mine).envelope.level)
+
+        shop.hasSignal = true
+        assertEquals("ese bolsillo no existe", RaizErrorCode.POCKET_NOT_FOUND, codeOf(shop.app.receiver.read(invented.encode(), MERCHANT, hasSignal = true)))
+        assertEquals("y esa llave no es de este", Refusal.SIGNATURE, refusal(stolen))
     }
 
     /** [TM-PKT-146] El contrato no le pagaría a una cuenta sin registrar, y para entonces la venta ya está entregada. */
@@ -232,6 +274,112 @@ class EnvelopeReceiverTest {
             again.hasSignal = signal
             assertEquals("con señal: $signal", Reading.Refused(Refusal.SEEN), again.scan(container))
         }
+    }
+
+    /**
+     * [TM-PKT-266] Un QR no dice si ya se cobró, y sin señal no hay a quién preguntarlo. Si este teléfono ya lo supo, darlo otra vez por
+     * bueno sería entregar dos ventas por un pago.
+     */
+    @Test
+    fun `lo que la red dio por cobrado no vuelve a valer sin señal, ni tras reiniciar`() = runTest {
+        val container = signed()
+        world.contract.collect(container)
+        assertEquals(Reading.Paid(container), shop.scan(container))
+        assertEquals("no es una venta de este teléfono", emptyList<ReceivedEnvelope>(), shop.received())
+        shop.hasSignal = false
+        repeat(2) {
+            assertEquals(Reading.Paid(container), shop.scan(container))
+            shop.reopen()
+        }
+        assertEquals("ni se puede aceptar", RaizErrorCode.ENVELOPE_SEEN, codeOf(shop.app.settler.accept(container)))
+    }
+
+    /** [TM-PKT-267] */
+    @Test
+    fun `una llave que ya pago otra cosa no vuelve a valer sin señal, ni tras reiniciar`() = runTest {
+        val container = signed()
+        world.contract.collect(container.copy(envelope = container.envelope.copy(amount = 1)))
+        assertEquals(Refusal.USED, refusal(container))
+        shop.hasSignal = false
+        repeat(2) {
+            assertEquals(Refusal.USED, refusal(container))
+            shop.reopen()
+        }
+    }
+
+    /** Con un teléfono modificado se firman dos pagos con la misma llave. Se cobra uno, y al comercio hay que decirle cuál. */
+    @Test
+    fun `de dos pagos con la misma llave se recuerda cual se cobro, se lea antes el que se lea`() = runTest {
+        world.keys.modified = true
+        val paid = signed()
+        val pocket = PocketRef(world.deployment.networkPassphrase, paid.contract, paid.pocketId)
+        val envelope = paid.envelope.copy(amount = 1)
+        val signature = checkNotNull(ok(world.keys.sign(paid.pocketId, envelope.keyIndex, envelope.message(pocket))))
+        val other = paid.copy(envelope = envelope, signature = EnvelopeSignature.fromDer(signature))
+        world.contract.collect(paid)
+        for (order in listOf(listOf(other, paid), listOf(paid, other))) {
+            val till = MerchantPhone(world)
+            till.connect()
+            for (container in order) till.scan(container)
+            till.hasSignal = false
+            assertEquals(Reading.Paid(paid), till.scan(paid))
+            assertEquals(Reading.Refused(Refusal.USED), till.scan(other))
+        }
+    }
+
+    /** Los servidores de la red no van todos a la par. */
+    @Test
+    fun `si contesta un servidor atrasado, vale lo que ya se supo de la llave`() = runTest {
+        val container = signed()
+        val entry = world.contract.entries.getValue(container.pocketId)
+        world.contract.collect(container)
+        shop.disk.full = true
+        assertEquals("aunque no se pueda apuntar", Reading.Paid(container), shop.scan(container))
+        shop.disk.full = false
+        shop.scan(container)
+        entry.paid.clear()
+        entry.settled.clear()
+        assertEquals(Reading.Paid(container), shop.scan(container))
+
+        val digest = Envelopes.digest(Envelopes.second)
+        val other = MerchantPhone(world)
+        other.connect()
+        ok(other.app.store.add(SpentKey(container.contract, container.pocketId, container.envelope.keyIndex, digest)))
+        assertEquals("pagó otra cosa", Reading.Refused(Refusal.USED), other.scan(container))
+    }
+
+    /** Con esta wallet no se va a aceptar: es para otra. Y de lo que cobra quien ayuda no queda nada en su teléfono. */
+    @Test
+    fun `del pago de otro comercio no se apunta nada`() = runTest {
+        val container = signed()
+        world.contract.collect(container)
+        val helper = MerchantPhone(world, world.seed)
+        assertEquals(Reading.Paid(container), helper.scan(container))
+        assertEquals(emptySet<String>(), helper.disk.entries.keys)
+    }
+
+    /**
+     * [TM-PKT-268] Lo que ya se vio lo sabe cada teléfono, y no el de al lado. Con dos cajas sin señal el mismo QR pasa en las dos, y se
+     * cobra una vez: la otra venta se pierde.
+     */
+    @Test
+    fun `dos telefonos sin señal aceptan el mismo pago, y se cobra una sola vez`() = runTest {
+        val container = signed()
+        val pocket = world.contract.entries.getValue(container.pocketId)
+        val before = pocket.remaining
+        val tills = listOf(shop, MerchantPhone(world).also { it.connect() })
+        for (till in tills) {
+            till.hasSignal = false
+            val shown = (till.scan(container) as Reading.Mine).envelope
+            ok(till.app.settler.accept(shown.container, shown.level, shown.collectByMillis))
+        }
+        for (till in tills) {
+            till.hasSignal = true
+            assertEquals("no le queda nada por cobrar", false, till.app.settler.settleAll())
+        }
+        assertEquals("sale una vez", before - 125_000_000 - 2_500_000, pocket.remaining)
+        val seen = tills.map { (it.received().single().settlement as Settlement.Collected).txHash }
+        assertEquals("los dos ven la misma transacción", 1, seen.toSet().size)
     }
 
     /** Aunque no se entienda lo guardado, esa llave ya se vio. */

@@ -27,14 +27,19 @@ internal fun PayerWorld.pocketViewModel(wallet: WalletSigner? = passkey, unlock:
     phone = phone,
 )
 
-internal fun PayerWorld.payViewModel(merchant: String? = null, amount: Long? = null, wallet: WalletSigner? = passkey) = OfflinePayViewModel(
+internal fun PayerWorld.payViewModel(
+    merchant: String? = null,
+    amount: Long? = null,
+    wallet: WalletSigner? = passkey,
+    unlock: Boolean = false,
+) = OfflinePayViewModel(
     savedStateHandle = SavedStateHandle(mapOf("merchant_address" to merchant, "amount_stroops" to (amount ?: 0L))),
     inbox = inbox(wallet),
     merchants = merchants,
     signer = app.signer,
     clock = app.clock,
     phone = phone,
-    wallet = FakePayerWallet(payer = null),
+    wallet = FakePayerWallet(payer = null, unlock = unlock),
 )
 
 internal fun PayerWorld.envelopeViewModel(payment: SentEnvelope, wallet: WalletSigner? = passkey) = EnvelopeViewModel(

@@ -174,6 +174,19 @@ data class ReceivedEnvelope(
 }
 
 /**
+ * Una llave que ya había pagado, según la red, cuando este teléfono leyó un pago suyo con señal. El QR no lo dice, y sin señal
+ * parecería un pago bueno. [digest] es el del pago que se leyó, si fue ese el que se cobró.
+ */
+@Serializable
+@SerialName("spent")
+data class SpentKey(val contract: String, val pocketId: String, val keyIndex: Int, val digest: String? = null) : PocketRecord {
+    override val key: String get() = receivedKey(contract, pocketId, keyIndex)
+
+    /** Es lo único que recuerda que esa llave ya pagó. */
+    override val disposable: Boolean get() = false
+}
+
+/**
  * Un sobre enviado a cobrar. Sin [txHash], quien lo envió no ha contestado y no se sabe si entró. [unanswered]: ya se envió una vez
  * sin respuesta, y repetirlo no lo arregla. Se olvida al saber qué pasó.
  */
