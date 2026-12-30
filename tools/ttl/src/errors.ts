@@ -7,9 +7,9 @@ export type TtlErrorCode =
   | "USAGE"
   /** El manifiesto no se puede leer, no tiene la forma del esquema o aún lleva relleno. */
   | "MANIFEST"
-  /** `deployments.json` no se puede leer o no es del esquema 2. */
+  /** El archivo de despliegue no se puede leer o no es de ninguno de los dos esquemas. */
   | "DEPLOYMENTS"
-  /** El manifiesto y `deployments.json` no dicen lo mismo. */
+  /** El manifiesto y el archivo de despliegue no dicen lo mismo. */
   | "MISMATCH"
   /** Un archivo de `list` no se puede leer o no cuadra con su clase. */
   | "LIST"

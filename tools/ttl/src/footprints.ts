@@ -1,10 +1,10 @@
 /**
  * `ttl footprints`: completitud por huellas (plan del SOW 2, 10.2, segundo nivel).
  *
- * Simula cada función pública de los cinco contratos, reúne las claves de sus huellas y exige que
- * toda clave de un contrato de RAÍZ que aparezca ahí esté en lo que la CLI enumera, o tenga una
- * razón declarada aquí para no estarlo. Simular no firma ni envía: basta una cuenta de origen que
- * exista (`--source`).
+ * Simula cada función pública de los contratos del manifiesto (los cinco de v2, o `pocket`), reúne
+ * las claves de sus huellas y exige que toda clave de esos contratos que aparezca ahí esté en lo
+ * que la CLI enumera, o tenga una razón declarada aquí para no estarlo. Simular no firma ni envía:
+ * basta una cuenta de origen que exista (`--source`).
  *
  * La lista de funciones sale de la cadena: de la especificación (`contractspecv0`) del Wasm que
  * ejecuta cada contrato. Cada función tiene en `CASES` un caso con sus argumentos o una razón
@@ -25,11 +25,12 @@
  *     una `list` las trae la lista de quien opera. Si no lo escribe, es un hallazgo
  *     ("new-without-index"): la CLI no la encontraría. Una que no existe y la llamada solo lee no
  *     tiene nada que mantener ("absent").
- *  2. Clases con `enumerate: null` (Vote, Points y Redemption, que pueden archivarse): la CLI no
- *     las mantiene a propósito, así que valen sin estar enumeradas ("may-archive"), existan o no,
- *     si la clave es de la clase, con sus argumentos y sus tipos.
- *  3. Entradas de otros contratos (el activo, Blend) y de cuentas: no son de RAÍZ. Se listan y no
- *     cuentan ("foreign", "account"); las que la CLI sí enumera, como los saldos del Pool y del
+ *  2. Clases con `enumerate: null` (Vote, Points y Redemption, que pueden archivarse, y en `pocket`
+ *     Pocket y Key, que viven hasta el plazo de su bolsillo y después también): la CLI no las
+ *     mantiene a propósito, así que valen sin estar enumeradas ("may-archive"), existan o no, si
+ *     la clave es de la clase, con sus argumentos y sus tipos.
+ *  3. Entradas de otros contratos (el activo, Blend) y de cuentas: no son del manifiesto. Se listan
+ *     y no cuentan ("foreign", "account"); las que la CLI sí enumera, como los saldos del Pool y del
  *     adaptador en el activo, salen como enumeradas. Los nonce de una autorización ("auth") los
  *     crea cada firma y caducan solos: tampoco cuentan, aunque vayan bajo un contrato de RAÍZ
  *     (al simular sola una función que solo puede llamar otro contrato, la simulación graba la
@@ -106,7 +107,7 @@ export interface FootprintsReport {
   ledger: number;
   /** La cuenta de origen de las simulaciones. */
   source: string;
-  /** Las huellas del manifiesto, de `deployments.json` y de las listas: las mismas que las del plan. */
+  /** Las huellas del manifiesto, del archivo de despliegue y de las listas: las mismas que las del plan. */
   inputs: Survey["inputs"];
   outcome: FootprintsOutcome;
   totals: {
@@ -181,6 +182,8 @@ export interface CaseContext {
   redemptions: RedemptionState[];
   /** La hora de esta máquina, en segundos: para elegir propuestas cerradas o abiertas. */
   now: bigint;
+  /** El último ledger que vio el RPC: para los plazos de un bolsillo. */
+  ledger: number;
   /** Una dirección G… que no existe: la misma para la misma etiqueta. */
   fresh(tag: string): string;
   /** 32 bytes nuevos: los mismos para la misma etiqueta. */
@@ -212,7 +215,17 @@ const proposal = (ctx: CaseContext, ...prefer: Array<(p: ProposalState) => boole
 const isOpen = (ctx: CaseContext) => (p: ProposalState) => p.status === "Active" && (p.closesAt ?? 0n) > ctx.now;
 const isClosedActive = (ctx: CaseContext) => (p: ProposalState) => p.status === "Active" && (p.closesAt ?? 0n) <= ctx.now;
 
-/** Los casos que comparten los cinco contratos. */
+/**
+ * Una llave pública P-256 sin comprimir para abrir un bolsillo en la simulación: el punto generador
+ * de la curva, que no es de ningún teléfono.
+ */
+const EXAMPLE_KEY = hex(
+  "04" + "6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296" + "4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5",
+);
+/** Lo que falta para llamar a las funciones de `pocket` que piden un bolsillo ya abierto. */
+const NEEDS_POCKET = "pide un bolsillo abierto, y la CLI no conoce ninguno: ningún índice de la cadena los lista";
+
+/** Los casos que comparten todos los contratos. */
 function common(name: string, operator: boolean): Record<string, Case> {
   return {
     __constructor: { reason: "solo corre al crear el contrato: después el host no deja llamarlo (lo ejercita el despliegue)" },
@@ -380,6 +393,28 @@ export const CASES: Record<string, Record<string, Case>> = {
     value_of: { args: (ctx) => ({ territory_id: territory(ctx) }) },
     shares_of: { args: (ctx) => ({ territory_id: territory(ctx) }) },
   },
+  pocket: {
+    ...common("pocket", false),
+    // Paga el emisor del activo, que no necesita saldo. Los plazos, los de la app: un día para pagar y dos más para cobrar.
+    open: {
+      args: (ctx) => ({
+        payer: ctx.deployments.asset.issuer,
+        pocket_id: ctx.freshBytes("bolsillo"),
+        public_keys: [EXAMPLE_KEY],
+        cap: 10_000_000n,
+        valid_until: ctx.ledger + 17_280,
+        redeem_until: ctx.ledger + 3 * 17_280,
+        attestation_hash: ctx.freshBytes("atestacion"),
+      }),
+    },
+    redeem: {
+      reason:
+        `${NEEDS_POCKET}; además, un sobre firmado por una de sus llaves. Escribe las dos clases de claves que crea open, y lo demás de su huella ` +
+        "es la de pool.pay_merchant, que se comprueba con el manifiesto de los cinco contratos",
+    },
+    refund: { reason: `${NEEDS_POCKET}; además, que ya haya pasado su plazo. Escribe el registro del bolsillo, de una clase que crea open, y mueve el saldo` },
+    status: { reason: `${NEEDS_POCKET}. Solo lee claves de las dos clases que crea open` },
+  },
 };
 
 // ── Lectura de valores ───────────────────────────────────────────────────────
@@ -504,6 +539,7 @@ async function caseContext(net: TtlNetwork, s: Survey): Promise<Omit<CaseContext
         return { id, payer: addressOf(fieldOf(v, "payer")), rewardId: integerOf(fieldOf(v, "reward_id")), claimed: boolOf(fieldOf(v, "claimed")) };
       }),
     now: BigInt(Math.floor(Date.now() / 1000)),
+    ledger: s.latestLedger,
     fresh: (tag) => Keypair.fromRawEd25519Seed(seeded(tag)).publicKey(),
     freshBytes: (tag) => seeded(`bytes/${tag}`),
   };
@@ -617,7 +653,10 @@ export interface FootprintsInputs extends SurveyInputs {
   source: string;
 }
 
-const render = (v: unknown): string => (Buffer.isBuffer(v) || v instanceof Uint8Array ? Buffer.from(v).toString("hex") : String(v));
+const render = (v: unknown): string => {
+  if (Array.isArray(v)) return `[${v.map(render).join(", ")}]`;
+  return Buffer.isBuffer(v) || v instanceof Uint8Array ? Buffer.from(v).toString("hex") : String(v);
+};
 
 /** La primera línea del error de una simulación: el del host, sin el registro de eventos. */
 const firstLine = (text: string): string => (text.split("\n").find((line) => line.trim() !== "") ?? text).trim().slice(0, 300);

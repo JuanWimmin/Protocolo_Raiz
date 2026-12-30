@@ -1,22 +1,40 @@
 /**
- * Completitud, primer nivel (plan 10.2): el manifiesto tiene una clase por cada clase de
- * `contracts/key-classes.json`, ninguna más, y con los mismos argumentos, durabilidad y ciclo de
- * vida. `foreign` no cuenta.
+ * Completitud, primer nivel (plan 10.2): cada manifiesto tiene una clase por cada clase de su
+ * inventario (`contracts/key-classes.json` los cinco contratos de v2, y
+ * `contracts/vectors/pocket/key-classes.json` el de `pocket`), ninguna más, y con los mismos
+ * argumentos, durabilidad y ciclo de vida. `foreign` no cuenta.
  */
 import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { classProblems, readKeyClasses } from "../src/classes.ts";
 import { EXIT, main } from "../src/cli.ts";
 import { parseManifest } from "../src/manifest.ts";
-import { capture, MANIFEST_FILE, removeTempDirs, REPO_DIR, scenario } from "./helpers/scenario.ts";
+import { capture, MANIFEST_FILE, POCKET_MANIFEST_FILE, removeTempDirs, REPO_DIR, scenario } from "./helpers/scenario.ts";
 
 afterEach(removeTempDirs);
 
 const KEY_CLASSES = join(REPO_DIR, "contracts", "key-classes.json");
 
-async function committed(): Promise<Record<string, any>> {
-  return JSON.parse(await readFile(MANIFEST_FILE, "utf8")) as Record<string, any>;
+/** Cada inventario de claves del repositorio, con su manifiesto. */
+const INVENTORIES: Record<string, string> = {
+  "contracts/key-classes.json": MANIFEST_FILE,
+  "contracts/vectors/pocket/key-classes.json": POCKET_MANIFEST_FILE,
+};
+
+async function committed(file = MANIFEST_FILE): Promise<Record<string, any>> {
+  return JSON.parse(await readFile(file, "utf8")) as Record<string, any>;
+}
+
+/** Los `key-classes.json` que hay debajo de una carpeta, sin entrar en lo que se genera. */
+async function inventoriesUnder(dir: string): Promise<string[]> {
+  const found: string[] = [];
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory() && !["target", "wasm-out", "node_modules", "test_snapshots"].includes(entry.name)) found.push(...(await inventoriesUnder(path)));
+    else if (entry.isFile() && entry.name === "key-classes.json") found.push(relative(REPO_DIR, path).split("\\").join("/"));
+  }
+  return found.sort();
 }
 
 function classesOf(m: Record<string, any>, contract: string): Record<string, any>[] {
@@ -24,9 +42,26 @@ function classesOf(m: Record<string, any>, contract: string): Record<string, any
 }
 
 describe("completitud de clases", () => {
-  it("el manifiesto versionado tiene exactamente las clases de contracts/key-classes.json", async () => {
-    const manifest = parseManifest(await committed(), "ttl-manifest.json");
-    expect(classProblems(manifest, await readKeyClasses(KEY_CLASSES))).toEqual([]);
+  it.each(Object.entries(INVENTORIES))("el manifiesto versionado tiene exactamente las clases de %s", async (inventory, file) => {
+    const manifest = parseManifest(await committed(file), file);
+    expect(classProblems(manifest, await readKeyClasses(join(REPO_DIR, inventory)))).toEqual([]);
+  });
+
+  it("todo inventario de claves de los contratos tiene su manifiesto: ninguno se queda sin mirar", async () => {
+    expect(await inventoriesUnder(join(REPO_DIR, "contracts"))).toEqual(Object.keys(INVENTORIES).sort());
+  });
+
+  it("en pocket también detecta la que falta, la que sobra y la que difiere", async () => {
+    const kc = await readKeyClasses(join(REPO_DIR, "contracts/vectors/pocket/key-classes.json"));
+    const m = await committed(POCKET_MANIFEST_FILE);
+    const classes = classesOf(m, "pocket").filter((c) => c["variant"] !== "Key");
+    Object.assign(classes.find((c) => c["variant"] === "Pocket") as Record<string, any>, { lifecycle: "puede-archivarse" });
+    m["contracts"]["pocket"]["classes"] = [...classes, { variant: "Receipt", args: ["u32"], durability: "persistent", lifecycle: "puede-archivarse", enumerate: null }];
+    expect(classProblems(parseManifest(m, "pocket-manifest.json"), kc)).toEqual([
+      'pocket.Pocket: lifecycle "puede-archivarse" en el manifiesto y "vive-hasta-su-plazo" en key-classes.json',
+      "pocket.Key: falta en el manifiesto",
+      "pocket.Receipt: sobra en el manifiesto: no está en key-classes.json",
+    ]);
   });
 
   it("detecta la que falta, la que sobra y la que difiere en argumentos, durabilidad o ciclo de vida; foreign no cuenta", async () => {

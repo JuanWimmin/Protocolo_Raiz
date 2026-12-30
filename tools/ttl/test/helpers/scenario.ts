@@ -18,6 +18,8 @@ import { accountFor, accountKeyOf, contractIdFor, FakeNetwork, instanceKeyOf, sh
 
 export const TTL_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const MANIFEST_FILE = join(TTL_DIR, "ttl-manifest.json");
+/** El manifiesto de `pocket`, que se despliega aparte. */
+export const POCKET_MANIFEST_FILE = join(TTL_DIR, "pocket-manifest.json");
 export const REPO_DIR = join(TTL_DIR, "..", "..");
 
 /**
@@ -78,7 +80,7 @@ export function codeKeyOf(hashHex: string): xdr.LedgerKey {
 
 export { accountKeyOf };
 
-function dataEntry(contract: string, key: xdr.ScVal, val: xdr.ScVal): xdr.LedgerEntryData {
+export function dataEntry(contract: string, key: xdr.ScVal, val: xdr.ScVal): xdr.LedgerEntryData {
   return xdr.LedgerEntryData.contractData(
     new xdr.ContractDataEntry({
       ext: xdr.ExtensionPoint.v0(),
@@ -90,7 +92,7 @@ function dataEntry(contract: string, key: xdr.ScVal, val: xdr.ScVal): xdr.Ledger
   );
 }
 
-function instanceEntry(contract: string, executable: xdr.ContractExecutable, storage: Record<string, xdr.ScVal>): xdr.LedgerEntryData {
+export function instanceEntry(contract: string, executable: xdr.ContractExecutable, storage: Record<string, xdr.ScVal>): xdr.LedgerEntryData {
   const entries = Object.keys(storage)
     .sort()
     .map((name) => new xdr.ScMapEntry({ key: unit(name), val: storage[name] as xdr.ScVal }));

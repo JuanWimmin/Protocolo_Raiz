@@ -11,7 +11,7 @@
  * antes de firmar), el resultado es de ese plan (su planHash, sus transacciones y sus entradas, y
  * un desenlace coherente con ellas), el informe de huellas tiene las mismas entradas que el plan y
  * cuadra consigo mismo, y REPORT.md es, byte a byte, el que sale de los tres. Con `--deployments`,
- * además, las entradas son las de ese `deployments.json`.
+ * además, las entradas son las de ese archivo de despliegue.
  */
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -133,7 +133,7 @@ function checkFootprints(plan: PlanDocument, f: FootprintsReport): string[] {
   const at = "footprints.json";
   if (f.schema !== FOOTPRINTS_SCHEMA) p.push(`${at}: no es del esquema ${FOOTPRINTS_SCHEMA}`);
   if (compactJson(f.network) !== compactJson(plan.network)) p.push(`${at}: la red no es la del plan`);
-  if (compactJson(f.inputs) !== compactJson(plan.inputs)) p.push(`${at}: sus entradas (manifiesto, deployments.json, listas) no son las del plan`);
+  if (compactJson(f.inputs) !== compactJson(plan.inputs)) p.push(`${at}: sus entradas (manifiesto, archivo de despliegue, listas) no son las del plan`);
   const functions = Array.isArray(f.functions) ? f.functions : [];
   const statuses: FunctionStatus[] = ["checked", "declared", "no-case", "unchecked"];
   const keys = new Map<KeyKind, Set<string>>(KEY_KINDS.map((k) => [k, new Set<string>()]));
@@ -192,12 +192,16 @@ const many = (n: number, one: string, more: string): string => `${n} ${n === 1 ?
 
 const STATUS_TEXT: Record<FunctionStatus, string> = { checked: "comprobada", declared: "no se simula", "no-case": "sin caso", unchecked: "sin comprobar" };
 
+/** El archivo de despliegue de un plan: `pocket` se despliega aparte y tiene el suyo. */
+const deploymentsFile = (plan: PlanDocument): string => (plan.entries.some((x) => x.contract === "pocket") ? "deployments.pocket.json" : "deployments.json");
+
 /** REPORT.md: siempre el mismo texto para los mismos tres archivos. */
 export function renderReport(e: Evidence): string {
   const { plan, submit: r, footprints: f } = e;
   const days = (ledgers: number | undefined): string => (ledgers === undefined ? "—" : `${ledgers} (${ledgersToDays(ledgers, plan.limits)} días)`);
   const extended = r.entries.length;
   const reached = r.entries.filter((x) => x.ok === true).length;
+  const file = deploymentsFile(plan);
   const lists = Object.entries(plan.inputs.lists)
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([name, l]) => `, lista \`${name}\` \`${l.sha256}\``)
@@ -206,7 +210,7 @@ export function renderReport(e: Evidence): string {
     "# TTL de RAÍZ en testnet: plan, envío y huellas",
     "",
     "Lo escribe `node src/cli.ts report` (tools/ttl) con los archivos de esta carpeta, y lo comprueba sin red",
-    "`node src/cli.ts verify --dir <esta carpeta> --deployments <deployments.json>`: el plan cuadra",
+    `\`node src/cli.ts verify --dir <esta carpeta> --deployments <${file}>\`: el plan cuadra`,
     "consigo mismo, el resultado de `submit` es de ese plan, el informe de huellas tiene sus mismas",
     "entradas y este archivo sale de los tres.",
     "",
@@ -219,7 +223,7 @@ export function renderReport(e: Evidence): string {
       : `- Envío: \`${r.outcome}\`.${r.ledgers.reread === undefined ? "" : ` Relectura en el ledger ${r.ledgers.reread}:`} ${reached} de ${extended} entradas llegan al objetivo.`,
     `- Huellas, en el ledger ${f.ledger}: \`${f.outcome}\`; ${f.totals.functions} funciones: ${f.totals.checked} comprobadas, ${f.totals.declared} que no se simulan, ` +
       `${f.totals.unchecked} sin comprobar y ${f.totals.noCase} sin caso; ${f.totals.findings} hallazgos.`,
-    `- Entradas (SHA-256 de su contenido): manifiesto \`${plan.inputs.manifest}\`, \`deployments.json\` \`${plan.inputs.deployments}\`${lists}.`,
+    `- Entradas (SHA-256 de su contenido): manifiesto \`${plan.inputs.manifest}\`, \`${file}\` \`${plan.inputs.deployments}\`${lists}.`,
     "",
     "## Transacciones",
     "",
@@ -299,7 +303,7 @@ export async function verifyEvidence(dir: string, deploymentsPath?: string): Pro
   if (written !== renderReport(e)) problems.push(`${REPORT_FILE}: no es el que sale de plan/, submit.json y footprints.json (se escribe con report)`);
   if (deploymentsPath !== undefined) {
     const { sha256 } = await readDeployments(deploymentsPath);
-    if (sha256 !== e.plan.inputs.deployments) problems.push(`${deploymentsPath}: el plan se hizo con otro deployments.json (su huella es ${e.plan.inputs.deployments} y la de este, ${sha256})`);
+    if (sha256 !== e.plan.inputs.deployments) problems.push(`${deploymentsPath}: el plan se hizo con otro archivo de despliegue (su huella es ${e.plan.inputs.deployments} y la de este, ${sha256})`);
   }
   if (problems.length > 0) throw new TtlError("EVIDENCE", problems.join("\n"));
   return e;

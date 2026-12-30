@@ -1,0 +1,46 @@
+{
+  "schema": "raiz-ttl-manifest/1",
+  "notes": [
+    "Manifiesto de claves de pocket, el contrato del pago diferido, para la CLI de TTL (tools/ttl). Va aparte de ttl-manifest.json, el de los cinco contratos de v2, porque pocket se despliega aparte: tiene su archivo de despliegue y su inventario de claves. El formato está en tools/ttl/README.md.",
+    "Las clases salen de contracts/vectors/pocket/key-classes.json, en su mismo orden y con su variante, sus argumentos, su durabilidad y su ciclo de vida. La instancia y el Wasm del contrato se enumeran siempre y no se declaran.",
+    "El id y el wasmHash del contrato, y el id del activo, salen de deployments.pocket.json (npm run manifest:fill:pocket). check y plan exigen que coincidan con ese archivo y con la cadena.",
+    "Pocket y Key, el registro de un bolsillo y cada una de sus llaves, no se enumeran: open las deja vivas hasta unos 30 días después del último cobro posible, y redeem las alarga si se quedaron cortas. No hay nada que mantener, y ningún índice de la cadena las lista.",
+    "foreign: el saldo de pocket en el contrato del activo, que es el dinero de todos los bolsillos. optional, porque no existe hasta que se abre el primero."
+  ],
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "contracts": {
+    "pocket": {
+      "id": "CB3DKXZDCHI4PPX2FOPRXAEOJ3CJMDJ6EPXOURMI7H7ZAYRKWWHCKKZ3",
+      "wasmHash": "fa130dcf73fe06884b23425442614f4a520a454cb3a2c263025c739120bdff04",
+      "config": {
+        "pool": "pool",
+        "asset": "asset.contract"
+      },
+      "classes": [
+        { "variant": "Admin", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        { "variant": "Pool", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        { "variant": "Asset", "args": [], "durability": "instance", "lifecycle": "debe-vivir", "enumerate": { "rule": "static" } },
+        { "variant": "Pocket", "args": ["BytesN<32>"], "durability": "persistent", "lifecycle": "vive-hasta-su-plazo", "enumerate": null },
+        { "variant": "Key", "args": ["BytesN<32>", "u32"], "durability": "persistent", "lifecycle": "vive-hasta-su-plazo", "enumerate": null }
+      ]
+    }
+  },
+  "foreign": {
+    "asset": {
+      "id": "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU",
+      "deployments": "asset.contract",
+      "executable": "stellar-asset",
+      "classes": [
+        {
+          "variant": "Balance",
+          "args": ["Address"],
+          "durability": "persistent",
+          "lifecycle": "debe-vivir",
+          "enumerate": { "rule": "static", "keys": [[{ "deployments": "contracts.pocket.id" }]] },
+          "optional": true
+        }
+      ]
+    }
+  }
+}

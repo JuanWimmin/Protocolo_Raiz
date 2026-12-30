@@ -1,7 +1,8 @@
 /**
- * Completitud, primer nivel (plan 10.2): el manifiesto tiene una clase por cada clase de
- * `contracts/key-classes.json` (que escriben los contratos), ninguna más, y con los mismos
- * argumentos, durabilidad y ciclo de vida. Las de `foreign` no son de RAÍZ y no cuentan.
+ * Completitud, primer nivel (plan 10.2): el manifiesto tiene una clase por cada clase del
+ * inventario de sus contratos, que escriben ellos (`contracts/key-classes.json` o, con `pocket`,
+ * `contracts/vectors/pocket/key-classes.json`), ninguna más, y con los mismos argumentos,
+ * durabilidad y ciclo de vida. Las de `foreign` no son de RAÍZ y no cuentan.
  */
 import { readFile } from "node:fs/promises";
 import { TtlError } from "./errors.ts";

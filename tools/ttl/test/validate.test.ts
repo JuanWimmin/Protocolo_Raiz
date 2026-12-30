@@ -139,6 +139,20 @@ describe("la validación, antes de escribir nada", () => {
     expect(await planFails(s)).toContain(`error (MISMATCH): contracts.rewards.id: el manifiesto dice ${s.ids.rewards} y deployments.json dice ${s.ids.blend}`);
   });
 
+  it("el manifiesto nombra un campo que ese archivo de despliegue no trae: dice cuál, y no llega a la red", async () => {
+    const s = await scenario();
+    // `pool` solo lo trae el archivo de pocket; en este se llama contracts.pool.id.
+    await s.writeManifest((m) => {
+      m["contracts"]["treasury"]["config"]["pool"] = "pool";
+      m["foreign"]["asset"]["classes"][0]["enumerate"]["keys"][0][0] = { deployments: "pool" };
+    });
+    expect((await planFails(s)).split("\n")).toEqual([
+      "error (MISMATCH): contracts.treasury.config.pool: deployments.json no tiene pool",
+      "foreign.asset.classes.Balance: deployments.json no tiene pool",
+    ]);
+    expect(s.net.calls.simulateTransaction).toBe(0);
+  });
+
   it("deployments.json de otro esquema", async () => {
     const s = await scenario();
     await s.writeDeployments((d) => (d["schema"] = "raiz-deployments/1"));

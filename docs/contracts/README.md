@@ -64,7 +64,7 @@ stellar contract build --locked --out-dir target/wasm  # los Wasm optimizados, c
 - Lo que despliega en testnet el workflow `deploy-testnet` no sale de esa orden, y tiene otro SHA-256: compila con `contracts/scripts/build-wasm.sh`, en la imagen de stellar-cli 30.0.1 fijada por digest y con el toolchain de la imagen. `verify-build` (`.github/workflows/evidence.yml`) recompila el commit del manifiesto y compara los SHA-256.
 - El job `wasm` de CI (`.github/workflows/contracts.yml`) publica el tamaño y el SHA-256 de cada uno, y falla si alguno pasa de su presupuesto (`contracts/wasm-budget.txt`).
 - Los vectores compartidos están en `contracts/vectors/`: `payment_v2.json`, `events.json` y `errors.json`, para el relayer y la app, y `storage_keys.json`, para `tools/ttl`. Los del pago diferido, en `contracts/vectors/pocket/`: `envelope-v1.json`, para firmar y leer sobres y recibos, y `contract-v1.json`, lo que hace el contrato al abrir, cobrar y reembolsar, qué guarda y qué aporte cobra por varios montos, para comprobar la evidencia de su despliegue y el cliente de la app.
-- El inventario de claves para `tools/ttl` está en `contracts/key-classes.json`. El de `pocket`, en `contracts/vectors/pocket/key-classes.json`.
+- Los inventarios de claves para `tools/ttl` están en `contracts/key-classes.json`, el de los cinco, y en `contracts/vectors/pocket/key-classes.json`, el de `pocket`.
 
 ## Documentos
 
