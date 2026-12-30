@@ -25,7 +25,7 @@ These documents describe version 2.
 |---|---|
 | [architecture.md](architecture.md) | The parts, who signs what, where each piece of data is kept and the main flows |
 | [limits.en.md](limits.en.md) (English) and [limits.md](limits.md) | What RAÍZ does not do, does not guarantee or does not protect |
-| [threat-model.md](threat-model.md) | Who can attack and how far they get, each promise with the test that proves it, and the ones without a test |
+| [threat-model.md](threat-model.md) | Who can attack and how far they get, offline payments threat by threat, each promise with the test that proves it, and the ones without a test |
 | [data-inventory.md](data-inventory.md) | What data is on the chain, in the relayer, on the phone and in other services, how long it lasts and how it is deleted |
 | [contracts/README.md](contracts/README.md) | The contracts: what each one does, how they call each other and how to build them |
 | [contracts/reference.md](contracts/reference.md) | Every function, event and error of the contracts |

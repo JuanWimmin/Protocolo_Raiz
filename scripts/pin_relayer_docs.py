@@ -11,7 +11,8 @@ sitios, y ninguno se edita a mano:
   - docs/relayer-threat-model.claims.json: su docs/threat-model.claims.json. Añade de qué commit sale y los
     archivos de test que da a cada afirmación la tabla de su docs/threat-model.md. Es con lo que
     scripts/check_docs.py compara lo que docs/threat-model.md dice del relayer;
-  - la tabla del relayer en docs/threat-model.md, entre las marcas BEGIN y END.
+  - la tabla del relayer en docs/threat-model.md, entre las marcas BEGIN y END. En el resto de ese documento
+    solo pone el commit de los enlaces a sus tests.
 
 Uso, con una copia del relayer (en Windows, `python -I`):
     python3 -I scripts/pin_relayer_docs.py --relayer ../raiz-relayer --ref v0.5.0   fija ese tag o commit
@@ -44,6 +45,7 @@ LINK = re.compile(r"^[ >]*(?P<fence>`{3,})[^`\n]*\n.*?^[ >]*(?P=fence)[ \t]*$"
                   r"|(?<!`)(?P<ticks>`+)(?!`)(?:(?!\n[ \t]*\n).)+?(?<!`)(?P=ticks)(?!`)"
                   r"|\]\((?![a-z][a-z0-9+.-]*:|//|#)(?P<target>[^()\s]+)\)", re.I | re.M | re.S)
 ROW = re.compile(r"^\| (TM-[\w-]+) \| (.+) \| ((?:`[^`|]+`(?:, )?)+) \|$", re.M)
+TEST_LINK = re.compile(re.escape(URL) + r"/blob/[0-9a-f]{40}/(test/[^()\s#]+)")
 
 
 class Commit:
@@ -78,6 +80,11 @@ def relink(markdown, commit):
         path = posixpath.normpath(posixpath.join("docs", file))
         return f"]({URL}/{commit.kind(path)}/{commit.id}/{path}{mark}{anchor})"
     return LINK.sub(replace, markdown)
+
+
+def repin(markdown, commit):
+    """Los enlaces a los tests del relayer que hay fuera de su tabla, en ese commit."""
+    return TEST_LINK.sub(lambda link: f"{URL}/{commit.kind(link.group(1))}/{commit.id}/{link.group(1)}", markdown)
 
 
 def claims_of(commit):
@@ -120,7 +127,7 @@ def render(commit, model):
         table.append(f"| {claim['id']} | {claim['claim']} | {tests} |")
 
     return {API: notice + relink(commit.read("docs/api.md"), commit), CLAIMS: pinned,
-            MODEL: model[:start] + "\n".join([BEGIN, "", *table, "", ""]) + model[end:]}
+            MODEL: repin(model[:start], commit) + "\n".join([BEGIN, "", *table, "", ""]) + repin(model[end:], commit)}
 
 
 def differences(wanted, found):
@@ -196,10 +203,15 @@ def self_test():
     expect("sin diferencias", list(differences(out, dict(out))), [])
     expect("una línea cambiada", list(differences(out, {**out, API: out[API].replace("# API", "# Api")})), [(API, 3)])
     expect("una línea de menos", list(differences(out, {**out, CLAIMS: out[CLAIMS][:-2]})), [(CLAIMS, 7)])
+    old = f"[`x`]({URL}/blob/{'b' * 40}/test/a.test.ts) y [así]({URL}/blob/{'b' * 40}/docs/x.md)\n"
+    expect("los enlaces a sus tests, a los dos lados de la tabla",
+           render(Sample(), old + model + old)[MODEL].count(f"{blob}/test/a.test.ts) y [así]({URL}/blob/{'b' * 40}/docs/x.md)"), 2)
     fails("enlace a un archivo que no está", "docs/nada.md", {"docs/api.md": "[a](nada.md)"})
     fails("la tabla y el JSON no coinciden", "no dice lo mismo", {"docs/threat-model.md": "| TM-A-01 | Otra | `test/a.test.ts` |\n"})
     fails("una afirmación sin fila", "no dice lo mismo", {"docs/threat-model.md": "\n"})
     fails("un test que no nombra su afirmación", "test/b.test.ts", {"test/b.test.ts": 'it("dos [TM-A-02]")'})
+    model += old.replace("a.test.ts", "nada.test.ts")
+    fails("un enlace a un test que ya no está", "test/nada.test.ts")
     model = "Sin marcas\n"
     fails("un modelo sin las marcas", "marcas")
 

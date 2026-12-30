@@ -111,7 +111,7 @@ Los montos van en stroops del activo; con USDC, 10 000 000 stroops son 1 USDC.
 | Tope por sobre | Mayor que 0. Se bloquea entero, con su aporte máximo, por cada llave | `open` | `zero_negative_overflow_amounts_and_caps` |
 | Las llaves | `open` no comprueba que sean puntos de la curva. Con una que no lo sea no se puede pagar, y su parte vuelve con el reembolso | `open` | `a_key_off_the_curve_never_pays` |
 | Dos sobres de la misma llave | Cobra el primero que llega. El otro comercio pierde su pago | `redeem` | `two_merchants_one_paid_status_shows_winner` |
-| Los puntos | Son del contrato `pocket`, que es el pagador que ve el Pool. Nadie los puede canjear | `redeem` | `points_accrue_to_pocket_contract` |
+| Los puntos | Son del contrato `pocket`, que es el pagador que ve el Pool. No tiene una función para canjearlos, así que nadie puede | `redeem` | `points_accrue_to_pocket_contract` |
 
 ### Listas sin paginar
 

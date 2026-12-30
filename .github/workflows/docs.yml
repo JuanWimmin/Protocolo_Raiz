@@ -4,6 +4,8 @@
 #             archivo y a un ancla que existen, los comandos citados existen en el repo y los tests
 #             citados existen con ese nombre. Los documentos históricos y los comandos del relayer quedan
 #             fuera; qué se comprueba y cómo se marca está en la cabecera del script. No usa la red.
+#             Pasa también los tests de scripts/threat_model_report.py, con el documento de verdad: que lo
+#             que cita se pueda buscar. Buscarlo en una ejecución es de threat-model.yml.
 #   relayer   scripts/pin_relayer_docs.py --check: lo que docs/ copia del relayer es lo que dice su
 #             repositorio, que es público, en el commit fijado. Lo clona de GitHub y solo lee sus archivos.
 #
@@ -40,6 +42,9 @@ jobs:
 
       - name: Enlaces, comandos y tests citados
         run: python3 -I scripts/check_docs.py --summary "${GITHUB_STEP_SUMMARY}"
+
+      - name: Lo que cita el modelo de amenazas se puede buscar
+        run: python3 -I -m unittest discover -s scripts/tests -p test_threat_model_report.py -v
 
   relayer:
     name: copias del relayer

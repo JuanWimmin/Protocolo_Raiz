@@ -3,7 +3,10 @@
 use super::world::{Open, World, ABORTED, NOW, NO_BALANCE, PAYER_FUNDS, PAY_WINDOW, REDEEM_WINDOW};
 use crate::{Error, KeyState, KeyStatus, PocketConfig, PocketState, PocketStatus};
 use raiz_common::testutils::{events_of, wire_event};
-use soroban_sdk::{testutils::Ledger as _, BytesN, IntoVal, Map, Symbol, Val, Vec};
+use soroban_sdk::{
+    testutils::{Address as _, Ledger as _},
+    Address, BytesN, IntoVal, Map, Symbol, Val, Vec,
+};
 
 #[test]
 fn open_locks_the_funds_and_status_shows_the_pocket() {
@@ -226,4 +229,21 @@ fn config_has_the_pool_and_its_asset() {
         }
     );
     assert_eq!(w.client().version(), 1);
+}
+
+/// [TM-PKT-256] El admin y el Pool se eligen al desplegar, y nadie los elige otra vez. Lo impide la
+/// red, que no deja llamar a un constructor.
+#[test]
+fn the_constructor_cannot_be_called_after_deploy() {
+    let w = World::opened();
+    let before = w.client().config();
+    let thief = Address::generate(&w.env);
+    w.env.mock_all_auths();
+    let args: Vec<Val> = (&thief, &w.pool).into_val(&w.env);
+    let constructor = Symbol::new(&w.env, "__constructor");
+    let result = w
+        .env
+        .try_invoke_contract::<(), soroban_sdk::Error>(&w.pocket, &constructor, args);
+    assert!(result.is_err(), "{result:?}");
+    assert_eq!(w.client().config(), before);
 }

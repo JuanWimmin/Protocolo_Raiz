@@ -25,7 +25,7 @@ fn units(amount: &Value) -> i128 {
     amount.as_str().unwrap().parse().unwrap()
 }
 
-/// [TM-PKT-29] Solo el admin cambia el código. Un bolsillo abierto conserva sus fondos y sus llaves,
+/// [TM-PKT-253] Solo el admin cambia el código. Un bolsillo abierto conserva sus fondos y sus llaves,
 /// y el código nuevo lo cobra y lo reembolsa.
 #[test]
 fn only_the_admin_upgrades_pocket_and_open_pockets_stay() {

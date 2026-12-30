@@ -32,7 +32,7 @@ como `contracts/pool/src/lib.rs`. Para citar una del relayer, se enlaza a su rep
 Tests:
   - un enlace cuyo texto es el nombre de un test, como [`ct_pay_09_there_is_no_fee`](…/test.rs), lleva a
     un archivo que tiene ese test, y el test no está desactivado. Vale para los de los contratos (Rust) y
-    los de la app (Kotlin). Un `*` en el nombre son todos los que casan, y basta con que haya uno;
+    los de la app (Kotlin), también los que corren en un teléfono. Un `*` en el nombre son todos los que casan, y basta con que haya uno;
   - sin enlace, un nombre que empieza como los de los contratos (`ct_…`, `adv_…`, `limit_…`, `test_…`) es
     el de un test de `contracts/`. Ahí sí puede estar desactivado: el documento dice que se corre a mano;
   - la tabla del relayer de docs/threat-model.md dice lo mismo que la copia fijada de sus afirmaciones,
@@ -136,7 +136,7 @@ EXTERNAL_LINK = re.compile(r"\[((?:[^\[\]]|\[[^\[\]]*\])*)\]\(\s*<?(?:[a-z][a-z0
 
 # Tests
 LINK_END = re.compile(r"\]\(\s*<?([^()\s<>]+)")
-TEST_FILE = re.compile(r"(?:^|/)tests?(?:/.*\.(?:rs|kt)|\.rs)$")
+TEST_FILE = re.compile(r"(?:^|/)(?:tests?|androidTest)(?:/.*\.(?:rs|kt)|\.rs)$")
 CONTRACT_TEST = re.compile(r"(?:ct|adv|limit|test)_[\w*…]+")
 TEST = re.compile(r"^((?:[ \t]*(?:#\[|@|//)[^\n]*\n)+)[ \t]*(?:fn (\w+)|fun (?:(\w+)|`([^`\n]+)`))\(", re.M)
 CLAIM = re.compile(r"\| (TM-[\w-]+) \| (.+) \| (.+) \|")
@@ -277,8 +277,8 @@ def cited_test(document, prose, span):
     name = " ".join(span.group(2).split())
     link = LINK_END.match(prose, span.end()) if span.start() and prose[span.start() - 1] == "[" else None
     path = linked_path(document, urllib.parse.unquote(link.group(1))) if link else ""
-    if TEST_FILE.search(path) and not name.endswith((".rs", ".kt")):
-        return name, path
+    if TEST_FILE.search(path) and not name.endswith((".rs", ".kt")) and name != posixpath.basename(path)[:-3]:
+        return name, path                    # si no, es el archivo, o su clase
     return (name, "") if CONTRACT_TEST.fullmatch(name) else None
 
 
@@ -304,7 +304,8 @@ def claim_problems(tree):
                for claim in copy["claims"]}
     for number, line in enumerate(tree.read(MODEL).splitlines(), 1):
         row = CLAIM.fullmatch(line)
-        if row and pending.pop(row.group(1), None) != (row.group(2), CLAIM_TEST.findall(row.group(3))):
+        # Las que citan un test de este repositorio son de los contratos.
+        if row and "](../" not in row.group(3) and pending.pop(row.group(1), None) != (row.group(2), CLAIM_TEST.findall(row.group(3))):
             yield number, f"la fila de `{row.group(1)}` no dice lo mismo que `{CLAIMS}`"
     for name in pending:
         yield 1, f"falta la fila de `{name}`, que está en `{CLAIMS}`"
@@ -751,6 +752,7 @@ SAMPLE = {
     "android/app/src/test/UnoTest.kt": "class UnoTest {\n    @Test\n    fun `suma, resta y (a veces) falla`() {}\n\n"
                                        "    @Test\n    fun uno() = x()\n\n    @Ignore\n    @Test\n    fun apagado() {}\n}\n",
     "android/app/src/test/DosTest.kt": "@Ignore(\"sin red\")\nclass DosTest {\n    @Test\n    fun dos() {}\n}\n",
+    "android/app/src/androidTest/TresTest.kt": "class TresTest {\n    @Test\n    fun tres() {}\n}\n",
     "android/app/src/build/Version.kt": "\n",
     "android/app/build/Version.class": "\n",
     "scripts/build.sh": "case \"$1\" in --print-image) echo imagen ;; esac\n",
@@ -807,6 +809,8 @@ CASES = (
     # Tests
     ("tests que valen", "[`ct_a_01_uno`](../contracts/pool/src/test.rs) [`ct_a_*`](<../contracts/pool/src/test.rs>)\n"
                         "[`suma, resta y (a veces)\nfalla`](../android/app/src/test/UnoTest.kt) `ct_a_02_dos`, `ct_a_…_dos`\n", []),
+    ("tests que corren en un teléfono", "[`tres`](../android/app/src/androidTest/TresTest.kt) [`cuatro`](../android/app/src/androidTest/TresTest.kt)\n",
+     ["TresTest.kt` se llama `cuatro`"]),
     ("test que no está en el archivo enlazado", "[`ct_a_01`](../contracts/pool/src/test.rs)\n"
                                                 "[`ct_a_01_uno`](../android/app/src/test/UnoTest.kt)\n",
      ["`contracts/pool/src/test.rs` se llama `ct_a_01`", "UnoTest.kt` se llama `ct_a_01_uno`"]),
@@ -817,7 +821,8 @@ CASES = (
     ("test desactivado, sin enlace: se corre a mano", "`adv_apagado`\n", []),
     ("test de los contratos que no está, sin enlace", "`limit_nada` y `limits_nada`\n", ["`contracts/` se llama `limit_nada`"]),
     ("archivo de tests, enlazado por otro nombre", "[`UnoTest.kt`](../android/app/src/test/UnoTest.kt) "
-                                                   "[los de `Uno`](../android/app/src/test/UnoTest.kt)\n", []),
+                                                   "[los de `Uno`](../android/app/src/test/UnoTest.kt) "
+                                                   "[`UnoTest`](../android/app/src/test/UnoTest.kt)\n", []),
     ("test de un archivo que no está", "[`uno`](../android/app/src/test/Nada.kt)\n", ["no lleva a nada"]),
     # Bloques
     ("bloque sin lenguaje", "```\nls\n```\n", ["no dice su lenguaje"]),
@@ -922,6 +927,10 @@ def self_test():
         expect(f"afirmación del relayer con {name}", {**SAMPLE, MODEL: SAMPLE[MODEL].replace(old, new)},
                ["la fila de"] + ["falta la fila de `TM-A-02`"] * (old == "TM-A-02"))
     expect("afirmación del relayer repetida", {**SAMPLE, MODEL: SAMPLE[MODEL] * 2}, ["la fila de"] * 2)
+    ours = "| TM-B-01 | De un contrato | [`ct_a_01_uno`](../contracts/pool/src/test.rs) |\n"
+    expect("una afirmación de los contratos no es del relayer", {**SAMPLE, MODEL: SAMPLE[MODEL] + ours}, [])
+    expect("ni sirve por la del relayer", {**SAMPLE, MODEL: SAMPLE[MODEL].replace("https://r/blob/abc", "..")},
+           ["no lleva a nada"] * 3 + ["falta la fila de `TM-A-01`", "falta la fila de `TM-A-02`"])
     expect("lo que se cuenta", {**SAMPLE, "docs/doc.md": "[a](guide.md#guía) `scripts/look.py` `ct_a_01_uno`\n"
                                                          "[`uno`](../android/app/src/test/UnoTest.kt)\n"}, [],
            counts="5 documentos, 3 enlaces internos (2 con ancla), 1 rutas citadas, 4 comandos, 2 tests citados y "
