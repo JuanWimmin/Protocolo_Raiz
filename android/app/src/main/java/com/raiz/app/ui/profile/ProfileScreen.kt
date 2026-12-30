@@ -21,9 +21,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material3.AlertDialog
@@ -48,6 +50,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -66,6 +69,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -99,7 +103,7 @@ import com.raiz.app.ui.theme.RaizYellow
  *                  si la cuenta es un comercio, y los pagos clásicos de Horizon (salientes +
  *                  entrantes)
  *   QR           → QR de cobro (también útil para el comerciante)
- *   CONFIGURACION → seguridad (biométrico), alta de comercio, canje de invitación, logout
+ *   CONFIGURACION → seguridad (biométrico), los riesgos del pago sin señal, alta de comercio, canje de invitación, logout
  */
 private enum class ProfileTab(@StringRes val labelRes: Int) {
     HISTORIAL(R.string.profile_tab_history),
@@ -117,6 +121,8 @@ private enum class ProfileTab(@StringRes val labelRes: Int) {
  */
 @Composable
 fun ProfileScreen(
+    /** Abre «Lo que conviene saber». */
+    onRisks: () -> Unit,
     onNavigateHome: () -> Unit = {},
     onNavigateRewards: () -> Unit = {},
     onNavigateMap: () -> Unit = {},
@@ -133,7 +139,8 @@ fun ProfileScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val offlineState by offline.state.collectAsState()
-    var tab by remember { mutableStateOf(ProfileTab.HISTORIAL) }
+    // Se guarda: al volver de otra pantalla abierta desde aquí se sigue en la misma pestaña.
+    var tab by rememberSaveable { mutableStateOf(ProfileTab.HISTORIAL) }
     var selectedNav by remember { mutableStateOf(RaizDestination.Profile) }
 
     // P8.1: si el rol cambia a MERCHANT (o ya era MERCHANT al entrar) y la tab
@@ -204,6 +211,7 @@ fun ProfileScreen(
                     appLockEnabled = state.appLockEnabled,
                     appLockAvailable = state.appLockAvailable,
                     onToggleLock = viewModel::setAppLockEnabled,
+                    onRisks = onRisks,
                     onLogout = onLogout,
                     onFinishDeposit = onNavigateDeposit,
                     onBecomeMerchant = onBecomeMerchant,
@@ -641,6 +649,7 @@ internal fun ConfigTab(
     appLockEnabled: Boolean,
     appLockAvailable: Boolean,
     onToggleLock: (Boolean) -> Unit,
+    onRisks: () -> Unit,
     onLogout: () -> Unit,
     /** Lleva a Depositar para terminar un depósito que quedó a medio camino. */
     onFinishDeposit: () -> Unit,
@@ -707,6 +716,7 @@ internal fun ConfigTab(
             available = appLockAvailable,
             onToggle = onToggleLock,
         )
+        RisksCard(onRisks)
 
         Spacer(modifier = Modifier.height(4.dp))
 
@@ -876,6 +886,32 @@ internal fun SecuritySettingsCard(
                 checkedTrackColor = RaizGreen,
             ),
         )
+    }
+}
+
+/** Abre «Lo que conviene saber», para leerlo sin estar pagando ni cobrando. */
+@Composable
+private fun RisksCard(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(RaizWhite)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Info, contentDescription = null, tint = RaizGreen)
+        Spacer(modifier = Modifier.size(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = stringResource(R.string.risks_title), style = MaterialTheme.typography.labelLarge, color = RaizBlack)
+            Text(
+                text = stringResource(R.string.risks_intro),
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
+                color = RaizBlack.copy(alpha = 0.6f),
+            )
+        }
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = RaizGreen)
     }
 }
 

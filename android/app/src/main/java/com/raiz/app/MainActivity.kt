@@ -489,6 +489,7 @@ private fun RaizApp(
         }
         composable(Routes.PROFILE) {
             ProfileScreen(
+                onRisks             = { nav.openScreen(Routes.RISKS) },
                 onNavigateHome      = { goTo(Routes.WALLET) },
                 onNavigateRewards   = { goTo(Routes.REWARDS) },
                 onNavigateMap       = { goTo(Routes.MAP) },
@@ -596,6 +597,7 @@ private fun RaizApp(
         // Cobros — rol MERCHANT
         composable(Routes.COBROS) {
             CobrosScreen(
+                onRisks           = { nav.openScreen(Routes.COLLECT_RISKS) },
                 onNavigateHome    = { goTo(Routes.WALLET) },
                 onNavigateMap     = { goTo(Routes.MAP) },
                 onNavigateProfile = { goTo(Routes.PROFILE) },
@@ -751,6 +753,10 @@ internal object Routes {
         "&${OfflinePayViewModel.ARG_AMOUNT}={${OfflinePayViewModel.ARG_AMOUNT}}"
     const val ENVELOPE                   = "envelope"
     const val ENVELOPE_ROUTE             = "$ENVELOPE/{${EnvelopeViewModel.ARG_POCKET}}/{${EnvelopeViewModel.ARG_INDEX}}"
+
+    // Lo que conviene saber del pago sin señal. Desde Cobros, lo de quien cobra va primero
+    const val RISKS                      = "risks"
+    const val COLLECT_RISKS              = "cobros/risks"
 
     // Registrar comerciante — dos rutas por contexto de origen
     const val BECOME_MERCHANT            = "become_merchant"

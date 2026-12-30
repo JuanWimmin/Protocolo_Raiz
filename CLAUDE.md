@@ -77,6 +77,7 @@ Territorio, comercio, pagador, aporte, credencial, operador. No "barrio", "turis
 ### La app
 
 - Cada texto visible va en `res/values` (inglés) y `res/values-es` (español). Lo revisa `scripts/check_ui_literals.py`.
+- Los riesgos del pago sin señal (`strings_risks.xml`) se repiten en el README y en los límites con las mismas palabras. Se cambian en la app y se copian con `python3 -I scripts/sync_risks.py`.
 - Un fallo de la capa de datos llega a la pantalla como `RaizErrorCode`, y la pantalla lo traduce.
 - **La rama passkey nunca usa `WalletManager.currentKeyPair()`**: es la clave de la frase semilla, otra cuenta.
 - Las pantallas con la frase semilla no se pueden capturar (`SecureWindow`). El registro no escribe direcciones enteras.

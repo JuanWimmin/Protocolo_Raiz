@@ -2,6 +2,7 @@ package com.raiz.app.ui.pocket
 
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -11,11 +12,14 @@ import com.raiz.app.a11y.AppLanguage
 import com.raiz.app.a11y.ScreenRule
 import com.raiz.app.data.chain.V2Fixtures.MERCHANT
 import com.raiz.app.data.pocket.PocketFixtures.POCKET_ID
+import com.raiz.app.ui.session.openScreen
+import com.raiz.app.ui.session.openTab
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.File
 
 /** Por dónde se vuelve. Con la navegación de verdad, y pantallas de mentira con las mismas rutas. */
 @RunWith(RobolectricTestRunner::class)
@@ -98,6 +102,35 @@ class PocketNavigationTest {
         go { repeat(2) { payOffline(this) } }
         go { showEnvelope(this, PocketSamples.waiting) }
         assertBackGoesTo("mis sobres", "inicio")
+    }
+
+    /** Con las rutas de la app: esa pantalla no necesita nada más para montarse. */
+    @Test
+    fun `de lo que conviene saber se vuelve a la pestana desde la que se abrio`() {
+        screen.show {
+            nav = rememberNavController()
+            NavHost(nav, startDestination = Routes.WALLET) {
+                for (tab in listOf(Routes.WALLET, Routes.PROFILE, Routes.COBROS)) composable(tab) { Text(tab) }
+                pocketScreens(nav)
+            }
+        }
+        for ((tab, route, first) in listOf(Triple(Routes.PROFILE, Routes.RISKS, "Si pagas"), Triple(Routes.COBROS, Routes.COLLECT_RISKS, "Si cobras"))) {
+            go { openTab(tab) }
+            go { openScreen(route) }
+            assertEquals(first, listOf("Si pagas", "Si cobras").minBy { screen.compose.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y })
+            screen.compose.onNodeWithText("Volver").performClick()
+            assertShown(tab)
+        }
+    }
+
+    /** Montar esas pantallas necesita Hilt: qué abre cada una se lee en el código. */
+    @Test
+    fun `desde Mis cobros se abre la que empieza por quien cobra, y desde las demas la otra`() {
+        val opened = listOf("MainActivity.kt", "ui/pocket/PocketNavigation.kt")
+            .flatMap { File("src/main/java/com/raiz/app/$it").readText().split("composable(Routes.").drop(1) }
+            .associate { screen -> screen.substringBefore(')') to Regex("""onRisks\s+= \{ nav\.openScreen\(Routes\.(\w+)\) }""").find(screen)?.groupValues?.get(1) }
+            .filterValues { it != null }
+        assertEquals(mapOf("PROFILE" to "RISKS", "COBROS" to "COLLECT_RISKS", "POCKET" to "RISKS"), opened)
     }
 
     @Test

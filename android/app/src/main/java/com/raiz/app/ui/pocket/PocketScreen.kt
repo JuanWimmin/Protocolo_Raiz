@@ -71,6 +71,7 @@ import com.raiz.app.ui.theme.RaizWhite
 fun PocketScreen(
     onPay: () -> Unit,
     onShow: (SentEnvelope) -> Unit,
+    onRisks: () -> Unit,
     onHome: () -> Unit,
     viewModel: PocketViewModel = hiltViewModel(),
     confirm: DeviceConfirm = rememberDeviceConfirm(),
@@ -116,6 +117,7 @@ fun PocketScreen(
             onShow = onShow,
             onSign = { unlock(signTitle) { viewModel.sign(it) } },
             onDiscard = { viewModel.discard(it) },
+            onRisks = onRisks,
             onHome = onHome,
         ),
     )
@@ -135,6 +137,7 @@ internal class PocketActions(
     val onShow: (SentEnvelope) -> Unit = {},
     val onSign: (SentEnvelope) -> Unit = {},
     val onDiscard: (SentEnvelope) -> Unit = {},
+    val onRisks: () -> Unit = {},
     val onHome: () -> Unit = {},
 )
 
@@ -338,6 +341,7 @@ private fun ReadyPage(state: PocketUiState, pocket: SavedPocket, actions: Pocket
             )
         }
     }
+    RisksLink(actions.onRisks, enabled = state.work == null)
     TimesCard(pocket.times)
     PocketId(pocket)
     MoreMoney(state, actions, whenNone = stringResource(R.string.pocket_sent_none))

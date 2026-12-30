@@ -150,7 +150,7 @@ No se ha ensayado firmar con un Ledger, ni un código que cambie la interfaz o l
 
 Convenciones:
 
-- `$ADMIN` es la dirección `G…` del admin. **Esa cuenta tiene que existir en la red y tener XLM,** porque paga la comisión; si no, la primera orden contesta `Account not found`. El despliegue no la crea, y el 29 de diciembre de 2026 la de v2 y `pocket` no existía en testnet. La crea Friendbot con la dirección, sin la clave: `curl "https://friendbot.stellar.org/?addr=$ADMIN"`.
+- `$ADMIN` es la dirección `G…` del admin. **Esa cuenta tiene que existir en la red y tener XLM,** porque paga la comisión; si no, la primera orden contesta `Account not found`. El despliegue no la crea. La crea Friendbot con la dirección, sin la clave: `curl "https://friendbot.stellar.org/?addr=$ADMIN"`. La de v2 y `pocket` existe [desde el 29 de diciembre de 2026](https://stellar.expert/explorer/testnet/tx/90bc0b60e01b93add84224ae5bd1c69737d35d4697fcb284825fb06e6a2f971d). Tras un reinicio de testnet hay que crearla otra vez.
 - `$POOL`, `$GOVERNANCE`, `$REWARDS`, `$TREASURY` y `$ADAPTER` son los IDs de los contratos v2: ver [Dónde están los IDs](README.md#dónde-están-los-ids). `$PAGA` es cualquier cuenta que pague comisiones.
 - El argumento de una función va como `--<nombre> <valor>` después de `--`. Un `BytesN<32>`, en hexadecimal.
 - La firma del admin se hace en cuatro pasos, para que la clave no toque una máquina con red:

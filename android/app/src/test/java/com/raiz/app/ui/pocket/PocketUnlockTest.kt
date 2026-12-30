@@ -97,7 +97,7 @@ class PocketUnlockTest {
 
     private fun pocket(unlock: Boolean) {
         val viewModel = world.pocketViewModel(unlock = unlock)
-        screen.show { PocketScreen(onPay = {}, onShow = { shown += it }, onHome = {}, viewModel = viewModel, confirm = confirm) }
+        screen.show { PocketScreen(onPay = {}, onShow = { shown += it }, onRisks = {}, onHome = {}, viewModel = viewModel, confirm = confirm) }
     }
 
     /** [TM-PKT-273] */

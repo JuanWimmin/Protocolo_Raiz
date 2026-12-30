@@ -50,19 +50,38 @@ El evento de un pago no lleva la dirección de quien paga, así que los pagos a 
 
 ## El pago sin señal
 
-Tiene límites propios:
+Tiene límites propios. Desde la versión que sigue a la 0.6.0-beta.1, la app enseña estos en «Lo que conviene saber», con las mismas palabras:
 
-- **El dinero se separa antes, con señal, y queda bloqueado.** Lo que sobre se recupera a los tres días, más o menos, y no antes.
-- **Hace falta un teléfono con Android 12 y las llaves en su hardware.** En algunos teléfonos es el hardware el que controla que cada llave se use una sola vez (nivel A); en otros, Android (nivel B). La app dice cuál es. En el nivel B, un teléfono modificado podría firmar muchos pagos con la misma llave: cobra el primero que llegue al contrato, y los demás comercios pierden el suyo.
-- **Mientras el comercio no lo cobra, el pago es una promesa firmada.** Si no lo cobra a tiempo, ya no vale, y quien pagó puede recuperar ese dinero.
+<!-- Desde aquí escribe scripts/sync_risks.py (es): no se edita a mano. -->
+
+- **Es una prueba, no dinero real.** RAÍZ funciona en la red de pruebas de Stellar y nadie ha auditado su seguridad. Quien administra el contrato que guarda el dinero separado puede cambiar sus reglas en cualquier momento.
+- **No es un pago privado.** Cualquiera puede ver en la red qué cuenta separó el dinero y qué comercios lo cobraron, cuánto y cuándo. No se puede borrar.
+
+**Si pagas**
+
+- **El dinero que separas queda bloqueado.** Solo sirve para pagar sin señal. Lo que sobre lo recuperas unos tres días después, con un botón, y antes no se puede. No desinstales la app mientras tanto.
+- **Un pago firmado no se puede anular.** Vale hasta que acabe su plazo. Si el comercio dice que no le salió, enséñale el mismo QR, que está en Mis sobres: no se cobra dos veces. Si le firmas otro, puede cobrar los dos.
+- **Con tu teléfono desbloqueado, otra persona puede pagar.** Puede gastar el dinero que tengas separado. Enciende el bloqueo biométrico en Perfil: cada pago pedirá tu huella, tu rostro o tu PIN.
+
+**Si cobras**
+
+- **Hasta que veas «Cobrado», es una promesa.** Si el pago no llega a la red antes de su plazo, ya no vale, y quien pagó recupera su dinero. Abre la app con internet cuanto antes. Lo que arriesgas es la suma de lo que has aceptado y aún no se ha cobrado.
+- **Sin señal no se sabe si un pago ya se usó.** El mismo QR se puede enseñar en dos cajas tuyas, y solo se cobra una vez. En el nivel A, el hardware del teléfono que paga impide firmar otro pago con la misma llave. En el nivel B lo controla Android: un teléfono modificado podría firmar dos, y solo se paga el primero que llegue a la red.
+- **El recibo de RAÍZ no confirma el pago.** Dice lo que RAÍZ vio al firmarlo: que el dinero estaba separado, y el nivel del teléfono. Puede ser viejo. Y podría ser falso si alguien robara la clave de RAÍZ, o la de un fabricante de teléfonos. Con internet, la app mira la red.
+
+<!-- Hasta aquí escribe scripts/sync_risks.py. -->
+
+Y hay más:
+
+- **Para pagar hace falta Android 12 y que el teléfono guarde las llaves en su hardware.** La app lo comprueba antes de separar el dinero, y dice de qué nivel es el teléfono, A o B.
 - **Al reiniciar el teléfono sin señal, la app no sabe si el plazo para pagar ya pasó.** Lo avisa y deja pagar: quien lo comprueba es el comercio. Al volver la señal lo sabe otra vez.
-- **Quien tenga el teléfono desbloqueado puede pagar con el dinero separado,** también si la wallet es de passkey. Con el bloqueo biométrico de la app, que se enciende en Perfil, cada pago pide huella, rostro o PIN. Pero se apaga ahí mismo sin pedirlos: no para a quien coja el teléfono con la app ya abierta.
+- **El bloqueo biométrico viene apagado, y se apaga sin pedir nada.** No para a quien coja el teléfono con la app ya abierta. Con él apagado se puede gastar el dinero separado, también si la wallet es de passkey: la huella se pide al separarlo.
 - **El comercio tiene que haber usado la app con internet en las últimas 24 horas, y no haber reiniciado el teléfono después.** Si no, la app no puede saber si un pago sigue en plazo, y no lo acepta. La pantalla de cobros dice hasta qué hora puede.
-- **Dos teléfonos sin señal no se pueden avisar.** Quien paga puede enseñar el mismo QR en dos cajas, y las dos lo aceptan. Solo se cobra una vez.
 - **El cobro automático depende del teléfono.** Algunos cierran las apps para ahorrar batería. La app dice antes de cuándo conviene abrirla con internet, y otro teléfono con la app y señal puede cobrarlo.
 - **Para cobrar desde la app hace falta el relayer de RAÍZ o, si falla, Friendbot, que solo existe en testnet.** El relayer paga la comisión de la red. Si no lo cobra, lo hace el teléfono con una cuenta nueva que recibe XLM de Friendbot. Ni el comercio ni quien le ayuda pagan nada. Si fallan los dos, la app lo dice y lo sigue intentando. Fuera de ella lo cobra cualquier cuenta con XLM. Con dinero real, esa segunda comisión tendría que ponerla alguien.
 - **Los puntos no llegan a la persona.** Se quedan en el contrato `pocket`.
 - **Al desinstalar la app hace falta el identificador del bolsillo** para pedir lo que sobre. La app lo enseña, y con él lo puede pedir cualquiera: siempre vuelve a la wallet que separó el dinero.
+- **El aporte que se ve sin señal lo calcula el teléfono.** El definitivo lo pone el contrato al cobrar. Si el admin cambiara el 2 % con dinero separado, los pagos ya firmados con aporte podrían no cobrarse: [qué pasaría](threat-model.md#el-pool-cambia-el-2-).
 
 ## Otras listas
 

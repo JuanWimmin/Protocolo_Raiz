@@ -58,6 +58,7 @@ internal fun OpenPocketPage(state: PocketUiState, actions: PocketActions) {
     ) {
         PageTitle(stringResource(R.string.pocket_open_title))
         Text(stringResource(R.string.pocket_open_intro), style = paragraph, color = MidText)
+        RisksLink(actions.onRisks, enabled = state.work == null)
         AmountField(stringResource(R.string.pocket_open_cap), form.capInput, actions.onCap, enabled = state.work == null)
         CountCard(form.count, actions.onCount, enabled = state.work == null)
         CostCard(form)

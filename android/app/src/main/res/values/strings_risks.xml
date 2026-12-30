@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «Lo que conviene saber» (ui/pocket/RisksScreen.kt): los riesgos del pago sin señal, con palabras de todos los días.
+     El README y docs/limits.md los repiten con las mismas palabras y en este orden. Tras cambiar algo aquí o en values-es, corre
+     `python3 -I scripts/sync_risks.py`: el CI falla si una copia no es igual. -->
+<resources>
+    <string name="risks_title">Good to know</string>
+    <string name="risks_intro">Risks and limits of offline payments.</string>
+
+    <!-- Para todos: van los primeros, y sin encabezado. -->
+    <string name="risk_test_title">This is a test, not real money</string>
+    <string name="risk_test_text">RAÍZ runs on Stellar\'s test network, and nobody has audited its security. Whoever administers the contract that holds the money set aside can change its rules at any time.</string>
+    <string name="risk_public_title">It isn\'t a private payment</string>
+    <string name="risk_public_text">Anyone can see on the network which account set the money aside and which merchants collected it, how much and when. It can\'t be erased.</string>
+
+    <string name="risks_paying">If you\'re paying</string>
+    <string name="risk_locked_title">The money you set aside is locked</string>
+    <string name="risk_locked_text">You can only use it to pay offline. About three days later you can take back what\'s left, with a button, and not before. Don\'t uninstall the app until then.</string>
+    <string name="risk_final_title">A signed payment can\'t be cancelled</string>
+    <string name="risk_final_text">It\'s good until its deadline. If the merchant says it didn\'t work, show them the same QR, in My envelopes: it can\'t be collected twice. If you sign another one, they can collect both.</string>
+    <string name="risk_phone_title">With your phone unlocked, someone else can pay</string>
+    <string name="risk_phone_text">They can spend the money you\'ve set aside. Turn on the biometric lock in Profile: every payment will ask for your fingerprint, face or PIN.</string>
+
+    <string name="risks_collecting">If you\'re collecting</string>
+    <string name="risk_promise_title">Until you see “Collected”, it\'s a promise</string>
+    <string name="risk_promise_text">If the payment doesn\'t reach the network by its deadline, it\'s worth nothing and the payer gets the money back. Open the app with internet as soon as you can. What you risk is the total you\'ve accepted that hasn\'t been collected yet.</string>
+    <string name="risk_reuse_title">Offline, you can\'t tell if a payment was already used</string>
+    <string name="risk_reuse_text">The same QR can be shown at two of your tills, and it\'s collected only once. At level A, the paying phone\'s hardware won\'t sign another payment with the same key. At level B Android is in charge of that: a modified phone could sign two, and only the first to reach the network gets paid.</string>
+    <string name="risk_receipt_title">RAÍZ\'s receipt doesn\'t confirm the payment</string>
+    <string name="risk_receipt_text">It says what RAÍZ saw when signing it: that the money was set aside, and the phone\'s level. It can be old. And it could be false if someone stole RAÍZ\'s key, or a phone maker\'s. With internet, the app checks the network.</string>
+
+    <!-- Lo que sigue no se copia: el botón de la pantalla, el del recuadro que explica un solo riesgo, y lo que dice un lector de
+         pantalla en un dato que se puede tocar para saber qué es. -->
+    <string name="risks_back">Back</string>
+    <string name="risks_got_it">Got it</string>
+    <string name="risks_explain">see what it means</string>
+</resources>
