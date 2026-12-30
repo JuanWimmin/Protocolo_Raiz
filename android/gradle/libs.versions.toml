@@ -69,6 +69,9 @@ hilt-navigation-compose = { module = "androidx.hilt:hilt-navigation-compose", ve
 
 # Stellar SDK (Soneso KMP) — Horizon + Soroban RPC + smart accounts
 stellar-sdk = { module = "com.soneso.stellar:stellar-sdk", version.ref = "stellarSdk" }
+# El SDK lee con ella las direcciones, y pide la 1.16.1. Android 8.0 y 8.1 traen la suya, muy vieja, y para la app manda esa: desde la 1.16,
+# Base32 llama a un método que ahí no existe, y la app se cierra al abrirla. La 1.15 es la última que no lo hace.
+commons-codec = { module = "commons-codec:commons-codec", version = { strictly = "1.15" } }
 
 # Coroutines (lo usamos para los suspend de SorobanClient)
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
