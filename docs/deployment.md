@@ -100,7 +100,7 @@ Al comprobar la atestación, el workflow que firma es `deploy-pocket.yml`.
 
 Vive en [su propio repositorio](https://github.com/JuanWimmin/raiz-relayer). Al empujar un tag firmado, su workflow corre los tests, construye la imagen y la atesta. Después hace con ella una prueba completa en testnet y deja el Release en borrador. Ponerla en marcha es trabajo de quien opera, en una máquina con Docker o en Fly.io.
 
-Cómo se instala y se configura está en [su guía de despliegue](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/deployment.md).
+Cómo se instala y se configura está en [su guía de despliegue](https://github.com/JuanWimmin/raiz-relayer/blob/main/docs/deployment.md). Para correr uno propio que solo cobre pagos sin señal, sin operar los contratos: [gateway.md](gateway.md).
 
 ### Comprobar el relayer
 
