@@ -1,0 +1,214 @@
+# Los tests que nombra docs/threat-model.md, todos en una ejecución (SOW 3, D4). No usa secretos ni toca la
+# red de Stellar.
+#
+#   contracts  los tests de contracts/, como en contracts.yml.
+#   app        los tests JVM de la app, como en android.yml.
+#   relayer    los tests de raiz-relayer, en el commit que fija docs/relayer-threat-model.claims.json.
+#   report     scripts/threat_model_report.py busca en esos tres resultados cada test que nombra el
+#              documento, y escribe en la página de la ejecución qué salió, afirmación por afirmación.
+#              Eso GitHub solo lo enseña a quien ha iniciado sesión: el total va también en una nota.
+#              Falla si alguno no corrió o se saltó. Si alguno falla, la ejecución sale en rojo en su
+#              trabajo, y este no llega a correr.
+#
+# Corre cuando cambian el documento, la copia de las afirmaciones del relayer, los programas o este archivo;
+# con cada tag `v*`, y a mano. En los demás pull request no hace falta: que un test citado exista lo mira
+# docs.yml, y que pase, contracts.yml y android.yml.
+name: threat-model
+
+on:
+  pull_request:
+    paths:
+      - "docs/threat-model.md"
+      - "docs/relayer-threat-model.claims.json"
+      - "scripts/check_docs.py"
+      - "scripts/threat_model_report.py"
+      - ".github/workflows/threat-model.yml"
+  push:
+    branches: [main]
+    # En un tag, GitHub no mira las rutas: corre siempre.
+    tags: ["v*"]
+    paths:
+      - "docs/threat-model.md"
+      - "docs/relayer-threat-model.claims.json"
+      - "scripts/check_docs.py"
+      - "scripts/threat_model_report.py"
+      - ".github/workflows/threat-model.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: threat-model-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  contracts:
+    name: contratos
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      # Los mismos que en contracts.yml.
+      STELLAR_CLI_VERSION: "30.0.1"
+      STELLAR_CLI_SHA256: "48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f"
+    defaults:
+      run:
+        shell: bash
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar el toolchain fijado
+        run: rustup toolchain install --no-self-update
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: contracts
+
+      - name: Instalar stellar-cli (versión y SHA-256 fijos)
+        run: bash scripts/install-stellar-cli.sh
+
+      - name: Tests del workspace, con los Wasm compilados
+        run: bash scripts/test.sh 2>&1 | tee "${RUNNER_TEMP}/tests.log"
+
+      - name: Guardar los resultados
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: resultados-contracts
+          path: ${{ runner.temp }}/tests.log
+          if-no-files-found: error
+
+  app:
+    name: app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: android
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # La misma caché que android.yml, que es quien la escribe: su clave sale de estos archivos.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle*
+            android/**/gradle-wrapper.properties
+            android/gradle.properties
+            android/gradle/libs.versions.toml
+            .github/workflows/android.yml
+          cache-read-only: true
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: external
+
+      - name: Tests JVM del módulo app
+        run: bash ./gradlew :app:testDebugUnitTest
+
+      - name: Guardar los resultados
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: resultados-app
+          path: android/app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: error
+
+  relayer:
+    name: relayer, en el commit fijado
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: De qué commit del relayer son las afirmaciones
+        id: pinned
+        run: python3 -I -c 'import json; print("commit=" + json.load(open("docs/relayer-threat-model.claims.json", encoding="utf-8"))["source"]["commit"])' | tee -a "${GITHUB_OUTPUT}"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository_owner }}/raiz-relayer
+          ref: ${{ steps.pinned.outputs.commit }}
+          path: raiz-relayer
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: raiz-relayer/.nvmrc
+
+      - name: Instalar dependencias (sin scripts de instalación)
+        working-directory: raiz-relayer
+        run: npm ci --ignore-scripts
+
+      - name: Tests del relayer
+        working-directory: raiz-relayer
+        run: npm test -- --reporter=default --reporter=junit --outputFile.junit="${RUNNER_TEMP}/junit.xml"
+
+      - name: Guardar los resultados
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: resultados-relayer
+          path: ${{ runner.temp }}/junit.xml
+          if-no-files-found: error
+
+  report:
+    name: cada afirmación, con su test
+    needs: [contracts, app, relayer]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      # En un pull request, github.sha es la fusión de prueba, que después no existe: el informe nombra el
+      # commit de la rama.
+      COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: resultados-*
+          path: ${{ runner.temp }}/resultados
+
+      # El informe va a la página de la ejecución aunque falte algún test.
+      - name: Buscar cada test que nombra el documento
+        run: |
+          status=0
+          python3 -I scripts/threat_model_report.py report \
+            --cargo "${RUNNER_TEMP}/resultados/resultados-contracts/tests.log" \
+            --app "${RUNNER_TEMP}/resultados/resultados-app" \
+            --relayer "${RUNNER_TEMP}/resultados/resultados-relayer/junit.xml" \
+            --out "${RUNNER_TEMP}/informe" || status=$?
+          cat "${RUNNER_TEMP}/informe/report.md" >> "${GITHUB_STEP_SUMMARY}"
+          echo "::notice::$(head -n 1 "${RUNNER_TEMP}/informe/report.md" | sed 's/^#* *//')"
+          exit "${status}"
+
+      - name: Guardar el informe
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: modelo-de-amenazas
+          path: ${{ runner.temp }}/informe/
+          if-no-files-found: error

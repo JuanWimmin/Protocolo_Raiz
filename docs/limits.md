@@ -53,10 +53,10 @@ El evento de un pago no lleva la dirección de quien paga, así que los pagos a 
 Tiene límites propios:
 
 - **El dinero se separa antes, con señal, y queda bloqueado.** Lo que sobre se recupera a los tres días, más o menos, y no antes.
-- **Hace falta un teléfono con Android 12 y las llaves en su hardware.** En algunos teléfonos es el hardware el que controla que cada llave se use una sola vez (nivel A); en otros, Android (nivel B). La app dice cuál es. En el nivel B, un teléfono modificado podría firmar dos pagos con la misma llave: cobra el primero que llegue al contrato, y el otro comercio pierde el suyo.
+- **Hace falta un teléfono con Android 12 y las llaves en su hardware.** En algunos teléfonos es el hardware el que controla que cada llave se use una sola vez (nivel A); en otros, Android (nivel B). La app dice cuál es. En el nivel B, un teléfono modificado podría firmar muchos pagos con la misma llave: cobra el primero que llegue al contrato, y los demás comercios pierden el suyo.
 - **Mientras el comercio no lo cobra, el pago es una promesa firmada.** Si no lo cobra a tiempo, ya no vale, y quien pagó puede recuperar ese dinero.
 - **Al reiniciar el teléfono sin señal, la app no sabe si el plazo para pagar ya pasó.** Lo avisa y deja pagar: quien lo comprueba es el comercio. Al volver la señal lo sabe otra vez.
-- **Quien tenga el teléfono desbloqueado puede pagar con el dinero separado,** también si la wallet es de passkey. Con el bloqueo biométrico de la app, que se enciende en Perfil, cada pago pide huella, rostro o PIN.
+- **Quien tenga el teléfono desbloqueado puede pagar con el dinero separado,** también si la wallet es de passkey. Con el bloqueo biométrico de la app, que se enciende en Perfil, cada pago pide huella, rostro o PIN. Pero se apaga ahí mismo sin pedirlos: no para a quien coja el teléfono con la app ya abierta.
 - **El comercio tiene que haber usado la app con internet en las últimas 24 horas, y no haber reiniciado el teléfono después.** Si no, la app no puede saber si un pago sigue en plazo, y no lo acepta. La pantalla de cobros dice hasta qué hora puede.
 - **Dos teléfonos sin señal no se pueden avisar.** Quien paga puede enseñar el mismo QR en dos cajas, y las dos lo aceptan. Solo se cobra una vez.
 - **El cobro automático depende del teléfono.** Algunos cierran las apps para ahorrar batería. La app dice antes de cuándo conviene abrirla con internet, y otro teléfono con la app y señal puede cobrarlo.

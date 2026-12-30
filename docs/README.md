@@ -23,7 +23,7 @@ Estos documentos describen la versión 2.
 |---|---|
 | [architecture.md](architecture.md) | Las piezas, quién firma qué, dónde queda cada dato y los flujos principales |
 | [limits.md](limits.md) y [limits.en.md](limits.en.md) | Lo que RAÍZ no hace, no garantiza o no protege, en español y en inglés |
-| [threat-model.md](threat-model.md) | Quién puede atacar y hasta dónde llega, cada promesa con el test que la prueba, y las que no tienen test |
+| [threat-model.md](threat-model.md) | Quién puede atacar y hasta dónde llega, el pago sin señal amenaza por amenaza, cada promesa con el test que la prueba, y las que no tienen test |
 | [data-inventory.md](data-inventory.md) | Qué datos hay en la cadena, en el relayer, en el teléfono y en otros servicios, cuánto duran y cómo se borran |
 | [contracts/README.md](contracts/README.md) | Los contratos: qué hace cada uno, cómo se llaman entre sí y cómo se compilan |
 | [contracts/reference.md](contracts/reference.md) | Cada función, evento y error de los contratos |

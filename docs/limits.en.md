@@ -55,10 +55,10 @@ A payment event does not carry the address of whoever paid, so the payments to m
 They have limits of their own:
 
 - **The money is set aside beforehand, online, and stays locked.** Whatever is left can be recovered after about three days, not before.
-- **The phone needs Android 12 and has to keep the keys in its hardware.** On some phones the hardware makes sure each key is used only once (level A); on others, Android does (level B). The app says which one applies.
+- **The phone needs Android 12 and has to keep the keys in its hardware.** On some phones the hardware makes sure each key is used only once (level A); on others, Android does (level B). The app says which one applies. At level B, a modified phone could sign many payments with the same key: the first one to reach the contract is paid, and the other merchants lose theirs.
 - **Until the merchant collects it, the payment is a signed promise.** If it is not collected in time it is no longer valid, and whoever paid can take that money back.
 - **After restarting the phone with no signal, the app cannot tell whether the deadline to pay has passed.** It warns about it and lets the person pay: the merchant is the one who checks it. Once the signal is back, it can tell again.
-- **Anyone holding the unlocked phone can pay with the money set aside,** even if the wallet uses a passkey. With the app's biometric lock, which is turned on in Profile, every payment asks for fingerprint, face or PIN.
+- **Anyone holding the unlocked phone can pay with the money set aside,** even if the wallet uses a passkey. With the app's biometric lock, which is turned on in Profile, every payment asks for fingerprint, face or PIN. But it can be turned off there without them: it does not stop someone who takes the phone with the app already open.
 - **The merchant must have used the app online in the last 24 hours, and must not have restarted the phone since.** Otherwise the app cannot tell whether a payment is still in time, and does not accept it. My charges says until what time it can.
 - **Two phones with no signal cannot warn each other.** Whoever pays can show the same QR at two tills, and both accept it. It is collected only once.
 - **Automatic collection depends on the phone.** Some close apps to save battery. The app says before when it is best to open it online, and another phone with the app and signal can collect it.

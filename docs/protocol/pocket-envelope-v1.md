@@ -409,12 +409,13 @@ Es una estimación, no un límite ni una prueba: la red tiene un objetivo entre 
 
 ## 10. Lo que no garantiza
 
-- **Dos sobres de la misma llave.** Sin señal, nadie puede saber si una llave ya firmó otro sobre. En el nivel A lo impide el hardware; en el B, solo el sistema operativo, y un teléfono modificado podría firmar dos. Cobra el primero que llegue al contrato. El otro comercio pierde su pago.
+- **Dos sobres de la misma llave.** Sin señal, nadie puede saber si una llave ya firmó otro sobre. En el nivel A lo impide el hardware, si sus certificados dicen la verdad; en el B, solo el sistema operativo, y un teléfono modificado podría firmar los que quiera. Cobra el primero que llegue al contrato. Los demás comercios pierden su pago.
 - **El mismo sobre en dos cajas.** Quien paga puede mostrar el mismo QR en dos teléfonos del mismo comercio, y los dos lo aceptan, también en el nivel A: el hardware impide firmar dos veces, no mostrar dos veces la misma firma. En la cadena solo entra un pago. Un comercio con varias cajas se protege con una dirección por caja.
 - **Cobrar tarde.** Si nadie cobra el sobre hasta `redeem_until`, el comercio pierde el pago y los fondos vuelven a quien abrió el bolsillo.
 - **Un comercio que deja de estar verificado** antes de cobrar no puede cobrar: el Pool rechaza el pago.
-- **El recibo es la palabra del operador.** Si alguien roba su clave, puede firmar recibos de bolsillos que no existen. La app no deja de aceptarlos hasta que se actualiza.
+- **El recibo es la palabra del operador.** Si alguien roba su clave, puede firmar recibos de bolsillos que no existen, o de uno que sí con otras llaves, más tope o mejor nivel. La app no deja de aceptarlos hasta que se actualiza.
 - **Privacidad.** El sobre no lleva el nombre ni la cuenta de quien paga, y `status` y los eventos de `pocket` tampoco. Pero `pocket_id` une entre sí los sobres de un bolsillo y lleva a la transacción que lo abrió, que es pública y sí muestra la cuenta. El contrato también la guarda, para poder reembolsar.
+- **Un sobre firmado no se puede anular.** Vale hasta `redeem_until`. Un comercio puede decir que no le salió, pedir otro y cobrar los dos.
 - **Una llave pública mal formada.** El contrato no comprueba al abrir que sea un punto de la curva. Con una que no lo sea no se puede cobrar nada, y sus fondos vuelven con el reembolso.
 - **Un `pocket_id` ocupado.** Quien vea una transacción de `open` antes de que entre en un ledger puede adelantarse y usar su identificador, o copiar la apertura entera y pagarla. La de la app falla entonces con 602, sin mover fondos. Pero un 602 sale también si su primera apertura sí entró y se perdió la respuesta. Lo que distingue los dos casos es la cuenta que abrió, que está en el registro del bolsillo y se lee con `getLedgerEntries`. `status` no la da, y que coincida todo lo demás no prueba nada. Si es otra cuenta, la app empieza otra vez con otro identificador y otras llaves.
 - **Un reembolso que no entra.** Si la cuenta de quien abrió el bolsillo ya no acepta el activo, el reembolso falla. Se puede repetir cuando lo acepte.
