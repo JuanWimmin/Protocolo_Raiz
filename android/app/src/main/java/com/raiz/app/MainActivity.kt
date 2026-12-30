@@ -131,6 +131,10 @@ class MainActivity : LockActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (isLauncherCopy()) {
+            finish()
+            return
+        }
         enableEdgeToEdge()
         // Girar el teléfono no es arrancar.
         showIntro = savedInstanceState == null
