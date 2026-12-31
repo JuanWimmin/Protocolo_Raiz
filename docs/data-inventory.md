@@ -150,7 +150,7 @@ Los que están en internet ven la IP del teléfono, además de esto:
 
 La posición del teléfono solo se usa para pintarla en el mapa y centrarlo, si la persona da el permiso. Lo hace la biblioteca de Mapbox. La app no lee ni guarda esa posición, y no controla qué hace con ella la biblioteca.
 
-[La página web](../landing) carga tipografías de Google, un video de YouTube y código de otros servidores (jsDelivr y Tailwind). También consulta el RPC, Horizon y el relayer. Todos ven la IP de quien la visita.
+[La página web](../landing) carga tipografías de Google y código de otros servidores (jsDelivr y Tailwind). También consulta el RPC, Horizon y el relayer. Todos ven la IP de quien la visita.
 
 ## Cómo se retira un consentimiento
 
