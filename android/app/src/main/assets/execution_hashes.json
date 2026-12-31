@@ -1,5 +1,5 @@
 {
-  "_comment": "Archivo de hashes reales de execute_proposal por contrato Treasury y proposal_id. Fuente: docs/evidencia_sow/d2/ (cada hash verificado en Horizon y contra el evento `execution`). Sirve SOLO de respaldo para ejecuciones cuyo evento ya salió de la ventana de retención del RPC (~7 días); el evento del RPC y el hash capturado por la app tienen prioridad. Añadir una línea tras cada ejecución nueva. Un redeploy del Treasury cambia la clave de primer nivel.",
+  "_comment": "Archivo de hashes reales de execute_proposal por contrato Treasury y proposal_id. Fuente: para la v1, docs/evidencia_sow/d2/ (cada hash verificado en Horizon y contra el evento `execution`); para la v2, evidence/e4/device/README.md (verificado en Horizon: `execute_proposal` sobre ese Treasury). Sirve SOLO de respaldo para ejecuciones cuyo evento ya salió de la ventana de retención del RPC (~7 días); el evento del RPC y el hash capturado por la app tienen prioridad. Añadir una línea tras cada ejecución nueva. Un redeploy del Treasury cambia la clave de primer nivel.",
   "CACZWU3BXMCHI23CFN2GTPWCGSQKABMYF7EOMA2J63RMGAEZVXDFPATB": {
     "1": "91c1c35c0a796970bbb5bf59da1c79d23339969eb0325c3d00206219cf04596d",
     "2": "9ca0628758b556ea05eb89780cc44ec06d22a822853ce206fb41e630753b4a18",
@@ -9,5 +9,8 @@
     "6": "76452c3a5262d3c16c196888b5186990d1dec703c451acdb0c9a8019ba3cf6e1",
     "7": "b188f6d72ec36d82ab40b5d2521b95d4318a57dc78d7eeeb28383cda7818dd89",
     "8": "811f6d080a8110fc67c82583c34dcd8b756f8d3f860661d137e9a9069228ba3b"
+  },
+  "CC5KGCOMIRC4CM5V4BBOAEJ2D2W4A3WQNI7KUZPMTTYKC436XJZVRAUA": {
+    "2": "c5fb34abf9d13d5d14718b6bec03c6869e4aeac27b9b4463cefb8e583cc105c1"
   }
 }

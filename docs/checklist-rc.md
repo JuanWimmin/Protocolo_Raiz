@@ -36,6 +36,8 @@ La app enseña los comercios por su nombre, así que la dirección del beneficia
 
 El quórum es el 30 % de los residentes que había al crear la propuesta, redondeado hacia arriba. Con tres o menos basta el voto del paso 8. Con más hacen falta otros votos, de personas que ya fueran residentes antes de crearla. Sin "Quórum alcanzado", el paso 9 no se puede hacer.
 
+Después del paso 9, la ejecución se añade a [`execution_hashes.json`](../android/app/src/main/assets/execution_hashes.json), que viaja con la app. La red olvida el evento a los siete días, y un teléfono recién instalado no tiene otro sitio de donde sacar el enlace.
+
 ## Resultados
 
 Los nueve pasos se hicieron en un Motorola moto g04 con Android 14. Las capturas, los datos del teléfono y lo que no se probó están en [`evidence/e4/device`](../evidence/e4/device/README.md). La votación dura al menos tres días, así que el paso 9 ejecutó la propuesta de la pasada con la beta.
