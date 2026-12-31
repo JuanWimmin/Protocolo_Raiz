@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
 <!-- Stellar SDK para consulta on-chain (Soroban RPC) -->
-<script src="https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.0.1/dist/stellar-sdk.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/dist/stellar-sdk.min.js"></script>
 <style>
   :root{
     --negro:#1a1a1a; --amarillo:#FBBF24; --purpura:#534AB7; --verde:#0F6E56; --fondo:#FAFAF7;
@@ -50,8 +50,8 @@
     <span class="chip" style="background:#ede9fb;color:var(--purpura)">🛂 Verificación on-chain · testnet</span>
     <h1 class="font-display font-extrabold text-3xl sm:text-4xl mt-4 leading-tight">Verificar residente</h1>
     <p class="text-[#555] mt-3 leading-relaxed">
-      Cada residente de RAÍZ tiene un <strong>token soulbound</strong> (no transferible) que lo acredita
-      como vecino de <strong>un barrio</strong>. Por diseño, un residente <strong>solo puede votar en las
+      Cada residente de RAÍZ tiene una <strong>credencial</strong> (no transferible) que lo acredita
+      como vecino de <strong>un barrio</strong>, y la recibe con un código de invitación de un solo uso. Por diseño, un residente <strong>solo puede votar en las
       propuestas y obras de su propio barrio</strong> — el contrato lo valida en la blockchain.
       Ingresa una dirección Stellar y compruébalo en vivo.
     </p>
@@ -78,8 +78,8 @@
 
     <!-- Cómo funciona -->
     <div class="mt-12 grid sm:grid-cols-3 gap-4">
-      <div class="card p-4"><div class="text-2xl">🪪</div><h3 class="font-display font-bold mt-2 text-sm">Soulbound</h3><p class="text-xs text-[#666] mt-1">El token de residente no se puede transferir ni vender. 1 residente = 1 voto.</p></div>
-      <div class="card p-4"><div class="text-2xl">🏘️</div><h3 class="font-display font-bold mt-2 text-sm">Por barrio</h3><p class="text-xs text-[#666] mt-1">Cada token está atado a un barrio. Tu voz cuenta solo donde vives.</p></div>
+      <div class="card p-4"><div class="text-2xl">🪪</div><h3 class="font-display font-bold mt-2 text-sm">Intransferible</h3><p class="text-xs text-[#666] mt-1">La credencial de residente no se puede transferir ni vender. 1 residente = 1 voto.</p></div>
+      <div class="card p-4"><div class="text-2xl">🏘️</div><h3 class="font-display font-bold mt-2 text-sm">Por barrio</h3><p class="text-xs text-[#666] mt-1">Cada credencial está atada a un barrio. Tu voz cuenta solo donde vives.</p></div>
       <div class="card p-4"><div class="text-2xl">🔗</div><h3 class="font-display font-bold mt-2 text-sm">Verificable</h3><p class="text-xs text-[#666] mt-1">Todo on-chain en Stellar. Esta página lo lee en vivo del contrato Governance.</p></div>
     </div>
 
@@ -87,7 +87,7 @@
     <footer class="mt-12 pt-6 border-t border-[#ece9e1] text-sm text-[#777] flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
       <span>Contrato Governance:
         <a class="mono underline" style="color:var(--verde)" target="_blank" rel="noopener"
-           href="https://stellar.expert/explorer/testnet/contract/CBBYI45J3VWQ53QATRWTARCFWNIG7EEZTFCS5OXJWS7KRCPOHQXHAL32">CBBYI45J…HAL32 ↗</a>
+           href="https://stellar.expert/explorer/testnet/contract/CAH4G6PX3GIKUJ5XQ3XOCQ5SV4VL4VFFUQXPDESCDIU5MQDWSAESFYVS">CAH4G6PX…SFYVS ↗</a>
       </span>
       <span>Stellar PULSO Hackathon · testnet</span>
     </footer>
@@ -96,23 +96,22 @@
 <script>
 (function(){
   "use strict";
-  // Fuente: deployments.json del repo (re-deploy F1, 2026-07-31T20:34:53Z).
+  // Fuente: deployments.json del repo, contratos v2 (v0.5.0-alpha.1, desplegados el 2026-12-17).
   // Actualizar en cada redeploy: este objeto + el enlace del footer.
   const DEPLOYMENTS = {
-    governance: 'CBBYI45J3VWQ53QATRWTARCFWNIG7EEZTFCS5OXJWS7KRCPOHQXHAL32',
-    admin:      'GBLS7PL5Y65DHQIPMJO6HVQLX4FXEEHQDWHGSBUTGT4V6ZV2IOACYC2P',
+    governance: 'CAH4G6PX3GIKUJ5XQ3XOCQ5SV4VL4VFFUQXPDESCDIU5MQDWSAESFYVS',
+    admin:      'GAQRE4SSI23EZZ7VXRNCSYOXAHPKFJWZIYUG775HSGIELBGU7C3TMSEX', // el operador de v2: el admin de v2 no es una cuenta de testnet
   };
   const RPC_URL = 'https://soroban-testnet.stellar.org';
   const GOV     = DEPLOYMENTS.governance;
-  // Cuenta admin (existe en testnet): fuente para la simulación de lectura (NO firma nada).
+  // Cuenta que existe en testnet: fuente para la simulación de lectura (NO firma nada).
   const SOURCE  = DEPLOYMENTS.admin;
-  // Ejemplo: residente del Centro minteado por seed_testnet.sh (raiz-r-centro-1) en el deploy vigente.
-  const EJEMPLO = 'GAYQKE7RMBNQCP24R7UKSPWBHBGLBDYHGR2XATWNKU6LTO2V437DT7D3';
+  // Ejemplo: la cuenta de usar y tirar de la prueba de la beta en un teléfono (evidence/e3/device del repo), residente de La Candelaria.
+  const EJEMPLO = 'GATD2WTA2K7IOGOV4C352MEEZJFI7Z25KWZNPJNHU2HS2574O5N5L3BD';
 
   const BARRIOS = {
-    'ce47120000000000000000000000000000000000000000000000000000000001': {name:'Centro Histórico', city:'Cartagena', emoji:'🏛️'},
-    'bba17e0000000000000000000000000000000000000000000000000000000002': {name:'Barrio Norte',     city:'Bogotá',    emoji:'🌳'},
-    'c057a9000000000000000000000000000000000000000000000000000000000a': {name:'Costa Vieja',       city:'Cartagena', emoji:'🏖️'},
+    '32371b845c1dfcd76314af492b3ac3690b86f06978f354708891982fbc1571c8': {name:'La Candelaria', city:'Bogotá',               emoji:'🏛️'},
+    'acada1e77fe236a686887b36bd14d022a342767cded2d678840ba9225b445006': {name:'Evidencia E2',  city:'territorio de prueba', emoji:'🧪'},
   };
 
   const SDK = window.StellarSdk;
@@ -154,7 +153,8 @@
   }
 
   function statusChip(st){
-    const s = (typeof st === 'string') ? st : (st && (st.tag || Object.keys(st)[0])) || 'Active';
+    // Un enum de Soroban sin datos llega como ["Active"]: su primer elemento es el nombre.
+    const s = (typeof st === 'string') ? st : Array.isArray(st) ? String(st[0]) : (st && (st.tag || Object.keys(st)[0])) || 'Active';
     const map = {
       Active:   ['#dcfce7','#166534','Activa'],
       Passed:   ['#dbeafe','#1e40af','Aprobada'],
@@ -166,7 +166,7 @@
   }
 
   function renderResidente(addr, token, proposals){
-    const hex = bytesToHex(token.barrio_id);
+    const hex = bytesToHex(token.territory_id);
     const b = BARRIOS[hex] || {name:'Barrio desconocido', city:'', emoji:'📍'};
     const fecha = token.issued_at ? new Date(Number(token.issued_at)*1000).toLocaleDateString('es') : '—';
 
@@ -210,7 +210,7 @@
 
         <p class="text-sm text-[#555] mt-5">
           Esta dirección <strong>solo puede votar</strong> en las propuestas de <strong>${b.name}</strong>.
-          Intentar votar en otro barrio lo rechaza el contrato (<span class="mono">NotAResident</span> / barrio incorrecto).
+          Intentar votar en otro territorio lo rechaza el contrato (<span class="mono">NotAResident</span>). Tampoco puede votar las propuestas creadas antes de recibir su credencial (<span class="mono">NotEligible</span>).
         </p>
 
         <h2 class="font-display font-bold text-lg mt-6 mb-3">Propuestas activas de ${b.name} <span class="text-[#888] font-normal text-sm">(${proposals.length})</span></h2>
@@ -244,15 +244,15 @@
       const arg = SDK.Address.fromString(addr).toScVal();
       let token;
       try {
-        token = await readContract('get_resident', [arg]);
+        token = await readContract('get_credential', [arg]);
       } catch(e){
-        // get_resident devuelve Err si no es residente → la simulación falla
-        renderError('No es residente', 'Esta dirección no tiene un token de residente en ningún barrio de RAÍZ. Para ser residente, el admin del barrio debe acuñarle el token (soulbound).');
+        // get_credential devuelve NotAResident si no tiene credencial → la simulación falla
+        renderError('No es residente', 'Esta dirección no tiene credencial de residente en ningún territorio de RAÍZ v2. La credencial se recibe al canjear en la app un código de invitación de quien opera el territorio.');
         return;
       }
       let proposals = [];
       try {
-        const barrioArg = SDK.nativeToScVal(token.barrio_id, { type:'bytes' });
+        const barrioArg = SDK.nativeToScVal(token.territory_id, { type:'bytes' });
         proposals = await readContract('list_active_proposals', [barrioArg]) || [];
       } catch(e){ proposals = []; }
       renderResidente(addr, token, proposals);
